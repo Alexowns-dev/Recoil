@@ -10,6 +10,7 @@ import { PauseOverlay } from '../ui/pauseOverlay';
 import { Hud } from '../ui/hud';
 import { DebugOverlay } from '../ui/debugOverlay';
 import { VelocityArrow } from '../render/velocityArrow';
+import { TuningPanel } from '../ui/tuningPanel';
 import { FixedLoop } from './loop';
 import { Session } from './session';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
@@ -49,14 +50,19 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     if (testMode) return;
     paused = !locked;
     look.enabled = locked;
-    overlay.setVisible(paused);
+    showPauseMenu(paused);
     if (locked) {
       loop.reset();
       sampler.clearLatched();
     }
   });
   const overlay = new PauseOverlay(root, () => void lock.request());
-  overlay.setVisible(paused);
+  const tuning = new TuningPanel(config);
+  const showPauseMenu = (on: boolean): void => {
+    overlay.setVisible(on);
+    tuning.setVisible(on);
+  };
+  showPauseMenu(paused);
 
   window.addEventListener('keydown', (e) => {
     if (paused || e.repeat) return;

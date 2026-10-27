@@ -16,6 +16,15 @@ const GAME_KEYS = new Set([
   'ArrowRight',
 ]);
 
+/** Typing into a text field (e.g. the tuning panel) must not steer the player. */
+function isEditable(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement
+  );
+}
+
 /** Tracks held keys by `KeyboardEvent.code` (layout independent). */
 export class Keyboard {
   private readonly held = new Set<string>();
@@ -24,6 +33,7 @@ export class Keyboard {
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
+      if (isEditable(e.target)) return;
       if (GAME_KEYS.has(e.code)) e.preventDefault();
       if (!e.repeat) this.latched.add(e.code);
       this.held.add(e.code);

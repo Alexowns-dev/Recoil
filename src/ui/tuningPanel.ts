@@ -1,0 +1,132 @@
+import GUI, { type Controller } from 'lil-gui';
+import { defaultConfig, type GameConfig, type MovementConfig } from '../sim/config';
+import { applyMovement, importConfig, serializeConfig } from './configIO';
+import { PresetStore } from './presetStore';
+
+type NumericKey = {
+  [K in keyof MovementConfig]: MovementConfig[K] extends number ? K : never;
+}[keyof MovementConfig];
+
+/** [key, min, max, step] per slider, grouped by folder. */
+const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
+  Ground: [
+    ['groundMaxSpeed', 1, 30, 0.1],
+    ['groundAccel', 0, 50, 0.5],
+    ['friction', 0, 20, 0.1],
+    ['stopSpeed', 0, 10, 0.1],
+  ],
+  Air: [
+    ['airAccel', 0, 100, 0.5],
+    ['airWishSpeedCap', 0, 5, 0.05],
+    ['softCapSpeed', 5, 60, 0.5],
+    ['softCapRate', 0, 10, 0.1],
+  ],
+  Jump: [
+    ['gravity', 1, 60, 0.5],
+    ['jumpVelocity', 0, 20, 0.1],
+    ['coyoteTime', 0, 0.5, 0.01],
+    ['jumpBuffer', 0, 0.5, 0.01],
+  ],
+};
+
+/**
+ * Live tuning panel (shown in the pause menu). Edits the shared config object the
+ * sim reads every tick, so changes apply immediately.
+ */
+export class TuningPanel {
+  private readonly gui = new GUI({ title: 'Tuning (live)' });
+  private readonly presets = new PresetStore();
+  private readonly state = { presetName: 'my preset', selected: '' };
+  private presetSelect: Controller;
+
+  constructor(private readonly config: GameConfig) {
+    const m = config.movement;
+    for (const [folderName, sliders] of Object.entries(SLIDERS)) {
+      const folder = this.gui.addFolder(folderName);
+      for (const [key, min, max, step] of sliders) folder.add(m, key, min, max, step);
+    }
+    this.gui.folders[2]?.add(m, 'autoHop');
+
+    const presetFolder = this.gui.addFolder('Presets');
+    presetFolder.add(this.state, 'presetName').name('name');
+    presetFolder.add({ save: () => this.savePreset() }, 'save').name('Save as preset');
+    this.presetSelect = presetFolder
+      .add(this.state, 'selected', this.presets.names())
+      .name('preset');
+    presetFolder.add({ load: () => this.loadPreset() }, 'load').name('Load selected');
+    presetFolder.add({ remove: () => this.deletePreset() }, 'remove').name('Delete selected');
+
+    const fileFolder = this.gui.addFolder('Config');
+    fileFolder.add({ exportJson: () => this.exportJson() }, 'exportJson').name('Export JSON');
+    fileFolder.add({ importJson: () => this.pickFile() }, 'importJson').name('Import JSON');
+    fileFolder
+      .add({ reset: () => this.apply(defaultConfig.movement) }, 'reset')
+      .name('Reset to defaults');
+  }
+
+  setVisible(on: boolean): void {
+    this.gui.show(on);
+  }
+
+  private apply(movement: MovementConfig): void {
+    applyMovement(this.config.movement, movement);
+    this.refresh();
+  }
+
+  private refresh(): void {
+    for (const c of this.gui.controllersRecursive()) c.updateDisplay();
+  }
+
+  private savePreset(): void {
+    const name = this.state.presetName.trim();
+    if (!name) return;
+    this.presets.save(name, this.config.movement);
+    this.state.selected = name;
+    this.rebuildPresetSelect();
+  }
+
+  private loadPreset(): void {
+    const preset = this.presets.get(this.state.selected);
+    if (preset) this.apply(preset);
+  }
+
+  private deletePreset(): void {
+    if (!this.state.selected) return;
+    this.presets.remove(this.state.selected);
+    this.state.selected = '';
+    this.rebuildPresetSelect();
+  }
+
+  private rebuildPresetSelect(): void {
+    this.presetSelect = this.presetSelect.options(this.presets.names());
+    this.presetSelect.name('preset');
+    this.presetSelect.updateDisplay();
+  }
+
+  private exportJson(): void {
+    const blob = new Blob([serializeConfig(this.config)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kickflip-config.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  private pickFile(): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'application/json,.json';
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      void file.text().then((text) => {
+        const problems = importConfig(this.config, text);
+        this.refresh();
+        if (problems.length > 0)
+          window.alert(`Import finished with problems:\n${problems.join('\n')}`);
+      });
+    });
+    input.click();
+  }
+}
