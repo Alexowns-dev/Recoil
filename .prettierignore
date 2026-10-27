@@ -1,0 +1,7 @@
+dist/
+artifacts/
+test-results/
+playwright-report/
+docs/SPEC.md
+KICKFLIP_SPEC.md
+package-lock.json
