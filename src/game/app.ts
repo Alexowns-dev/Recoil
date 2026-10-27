@@ -7,7 +7,9 @@ import { MouseLook } from '../input/mouseLook';
 import { Keyboard } from '../input/keyboard';
 import { InputSampler } from '../input/inputSampler';
 import { PauseOverlay } from '../ui/pauseOverlay';
-import { createHud } from '../ui/hud';
+import { Hud } from '../ui/hud';
+import { DebugOverlay } from '../ui/debugOverlay';
+import { VelocityArrow } from '../render/velocityArrow';
 import { FixedLoop } from './loop';
 import { Session } from './session';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
@@ -27,7 +29,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const look = new MouseLook(document);
   const sampler = new InputSampler(keyboard, look, document);
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
-  createHud(root);
+  const hud = new Hud(root);
+  const debug = new DebugOverlay(root);
+  const arrow = new VelocityArrow(scene);
 
   const testMode = isTestMode();
   let paused = !testMode;
@@ -57,12 +61,14 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   window.addEventListener('keydown', (e) => {
     if (paused || e.repeat) return;
     if (e.code === 'KeyR') restart();
+    if (e.code === 'KeyH') debug.setVisible(!debug.isVisible);
   });
   window.addEventListener('resize', () => ctx.resize());
 
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
+    arrow.update(debug.isVisible, eye, session.player.vel);
     camera.position.set(eye.x, eye.y + config.body.eyeHeight, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
@@ -86,7 +92,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
         look.pitch = pitch;
       },
       restart,
-      setDebugVisible: () => undefined,
+      setDebugVisible: (on) => debug.setVisible(on),
     });
   }
 
@@ -100,6 +106,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       for (let i = 0; i < ticks; i++) session.tick(sampler.sample());
     }
     renderFrame(manual ? 1 : loop.alpha);
+    const p = session.player;
+    hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
+    debug.update(dt, session.world.tick, p, renderer.info.render.calls);
     if (hook) {
       hook.frame++;
       hook.drawCalls = renderer.info.render.calls;

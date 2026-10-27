@@ -73,3 +73,42 @@ body {
   font-size: 14px;
   opacity: 0.7;
 }
+
+.hud-speed {
+  position: absolute;
+  left: 50%;
+  bottom: 12%;
+  transform: translateX(-50%);
+  color: #f6f7f9;
+  font:
+    600 28px/1 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-unit {
+  margin-left: 6px;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.debug-overlay {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  margin: 0;
+  padding: 8px 10px;
+  background: rgba(10, 12, 16, 0.72);
+  color: #d8f5d0;
+  font:
+    12px/1.45 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: pre;
+}
