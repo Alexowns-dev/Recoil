@@ -21,12 +21,11 @@ export interface MoveResult {
   hitWall: boolean;
 }
 
-// Scratch state, reused every call (no allocations per tick).
+// Scratch state, reused every call (no allocations per tick). Held in an object
+// rather than module-level `let`s: V8 boxes doubles stored in module variables on
+// every assignment, but updates double object fields in place.
 const rem = vec3();
-let hitT = 0;
-let hitAxis = -1;
-let hitFace = 0;
-let hitSign = 0;
+const hit = { t: 0, axis: -1, face: 0, sign: 0 };
 
 /**
  * Finds the earliest hit of the body (feet point `p`, moving by `d`) against all boxes.
@@ -39,8 +38,8 @@ function findEarliestHit(
   boxes: readonly Box[],
   e: BodyExtents,
 ): boolean {
-  hitT = Infinity;
-  hitAxis = -1;
+  hit.t = Infinity;
+  hit.axis = -1;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i] as Box;
     let tEnter = -Infinity;
@@ -72,14 +71,14 @@ function findEarliestHit(
       if (far < tExit) tExit = far;
     }
     if (miss || enterAxis < 0 || tEnter >= tExit || tEnter > 1 || tEnter < -T_EPSILON) continue;
-    if (tEnter < hitT) {
-      hitT = tEnter < 0 ? 0 : tEnter;
-      hitAxis = enterAxis;
-      hitFace = enterFace;
-      hitSign = getAxis(d, enterAxis) > 0 ? -1 : 1;
+    if (tEnter < hit.t) {
+      hit.t = tEnter < 0 ? 0 : tEnter;
+      hit.axis = enterAxis;
+      hit.face = enterFace;
+      hit.sign = getAxis(d, enterAxis) > 0 ? -1 : 1;
     }
   }
-  return hitAxis >= 0;
+  return hit.axis >= 0;
 }
 
 /**
@@ -109,21 +108,21 @@ export function moveAndSlide(
       pos.z += rem.z;
       return;
     }
-    pos.x += rem.x * hitT;
-    pos.y += rem.y * hitT;
-    pos.z += rem.z * hitT;
+    pos.x += rem.x * hit.t;
+    pos.y += rem.y * hit.t;
+    pos.z += rem.z * hit.t;
     // Sit exactly SKIN outside the face on the hit axis.
-    setAxis(pos, hitAxis, hitFace + hitSign * SKIN);
+    setAxis(pos, hit.axis, hit.face + hit.sign * SKIN);
 
-    const left = 1 - hitT;
+    const left = 1 - hit.t;
     rem.x *= left;
     rem.y *= left;
     rem.z *= left;
-    setAxis(rem, hitAxis, 0);
-    if (getAxis(vel, hitAxis) * hitSign < 0) setAxis(vel, hitAxis, 0);
+    setAxis(rem, hit.axis, 0);
+    if (getAxis(vel, hit.axis) * hit.sign < 0) setAxis(vel, hit.axis, 0);
 
-    if (hitAxis === 1) {
-      if (hitSign > 0) out.hitFloor = true;
+    if (hit.axis === 1) {
+      if (hit.sign > 0) out.hitFloor = true;
       else out.hitCeiling = true;
     } else {
       out.hitWall = true;
@@ -131,19 +130,25 @@ export function moveAndSlide(
   }
 }
 
+/** Output of `findGround`, reused every call. */
+export const groundHit = { found: false, top: 0 };
+
 /**
- * Returns the top of the box the body stands on, or NaN. Standing means the feet are
- * within GROUND_PROBE above a box top and overlap it horizontally.
+ * Finds the highest box top the body stands on and writes it to `groundHit`. Standing
+ * means the feet are within GROUND_PROBE above a box top and overlap it horizontally.
  */
-export function findGround(pos: Readonly<Vec3>, boxes: readonly Box[], e: BodyExtents): number {
-  let best = NaN;
+export function findGround(pos: Readonly<Vec3>, boxes: readonly Box[], e: BodyExtents): boolean {
+  groundHit.found = false;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i] as Box;
     const gap = pos.y - b.max.y;
     if (gap < -T_EPSILON || gap > GROUND_PROBE) continue;
     if (pos.x - e.halfWidth >= b.max.x || pos.x + e.halfWidth <= b.min.x) continue;
     if (pos.z - e.halfWidth >= b.max.z || pos.z + e.halfWidth <= b.min.z) continue;
-    if (Number.isNaN(best) || b.max.y > best) best = b.max.y;
+    if (!groundHit.found || b.max.y > groundHit.top) {
+      groundHit.found = true;
+      groundHit.top = b.max.y;
+    }
   }
-  return best;
+  return groundHit.found;
 }

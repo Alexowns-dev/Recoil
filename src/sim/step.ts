@@ -1,4 +1,11 @@
-import { findGround, moveAndSlide, SKIN, type BodyExtents, type MoveResult } from './collision';
+import {
+  findGround,
+  groundHit,
+  moveAndSlide,
+  SKIN,
+  type BodyExtents,
+  type MoveResult,
+} from './collision';
 import { TICK_DT } from './config';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { applyHorizontal, tryJump } from './movement';
@@ -60,12 +67,11 @@ function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void 
   delta.z = e.vel.z * TICK_DT;
   moveAndSlide(e.pos, e.vel, delta, boxes, extents, moveResult);
 
-  const ground = e.vel.y <= 0 ? findGround(e.pos, boxes, extents) : NaN;
-  if (Number.isNaN(ground)) {
+  if (!(e.vel.y <= 0 && findGround(e.pos, boxes, extents))) {
     e.onGround = false;
     e.ticksSinceGrounded++;
   } else {
-    e.pos.y = ground + SKIN;
+    e.pos.y = groundHit.top + SKIN;
     e.vel.y = 0;
     e.onGround = true;
     e.ticksSinceGrounded = 0;

@@ -20,12 +20,12 @@ export function copyVec(out: Vec3, v: Readonly<Vec3>): Vec3 {
 }
 
 export function horizontalSpeed(v: Readonly<Vec3>): number {
-  return Math.hypot(v.x, v.z);
+  return Math.sqrt(v.x * v.x + v.z * v.z);
 }
 
 /** Scales the horizontal part of `v` to `speed` (no-op when it is zero). */
 export function setHorizontalSpeed(v: Vec3, speed: number): void {
-  const current = Math.hypot(v.x, v.z);
+  const current = Math.sqrt(v.x * v.x + v.z * v.z);
   if (current === 0) return;
   const k = speed / current;
   v.x *= k;

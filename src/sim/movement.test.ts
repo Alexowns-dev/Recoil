@@ -1,18 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { cloneConfig, defaultConfig, TICK_DT } from './config';
 import { quantizeYaw } from './input';
-import { createScenario, flatLevel, placeInAir, run, runUntil, type Scenario } from './scenario';
+import {
+  aimAlongVelocity,
+  createScenario,
+  flatLevel,
+  placeInAir,
+  run,
+  runUntil,
+  type Scenario,
+} from './scenario';
 import { Buttons } from './types';
 import { horizontalSpeed } from './vec';
 
 const m = defaultConfig.movement;
 /** yaw that makes "forward" point along +X. */
 const YAW_PLUS_X = -Math.PI / 2;
-
-function faceVelocity(s: Scenario): void {
-  const v = s.player.vel;
-  s.cmd.yaw = quantizeYaw(Math.atan2(-v.x, -v.z));
-}
 
 describe('ground movement', () => {
   it('stays perfectly still without input', () => {
@@ -103,7 +106,7 @@ describe('air strafing', () => {
     s.cmd.moveX = 1;
     // Re-aim every tick so pure strafe input stays perpendicular to the velocity.
     for (let i = 0; i < 200 && !s.player.onGround; i++) {
-      faceVelocity(s);
+      aimAlongVelocity(s);
       run(s, 1);
     }
     expect(s.player.onGround).toBe(true);

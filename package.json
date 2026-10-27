@@ -12,8 +12,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "metrics": "node -e \"console.log('metrics: not implemented yet (M1)')\"",
-    "bench": "node -e \"console.log('bench: not implemented yet (M1)')\"",
+    "metrics": "tsx tools/metrics.ts",
+    "bench": "node --expose-gc --import tsx tools/bench.ts",
     "format": "prettier --write ."
   },
   "devDependencies": {

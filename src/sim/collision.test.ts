@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { SKIN, findGround, moveAndSlide, type BodyExtents, type MoveResult } from './collision';
+import {
+  SKIN,
+  findGround,
+  groundHit,
+  moveAndSlide,
+  type BodyExtents,
+  type MoveResult,
+} from './collision';
 import { TICK_DT } from './config';
 import type { Box, Vec3 } from './types';
 import { vec3 } from './vec';
@@ -100,15 +107,16 @@ describe('findGround', () => {
   const platform = box([-1, 0, -1], [1, 1, 1]);
 
   it('finds the box top under the feet', () => {
-    expect(findGround(vec3(0.5, 1 + SKIN, 0), [platform], body)).toBe(1);
+    expect(findGround(vec3(0.5, 1 + SKIN, 0), [platform], body)).toBe(true);
+    expect(groundHit.top).toBe(1);
   });
 
   it('counts a partial overlap at the edge as standing', () => {
-    expect(findGround(vec3(1.3, 1 + SKIN, 0), [platform], body)).toBe(1);
+    expect(findGround(vec3(1.3, 1 + SKIN, 0), [platform], body)).toBe(true);
   });
 
-  it('returns NaN once the body is fully past the edge or too high', () => {
-    expect(findGround(vec3(1.41, 1 + SKIN, 0), [platform], body)).toBeNaN();
-    expect(findGround(vec3(0, 1.05, 0), [platform], body)).toBeNaN();
+  it('returns false once the body is fully past the edge or too high', () => {
+    expect(findGround(vec3(1.41, 1 + SKIN, 0), [platform], body)).toBe(false);
+    expect(findGround(vec3(0, 1.05, 0), [platform], body)).toBe(false);
   });
 });

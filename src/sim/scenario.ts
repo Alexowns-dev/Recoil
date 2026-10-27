@@ -48,6 +48,12 @@ export function placeInAir(s: Scenario, y: number): void {
   s.player.jumpedSinceGrounded = true;
 }
 
+/** Sets the cmd yaw so "forward" points along the current horizontal velocity. */
+export function aimAlongVelocity(s: Scenario): void {
+  const v = s.player.vel;
+  s.cmd.yaw = quantizeYaw(Math.atan2(-v.x, -v.z));
+}
+
 /** Steps `ticks` times with the scenario's current cmd; `each` may change the cmd per tick. */
 export function run(s: Scenario, ticks: number, each?: (tick: number) => void): void {
   for (let i = 0; i < ticks; i++) {

@@ -1,9 +1,9 @@
 import type { MovementConfig } from './config';
 import { TICK_DT, secondsToTicks } from './config';
 import { Buttons, type EntityState, type InputCmd, type Vec3 } from './types';
-import { vec3 } from './vec';
 
-const wishDir = vec3();
+// Scratch, reused every tick: unit wish direction and input amount (0..1).
+const wish = { x: 0, z: 0, amount: 0 };
 
 /**
  * Jump phase of a tick (SPEC 5.1 step 2). Handles press buffering, auto-hop and
@@ -25,25 +25,23 @@ export function tryJump(e: EntityState, cmd: Readonly<InputCmd>, m: MovementConf
   return true;
 }
 
-/**
- * Builds the horizontal wish direction from move axes and yaw (0 looks along -Z).
- * Returns the input magnitude (0..1); `wishDir` holds the unit direction.
- */
-function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): number {
+/** Builds the horizontal wish direction from move axes and yaw (0 looks along -Z) into `wish`. */
+function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): void {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   // forward = (-sin, 0, -cos), right = (cos, 0, -sin)
   const x = -sin * cmd.moveZ + cos * cmd.moveX;
   const z = -cos * cmd.moveZ - sin * cmd.moveX;
-  const len = Math.hypot(x, z);
+  const len = Math.sqrt(x * x + z * z);
   if (len === 0) {
-    wishDir.x = 0;
-    wishDir.z = 0;
-    return 0;
+    wish.x = 0;
+    wish.z = 0;
+    wish.amount = 0;
+    return;
   }
-  wishDir.x = x / len;
-  wishDir.z = z / len;
-  return Math.min(len, 1);
+  wish.x = x / len;
+  wish.z = z / len;
+  wish.amount = len < 1 ? len : 1;
 }
 
 /**
@@ -51,7 +49,7 @@ function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): number {
  * fast bodies slow down proportionally and slow ones stop in a short, fixed time.
  */
 export function applyFriction(vel: Vec3, m: MovementConfig): void {
-  const speed = Math.hypot(vel.x, vel.z);
+  const speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
   if (speed === 0) return;
   const drop = Math.max(speed, m.stopSpeed) * m.friction * TICK_DT;
   const k = Math.max(speed - drop, 0) / speed;
@@ -60,16 +58,16 @@ export function applyFriction(vel: Vec3, m: MovementConfig): void {
 }
 
 /**
- * Adds speed along `wishDir` only until the velocity's projection onto it reaches
+ * Adds speed along the wish direction only until the velocity's projection onto it reaches
  * `limit`. Speed in other directions is untouched, which is what makes strafing work.
  */
 function accelerate(vel: Vec3, wishSpeed: number, limit: number, accel: number): void {
-  const current = vel.x * wishDir.x + vel.z * wishDir.z;
+  const current = vel.x * wish.x + vel.z * wish.z;
   const missing = limit - current;
   if (missing <= 0) return;
   const add = Math.min(accel * wishSpeed * TICK_DT, missing);
-  vel.x += wishDir.x * add;
-  vel.z += wishDir.z * add;
+  vel.x += wish.x * add;
+  vel.z += wish.z * add;
 }
 
 /** Horizontal acceleration and friction for one tick (SPEC 5.1 step 4, before gravity). */
@@ -79,7 +77,8 @@ export function applyHorizontal(
   m: MovementConfig,
   grounded: boolean,
 ): void {
-  const amount = computeWishDir(cmd, e.yaw);
+  computeWishDir(cmd, e.yaw);
+  const amount = wish.amount;
   if (grounded) {
     applyFriction(e.vel, m);
     if (amount > 0) {
@@ -95,7 +94,7 @@ export function applyHorizontal(
 
 /** Removes `softCapRate` of the horizontal excess above `softCapSpeed` per second. */
 export function applySoftCap(vel: Vec3, m: MovementConfig): void {
-  const speed = Math.hypot(vel.x, vel.z);
+  const speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
   if (speed <= m.softCapSpeed) return;
   const next = speed - (speed - m.softCapSpeed) * m.softCapRate * TICK_DT;
   const k = next / speed;
