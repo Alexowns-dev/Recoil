@@ -1,0 +1,56 @@
+# KICKFLIP
+
+Fast desktop browser FPS where the weapon is the main movement tool: every shot moves you.
+Solo first (movement playground, time trial with ghost), built multiplayer-ready via a deterministic sim.
+
+Full brief: `docs/SPEC.md`. Current state, decisions, next step: `docs/PROGRESS.md` (read both first).
+
+## Tech stack
+
+TypeScript (strict), Vite, Three.js (no engine), own kinematic AABB physics (no physics engine),
+Vitest, Playwright, lil-gui, ESLint, Prettier. No external assets (procedural geometry, WebAudio synth).
+Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
+
+## npm scripts
+
+- `npm run dev` / `build` / `preview`: Vite dev server, production build, preview build
+- `npm run typecheck` / `lint` / `test`: tsc, ESLint, Vitest
+- `npm run check`: typecheck + lint + test (run after every change)
+- `npm run test:e2e`: Playwright smoke tests + screenshots to `artifacts/`
+- `npm run metrics`: movement metrics table for the current config
+- `npm run bench`: sim tick benchmark
+
+## Architecture rules
+
+1. `src/sim` is pure and deterministic: no `three`, no imports from outside `src/sim`, no DOM/`window`,
+   no `Math.random`/`Date.now`/`performance.now`. Time = tick number. Randomness only via seeded PRNG.
+   Enforced by ESLint.
+2. Fixed 60 Hz sim, accumulator loop, max 5 ticks per frame. Render as fast as possible, interpolate
+   between the last two sim states.
+3. Mouse look applied every render frame; sim takes yaw/pitch from the next tick's `InputCmd`.
+4. `InputCmd` per tick: `{ tick, moveX, moveZ, yaw, pitch, buttons }`, buttons bitmask (jump, crouch,
+   fire), quantized angles. Every session is recordable as an InputCmd list.
+5. All game values typed in `src/sim/config.ts` (single source). Times in seconds, rounded to ticks.
+6. One entity kind: player, dummies, bots share the same movement sim (dummies get empty inputs).
+7. Units: meters, seconds, m/s. Y is up.
+8. Bit-exact determinism on the same JS engine. Ghosts store positions, not inputs.
+9. No allocations per tick/frame in sim and render loop. Merge static geometry.
+   Budgets: < 100 draw calls; one tick with player + 6 dummies < 0.5 ms.
+10. Small modules, guideline < 300 lines per file.
+
+## Working rules
+
+1. One milestone at a time (SPEC section 8). Start with a short plan (files, steps, tests), wait for OK,
+   then implement, verify, report, stop. Never start the next milestone on your own.
+2. After each milestone update `docs/PROGRESS.md` (state, decisions with reasons, known issues, next step).
+3. After every change `npm run check`. Before closing a milestone also `npm run build` and
+   `npm run test:e2e`, and look at the screenshots yourself.
+4. Small commits after each green step, Conventional Commits in English.
+5. Talk to the user in German. Code, identifiers, comments, commits in English.
+6. Ask the user about architecture questions; decide small things yourself and log them in PROGRESS.md.
+7. New dependencies only with a one-sentence justification in the plan.
+8. You cannot feel the game: never claim it feels good. Give measurements and concrete test questions.
+   Never change tuning values silently; propose them as "old -> new, expected effect".
+9. Explain game-dev concepts in 2-3 sentences the first time they come up.
+10. Milestone report: Done, Test yourself (numbered, <= 5 min), Metrics, Game-feel questions (2-4),
+    Open issues and risks, Proposal for next milestone.
