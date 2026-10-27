@@ -23,3 +23,42 @@ export interface LevelDef {
   spawnYaw: number;
   killY: number;
 }
+
+/** Bitmask values for `InputCmd.buttons`. */
+export const Buttons = {
+  jump: 1,
+  crouch: 2,
+  fire: 4,
+} as const;
+
+/**
+ * One tick of player input. All fields are integers so recordings are exact.
+ * `moveX`: -1 left .. 1 right, `moveZ`: -1 back .. 1 forward.
+ * `yaw`/`pitch`: quantized angles, see `input.ts`.
+ */
+export interface InputCmd {
+  tick: number;
+  moveX: number;
+  moveZ: number;
+  yaw: number;
+  pitch: number;
+  buttons: number;
+}
+
+export interface EntityState {
+  id: number;
+  /** Feet position (bottom center of the collision box). */
+  pos: Vec3;
+  vel: Vec3;
+  /** Radians, dequantized from the last InputCmd. */
+  yaw: number;
+  pitch: number;
+  onGround: boolean;
+  /** 0 while grounded, counts up in the air. */
+  ticksSinceGrounded: number;
+  /** True once the entity jumped since it last touched ground (blocks coyote jumps). */
+  jumpedSinceGrounded: boolean;
+  /** Remaining ticks in which a buffered jump press is still honored. */
+  jumpBufferTicks: number;
+  prevButtons: number;
+}
