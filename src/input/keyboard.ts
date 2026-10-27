@@ -1,0 +1,39 @@
+/** Keys the game uses; their browser default (scrolling, find-as-you-type) is suppressed. */
+const GAME_KEYS = new Set([
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'Space',
+  'ShiftLeft',
+  'ShiftRight',
+  'KeyC',
+  'KeyR',
+  'KeyH',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+]);
+
+/** Tracks held keys by `KeyboardEvent.code` (layout independent). */
+export class Keyboard {
+  private readonly held = new Set<string>();
+
+  constructor(target: Window) {
+    target.addEventListener('keydown', (e) => {
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      this.held.add(e.code);
+    });
+    target.addEventListener('keyup', (e) => {
+      if (GAME_KEYS.has(e.code)) e.preventDefault();
+      this.held.delete(e.code);
+    });
+    // Releasing keys while unfocused would otherwise leave them stuck.
+    target.addEventListener('blur', () => this.held.clear());
+  }
+
+  isDown(code: string): boolean {
+    return this.held.has(code);
+  }
+}

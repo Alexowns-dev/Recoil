@@ -1,0 +1,13 @@
+export const DEFAULT_FOV_H_DEG = 103;
+export const MIN_FOV_H_DEG = 90;
+export const MAX_FOV_H_DEG = 120;
+
+const DEG = Math.PI / 180;
+
+/**
+ * Converts a horizontal FOV to the vertical FOV three.js expects, so wider screens
+ * show more to the sides instead of cropping top and bottom.
+ */
+export function horizontalToVerticalFovDeg(hFovDeg: number, aspect: number): number {
+  return (2 * Math.atan(Math.tan((hFovDeg * DEG) / 2) / aspect)) / DEG;
+}
