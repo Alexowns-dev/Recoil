@@ -56,7 +56,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       sampler.clearLatched();
     }
   });
-  const overlay = new PauseOverlay(root, () => void lock.request());
+  const overlay = new PauseOverlay(root, () => {
+    void lock.request().then((error) => overlay.setError(error));
+  });
   const tuning = new TuningPanel(config);
   const showPauseMenu = (on: boolean): void => {
     overlay.setVisible(on);

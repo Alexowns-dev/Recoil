@@ -112,3 +112,16 @@ body {
   pointer-events: none;
   white-space: pre;
 }
+
+.pause-error {
+  max-width: 460px;
+  margin: 16px auto 0;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: rgba(200, 40, 70, 0.85);
+  font-size: 14px;
+}
+
+.pause-error[hidden] {
+  display: none;
+}

@@ -23,17 +23,39 @@ export class PointerLock {
     return this.locked;
   }
 
-  async request(): Promise<void> {
+  /** Requests the lock. Resolves to null on success, otherwise to a message for the player. */
+  async request(): Promise<string | null> {
     try {
       // unadjustedMovement disables OS mouse acceleration (Chrome/Edge).
       await this.target.requestPointerLock({ unadjustedMovement: true });
-    } catch {
-      // Unsupported (e.g. Firefox, some Linux setups): fall back to the default lock.
+      return null;
+    } catch (rawError) {
+      if (errorName(rawError) === 'WrongDocumentError') return describe(rawError);
+      // Raw input unsupported (e.g. Firefox, some Linux setups): fall back to the default lock.
       try {
         await this.target.requestPointerLock();
-      } catch {
-        // The browser refused (e.g. request too soon after Esc); the user can click again.
+        return null;
+      } catch (error) {
+        return describe(error);
       }
     }
+  }
+}
+
+function errorName(error: unknown): string {
+  return error instanceof DOMException ? error.name : '';
+}
+
+function describe(error: unknown): string {
+  switch (errorName(error)) {
+    case 'WrongDocumentError':
+      // Embedded views (e.g. app preview panes) do not allow capturing the mouse.
+      return `This view cannot capture the mouse. Open ${window.location.origin} in Chrome, Edge or Firefox.`;
+    case 'NotAllowedError':
+    case 'SecurityError':
+      // Chrome refuses a new lock for about a second after Esc.
+      return 'The browser refused mouse capture. Wait a second and click again.';
+    default:
+      return `Mouse capture failed${error instanceof Error ? `: ${error.message}` : ''}. Click again.`;
   }
 }
