@@ -1,94 +1,110 @@
-import { defaultConfig } from '../sim/config';
+import { Vector3 } from 'three';
+import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { createRenderContext } from '../render/scene';
 import { PointerLock } from '../input/pointerLock';
 import { MouseLook } from '../input/mouseLook';
 import { Keyboard } from '../input/keyboard';
+import { InputSampler } from '../input/inputSampler';
 import { PauseOverlay } from '../ui/pauseOverlay';
 import { createHud } from '../ui/hud';
-import { isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
+import { FixedLoop } from './loop';
+import { Session } from './session';
+import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
-/** M0 app: static camera at spawn eye height, mouse look, pause on pointer lock loss. */
+const MAX_TICKS_PER_FRAME = 5;
+
 export function startApp(root: HTMLElement, level: LevelDef): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   root.appendChild(canvas);
 
   const ctx = createRenderContext(canvas, level);
+  const { camera, renderer, scene } = ctx;
+  const config = cloneConfig(defaultConfig);
+  const session = new Session(level, config);
+  const keyboard = new Keyboard(window);
   const look = new MouseLook(document);
-  look.yaw = level.spawnYaw;
-  new Keyboard(window);
+  const sampler = new InputSampler(keyboard, look, document);
+  const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
   createHud(root);
 
   const testMode = isTestMode();
   let paused = !testMode;
+  let manual = false;
+
+  const restart = (): void => {
+    session.restart();
+    look.yaw = level.spawnYaw;
+    look.pitch = 0;
+    loop.reset();
+  };
+  restart();
 
   const lock = new PointerLock(canvas, (locked) => {
     if (testMode) return;
     paused = !locked;
     look.enabled = locked;
     overlay.setVisible(paused);
+    if (locked) {
+      loop.reset();
+      sampler.clearLatched();
+    }
   });
   const overlay = new PauseOverlay(root, () => void lock.request());
   overlay.setVisible(paused);
 
+  window.addEventListener('keydown', (e) => {
+    if (paused || e.repeat) return;
+    if (e.code === 'KeyR') restart();
+  });
   window.addEventListener('resize', () => ctx.resize());
 
-  const { camera, renderer, scene } = ctx;
-  camera.position.set(level.spawn.x, level.spawn.y + defaultConfig.body.eyeHeight, level.spawn.z);
-
-  const renderFrame = (): void => {
-    camera.rotation.set(look.pitch, look.yaw, 0);
+  const eye = new Vector3();
+  const renderFrame = (alpha: number): void => {
+    session.interpolatedPosition(0, alpha, eye);
+    camera.position.set(eye.x, eye.y + config.body.eyeHeight, eye.z);
+    // Mouse look applies every frame; in manual test mode the camera follows the sim.
+    if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
+    else camera.rotation.set(look.pitch, look.yaw, 0);
     renderer.render(scene, camera);
   };
 
   let hook: KickflipTestHook | undefined;
   if (testHookEnabled) {
-    const pixel = new Uint8Array(4);
-    hook = {
-      frame: 0,
-      get paused() {
-        return paused;
+    hook = installTestHook({
+      session,
+      renderer,
+      renderFrame: () => renderFrame(1),
+      isPaused: () => paused,
+      setManual: (on) => {
+        manual = on;
+        loop.reset();
       },
-      drawCalls: 0,
-      setLook(yaw, pitch) {
+      setLook: (yaw, pitch) => {
         look.yaw = yaw;
         look.pitch = pitch;
       },
-      sampleDistinctColors() {
-        // readPixels must follow the render in the same task, before the buffer is cleared.
-        renderFrame();
-        const gl = renderer.getContext();
-        const w = gl.drawingBufferWidth;
-        const h = gl.drawingBufferHeight;
-        const seen = new Set<number>();
-        for (let i = 1; i <= 5; i++) {
-          for (let j = 1; j <= 5; j++) {
-            gl.readPixels(
-              Math.floor((w * i) / 6),
-              Math.floor((h * j) / 6),
-              1,
-              1,
-              gl.RGBA,
-              gl.UNSIGNED_BYTE,
-              pixel,
-            );
-            seen.add(((pixel[0] ?? 0) << 16) | ((pixel[1] ?? 0) << 8) | (pixel[2] ?? 0));
-          }
-        }
-        return seen.size;
-      },
-    };
-    window.__kickflip = hook;
+      restart,
+      setDebugVisible: () => undefined,
+    });
   }
 
-  const tick = (): void => {
-    renderFrame();
+  let last = performance.now();
+  const frame = (now: number): void => {
+    // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
+    const dt = Math.min((now - last) / 1000, 0.25);
+    last = now;
+    if (!paused && !manual) {
+      const ticks = loop.advance(dt);
+      for (let i = 0; i < ticks; i++) session.tick(sampler.sample());
+    }
+    renderFrame(manual ? 1 : loop.alpha);
     if (hook) {
       hook.frame++;
       hook.drawCalls = renderer.info.render.calls;
     }
-    requestAnimationFrame(tick);
+    requestAnimationFrame(frame);
   };
-  requestAnimationFrame(tick);
+  requestAnimationFrame(frame);
 }

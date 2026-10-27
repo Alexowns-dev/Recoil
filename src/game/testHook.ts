@@ -1,3 +1,24 @@
+import type { WebGLRenderer } from 'three';
+import { clampMove, createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
+import type { Session } from './session';
+
+/** Input for `step`: angles in radians for convenience, buttons as bitmask. */
+export interface TestInput {
+  moveX?: number;
+  moveZ?: number;
+  yaw?: number;
+  pitch?: number;
+  buttons?: number;
+}
+
+export interface PlayerSnapshot {
+  tick: number;
+  pos: { x: number; y: number; z: number };
+  vel: { x: number; y: number; z: number };
+  onGround: boolean;
+  horizontalSpeed: number;
+}
+
 /**
  * Test hook (`window.__kickflip`), only in dev and test builds. Lets Playwright
  * read state and drive the game without a pointer lock. Grows with each milestone.
@@ -5,11 +26,17 @@
 export interface KickflipTestHook {
   /** Rendered frames since start. */
   frame: number;
-  paused: boolean;
+  readonly paused: boolean;
   drawCalls: number;
   setLook(yaw: number, pitch: number): void;
   /** Renders a frame and returns the number of distinct colors at a 5x5 sample grid. */
   sampleDistinctColors(): number;
+  /** Manual mode stops real-time ticking; the sim then only advances via `step`. */
+  setManual(on: boolean): void;
+  step(input: TestInput, ticks?: number): PlayerSnapshot;
+  getPlayer(): PlayerSnapshot;
+  restart(): void;
+  setDebugVisible(on: boolean): void;
 }
 
 declare global {
@@ -22,4 +49,71 @@ export const testHookEnabled = import.meta.env.DEV || import.meta.env.MODE === '
 
 export function isTestMode(): boolean {
   return testHookEnabled && new URLSearchParams(window.location.search).get('test') === '1';
+}
+
+export interface TestHookDeps {
+  session: Session;
+  renderer: WebGLRenderer;
+  renderFrame(): void;
+  isPaused(): boolean;
+  setManual(on: boolean): void;
+  setLook(yaw: number, pitch: number): void;
+  restart(): void;
+  setDebugVisible(on: boolean): void;
+}
+
+export function installTestHook(deps: TestHookDeps): KickflipTestHook {
+  const cmd = createInputCmd();
+  const pixel = new Uint8Array(4);
+  const snapshot = (): PlayerSnapshot => {
+    const p = deps.session.player;
+    return {
+      tick: deps.session.world.tick,
+      pos: { ...p.pos },
+      vel: { ...p.vel },
+      onGround: p.onGround,
+      horizontalSpeed: Math.hypot(p.vel.x, p.vel.z),
+    };
+  };
+
+  const hook: KickflipTestHook = {
+    frame: 0,
+    get paused() {
+      return deps.isPaused();
+    },
+    drawCalls: 0,
+    setLook: deps.setLook,
+    sampleDistinctColors() {
+      // readPixels must follow the render in the same task, before the buffer is cleared.
+      deps.renderFrame();
+      const gl = deps.renderer.getContext();
+      const w = gl.drawingBufferWidth;
+      const h = gl.drawingBufferHeight;
+      const seen = new Set<number>();
+      for (let i = 1; i <= 5; i++) {
+        for (let j = 1; j <= 5; j++) {
+          const x = Math.floor((w * i) / 6);
+          const y = Math.floor((h * j) / 6);
+          gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          seen.add(((pixel[0] ?? 0) << 16) | ((pixel[1] ?? 0) << 8) | (pixel[2] ?? 0));
+        }
+      }
+      return seen.size;
+    },
+    setManual: deps.setManual,
+    step(input, ticks = 1) {
+      cmd.moveX = clampMove(input.moveX ?? 0);
+      cmd.moveZ = clampMove(input.moveZ ?? 0);
+      cmd.yaw = quantizeYaw(input.yaw ?? deps.session.player.yaw);
+      cmd.pitch = quantizePitch(input.pitch ?? deps.session.player.pitch);
+      cmd.buttons = input.buttons ?? 0;
+      for (let i = 0; i < ticks; i++) deps.session.tick(cmd);
+      return snapshot();
+    },
+    getPlayer: snapshot,
+    restart: deps.restart,
+    setDebugVisible: deps.setDebugVisible,
+  };
+  window.__kickflip = hook;
+  return hook;
 }

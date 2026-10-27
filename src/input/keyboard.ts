@@ -19,10 +19,13 @@ const GAME_KEYS = new Set([
 /** Tracks held keys by `KeyboardEvent.code` (layout independent). */
 export class Keyboard {
   private readonly held = new Set<string>();
+  /** Keys pressed since the last `consumePress`, so taps shorter than a tick still count. */
+  private readonly latched = new Set<string>();
 
   constructor(target: Window) {
     target.addEventListener('keydown', (e) => {
       if (GAME_KEYS.has(e.code)) e.preventDefault();
+      if (!e.repeat) this.latched.add(e.code);
       this.held.add(e.code);
     });
     target.addEventListener('keyup', (e) => {
@@ -30,10 +33,18 @@ export class Keyboard {
       this.held.delete(e.code);
     });
     // Releasing keys while unfocused would otherwise leave them stuck.
-    target.addEventListener('blur', () => this.held.clear());
+    target.addEventListener('blur', () => {
+      this.held.clear();
+      this.latched.clear();
+    });
   }
 
   isDown(code: string): boolean {
     return this.held.has(code);
+  }
+
+  /** True if the key went down since the last call for it. */
+  consumePress(code: string): boolean {
+    return this.latched.delete(code);
   }
 }
