@@ -1,0 +1,216 @@
+import { describe, expect, it } from 'vitest';
+import { cloneConfig, defaultConfig, TICK_DT } from './config';
+import { quantizeYaw } from './input';
+import { createScenario, flatLevel, placeInAir, run, runUntil, type Scenario } from './scenario';
+import { Buttons } from './types';
+import { horizontalSpeed } from './vec';
+
+const m = defaultConfig.movement;
+/** yaw that makes "forward" point along +X. */
+const YAW_PLUS_X = -Math.PI / 2;
+
+function faceVelocity(s: Scenario): void {
+  const v = s.player.vel;
+  s.cmd.yaw = quantizeYaw(Math.atan2(-v.x, -v.z));
+}
+
+describe('ground movement', () => {
+  it('stays perfectly still without input', () => {
+    const s = createScenario();
+    const start = { ...s.player.pos };
+    run(s, 600);
+    expect(s.player.pos).toEqual(start);
+    expect(s.player.vel).toEqual({ x: 0, y: 0, z: 0 });
+    expect(s.player.onGround).toBe(true);
+  });
+
+  it('reaches exactly groundMaxSpeed and no more', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    run(s, 120);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.groundMaxSpeed, 9);
+  });
+
+  it('stops from max speed in under 0.5 s', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    run(s, 120);
+    s.cmd.moveZ = 0;
+    const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) === 0);
+    expect(ticks * TICK_DT).toBeLessThan(0.5);
+  });
+
+  it('caps diagonal input at groundMaxSpeed', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    s.cmd.moveX = 1;
+    run(s, 120);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.groundMaxSpeed, 9);
+  });
+});
+
+describe('jump', () => {
+  it('reaches v^2 / (2g) within 2 %', () => {
+    const s = createScenario();
+    const y0 = s.player.pos.y;
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    s.cmd.buttons = 0;
+    let maxY = s.player.pos.y;
+    runUntil(s, () => {
+      maxY = Math.max(maxY, s.player.pos.y);
+      return s.player.onGround;
+    });
+    const expected = (m.jumpVelocity * m.jumpVelocity) / (2 * m.gravity);
+    expect(Math.abs(maxY - y0 - expected) / expected).toBeLessThan(0.02);
+  });
+
+  it('loses no speed to friction when jumping on the first ground tick', () => {
+    const s = createScenario();
+    placeInAir(s, 0.5);
+    s.player.vel.x = 10;
+    s.cmd.buttons = Buttons.jump;
+    s.player.prevButtons = Buttons.jump;
+    runUntil(s, () => s.player.onGround);
+    const landed = horizontalSpeed(s.player.vel);
+    run(s, 1);
+    expect(s.player.onGround).toBe(false);
+    expect(s.player.vel.y).toBeGreaterThan(0);
+    expect(horizontalSpeed(s.player.vel)).toBe(landed);
+  });
+
+  it('does lose speed when staying on the ground for that tick', () => {
+    const s = createScenario();
+    placeInAir(s, 0.5);
+    s.player.vel.x = 10;
+    runUntil(s, () => s.player.onGround);
+    const landed = horizontalSpeed(s.player.vel);
+    run(s, 1);
+    expect(horizontalSpeed(s.player.vel)).toBeLessThan(landed);
+  });
+});
+
+describe('air strafing', () => {
+  it('raises horizontal speed above groundMaxSpeed', () => {
+    const s = createScenario();
+    s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
+    s.cmd.moveZ = 1;
+    run(s, 120);
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    s.cmd.buttons = 0;
+    s.cmd.moveZ = 0;
+    s.cmd.moveX = 1;
+    // Re-aim every tick so pure strafe input stays perpendicular to the velocity.
+    for (let i = 0; i < 200 && !s.player.onGround; i++) {
+      faceVelocity(s);
+      run(s, 1);
+    }
+    expect(s.player.onGround).toBe(true);
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(m.groundMaxSpeed + 1);
+  });
+});
+
+describe('coyote time', () => {
+  function walkOffEdge(waitTicks: number): Scenario {
+    const level = flatLevel([
+      {
+        min: { x: -50, y: 0, z: -50 },
+        max: { x: 0, y: 1, z: 50 },
+        material: 'platform',
+      },
+    ]);
+    level.spawn = { x: -2, y: 1, z: 0 };
+    const s = createScenario(level);
+    s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
+    s.cmd.moveZ = 1;
+    runUntil(s, () => !s.player.onGround);
+    run(s, waitTicks);
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    return s;
+  }
+
+  it('allows a jump 5 ticks after leaving the edge', () => {
+    expect(walkOffEdge(5).player.vel.y).toBeGreaterThan(0);
+  });
+
+  it('refuses a jump 6 ticks after leaving the edge', () => {
+    expect(walkOffEdge(6).player.vel.y).toBeLessThan(0);
+  });
+});
+
+describe('jump buffer', () => {
+  function dropAndPress(ticksBeforeLanding: number): Scenario {
+    const config = cloneConfig(defaultConfig);
+    config.movement.autoHop = false;
+    const probe = createScenario(flatLevel(), config);
+    placeInAir(probe, 3);
+    const landing = runUntil(probe, () => probe.player.onGround);
+
+    const s = createScenario(flatLevel(), config);
+    placeInAir(s, 3);
+    run(s, landing - ticksBeforeLanding - 1);
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    s.cmd.buttons = 0;
+    run(s, ticksBeforeLanding + 1);
+    return s;
+  }
+
+  it('honors a press 4 ticks before landing', () => {
+    expect(dropAndPress(4).player.vel.y).toBeGreaterThan(0);
+  });
+
+  it('forgets a press 5 ticks before landing', () => {
+    const s = dropAndPress(5);
+    expect(s.player.onGround).toBe(true);
+    expect(s.player.vel.y).toBe(0);
+  });
+});
+
+describe('auto-hop', () => {
+  function countJumps(autoHop: boolean): number {
+    const config = cloneConfig(defaultConfig);
+    config.movement.autoHop = autoHop;
+    const s = createScenario(flatLevel(), config);
+    s.cmd.buttons = Buttons.jump;
+    let jumps = 0;
+    let wasGround = s.player.onGround;
+    run(s, 180, () => {
+      if (wasGround && !s.player.onGround) jumps++;
+      wasGround = s.player.onGround;
+    });
+    return jumps;
+  }
+
+  it('re-jumps on every landing while jump is held', () => {
+    expect(countJumps(true)).toBeGreaterThanOrEqual(4);
+  });
+
+  it('jumps only once per press when disabled', () => {
+    expect(countJumps(false)).toBe(1);
+  });
+});
+
+describe('soft speed cap', () => {
+  it('decays excess speed but never below the cap', () => {
+    const s = createScenario();
+    placeInAir(s, 1000);
+    s.player.vel.x = 30;
+    run(s, 60);
+    const after1s = horizontalSpeed(s.player.vel);
+    expect(after1s).toBeLessThan(30);
+    expect(after1s).toBeGreaterThan(m.softCapSpeed);
+    run(s, 240);
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThanOrEqual(m.softCapSpeed);
+  });
+
+  it('leaves speed below the cap untouched in the air', () => {
+    const s = createScenario();
+    placeInAir(s, 1000);
+    s.player.vel.x = 19;
+    run(s, 60);
+    expect(horizontalSpeed(s.player.vel)).toBe(19);
+  });
+});
