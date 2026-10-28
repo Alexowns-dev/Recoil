@@ -130,6 +130,11 @@
   medium vs medium exchange 3.83 s (was 2.66), hard vs medium 1.81 s and 28:6 wins (was 1.25 s,
   39:1), hard vs easy 26:4; overall mean 2.81 s, 14 % within 5-15 s. Bot-vs-bot is only a proxy
   for player-vs-bot; the next playtest decides.
+- **User goals (2026-10-28):** host the game long-term on the user's own website next to other
+  projects; play online against friends and against bots, parkour/time trials, and possibly
+  aim training (not in SPEC yet: backlog, needs the user's go). Consequences from M8 on: relative
+  asset paths (works in a subfolder), configurable game-server URL, deployment doc covering
+  "static client on the website + small game server" and "all on one VPS".
 
 ## Decisions
 
