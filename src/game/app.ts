@@ -7,6 +7,7 @@ import { canWallKick } from '../sim/wallKick';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
 import { playSound } from '../audio/synth';
+import { WindAmbience } from '../audio/wind';
 import { boundCodes } from '../input/bindings';
 import { InputSampler } from '../input/inputSampler';
 import { Keyboard } from '../input/keyboard';
@@ -37,6 +38,7 @@ import { createModeSetup, parseBotLevel } from './modeSetup';
 import { createOnlineSetup } from './onlineSetup';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
+import { activeStyle } from '../render/style';
 
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
@@ -58,6 +60,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
 
   const hud = new Hud(root);
   const audioEngine = new AudioEngine();
+  const wind = activeStyle().world ? new WindAmbience() : null;
+  let lastCharges = -1;
   const audio = new GameAudio({
     play: (name, intensity) => {
       const out = audioEngine.output;
@@ -330,6 +334,9 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponMotion.walkSpeed = mv.groundMaxSpeed;
     weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
     weaponView.update(dt, weaponMotion);
+    wind?.update(audioEngine, speed, dt);
+    if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
+    lastCharges = p.charges;
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     if (playMode) hud.setRingOuts(playMode.ringOuts, false);

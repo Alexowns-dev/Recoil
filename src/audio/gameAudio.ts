@@ -24,6 +24,7 @@ export class GameAudio {
   onSimEvent(e: Readonly<SimEvent>): void {
     if (e.kind === SimEventKind.kill && e.other === this.localEntity && e.entity !== e.other) {
       this.player.play('kill');
+      this.player.play('shatter');
       return;
     }
     if (e.entity !== this.localEntity) return;
@@ -32,6 +33,7 @@ export class GameAudio {
       return;
     }
     if (e.kind === SimEventKind.wallKick) this.player.play('wallKick');
+    else if (e.kind === SimEventKind.slideStart) this.player.play('slide');
     else if (e.kind === SimEventKind.land && e.value >= QUIET_LANDING) {
       const intensity = Math.min(1, (e.value - QUIET_LANDING) / (HARD_LANDING - QUIET_LANDING));
       this.player.play('land', intensity);
@@ -52,6 +54,11 @@ export class GameAudio {
   /** Online: hit sound once the server confirms an own hit. */
   confirmedHit(head: boolean): void {
     this.player.play(head ? 'headshot' : 'hit');
+  }
+
+  /** A spent charge is back (the crystal on the weapon lights up). */
+  chargeReady(): void {
+    this.player.play('charge');
   }
 
   checkpoint(): void {

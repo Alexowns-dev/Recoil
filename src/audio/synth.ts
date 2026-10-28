@@ -15,7 +15,10 @@ export type SoundName =
   | 'ringOut'
   | 'enemyShot'
   | 'hurt'
-  | 'kill';
+  | 'kill'
+  | 'shatter'
+  | 'slide'
+  | 'charge';
 
 type Out = { ctx: AudioContext; destination: AudioNode };
 
@@ -95,19 +98,23 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
   }
   const t = o.ctx.currentTime;
   switch (name) {
-    case 'shot': // dry snap with a falling punch
-      hiss(o, t, 'bandpass', 2600, 900, 0.5, 0.07);
+    case 'shot': // kinetic pulse: snap, punch and a short ring of the artifact
+      hiss(o, t, 'bandpass', 2600, 900, 0.45, 0.07);
       tone(o, t, 'sine', 170, 45, 0.6, 0.14);
+      tone(o, t, 'triangle', 520, 505, 0.12, 0.16);
+      tone(o, t, 'sine', 780, 770, 0.08, 0.2);
       break;
-    case 'recoil': // the air pushed away when a charge is spent
-      hiss(o, t + 0.01, 'lowpass', 1400, 180, 0.35, 0.28);
+    case 'recoil': // a whoosh of air pushed away when a charge is spent
+      hiss(o, t + 0.01, 'bandpass', 500, 2200, 0.28, 0.12);
+      hiss(o, t + 0.08, 'lowpass', 1800, 160, 0.3, 0.3);
       break;
     case 'dryFire': // no charge left: thin click
       tone(o, t, 'square', 2200, 1800, 0.08, 0.025);
       break;
-    case 'land':
-      tone(o, t, 'sine', 95, 38, 0.25 + 0.6 * intensity, 0.12 + 0.1 * intensity);
-      hiss(o, t, 'lowpass', 600, 120, 0.12 + 0.25 * intensity, 0.1);
+    case 'land': // dull stone thud, a grainy scrape on hard landings
+      tone(o, t, 'sine', 85, 34, 0.25 + 0.6 * intensity, 0.12 + 0.12 * intensity);
+      hiss(o, t, 'lowpass', 480, 90, 0.14 + 0.25 * intensity, 0.12);
+      if (intensity > 0.4) hiss(o, t + 0.02, 'bandpass', 1800, 700, 0.12 * intensity, 0.18);
       break;
     case 'wallKick': // crisp mid knock plus a short scrape
       tone(o, t, 'triangle', 340, 170, 0.45, 0.09);
@@ -122,9 +129,11 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.055, 'triangle', 2550, 2500, 0.42, 0.11);
       tone(o, t, 'sine', 150, 70, 0.45, 0.1);
       break;
-    case 'checkpoint':
-      tone(o, t, 'sine', 660, 660, 0.3, 0.14);
-      tone(o, t + 0.09, 'sine', 990, 990, 0.3, 0.2);
+    case 'checkpoint': // a singing bowl: inharmonic partials with a long ring
+      tone(o, t, 'sine', 528, 526, 0.28, 1.3);
+      tone(o, t, 'sine', 1342, 1338, 0.12, 0.9);
+      tone(o, t, 'sine', 2214, 2210, 0.06, 0.6);
+      tone(o, t + 0.07, 'sine', 792, 790, 0.14, 1.0);
       break;
     case 'newBest':
       [523, 659, 784, 1047].forEach((f, i) => tone(o, t + i * 0.08, 'triangle', f, f, 0.3, 0.25));
@@ -145,6 +154,21 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
         tone(o, t + i * 0.045, 'triangle', f, f * 1.02, 0.32, 0.22),
       );
       tone(o, t, 'sine', 160, 60, 0.5, 0.16);
+      break;
+    case 'shatter': // a robot breaks apart: stone cracks and rattling pieces
+      hiss(o, t, 'highpass', 3500, 1200, 0.35, 0.12);
+      tone(o, t, 'sine', 120, 40, 0.45, 0.25);
+      for (let i = 0; i < 6; i++) {
+        const at = t + 0.04 + Math.random() * 0.35;
+        tone(o, at, 'square', 900 + Math.random() * 1400, 600, 0.05, 0.04);
+      }
+      break;
+    case 'slide': // soft rush of sand under the feet
+      hiss(o, t, 'lowpass', 900, 250, 0.22, 0.45);
+      break;
+    case 'charge': // a charge is back: a short rising hum
+      tone(o, t, 'sine', 220, 330, 0.09, 0.16);
+      tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
   }
 }

@@ -59,7 +59,7 @@ describe('GameAudio', () => {
     audio.onSimEvent({ kind: SimEventKind.damage, entity: 0, value: 34, other: 1 });
     audio.onSimEvent({ kind: SimEventKind.kill, entity: 1, value: 0, other: 0 });
     audio.onSimEvent({ kind: SimEventKind.damage, entity: 1, value: 34, other: 0 });
-    expect(f.played.map(([n]) => n)).toEqual(['hurt', 'kill']);
+    expect(f.played.map(([n]) => n)).toEqual(['hurt', 'kill', 'shatter']);
   });
 
   it('scales landings with impact speed and skips soft ones', () => {
@@ -82,5 +82,14 @@ describe('GameAudio', () => {
     audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 3, value: 0, other: -1 });
     audio.onSimEvent({ kind: SimEventKind.jump, entity: 0, value: 0, other: -1 });
     expect(f.played.map(([n]) => n)).toEqual(['wallKick']);
+  });
+
+  it('plays the slide rush and the charge hum (M12)', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.onSimEvent({ kind: SimEventKind.slideStart, entity: 0, value: 0, other: -1 });
+    audio.onSimEvent({ kind: SimEventKind.slideStart, entity: 1, value: 0, other: -1 });
+    audio.chargeReady();
+    expect(f.played.map(([n]) => n)).toEqual(['slide', 'charge']);
   });
 });
