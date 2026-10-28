@@ -72,7 +72,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
-  const effects = new Effects(scene);
+  const effects = new Effects(scene, level);
   const weaponView = new WeaponView();
   weaponView.setAspect(camera.aspect);
   const sparks = new HitBurst(scene);
@@ -266,6 +266,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   }
 
   let last = performance.now();
+  // Rendered positions for the effects (created once: no closure per frame).
+  let frameAlpha = 1;
+  const posOf = (i: number, out: Vector3): Vector3 => {
+    session.interpolatedPosition(i, frameAlpha, out);
+    return out;
+  };
   const frame = (now: number): void => {
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
@@ -297,8 +303,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
     if (Math.abs(fovNow - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(fovNow);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
-    renderFrame(manual || modes.drive ? 1 : loop.alpha);
-    effects.update(dt);
+    frameAlpha = manual || modes.drive ? 1 : loop.alpha;
+    renderFrame(frameAlpha);
+    effects.track(session.world.entities, posOf, dt);
+    effects.update(dt, camera);
     sparks.update(dt);
     weaponView.update(dt, p.charges, config.weapon.maxCharges);
     hud.setSpeed(speed);

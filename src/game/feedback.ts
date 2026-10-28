@@ -22,8 +22,9 @@ export interface FeedbackDeps {
 }
 
 /**
- * Turns shots and sim events into everything the player sees and hears: tracers,
- * impact markers, the weapon kick, hit markers, dummy flashes, sparks and sounds.
+ * Turns shots and sim events into everything the player sees and hears: beams, impact
+ * dust, movement dust and sparks, kill flashes, the weapon kick, hit markers, figure
+ * flashes and sounds.
  */
 export class FeedbackController {
   private readonly muzzle = new Vector3();
@@ -55,21 +56,21 @@ export class FeedbackController {
   private onShot(shot: Readonly<ShotEvent>): void {
     const { d } = this;
     const own = shot.shooter === 0;
-    // The ray starts at the eye; the player's tracer starts visibly at the muzzle.
-    d.effects.spawnTracer(
-      own ? d.weapon.muzzleWorld(d.camera, this.muzzle) : shot.origin,
-      shot.end,
+    // The ray starts at the eye; the player's beam starts visibly at the muzzle.
+    const from = own ? d.weapon.muzzleWorld(d.camera, this.muzzle) : shot.origin;
+    d.effects.shot(from, shot.end, own);
+    this.dir.set(
+      shot.end.x - shot.origin.x,
+      shot.end.y - shot.origin.y,
+      shot.end.z - shot.origin.z,
     );
-    // World markers only on level surfaces: on a dummy they would hang in the air once
+    this.dir.normalize();
+    // Own shots: only a blast you can see without it blinding you (shooting down to jump).
+    if (shot.recoil && (!own || this.dir.y < -0.5)) d.effects.recoilBlast(from, this.dir);
+    // Dust and sparks only on level surfaces: on a figure they would hang in the air once
     // it flies off. Entity hits get sparks, a flash and the HUD marker instead.
-    if (shot.hitSomething && shot.hitEntity < 0) d.effects.spawnMarker(shot.end, shot.normal);
+    if (shot.hitSomething && shot.hitEntity < 0) d.effects.impact(shot.end, shot.normal);
     if (shot.hitEntity >= 0) {
-      this.dir.set(
-        shot.end.x - shot.origin.x,
-        shot.end.y - shot.origin.y,
-        shot.end.z - shot.origin.z,
-      );
-      this.dir.normalize();
       d.sparks.spawn(shot.end, this.dir, shot.headshot);
       d.entities.flash(shot.hitEntity, shot.headshot);
     }
@@ -88,6 +89,14 @@ export class FeedbackController {
     const { d } = this;
     d.audio.onSimEvent(event);
     if (event.kind === SimEventKind.land && event.entity === 0) d.landing.kick(event.value);
+    const e = d.session.world.entities[event.entity];
+    if (e) {
+      if (event.kind === SimEventKind.land) d.effects.landing(e.pos, event.value);
+      else if (event.kind === SimEventKind.jump || event.kind === SimEventKind.slideStart) {
+        d.effects.jump(e.pos);
+      } else if (event.kind === SimEventKind.wallKick) d.effects.wallKick(e.pos);
+      else if (event.kind === SimEventKind.kill) d.effects.kill(e.pos);
+    }
     if (event.kind === SimEventKind.damage && event.entity === 0 && event.other >= 0) {
       const attacker = d.session.world.entities[event.other] as EntityState;
       d.hud.damageFrom(this.relative(attacker.pos.x, attacker.pos.z).side);

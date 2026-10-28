@@ -1,130 +1,384 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
+  AdditiveBlending,
   Color,
   InstancedMesh,
-  LineBasicMaterial,
-  LineSegments,
   Matrix4,
   MeshBasicMaterial,
   Quaternion,
   RingGeometry,
   Vector3,
+  type Camera,
   type Scene,
 } from 'three';
-import type { Vec3 } from '../sim/types';
+import type { EntityState, LevelDef, Vec3 } from '../sim/types';
+import { Beams } from './beams';
+import { createDustPool, createLightPool, type EmitOptions, type ParticlePool } from './particles';
+import { activeStyle } from './style';
 
-const MAX_TRACERS = 16;
-const TRACER_LIFE = 0.12;
-const MAX_MARKERS = 24;
-const MARKER_LIFE = 0.9;
-const MARKER_SIZE = 0.3;
-const MARKER_COLOR = new Color(0xffffff);
-const FORWARD = new Vector3(0, 0, 1);
+const MAX_RINGS = 12;
+const RING_LIFE = 0.5;
+/** s between two slide-trail puffs of one entity. */
+const TRAIL_EVERY = 0.035;
+/** m above killY where the cloud sea is (see skyIsles). */
+const CLOUD_ABOVE_KILL = 5;
 
 /**
- * Pooled shot effects: all tracers are one LineSegments, all impact markers one
- * InstancedMesh (two draw calls total, no allocations per frame).
+ * All world effects of shots and movement (M12, render only): beams, impact dust and
+ * sparks, landing and jump dust, slide trails, wall-kick sparks, recoil swirls, kill flashes
+ * with a shockwave ring, cloud puffs on ring-outs. Pooled: four draw calls, no allocations
+ * per frame.
  */
 export class Effects {
-  private readonly tracerPos = new Float32Array(MAX_TRACERS * 2 * 3);
-  private readonly tracerColor = new Float32Array(MAX_TRACERS * 2 * 4);
-  private readonly tracerAge = new Float32Array(MAX_TRACERS).fill(Infinity);
-  private readonly tracers: LineSegments;
-  private nextTracer = 0;
+  private readonly beams: Beams;
+  private readonly dust: ParticlePool;
+  private readonly light: ParticlePool;
+  private readonly rings: InstancedMesh;
+  private readonly ringAge = new Float32Array(MAX_RINGS).fill(Infinity);
+  private readonly ringPos: Vector3[] = [];
+  private readonly ringSize = new Float32Array(MAX_RINGS);
+  private nextRing = 0;
+  private readonly cloudY: number;
+  private readonly trailClock: number[] = [];
+  private readonly prevY: number[] = [];
 
-  private readonly markers: InstancedMesh;
-  private readonly markerAge = new Float32Array(MAX_MARKERS).fill(Infinity);
-  private readonly markerPos: Vector3[] = [];
-  private readonly markerRot: Quaternion[] = [];
-  private nextMarker = 0;
+  private readonly dustColor: Color;
+  private readonly dustDark: Color;
+  private readonly glow: Color;
+  private readonly enemy: Color;
+  private readonly cloud = new Color(0xfff8ee);
+  private readonly white = new Color(0xffffff);
+  private readonly tmp = new Color();
+  private readonly opt: EmitOptions = { life: 1, size0: 1, size1: 1, color: new Color() };
+  private readonly m = new Matrix4();
+  private readonly q = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
+  private readonly s = new Vector3();
+  private readonly zero = new Matrix4().makeScale(0, 0, 0);
+  private readonly t1 = new Vector3();
+  private readonly t2 = new Vector3();
 
-  private readonly matrix = new Matrix4();
-  private readonly scale = new Vector3();
-  private readonly normal = new Vector3();
+  constructor(scene: Scene, level: LevelDef) {
+    const style = activeStyle();
+    this.beams = new Beams(scene);
+    this.dust = createDustPool(scene);
+    this.light = createLightPool(scene);
+    this.dustColor = new Color(style.world ? (style.topColors?.floor ?? 0xd2b98f) : 0xc8ccd2);
+    this.dustDark = this.dustColor.clone().multiplyScalar(0.75);
+    this.glow = new Color(style.weapon.core);
+    this.enemy = new Color(style.opponent).lerp(new Color(0xff8a5a), 0.35);
+    this.cloudY = level.killY + CLOUD_ABOVE_KILL;
 
-  constructor(scene: Scene) {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(this.tracerPos, 3));
-    geometry.setAttribute('color', new BufferAttribute(this.tracerColor, 4));
-    this.tracers = new LineSegments(
-      geometry,
-      new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+    this.rings = new InstancedMesh(
+      new RingGeometry(0.82, 1, 48),
+      new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }),
+      MAX_RINGS,
     );
-    this.tracers.frustumCulled = false;
-    scene.add(this.tracers);
-
-    this.markers = new InstancedMesh(
-      new RingGeometry(0.18, 0.5, 16),
-      new MeshBasicMaterial({
-        color: MARKER_COLOR,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -4,
-      }),
-      MAX_MARKERS,
-    );
-    this.markers.frustumCulled = false;
-    for (let i = 0; i < MAX_MARKERS; i++) {
-      this.markerPos.push(new Vector3());
-      this.markerRot.push(new Quaternion());
-      this.markers.setMatrixAt(i, this.matrix.makeScale(0, 0, 0));
+    this.rings.frustumCulled = false;
+    for (let i = 0; i < MAX_RINGS; i++) {
+      this.ringPos.push(new Vector3());
+      this.rings.setMatrixAt(i, this.zero);
+      this.rings.setColorAt(i, this.white);
     }
-    scene.add(this.markers);
+    scene.add(this.rings);
   }
 
-  spawnTracer(start: Readonly<Vec3>, end: Readonly<Vec3>): void {
-    const i = this.nextTracer;
-    this.nextTracer = (i + 1) % MAX_TRACERS;
-    this.tracerPos.set([start.x, start.y, start.z, end.x, end.y, end.z], i * 6);
-    this.tracerAge[i] = 0;
+  private emit(
+    pool: ParticlePool,
+    p: Readonly<Vec3>,
+    vx: number,
+    vy: number,
+    vz: number,
+    life: number,
+    size0: number,
+    size1: number,
+    color: Color,
+    alpha: number,
+    gravity: number,
+    drag: number,
+  ): void {
+    const o = this.opt;
+    o.life = life;
+    o.size0 = size0;
+    o.size1 = size1;
+    o.color = color;
+    o.alpha = alpha;
+    o.gravity = gravity;
+    o.drag = drag;
+    pool.emit(p.x, p.y, p.z, vx, vy, vz, o);
   }
 
-  spawnMarker(point: Readonly<Vec3>, normal: Readonly<Vec3>): void {
-    const i = this.nextMarker;
-    this.nextMarker = (i + 1) % MAX_MARKERS;
-    this.normal.set(normal.x, normal.y, normal.z);
-    (this.markerPos[i] as Vector3)
-      .set(point.x, point.y, point.z)
-      .addScaledVector(this.normal, 0.01);
-    (this.markerRot[i] as Quaternion).setFromUnitVectors(FORWARD, this.normal);
-    this.markerAge[i] = 0;
+  /** A shot beam; own beams glow in the accent color, the opponent's in theirs. */
+  shot(from: Readonly<Vec3>, to: Readonly<Vec3>, own: boolean): void {
+    this.beams.spawn(from, to, own ? this.glow : this.enemy);
   }
 
-  update(dtSeconds: number): void {
-    for (let i = 0; i < MAX_TRACERS; i++) {
-      const age = (this.tracerAge[i] as number) + dtSeconds;
-      this.tracerAge[i] = age;
-      const alpha = Math.max(0, 1 - age / TRACER_LIFE);
-      // Faint at the muzzle, bright at the end of the shot (RGBA per vertex).
-      const c = this.tracerColor;
-      const o = i * 8;
-      c[o] = 0.6;
-      c[o + 1] = 0.95;
-      c[o + 2] = 1;
-      c[o + 3] = alpha * 0.35;
-      c[o + 4] = 0.85;
-      c[o + 5] = 1;
-      c[o + 6] = 1;
-      c[o + 7] = alpha;
-    }
-    const tracerGeometry = this.tracers.geometry;
-    (tracerGeometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    (tracerGeometry.getAttribute('color') as BufferAttribute).needsUpdate = true;
-
-    for (let i = 0; i < MAX_MARKERS; i++) {
-      const age = (this.markerAge[i] as number) + dtSeconds;
-      this.markerAge[i] = age;
-      const life = Math.max(0, 1 - age / MARKER_LIFE);
-      const size = life > 0 ? MARKER_SIZE * (0.4 + 0.6 * life) : 0;
-      this.scale.set(size, size, size);
-      this.matrix.compose(
-        this.markerPos[i] as Vector3,
-        this.markerRot[i] as Quaternion,
-        this.scale,
+  /** The air a charged shot pushes out of the muzzle: a short cone of light. */
+  recoilBlast(origin: Readonly<Vec3>, dir: Readonly<Vec3>): void {
+    for (let n = 0; n < 10; n++) {
+      const speed = 5 + Math.random() * 7;
+      const spread = 2.2;
+      this.t1.set(origin.x + dir.x * 0.8, origin.y + dir.y * 0.8, origin.z + dir.z * 0.8);
+      this.emit(
+        this.light,
+        this.t1,
+        dir.x * speed + (Math.random() - 0.5) * spread,
+        dir.y * speed + (Math.random() - 0.5) * spread,
+        dir.z * speed + (Math.random() - 0.5) * spread,
+        0.22 + Math.random() * 0.1,
+        0.18,
+        0.5,
+        this.glow,
+        0.35,
+        0,
+        6,
       );
-      this.markers.setMatrixAt(i, this.matrix);
     }
-    this.markers.instanceMatrix.needsUpdate = true;
+  }
+
+  /** A shot hits the level: a dust puff out of the surface and a few sparks. */
+  impact(point: Readonly<Vec3>, normal: Readonly<Vec3>): void {
+    for (let n = 0; n < 7; n++) {
+      const out = 1.5 + Math.random() * 2.5;
+      this.emit(
+        this.dust,
+        point,
+        normal.x * out + (Math.random() - 0.5) * 1.6,
+        normal.y * out + (Math.random() - 0.5) * 1.6 + 0.5,
+        normal.z * out + (Math.random() - 0.5) * 1.6,
+        0.6 + Math.random() * 0.4,
+        0.15,
+        0.65,
+        this.dustColor,
+        0.75,
+        1.5,
+        3,
+      );
+    }
+    for (let n = 0; n < 5; n++) {
+      const out = 4 + Math.random() * 4;
+      this.emit(
+        this.light,
+        point,
+        normal.x * out + (Math.random() - 0.5) * 4,
+        normal.y * out + (Math.random() - 0.5) * 4 + 1,
+        normal.z * out + (Math.random() - 0.5) * 4,
+        0.25,
+        0.1,
+        0.04,
+        this.glow,
+        1,
+        12,
+        1,
+      );
+    }
+    this.emit(this.light, point, 0, 0, 0, 0.1, 0.2, 0.7, this.glow, 0.8, 0, 0);
+  }
+
+  /** Dust ring on landing, bigger for harder landings (`speed` = impact speed in m/s). */
+  landing(feet: Readonly<Vec3>, speed: number): void {
+    if (speed < 4) return;
+    const k = Math.min(1, (speed - 4) / 14);
+    const count = 6 + Math.round(10 * k);
+    for (let n = 0; n < count; n++) {
+      const a = (n / count) * Math.PI * 2 + Math.random() * 0.4;
+      const out = 1.5 + 3.5 * k + Math.random();
+      this.t1.set(feet.x, feet.y + 0.08, feet.z);
+      this.emit(
+        this.dust,
+        this.t1,
+        Math.cos(a) * out,
+        0.4 + Math.random() * 0.6,
+        Math.sin(a) * out,
+        0.5 + 0.4 * k,
+        0.25,
+        0.8 + 0.8 * k,
+        this.dustColor,
+        0.55 + 0.25 * k,
+        0,
+        4,
+      );
+    }
+    if (k > 0.6) this.ring(feet, 2 + 2 * k);
+  }
+
+  /** A small puff where a jump leaves the ground. */
+  jump(feet: Readonly<Vec3>): void {
+    for (let n = 0; n < 5; n++) {
+      const a = Math.random() * Math.PI * 2;
+      this.t1.set(feet.x, feet.y + 0.05, feet.z);
+      this.emit(
+        this.dust,
+        this.t1,
+        Math.cos(a) * 1.4,
+        0.3,
+        Math.sin(a) * 1.4,
+        0.4,
+        0.2,
+        0.55,
+        this.dustColor,
+        0.45,
+        0,
+        4,
+      );
+    }
+  }
+
+  /** Light sparks spraying off the wall on a wall-kick. */
+  wallKick(body: Readonly<Vec3>): void {
+    for (let n = 0; n < 14; n++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = 3 + Math.random() * 3;
+      this.t1.set(body.x, body.y + 1.0, body.z);
+      this.emit(
+        this.light,
+        this.t1,
+        Math.cos(a) * out,
+        Math.random() * 3,
+        Math.sin(a) * out,
+        0.3,
+        0.12,
+        0.04,
+        this.glow,
+        1,
+        8,
+        2,
+      );
+    }
+    this.emit(
+      this.light,
+      this.t1.set(body.x, body.y + 1, body.z),
+      0,
+      0,
+      0,
+      0.18,
+      0.4,
+      1.6,
+      this.glow,
+      0.6,
+      0,
+      0,
+    );
+  }
+
+  /** A defeated figure: a bright flash and a shockwave ring on the ground. */
+  kill(feet: Readonly<Vec3>): void {
+    this.t1.set(feet.x, feet.y + 1.1, feet.z);
+    this.emit(this.light, this.t1, 0, 0, 0, 0.25, 0.6, 3.2, this.white, 0.9, 0, 0);
+    for (let n = 0; n < 16; n++) {
+      const a = Math.random() * Math.PI * 2;
+      const up = Math.random() * 6;
+      this.emit(
+        this.light,
+        this.t1,
+        Math.cos(a) * 7,
+        up,
+        Math.sin(a) * 7,
+        0.4,
+        0.15,
+        0.05,
+        this.glow,
+        1,
+        10,
+        1,
+      );
+    }
+    this.ring(feet, 4.5);
+  }
+
+  private ring(feet: Readonly<Vec3>, size: number): void {
+    const i = this.nextRing;
+    this.nextRing = (i + 1) % MAX_RINGS;
+    (this.ringPos[i] as Vector3).set(feet.x, feet.y + 0.06, feet.z);
+    this.ringSize[i] = size;
+    this.ringAge[i] = 0;
+  }
+
+  /**
+   * Per frame, from the entity states: slide dust trails and cloud puffs where something
+   * falls into the cloud sea. `positions(i, out)` gives the rendered position.
+   */
+  track(
+    entities: readonly EntityState[],
+    positions: (index: number, out: Vector3) => Vector3,
+    dt: number,
+  ): void {
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i] as EntityState;
+      if (this.trailClock.length <= i) {
+        this.trailClock.push(0);
+        this.prevY.push(e.pos.y);
+      }
+      const p = positions(i, this.t2);
+      if (e.alive && e.slideTicks > 0 && e.onGround) {
+        this.trailClock[i] = (this.trailClock[i] as number) - dt;
+        if ((this.trailClock[i] as number) <= 0) {
+          this.trailClock[i] = TRAIL_EVERY;
+          this.t1.set(p.x - e.vel.x * 0.04, p.y + 0.06, p.z - e.vel.z * 0.04);
+          this.emit(
+            this.dust,
+            this.t1,
+            -e.vel.x * 0.15 + (Math.random() - 0.5),
+            0.5 + Math.random() * 0.5,
+            -e.vel.z * 0.15 + (Math.random() - 0.5),
+            0.55,
+            0.25,
+            0.9,
+            Math.random() < 0.5 ? this.dustColor : this.dustDark,
+            0.5,
+            0,
+            3,
+          );
+        }
+      }
+      const prev = this.prevY[i] as number;
+      if (prev >= this.cloudY && e.pos.y < this.cloudY) this.cloudPuff(p);
+      this.prevY[i] = e.pos.y;
+    }
+  }
+
+  private cloudPuff(at: Readonly<Vec3>): void {
+    for (let n = 0; n < 16; n++) {
+      const a = (n / 16) * Math.PI * 2;
+      this.t1.set(at.x, this.cloudY + 0.5, at.z);
+      this.emit(
+        this.dust,
+        this.t1,
+        Math.cos(a) * (2 + Math.random() * 2),
+        1 + Math.random() * 2,
+        Math.sin(a) * (2 + Math.random() * 2),
+        1.1,
+        1.2,
+        4,
+        this.cloud,
+        0.85,
+        -0.5,
+        1.5,
+      );
+    }
+  }
+
+  update(dt: number, camera: Camera): void {
+    this.beams.update(dt, camera);
+    this.dust.update(dt, camera);
+    this.light.update(dt, camera);
+    for (let i = 0; i < MAX_RINGS; i++) {
+      const age = (this.ringAge[i] as number) + dt;
+      this.ringAge[i] = age;
+      if (age >= RING_LIFE) {
+        if (age - dt < RING_LIFE) this.rings.setMatrixAt(i, this.zero);
+        continue;
+      }
+      const t = age / RING_LIFE;
+      const r = (this.ringSize[i] as number) * (0.2 + 0.8 * Math.sqrt(t));
+      this.s.set(r, r, r);
+      this.rings.setMatrixAt(i, this.m.compose(this.ringPos[i] as Vector3, this.q, this.s));
+      this.rings.setColorAt(i, this.tmp.copy(this.glow).multiplyScalar((1 - t) * (1 - t)));
+    }
+    this.rings.instanceMatrix.needsUpdate = true;
+    if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
+  }
+
+  /** Living particles (tests and budgets). */
+  get activeParticles(): number {
+    return this.dust.active + this.light.active;
   }
 }
