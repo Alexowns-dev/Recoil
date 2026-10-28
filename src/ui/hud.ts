@@ -3,6 +3,8 @@ export class Hud {
   private readonly speedEl: HTMLDivElement;
   private readonly chargesEl: HTMLDivElement;
   private readonly hitEl: HTMLDivElement;
+  private readonly ringOutEl: HTMLDivElement;
+  private shownRingOuts = -1;
   private shownSpeedTenths = -1;
   private shownCharges = -1;
   private shownMaxCharges = -1;
@@ -14,11 +16,26 @@ export class Hud {
       <div class="crosshair"></div>
       <div class="hit-marker"></div>
       <div class="hud-charges"></div>
+      <div class="hud-ringouts" hidden>Ring-outs <span class="hud-ringouts-value">0</span></div>
       <div class="hud-speed"><span class="hud-speed-value">0.0</span><span class="hud-unit">m/s</span></div>`;
     parent.appendChild(hud);
     this.speedEl = hud.querySelector('.hud-speed-value') as HTMLDivElement;
     this.chargesEl = hud.querySelector('.hud-charges') as HTMLDivElement;
     this.hitEl = hud.querySelector('.hit-marker') as HTMLDivElement;
+    this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
+  }
+
+  showRingOuts(on: boolean): void {
+    this.ringOutEl.hidden = !on;
+  }
+
+  /** Updates the counter on change; `flash` highlights a fresh ring-out. */
+  setRingOuts(count: number, flash: boolean): void {
+    if (count !== this.shownRingOuts) {
+      this.shownRingOuts = count;
+      (this.ringOutEl.firstElementChild as HTMLElement).textContent = String(count);
+    }
+    if (flash) restartAnimation(this.ringOutEl, 'flash');
   }
 
   /** Updates the DOM only when the shown value changes (no string per frame). */
@@ -49,8 +66,12 @@ export class Hud {
 
   /** Short flash at the crosshair when the player's shot hits an entity. */
   flashHit(): void {
-    this.hitEl.classList.remove('flash');
-    void this.hitEl.offsetWidth; // restart the CSS animation
-    this.hitEl.classList.add('flash');
+    restartAnimation(this.hitEl, 'flash');
   }
+}
+
+function restartAnimation(el: HTMLElement, className: string): void {
+  el.classList.remove(className);
+  void el.offsetWidth; // reflow, so the CSS animation starts again
+  el.classList.add(className);
 }

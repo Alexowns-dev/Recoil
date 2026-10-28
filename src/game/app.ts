@@ -20,6 +20,7 @@ import { canWallKick } from '../sim/wallKick';
 import type { BodyExtents } from '../sim/collision';
 import { FixedLoop } from './loop';
 import { Session } from './session';
+import { PlaygroundMode } from './modes/playground';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
 const MAX_TICKS_PER_FRAME = 5;
@@ -32,12 +33,15 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const ctx = createRenderContext(canvas, level);
   const { camera, renderer, scene } = ctx;
   const config = cloneConfig(defaultConfig);
-  const session = new Session(level, config);
+  const mode = new PlaygroundMode();
+  const session = new Session(level, config, mode);
   const keyboard = new Keyboard(window);
   const look = new MouseLook(document);
   const sampler = new InputSampler(keyboard, look, document);
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
   const hud = new Hud(root);
+  hud.showRingOuts(level.dummies.length > 0);
+  mode.onRingOut = (count) => hud.setRingOuts(count, true);
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
@@ -155,6 +159,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     weaponView.update(dt, p.charges, config.weapon.maxCharges);
     hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
     hud.setCharges(p.charges, config.weapon.maxCharges);
+    hud.setRingOuts(mode.ringOuts, false);
     if (debug.isVisible) {
       bodyExtents(p, config, debugExtents);
       const kickReady = canWallKick(p, config.movement, level.boxes, debugExtents);

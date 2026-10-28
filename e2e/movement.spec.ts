@@ -8,7 +8,7 @@ async function startManual(page: Page): Promise<string[]> {
     if (msg.type() === 'error') errors.push(msg.text());
   });
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1');
+  await page.goto('/?test=1&level=test-room');
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
   await page.evaluate(() => {
     window.__kickflip?.setManual(true);
@@ -56,7 +56,7 @@ test('walks forward and jumps through the real browser build', async ({ page }) 
 });
 
 test('pause menu shows the tuning panel', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?level=test-room');
   await expect(page.locator('.pause-overlay')).toBeVisible();
   await expect(page.locator('.lil-gui.lil-root')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m1-pause-tuning.png' });

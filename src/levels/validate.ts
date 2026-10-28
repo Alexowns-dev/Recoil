@@ -12,6 +12,19 @@ function overlaps(a: Box, minA: Vec3, maxA: Vec3): boolean {
   );
 }
 
+/** True if a body with feet at `p` stands on some box top (within 1 cm). */
+function standsOnGround(level: LevelDef, p: Vec3, half: number): boolean {
+  return level.boxes.some(
+    (b) =>
+      p.y - b.max.y >= -1e-6 &&
+      p.y - b.max.y <= 0.01 &&
+      p.x + half > b.min.x &&
+      p.x - half < b.max.x &&
+      p.z + half > b.min.z &&
+      p.z - half < b.max.z,
+  );
+}
+
 /** Returns a list of problems; an empty list means the level is valid. */
 export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
   const errors: string[] = [];
@@ -33,6 +46,7 @@ export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
   });
 
   if (s.y <= level.killY) errors.push('spawn is below killY');
+  if (!standsOnGround(level, s, half)) errors.push('spawn does not stand on ground');
 
   level.dummies.forEach((d, di) => {
     const min = { x: d.x - half, y: d.y, z: d.z - half };
@@ -40,6 +54,7 @@ export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
     level.boxes.forEach((b, i) => {
       if (overlaps(b, min, max)) errors.push(`dummy ${di} intersects box ${i}`);
     });
+    if (!standsOnGround(level, d, half)) errors.push(`dummy ${di} does not stand on ground`);
   });
 
   return errors;

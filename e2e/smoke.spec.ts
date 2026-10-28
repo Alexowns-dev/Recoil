@@ -7,7 +7,7 @@ test('loads, renders the test room and logs no errors', async ({ page }) => {
   });
   page.on('pageerror', (err) => errors.push(err.message));
 
-  await page.goto('/?test=1');
+  await page.goto('/?test=1&level=test-room');
 
   const canvas = page.locator('canvas.game-canvas');
   await expect(canvas).toBeVisible();
@@ -44,7 +44,7 @@ test('loads, renders the test room and logs no errors', async ({ page }) => {
 });
 
 test('without test mode the game starts paused behind the overlay', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?level=test-room');
   await expect(page.locator('.pause-overlay')).toBeVisible();
   await page.waitForFunction(() => window.__kickflip?.paused === true);
   await page.screenshot({ path: 'artifacts/m0-paused.png' });
