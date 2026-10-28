@@ -1,12 +1,12 @@
 import type { GameConfig } from '../sim/config';
 import { stepWorld } from '../sim/step';
-import type { EntityState, InputCmd, LevelDef, Vec3 } from '../sim/types';
+import type { EntityState, InputCmd, LevelDef, ShotEvent, Vec3 } from '../sim/types';
 import { addEntity, createWorld, resetEntity, type World } from '../sim/world';
 import { InputRecorder } from './inputRecorder';
 
 /**
- * One run: the world, the local player, the input recording and the previous
- * positions needed for render interpolation.
+ * One run: the world (player first, then the level's dummies), the input recording
+ * and the previous positions needed for render interpolation.
  */
 export class Session {
   readonly world: World;
@@ -14,6 +14,8 @@ export class Session {
   readonly recorder = new InputRecorder();
   private readonly prevPos: Float64Array;
   private readonly cmds: InputCmd[] = [];
+  /** Called for every shot right after its tick (effects, hit markers). */
+  onShot: ((shot: Readonly<ShotEvent>) => void) | null = null;
 
   constructor(
     readonly level: LevelDef,
@@ -21,6 +23,7 @@ export class Session {
   ) {
     this.world = createWorld(level, config);
     this.player = addEntity(this.world, level.spawn, level.spawnYaw);
+    for (const d of level.dummies) addEntity(this.world, d);
     this.prevPos = new Float64Array(64 * 3);
     this.syncPrev();
   }
@@ -32,16 +35,18 @@ export class Session {
     this.recorder.push(cmd);
     this.cmds[0] = cmd;
     stepWorld(this.world, this.cmds);
+    if (this.onShot) {
+      for (let i = 0; i < this.world.shotCount; i++) this.onShot(this.world.shots[i] as ShotEvent);
+    }
   }
 
-  /** Full restart of the run: player at spawn, tick 0, empty recording. */
+  /** Full restart of the run: everyone back at their spawn, tick 0, empty recording. */
   restart(): void {
-    resetEntity(
-      this.player,
-      this.level.spawn,
-      this.level.spawnYaw,
-      this.world.config.weapon.maxCharges,
-    );
+    const charges = this.world.config.weapon.maxCharges;
+    resetEntity(this.player, this.level.spawn, this.level.spawnYaw, charges);
+    this.level.dummies.forEach((d, i) => {
+      resetEntity(this.world.entities[i + 1] as EntityState, d, 0, charges);
+    });
     this.world.tick = 0;
     this.recorder.clear();
     this.syncPrev();

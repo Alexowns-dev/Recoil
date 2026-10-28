@@ -12,6 +12,7 @@ import { DebugOverlay } from '../ui/debugOverlay';
 import { VelocityArrow } from '../render/velocityArrow';
 import { TuningPanel } from '../ui/tuningPanel';
 import { EyeHeight } from '../render/eyeHeight';
+import { EntityView } from '../render/entities';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
 import type { BodyExtents } from '../sim/collision';
@@ -37,6 +38,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const hud = new Hud(root);
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
+  const entityView = new EntityView(scene, session, config);
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const debugExtents: BodyExtents = { halfWidth: 0, height: 0 };
 
@@ -83,6 +85,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
+    entityView.update(alpha);
     arrow.update(debug.isVisible, eye, session.player.vel);
     camera.position.set(eye.x, eye.y + eyeHeight.value, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.

@@ -1,0 +1,117 @@
+import {
+  BoxGeometry,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshLambertMaterial,
+  PlaneGeometry,
+  ShaderMaterial,
+  Vector3,
+  type Scene,
+} from 'three';
+import type { GameConfig } from '../sim/config';
+import { raycastLevel, rayHit } from '../sim/raycast';
+import type { EntityState } from '../sim/types';
+import type { Session } from '../game/session';
+
+const DUMMY_COLOR = 0xff6a1a;
+/** Shadows fade out completely at this height above the ground. */
+const SHADOW_FADE_HEIGHT = 15;
+const SHADOW_MAX_OPACITY = 0.45;
+
+const shadowVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const shadowFragment = /* glsl */ `
+  uniform float uOpacity;
+  varying vec2 vUv;
+  void main() {
+    float d = length(vUv - 0.5) * 2.0;
+    gl_FragColor = vec4(0.0, 0.0, 0.0, uOpacity * (1.0 - smoothstep(0.35, 1.0, d)));
+  }
+`;
+
+function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
+  const material = new ShaderMaterial({
+    vertexShader: shadowVertex,
+    fragmentShader: shadowFragment,
+    uniforms: { uOpacity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+  const mesh = new Mesh(new PlaneGeometry(1, 1), material);
+  mesh.rotation.x = -Math.PI / 2;
+  return mesh;
+}
+
+/**
+ * Dummies (signal-colored boxes) and blob shadows under every entity, the player
+ * included, so landing spots are readable without real-time shadows.
+ */
+export class EntityView {
+  private readonly bodies: (Mesh | null)[] = [];
+  private readonly shadows: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
+  private readonly pos = new Vector3();
+  private readonly down = new Vector3(0, -1, 0);
+  private readonly probe = new Vector3();
+
+  constructor(
+    scene: Scene,
+    private readonly session: Session,
+    private readonly config: GameConfig,
+  ) {
+    // Lights only affect the standard materials (dummies, weapon); the level shader lights itself.
+    scene.add(new HemisphereLight(0xffffff, 0x7c828c, 1.8));
+    const sun = new DirectionalLight(0xffffff, 1.4);
+    sun.position.set(0.45, 1, 0.3);
+    scene.add(sun);
+
+    const { width, height } = config.body;
+    const geometry = new BoxGeometry(width, height, width);
+    geometry.translate(0, height / 2, 0); // origin at the feet
+    const material = new MeshLambertMaterial({ color: DUMMY_COLOR });
+    session.world.entities.forEach((_, i) => {
+      const body = i === 0 ? null : new Mesh(geometry, material);
+      if (body) scene.add(body);
+      this.bodies.push(body);
+      const shadow = createShadow();
+      scene.add(shadow);
+      this.shadows.push(shadow);
+    });
+  }
+
+  update(alpha: number): void {
+    const { entities } = this.session.world;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i] as EntityState;
+      this.session.interpolatedPosition(i, alpha, this.pos);
+      const body = this.bodies[i];
+      if (body) {
+        body.position.copy(this.pos);
+        body.scale.y = e.crouched ? this.config.body.crouchHeight / this.config.body.height : 1;
+      }
+      this.placeShadow(this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>, this.pos);
+    }
+  }
+
+  private placeShadow(shadow: Mesh<PlaneGeometry, ShaderMaterial>, feet: Vector3): void {
+    this.probe.set(feet.x, feet.y + 0.05, feet.z);
+    if (!raycastLevel(this.probe, this.down, this.session.level.boxes, SHADOW_FADE_HEIGHT)) {
+      shadow.visible = false;
+      return;
+    }
+    const height = rayHit.t - 0.05;
+    shadow.visible = true;
+    shadow.position.set(feet.x, feet.y + 0.05 - rayHit.t + 0.01, feet.z);
+    const size = this.config.body.width * (1.1 + height * 0.06);
+    shadow.scale.set(size, size, 1);
+    const opacity = shadow.material.uniforms.uOpacity;
+    if (opacity) opacity.value = SHADOW_MAX_OPACITY * Math.max(0, 1 - height / SHADOW_FADE_HEIGHT);
+  }
+}
