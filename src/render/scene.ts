@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { PerspectiveCamera, Scene, WebGLRenderer, type ShaderMaterial } from 'three';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { createLevelMesh } from './levelMesh';
@@ -10,6 +10,8 @@ export interface RenderContext {
   camera: PerspectiveCamera;
   fovHorizontalDeg: number;
   resize(): void;
+  /** Distance fog of the level shader; level screenshots switch it off. */
+  setFog(near: number, far: number): void;
 }
 
 export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef): RenderContext {
@@ -25,7 +27,9 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
 
   const scene = new Scene();
   scene.background = SKY_COLOR;
-  scene.add(createLevelMesh(level));
+  const levelMesh = createLevelMesh(level);
+  scene.add(levelMesh);
+  const levelMaterial = levelMesh.material as ShaderMaterial;
 
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
@@ -43,6 +47,11 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
+    },
+    setFog(near, far) {
+      const u = levelMaterial.uniforms;
+      if (u.uFogNear) u.uFogNear.value = near;
+      if (u.uFogFar) u.uFogFar.value = far;
     },
   };
   ctx.resize();

@@ -15,6 +15,8 @@ import { EyeHeight } from '../render/eyeHeight';
 import { EntityView } from '../render/entities';
 import { Effects } from '../render/effects';
 import { WeaponView } from '../render/weaponView';
+import { createDebugCamera } from '../render/debugView';
+import type { Camera } from 'three';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
 import type { BodyExtents } from '../sim/collision';
@@ -24,6 +26,8 @@ import { PlaygroundMode } from './modes/playground';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
 const MAX_TICKS_PER_FRAME = 5;
+const FOG_NEAR = 40;
+const FOG_FAR = 140;
 
 export function startApp(root: HTMLElement, level: LevelDef): void {
   const canvas = document.createElement('canvas');
@@ -105,6 +109,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     weaponView.setAspect(camera.aspect);
   });
 
+  let debugCamera: Camera | null = null;
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
@@ -116,6 +121,10 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     else camera.rotation.set(look.pitch, look.yaw, 0);
     renderer.info.reset();
     renderer.clear();
+    if (debugCamera) {
+      renderer.render(scene, debugCamera);
+      return;
+    }
     renderer.render(scene, camera);
     weaponView.render(renderer);
   };
@@ -137,6 +146,13 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       },
       restart,
       setDebugVisible: (on) => debug.setVisible(on),
+      setDebugView: (view) => {
+        debugCamera = view ? createDebugCamera(level, view, camera.aspect) : null;
+        root.classList.toggle('debug-view', view !== null);
+        if (view) ctx.setFog(1e6, 2e6);
+        else ctx.setFog(FOG_NEAR, FOG_FAR);
+      },
+      getRingOuts: () => mode.ringOuts,
     });
   }
 

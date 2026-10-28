@@ -1,6 +1,7 @@
 import type { WebGLRenderer } from 'three';
 import { clampMove, createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import type { EntityState } from '../sim/types';
+import type { DebugViewKind } from '../render/debugView';
 import type { Session } from './session';
 
 /** Input for `step`: angles in radians for convenience, buttons as bitmask. */
@@ -51,6 +52,9 @@ export interface KickflipTestHook {
   setPlayer(override: PlayerOverride): PlayerSnapshot;
   restart(): void;
   setDebugVisible(on: boolean): void;
+  /** Level screenshot cameras (null = normal first-person view). */
+  setDebugView(view: DebugViewKind | null): void;
+  getRingOuts(): number;
 }
 
 declare global {
@@ -74,6 +78,8 @@ export interface TestHookDeps {
   setLook(yaw: number, pitch: number): void;
   restart(): void;
   setDebugVisible(on: boolean): void;
+  setDebugView(view: DebugViewKind | null): void;
+  getRingOuts(): number;
 }
 
 export function installTestHook(deps: TestHookDeps): KickflipTestHook {
@@ -142,6 +148,8 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     },
     restart: deps.restart,
     setDebugVisible: deps.setDebugVisible,
+    setDebugView: deps.setDebugView,
+    getRingOuts: deps.getRingOuts,
   };
   window.__kickflip = hook;
   return hook;

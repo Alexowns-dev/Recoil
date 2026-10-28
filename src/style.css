@@ -220,3 +220,7 @@ body {
     transform: scale(1);
   }
 }
+
+.debug-view .hud {
+  display: none;
+}

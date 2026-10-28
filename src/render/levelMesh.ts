@@ -3,9 +3,10 @@ import type { Box, LevelDef, Material } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 
 const MATERIAL_COLORS: Record<Material, Color> = {
-  floor: new Color(0xb4b8bf),
-  wall: new Color(0xcfd2d8),
-  platform: new Color(0xe2e4e8),
+  // Distinct but calm: cool floors, light walls, warm platforms.
+  floor: new Color(0x8f98a3),
+  wall: new Color(0xd6d9de),
+  platform: new Color(0xe6d6bb),
 };
 
 // Per face: outward normal, then the two in-plane axes (u, v) as axis indices.
