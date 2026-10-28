@@ -14,7 +14,8 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "metrics": "tsx tools/metrics.ts",
     "bench": "node --expose-gc --import tsx tools/bench.ts",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "duels": "tsx tools/duels.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
