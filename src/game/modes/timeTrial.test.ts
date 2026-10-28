@@ -1,35 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cloneConfig, defaultConfig } from '../../sim/config';
 import { createInputCmd } from '../../sim/input';
-import type { Checkpoint, InputCmd, LevelDef } from '../../sim/types';
+import type { InputCmd } from '../../sim/types';
 import { GHOST_TICKS_PER_SAMPLE } from '../ghost';
 import { Session } from '../session';
+import { stripCourse } from './stripCourse.fixture';
 import { TimeTrialMode } from './timeTrial';
-
-function gate(z: number, respawnYaw = 0): Checkpoint {
-  return {
-    min: { x: -3, y: 0, z: z - 0.5 },
-    max: { x: 3, y: 3, z: z + 0.5 },
-    respawn: { x: 0, y: 0, z: z - 1 },
-    respawnYaw,
-  };
-}
-
-/** A straight 3-gate strip over the void, run along -Z. */
-export const stripCourse: LevelDef = {
-  id: 'strip',
-  version: 1,
-  boxes: [{ min: { x: -3, y: -1, z: -40 }, max: { x: 3, y: 0, z: 5 }, material: 'floor' }],
-  spawn: { x: 0, y: 0, z: 0 },
-  spawnYaw: 0,
-  killY: -20,
-  dummies: [],
-  course: {
-    checkpoints: [gate(-3), gate(-15, 0.5), gate(-30)],
-    medals: { gold: 4, silver: 5, bronze: 6 },
-    medalsProvisional: true,
-  },
-};
 
 function setup(): { session: Session; mode: TimeTrialMode; cmd: InputCmd } {
   const mode = new TimeTrialMode(stripCourse.course!);
