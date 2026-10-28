@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { horizontalToVerticalFovDeg } from './fov';
+import { horizontalToVerticalFovDeg, speedFovDeg } from './fov';
+import { speedLineStrength } from './speedLines';
 
 describe('horizontalToVerticalFovDeg', () => {
   it('is the identity at aspect 1', () => {
@@ -15,5 +16,22 @@ describe('horizontalToVerticalFovDeg', () => {
     expect(horizontalToVerticalFovDeg(103, 21 / 9)).toBeLessThan(
       horizontalToVerticalFovDeg(103, 16 / 9),
     );
+  });
+});
+
+describe('speedFovDeg', () => {
+  it('adds nothing at walking speed and at most 8 deg', () => {
+    expect(speedFovDeg(103, 8)).toBe(103);
+    expect(speedFovDeg(103, 12)).toBe(103);
+    expect(speedFovDeg(103, 18.5)).toBeCloseTo(107, 9);
+    expect(speedFovDeg(103, 40)).toBe(111);
+  });
+});
+
+describe('speedLineStrength', () => {
+  it('starts at 15 m/s and is full at 25 m/s', () => {
+    expect(speedLineStrength(14.9)).toBe(0);
+    expect(speedLineStrength(20)).toBeCloseTo(0.5, 9);
+    expect(speedLineStrength(30)).toBe(1);
   });
 });
