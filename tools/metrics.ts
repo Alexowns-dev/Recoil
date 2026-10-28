@@ -3,7 +3,7 @@
  * for level design and tuning (SPEC section 7).
  */
 import { defaultConfig, secondsToTicks, TICK_DT } from '../src/sim/config';
-import { quantizeYaw } from '../src/sim/input';
+import { dequantizeAngle, quantizePitch, quantizeYaw } from '../src/sim/input';
 import {
   aimAlongVelocity,
   createScenario,
@@ -202,11 +202,56 @@ const kickWall: Box = {
   add(`Shaft 2.5 m: height gain per kick`, (lastH - first) / Math.max(1, kicks - 1), 'm');
 }
 
-for (const pending of [
-  'Height: jump + shot straight down (M3)',
-  'Height gain per extra charge (M3)',
-]) {
-  add(pending, 'pending');
+// Impulse weapon. "Straight down" is the pitch limit (-89 deg).
+const w = defaultConfig.weapon;
+const DOWN = quantizePitch(-Math.PI / 2);
+const fireTicks = secondsToTicks(w.fireInterval);
+
+/** Peak height above the start for a scripted sequence on a flat floor. */
+function peakHeight(script: (s: Scenario) => void): number {
+  const s = createScenario();
+  s.cmd.pitch = DOWN;
+  const y0 = s.player.pos.y;
+  script(s);
+  let peak = s.player.pos.y - y0;
+  runUntil(s, () => {
+    peak = Math.max(peak, s.player.pos.y - y0);
+    return s.player.onGround;
+  });
+  return peak;
 }
+
+function tap(s: Scenario, buttons: number): void {
+  s.cmd.buttons = buttons;
+  run(s, 1);
+  s.cmd.buttons = 0;
+}
+
+const jumpShotSameTick = peakHeight((s) => tap(s, Buttons.jump | Buttons.fire));
+add('Jump + shot down, same tick', jumpShotSameTick, 'm');
+const apexShot = peakHeight((s) => {
+  tap(s, Buttons.jump);
+  runUntil(s, () => s.player.vel.y <= 0);
+  tap(s, Buttons.fire);
+});
+add('Jump + shot down at the apex', apexShot, 'm');
+const twoCharges = peakHeight((s) => {
+  tap(s, Buttons.jump | Buttons.fire);
+  runUntil(s, () => s.player.vel.y <= 0 && s.player.fireCooldownTicks <= 1);
+  tap(s, Buttons.fire);
+});
+add('Max height: jump + shot, 2nd shot at apex', twoCharges, 'm');
+const perCharge = (w.recoilImpulse * Math.sin(-dequantizeAngle(DOWN))) ** 2 / (2 * m.gravity);
+add('Height gain per extra charge (shot at apex)', perCharge, 'm');
+add('Fire interval', `${fireTicks} ticks`, `${w.fireInterval} s`);
+{
+  const s = createScenario();
+  runToMaxSpeed(s);
+  s.cmd.moveZ = 0;
+  s.cmd.yaw = quantizeYaw(YAW_PLUS_X + Math.PI); // look backwards
+  tap(s, Buttons.jump | Buttons.fire);
+  add('Speed: running 8 m/s, jump + shot backwards', horizontalSpeed(s.player.vel), 'm/s');
+}
+add('Impact on a hit entity', `${w.impactImpulse} fwd + ${w.impactUp} up`, 'm/s');
 
 console.table(rows);

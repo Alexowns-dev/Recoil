@@ -19,6 +19,9 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // Frames are cleared manually: the weapon renders in a second pass on top.
+  renderer.autoClear = false;
+  renderer.info.autoReset = false;
 
   const scene = new Scene();
   scene.background = SKY_COLOR;

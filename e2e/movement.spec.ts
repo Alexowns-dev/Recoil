@@ -112,3 +112,40 @@ test('slides under the low bar and climbs the wall-kick shaft', async ({ page })
 
   expect(errors).toEqual([]);
 });
+
+test('shoots a dummy and rides the recoil upward', async ({ page }) => {
+  const errors = await startManual(page);
+  const FIRE = 4;
+
+  // Dummy 1 (entity 1) stands at (0, 0, -5); the player spawns at z 8 looking along -Z.
+  const hit = await page.evaluate((fire) => {
+    const hook = window.__kickflip!;
+    const before = hook.getEntity(1);
+    const player = hook.step({ yaw: 0, pitch: 0, buttons: fire }, 1);
+    hook.step({ yaw: 0, pitch: 0 }, 1);
+    return { before, after: hook.getEntity(1), player };
+  }, FIRE);
+  expect(hit.after.vel.z).toBeCloseTo(-7, 6);
+  expect(hit.after.onGround).toBe(false);
+  expect(hit.player.charges).toBe(2); // horizontal shot on the ground refills at once
+  await page.screenshot({ path: 'artifacts/m3-shot.png' });
+
+  const drawCalls = await page.evaluate(() => window.__kickflip!.drawCalls);
+  expect(drawCalls).toBeLessThan(100);
+
+  const height = await page.evaluate(
+    ({ fire, jump }) => {
+      const hook = window.__kickflip!;
+      hook.restart();
+      hook.step({ yaw: 0, pitch: -1.6, buttons: jump | fire }, 1);
+      let maxY = 0;
+      for (let t = 0; t < 60; t++)
+        maxY = Math.max(maxY, hook.step({ yaw: 0, pitch: -1.6 }, 1).pos.y);
+      return maxY;
+    },
+    { fire: FIRE, jump: JUMP },
+  );
+  expect(height).toBeGreaterThan(5.8);
+
+  expect(errors).toEqual([]);
+});

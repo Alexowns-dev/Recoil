@@ -13,6 +13,8 @@ import { VelocityArrow } from '../render/velocityArrow';
 import { TuningPanel } from '../ui/tuningPanel';
 import { EyeHeight } from '../render/eyeHeight';
 import { EntityView } from '../render/entities';
+import { Effects } from '../render/effects';
+import { WeaponView } from '../render/weaponView';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
 import type { BodyExtents } from '../sim/collision';
@@ -39,6 +41,20 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
+  const effects = new Effects(scene);
+  const weaponView = new WeaponView();
+  weaponView.setAspect(camera.aspect);
+  const muzzle = new Vector3();
+  session.onShot = (shot) => {
+    const own = shot.shooter === 0;
+    // The ray starts at the eye; the player's tracer starts visibly at the muzzle.
+    effects.spawnTracer(own ? weaponView.muzzleWorld(camera, muzzle) : shot.origin, shot.end);
+    if (shot.hitSomething) effects.spawnMarker(shot.end, shot.normal, shot.hitEntity >= 0);
+    if (own) {
+      weaponView.onFire();
+      if (shot.hitEntity >= 0) hud.flashHit();
+    }
+  };
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const debugExtents: BodyExtents = { halfWidth: 0, height: 0 };
 
@@ -80,7 +96,10 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     if (e.code === 'KeyR') restart();
     if (e.code === 'KeyH') debug.setVisible(!debug.isVisible);
   });
-  window.addEventListener('resize', () => ctx.resize());
+  window.addEventListener('resize', () => {
+    ctx.resize();
+    weaponView.setAspect(camera.aspect);
+  });
 
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
@@ -91,7 +110,10 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
     else camera.rotation.set(look.pitch, look.yaw, 0);
+    renderer.info.reset();
+    renderer.clear();
     renderer.render(scene, camera);
+    weaponView.render(renderer);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -129,7 +151,10 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     if (manual) eyeHeight.snap(targetEye);
     else eyeHeight.update(targetEye, dt);
     renderFrame(manual ? 1 : loop.alpha);
+    effects.update(dt);
+    weaponView.update(dt, p.charges, config.weapon.maxCharges);
     hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
+    hud.setCharges(p.charges, config.weapon.maxCharges);
     if (debug.isVisible) {
       bodyExtents(p, config, debugExtents);
       const kickReady = canWallKick(p, config.movement, level.boxes, debugExtents);

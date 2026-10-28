@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three';
 import { clampMove, createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
+import type { EntityState } from '../sim/types';
 import type { Session } from './session';
 
 /** Input for `step`: angles in radians for convenience, buttons as bitmask. */
@@ -44,6 +45,8 @@ export interface KickflipTestHook {
   setManual(on: boolean): void;
   step(input: TestInput, ticks?: number): PlayerSnapshot;
   getPlayer(): PlayerSnapshot;
+  /** Any entity by index (0 = player, then the level's dummies). */
+  getEntity(index: number): PlayerSnapshot;
   /** Places the player (tests only). Ground state is re-evaluated on the next tick. */
   setPlayer(override: PlayerOverride): PlayerSnapshot;
   restart(): void;
@@ -76,8 +79,7 @@ export interface TestHookDeps {
 export function installTestHook(deps: TestHookDeps): KickflipTestHook {
   const cmd = createInputCmd();
   const pixel = new Uint8Array(4);
-  const snapshot = (): PlayerSnapshot => {
-    const p = deps.session.player;
+  const snapshotOf = (p: EntityState): PlayerSnapshot => {
     return {
       tick: deps.session.world.tick,
       pos: { ...p.pos },
@@ -90,6 +92,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       lastWallFace: p.lastWallFace,
     };
   };
+  const snapshot = (): PlayerSnapshot => snapshotOf(deps.session.player);
 
   const hook: KickflipTestHook = {
     frame: 0,
@@ -126,6 +129,11 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       return snapshot();
     },
     getPlayer: snapshot,
+    getEntity(index) {
+      const e = deps.session.world.entities[index];
+      if (!e) throw new Error(`no entity ${index}`);
+      return snapshotOf(e);
+    },
     setPlayer(override) {
       const p = deps.session.player;
       if (override.pos) Object.assign(p.pos, override.pos);

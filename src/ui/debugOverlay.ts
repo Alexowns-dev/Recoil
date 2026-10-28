@@ -1,4 +1,10 @@
-import type { EntityState } from '../sim/types';
+import { ImpulseKind, type EntityState } from '../sim/types';
+
+const IMPULSE_NAMES: Record<number, string> = {
+  [ImpulseKind.none]: '-',
+  [ImpulseKind.recoil]: 'recoil',
+  [ImpulseKind.impact]: 'impact',
+};
 
 const REFRESH_SECONDS = 0.1;
 
@@ -63,7 +69,8 @@ export class DebugOverlay {
       `jump buf   ${p.jumpBufferTicks}`,
       `wall-kick  ${wallKickReady ? 'READY' : 'no'} (last face ${p.lastWallFace})`,
       `charges    ${p.charges}`,
-      `impulse    - (M3)`,
+      `impulse    ${IMPULSE_NAMES[p.lastImpulseKind] ?? '?'} ${p.lastImpulseKind === ImpulseKind.none ? '' : v3(p.lastImpulse.x, p.lastImpulse.y, p.lastImpulse.z)}`,
+      `fire cd    ${p.fireCooldownTicks}`,
       `draw calls ${drawCalls}`,
     ].join('\n');
 

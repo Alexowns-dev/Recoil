@@ -125,3 +125,57 @@ body {
 .pause-error[hidden] {
   display: none;
 }
+
+.hud-charges {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 22px);
+  display: flex;
+  gap: 6px;
+  transform: translateX(-50%);
+}
+
+.charge-pip {
+  width: 18px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(30, 36, 44, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+.charge-pip.full {
+  background: #4de8ff;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 0 6px rgba(77, 232, 255, 0.8);
+}
+
+.hit-marker {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  opacity: 0;
+  background:
+    linear-gradient(45deg, transparent 45%, #ffd23d 45%, #ffd23d 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, #ffd23d 45%, #ffd23d 55%, transparent 55%);
+  -webkit-mask: radial-gradient(circle, transparent 5px, #000 6px);
+  mask: radial-gradient(circle, transparent 5px, #000 6px);
+}
+
+.hit-marker.flash {
+  animation: hit-flash 0.22s ease-out;
+}
+
+@keyframes hit-flash {
+  from {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
