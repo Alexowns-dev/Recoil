@@ -6,6 +6,7 @@ import type { EntityView } from '../render/entities';
 import type { HitBurst } from '../render/hitBurst';
 import type { WeaponView } from '../render/weaponView';
 import type { Hud } from '../ui/hud';
+import type { LandingDip } from '../render/landingDip';
 import type { ViewSession } from './viewSession';
 
 export interface FeedbackDeps {
@@ -17,6 +18,7 @@ export interface FeedbackDeps {
   entities: EntityView;
   weapon: WeaponView;
   hud: Hud;
+  landing: LandingDip;
 }
 
 /**
@@ -85,6 +87,7 @@ export class FeedbackController {
   private onEvent(event: Readonly<SimEvent>): void {
     const { d } = this;
     d.audio.onSimEvent(event);
+    if (event.kind === SimEventKind.land && event.entity === 0) d.landing.kick(event.value);
     if (event.kind === SimEventKind.damage && event.entity === 0 && event.other >= 0) {
       const attacker = d.session.world.entities[event.other] as EntityState;
       d.hud.damageFrom(this.relative(attacker.pos.x, attacker.pos.z).side);

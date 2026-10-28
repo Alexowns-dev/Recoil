@@ -24,10 +24,12 @@ function add(metric: string, value: number | string, unit = '', digits = 2): voi
   rows.push({ metric, value: typeof value === 'number' ? value.toFixed(digits) : value, unit });
 }
 
-function runToMaxSpeed(s: Scenario): void {
+function runToMaxSpeed(s: Scenario, sprint = false): void {
   s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
   s.cmd.moveZ = 1;
+  s.cmd.buttons = sprint ? Buttons.sprint : 0;
   run(s, 120);
+  s.cmd.buttons = 0;
 }
 
 /** Jumps once and returns { peak, airTicks, distance } relative to takeoff. */
@@ -66,33 +68,49 @@ function measureJump(
   add('Jump airtime', j.airTicks * TICK_DT, 's', 3);
 }
 
-// Jump distance at ground max speed, no air input.
-{
-  const s = createScenario();
-  runToMaxSpeed(s);
-  s.cmd.moveZ = 0;
-  add(`Jump distance at ${m.groundMaxSpeed} m/s`, measureJump(s, false).distance, 'm');
+// Walking and sprinting (M10): jump distance, acceleration, braking.
+for (const sprint of [false, true]) {
+  const name = sprint ? 'sprint' : 'walk';
+  const top = sprint ? m.sprintMaxSpeed : m.groundMaxSpeed;
+  {
+    const s = createScenario();
+    runToMaxSpeed(s, sprint);
+    s.cmd.moveZ = 0;
+    add(`Jump distance, ${name} ${top} m/s`, measureJump(s, false).distance, 'm');
+  }
+  {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = sprint ? Buttons.sprint : 0;
+    const t90 = runUntil(s, () => horizontalSpeed(s.player.vel) >= 0.9 * top);
+    const tMax = t90 + runUntil(s, () => horizontalSpeed(s.player.vel) >= top - 1e-9);
+    add(`Time to 90 % ${name} speed`, t90 * TICK_DT, 's', 3);
+    add(`Time to ${name} speed`, tMax * TICK_DT, 's', 3);
+  }
+  {
+    const s = createScenario();
+    runToMaxSpeed(s, sprint);
+    s.cmd.moveZ = 0;
+    const x0 = s.player.pos.x;
+    const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) === 0);
+    add(`Braking time from ${name}`, ticks * TICK_DT, 's', 3);
+    add(`Braking distance from ${name}`, s.player.pos.x - x0, 'm');
+  }
 }
 
-// Acceleration from standstill.
+// Sprint -> slide -> jump after 0.2 s: the speed carried into the air.
 {
   const s = createScenario();
-  s.cmd.moveZ = 1;
-  const t90 = runUntil(s, () => horizontalSpeed(s.player.vel) >= 0.9 * m.groundMaxSpeed);
-  const tMax = t90 + runUntil(s, () => horizontalSpeed(s.player.vel) >= m.groundMaxSpeed - 1e-9);
-  add('Time to 90 % max speed', t90 * TICK_DT, 's', 3);
-  add('Time to max speed', tMax * TICK_DT, 's', 3);
-}
-
-// Braking from max speed.
-{
-  const s = createScenario();
-  runToMaxSpeed(s);
-  s.cmd.moveZ = 0;
-  const x0 = s.player.pos.x;
-  const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) === 0);
-  add('Braking time from max speed', ticks * TICK_DT, 's', 3);
-  add('Braking distance from max speed', s.player.pos.x - x0, 'm');
+  runToMaxSpeed(s, true);
+  s.cmd.buttons = Buttons.sprint | Buttons.crouch;
+  run(s, 12);
+  add('Speed 0.2 s into a slide from sprint', horizontalSpeed(s.player.vel), 'm/s');
+  s.cmd.buttons = Buttons.jump;
+  run(s, 1);
+  s.cmd.buttons = 0;
+  add('  speed at the slide-jump takeoff', horizontalSpeed(s.player.vel), 'm/s');
+  const j = measureJump(s, false);
+  add('  slide-jump distance', j.distance, 'm');
 }
 
 // Ideal air strafing (velocity-aligned aim, pure strafe input).
@@ -126,14 +144,18 @@ add('Coyote window', `${secondsToTicks(m.coyoteTime)} ticks`, `${m.coyoteTime} s
 add('Jump buffer window', `${secondsToTicks(m.jumpBuffer)} ticks`, `${m.jumpBuffer} s`);
 
 // Slides: crouch held on the ground at a given entry speed, no other input.
-for (const entry of [m.slideMinSpeed, 8, 12, 20]) {
+for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
   const s = createScenario();
   s.player.vel.x = entry;
   s.cmd.buttons = Buttons.crouch;
   const x0 = s.player.pos.x;
   run(s, 1);
   runUntil(s, () => s.player.slideTicks === 0);
-  add(`Slide distance from ${entry} m/s (${m.slideDuration} s)`, s.player.pos.x - x0, 'm');
+  add(
+    `Slide distance from ${entry} m/s (+${m.slideBoost} push, ${m.slideDuration} s)`,
+    s.player.pos.x - x0,
+    'm',
+  );
   add(`  speed at slide end`, horizontalSpeed(s.player.vel), 'm/s');
 }
 
@@ -246,11 +268,15 @@ add('Height gain per extra charge (shot at apex)', perCharge, 'm');
 add('Fire interval', `${fireTicks} ticks`, `${w.fireInterval} s`);
 {
   const s = createScenario();
-  runToMaxSpeed(s);
+  runToMaxSpeed(s, true);
   s.cmd.moveZ = 0;
   s.cmd.yaw = quantizeYaw(YAW_PLUS_X + Math.PI); // look backwards
   tap(s, Buttons.jump | Buttons.fire);
-  add('Speed: running 8 m/s, jump + shot backwards', horizontalSpeed(s.player.vel), 'm/s');
+  add(
+    `Speed: sprint ${m.sprintMaxSpeed} m/s, jump + shot backwards`,
+    horizontalSpeed(s.player.vel),
+    'm/s',
+  );
 }
 add('Impact on a hit entity', `${w.impactImpulse} fwd + ${w.impactUp} up`, 'm/s');
 
