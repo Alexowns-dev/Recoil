@@ -15,6 +15,11 @@ export interface World {
   /** Events of the last tick: the first `eventCount` entries are valid. */
   events: SimEvent[];
   eventCount: number;
+  /**
+   * Lag compensation (server only): where `shooter` saw `target` when it fired, or null for
+   * the current position. Only shot evaluation uses it; nothing moves.
+   */
+  hitPosition: ((shooter: number, target: number) => Readonly<Vec3> | null) | null;
 }
 
 const MAX_SHOTS_PER_TICK = 64;
@@ -51,7 +56,17 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
     value: 0,
     other: -1,
   }));
-  return { tick: 0, level, config, entities: [], shots, shotCount: 0, events, eventCount: 0 };
+  return {
+    tick: 0,
+    level,
+    config,
+    entities: [],
+    shots,
+    shotCount: 0,
+    events,
+    eventCount: 0,
+    hitPosition: null,
+  };
 }
 
 export function createEntity(

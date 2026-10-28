@@ -99,7 +99,8 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     if (i === index) continue;
     const target = entities[i] as EntityState;
     if (!target.alive) continue;
-    raycastEntity(origin, dir, target.pos, bodyExtents(target, config, targetExtents), i);
+    const seen = world.hitPosition?.(index, i) ?? target.pos;
+    raycastEntity(origin, dir, seen, bodyExtents(target, config, targetExtents), i);
   }
 
   let headshot = false;

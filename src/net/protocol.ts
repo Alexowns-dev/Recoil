@@ -1,0 +1,56 @@
+import type { GameConfig } from '../sim/config';
+
+/** Bump when messages change incompatibly; client and server must match. */
+export const PROTOCOL_VERSION = 1;
+
+/** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
+export type WireCmd = [number, number, number, number, number, number, number];
+
+/** [shooter, ox, oy, oz, ex, ey, ez, nx, ny, nz, hitEntity, headshot, recoil]. */
+export type WireShot = number[];
+
+/** [kind, entity, value, other] of a SimEvent. */
+export type WireEvent = [number, number, number, number];
+
+export type ClientMsg =
+  | { t: 'create'; v: number }
+  | { t: 'join'; v: number; code: string }
+  | { t: 'input'; cmds: WireCmd[] }
+  | { t: 'ping'; id: number }
+  | { t: 'rematch' };
+
+export interface SnapshotMsg {
+  t: 'snapshot';
+  /** Server tick the state belongs to (after stepping tick - 1). */
+  tick: number;
+  /** Last input tick of yours the server has applied (-1 if none yet). */
+  ack: number;
+  /** All entities, ENTITY_FIELDS numbers each (see sim/serialize.ts). */
+  entities: number[];
+  scores: [number, number];
+  ticksLeft: number;
+  finished: boolean;
+  /** Shots and events since the previous snapshot. */
+  shots: WireShot[];
+  events: WireEvent[];
+}
+
+export type ServerMsg =
+  | {
+      t: 'welcome';
+      code: string;
+      you: number;
+      levelId: string;
+      config: GameConfig;
+      serverTick: number;
+    }
+  | { t: 'start'; serverTick: number }
+  | SnapshotMsg
+  | { t: 'pong'; id: number; serverTick: number }
+  | { t: 'opponentLeft' }
+  | { t: 'error'; message: string };
+
+/** Ticks between snapshots (60 Hz sim, 30 Hz snapshots). */
+export const SNAPSHOT_EVERY = 2;
+/** Furthest the server rewinds a target for lag compensation: 200 ms. */
+export const MAX_REWIND_TICKS = 12;
