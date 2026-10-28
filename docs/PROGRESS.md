@@ -86,6 +86,11 @@
 - "Straight down" is the pitch limit -89 deg (recoil up = 9 * sin 89 = 8.9986 m/s).
 - `maxCharges` moved to `WeaponConfig`.
 - Renderer clears manually (`autoClear = false`, `info.autoReset = false`) for the weapon pass.
+- **M4:** every dummy fall counts as a ring-out (dummies never move on their own). The player falls
+  without penalty. Falling dummies keep falling until their respawn tick (out of sight).
+- Impact markers only on level surfaces; on dummies they hung in mid-air after the dummy flew off.
+- Reachability is a plausibility check (surface tops, gaps between rectangles, shafts), not a
+  path simulation: it can accept a jump that needs good technique.
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
 - Restart (R) resets world tick to 0 and clears the input recording.
 - Typing in text fields (tuning panel) does not trigger game keys.
@@ -103,7 +108,6 @@
   functions themselves. Expected GC impact nil; revisit if a browser profile shows GC pauses.
   Lesson: in sim hot paths pass bounds as objects and avoid helpers that return doubles.
 - Bench max tick time occasionally 0.3-2 ms (single outliers from JIT/GC in Node); p99 is ~0.003 ms.
-- Floor and wall colors are close; revisit contrast with the arena in M4.
 - Tracers are 1 px lines (WebGL line width is fixed); may be hard to see. Option: camera-facing quads.
 - The viewmodel FOV (60 deg) differs from the main camera, so the tracer start is approximate.
 - E2E runs only Chromium; Firefox pointer lock fallback is untested automatically.
@@ -112,8 +116,23 @@
 
 ## Next step
 
-- **M3 playtest (user, 2026-10-28):** "gefällt mir sehr gut". No tuning changes requested.
-  Wish for later: a very rewarding hit feeling (strong hit marker, distinct head hits, sound,
-  visuals). Not in SPEC yet; head hit zones need the user's OK (damage only matters from M7).
-  Own style only (SPEC 11), no look or sound copied from other games.
+- **M4 (playground arena) done.** `check` (105 tests), `build` and `test:e2e` (9 tests) green.
+  - `src/levels/playground.ts`: ~60 x 60 m over the void (killY -20), open edges, 18 boxes:
+    3 floors with a 4 m gap and a 4 m pit, bridge, low cover, slide beam, 2 kick walls, platforms
+    at 2.5/3/5/9 m, 15 m tower with a 2.5 m wall-kick shaft, 6 dummies (3 near edges).
+  - `src/levels/index.ts`: registry, `?level=<id>` (default `playground`, test room `test-room`).
+  - `src/game/modes/playground.ts`: player below killY respawns at once; dummy below killY is a
+    ring-out and respawns after `rules.dummyRespawnDelay` (3 s = 180 ticks). `Session` has a
+    `GameMode` hook (after each tick) and `respawn(i)` (also resets interpolation).
+  - Validation: spawn and dummies must stand on ground. `src/levels/reach.ts`: BFS over box tops
+    plus detected wall-kick shafts; limits measured with the sim (rise = two-charge height - 0.5 m
+    = ~7.4 m, gap = running jump = 5.2 m). Every level must be fully reachable (test).
+  - Level screenshots: `setDebugView('top' | 'side' | 'overview')` in the hook, written by
+    `e2e/levels.spec.ts` to `artifacts/levels/` (part of `test:e2e`).
+  - HUD ring-out counter with flash. Material colors: cool floor, light walls, warm platforms.
+  - Bench runs in the arena (player + 6 dummies).
+    "gefällt mir sehr gut". No tuning changes requested.
+    Wish for later: a very rewarding hit feeling (strong hit marker, distinct head hits, sound,
+    visuals). Not in SPEC yet; head hit zones need the user's OK (damage only matters from M7).
+    Own style only (SPEC 11), no look or sound copied from other games.
 - Then M4 (playground arena): propose plan, wait for approval.
