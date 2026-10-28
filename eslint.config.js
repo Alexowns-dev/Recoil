@@ -13,8 +13,8 @@ export default tseslint.config(
     },
   },
   {
-    // Tests read the dev-only test hook, which is always present there.
-    files: ['e2e/**/*.ts'],
+    // Tests work on known fixtures (and e2e on the dev-only test hook, always present there).
+    files: ['e2e/**/*.ts', '**/*.test.ts'],
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {

@@ -59,10 +59,14 @@ export class Session {
 
   /** Puts entity `index` back at its spawn (player: level spawn, others: their dummy spot). */
   respawn(index: number): void {
+    if (index === 0) this.respawnAt(0, this.level.spawn, this.level.spawnYaw);
+    else this.respawnAt(index, this.level.dummies[index - 1] as Vec3, 0);
+  }
+
+  /** Resets entity `index` to a fresh state at `pos` facing `yaw`. */
+  respawnAt(index: number, pos: Readonly<Vec3>, yaw: number): void {
     const e = this.world.entities[index] as EntityState;
-    const charges = this.world.config.weapon.maxCharges;
-    if (index === 0) resetEntity(e, this.level.spawn, this.level.spawnYaw, charges);
-    else resetEntity(e, this.level.dummies[index - 1] as Vec3, 0, charges);
+    resetEntity(e, pos, yaw, this.world.config.weapon.maxCharges);
     // No interpolation streak across the teleport.
     this.prevPos[index * 3] = e.pos.x;
     this.prevPos[index * 3 + 1] = e.pos.y;

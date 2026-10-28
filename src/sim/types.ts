@@ -13,6 +13,24 @@ export interface Box {
   material: Material;
 }
 
+/** Time-trial checkpoint: a trigger box plus where to respawn after passing it. */
+export interface Checkpoint {
+  min: Vec3;
+  max: Vec3;
+  /** Feet position and yaw after falling below killY past this checkpoint. */
+  respawn: Vec3;
+  respawnYaw: number;
+}
+
+export interface CourseDef {
+  /** In order. The first is the start gate (timer starts), the last is the finish. */
+  checkpoints: readonly Checkpoint[];
+  /** Medal times in seconds. */
+  medals: { gold: number; silver: number; bronze: number };
+  /** True until the medal times are set from real runs. */
+  medalsProvisional: boolean;
+}
+
 export interface LevelDef {
   id: string;
   version: number;
@@ -24,6 +42,8 @@ export interface LevelDef {
   killY: number;
   /** Feet positions of impact dummies (entities without input). */
   dummies: readonly Vec3[];
+  /** Present for time-trial levels. */
+  course?: CourseDef;
 }
 
 /** Bitmask values for `InputCmd.buttons`. */
