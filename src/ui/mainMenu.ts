@@ -11,6 +11,7 @@ import { SettingsMenu } from './settingsMenu';
 const NAMES: Record<string, string> = {
   playground: 'Playground',
   'course-1': 'Course 1',
+  'duel-1': 'Duel arena',
   'test-room': 'Test room',
 };
 

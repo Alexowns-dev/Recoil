@@ -1,5 +1,6 @@
 import type { LevelDef } from '../sim/types';
 import { course1 } from './course1';
+import { duel1 } from './duel1';
 import { playground } from './playground';
 import { testRoom } from './testRoom';
 
@@ -7,6 +8,7 @@ import { testRoom } from './testRoom';
 export const levels: Readonly<Record<string, LevelDef>> = {
   [playground.id]: playground,
   [course1.id]: course1,
+  [duel1.id]: duel1,
   [testRoom.id]: testRoom,
 };
 

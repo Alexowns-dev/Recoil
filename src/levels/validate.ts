@@ -1,3 +1,4 @@
+import { fitsAt } from '../sim/collision';
 import type { BodyConfig } from '../sim/config';
 import type { Box, LevelDef, Vec3 } from '../sim/types';
 
@@ -74,5 +75,49 @@ export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
       errors.push('medal times must rise gold < silver < bronze');
   }
 
+  if (level.duel) errors.push(...validateDuel(level, body));
+
+  return errors;
+}
+
+/** Duel levels: spawns and waypoints on ground, links walkable both ways for a body. */
+function validateDuel(level: LevelDef, body: BodyConfig): string[] {
+  const errors: string[] = [];
+  const duel = level.duel;
+  if (!duel) return errors;
+  const half = body.width / 2;
+  const extents = { halfWidth: half, height: body.height };
+  if (duel.spawns.length < 2) errors.push('duel needs at least 2 spawns');
+  duel.spawns.forEach((sp, i) => {
+    if (!standsOnGround(level, sp.pos, half))
+      errors.push(`duel spawn ${i} does not stand on ground`);
+    if (!fitsAt(sp.pos, level.boxes, extents)) errors.push(`duel spawn ${i} intersects geometry`);
+  });
+  duel.waypoints.forEach((wp, i) => {
+    if (!standsOnGround(level, wp.pos, half)) errors.push(`waypoint ${i} does not stand on ground`);
+    for (const j of wp.links) {
+      const other = duel.waypoints[j];
+      if (!other) {
+        errors.push(`waypoint ${i} links to missing ${j}`);
+        continue;
+      }
+      if (!other.links.includes(i)) errors.push(`link ${i}->${j} is one-way`);
+      // Walk the link in 0.25 m steps: the body must fit and have ground under it.
+      const length = Math.hypot(other.pos.x - wp.pos.x, other.pos.z - wp.pos.z);
+      const steps = Math.max(1, Math.ceil(length / 0.25));
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const p = {
+          x: wp.pos.x + (other.pos.x - wp.pos.x) * t,
+          y: wp.pos.y + (other.pos.y - wp.pos.y) * t,
+          z: wp.pos.z + (other.pos.z - wp.pos.z) * t,
+        };
+        if (!fitsAt(p, level.boxes, extents) || !standsOnGround(level, p, half)) {
+          errors.push(`link ${i}->${j} is blocked near (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+          break;
+        }
+      }
+    }
+  });
   return errors;
 }

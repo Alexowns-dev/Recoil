@@ -27,6 +27,22 @@ describe.each(Object.values(levels))('level $id', (level) => {
   });
 });
 
+describe('duel validation', () => {
+  it('reports a waypoint link through a wall', () => {
+    const duel1 = levels['duel-1']!;
+    const blocked = {
+      ...duel1,
+      boxes: [
+        ...duel1.boxes,
+        { min: { x: -1, y: 0, z: 7 }, max: { x: 1, y: 3, z: 8 }, material: 'wall' as const },
+      ],
+    };
+    expect(validateLevel(blocked, defaultConfig.body).some((e) => e.startsWith('link 0->8'))).toBe(
+      true,
+    );
+  });
+});
+
 describe('reachability check', () => {
   const base: LevelDef = {
     id: 'reach',
