@@ -19,8 +19,9 @@ export function levelName(level: LevelDef): string {
   return NAMES[level.id] ?? level.id;
 }
 
-function goTo(levelId: string): void {
-  window.location.href = `?level=${encodeURIComponent(levelId)}`;
+function goTo(levelId: string, bot?: string): void {
+  const botPart = bot ? `&bot=${encodeURIComponent(bot)}` : '';
+  window.location.href = `?level=${encodeURIComponent(levelId)}${botPart}`;
 }
 
 function courseLine(level: LevelDef, records: RecordStore): string {
@@ -42,6 +43,7 @@ export function startMainMenu(root: HTMLElement): void {
 
   const records = new RecordStore();
   const courses = Object.values(levels).filter((l) => l.course);
+  const duels = Object.values(levels).filter((l) => l.duel);
   const menu = document.createElement('div');
   menu.className = 'menu-screen main-menu';
   menu.innerHTML = `
@@ -54,6 +56,16 @@ export function startMainMenu(root: HTMLElement): void {
           .map(
             (l) => `<button class="menu-button course" data-level="${l.id}">
               <span>Time trial: ${levelName(l)}</span>${courseLine(l, records)}</button>`,
+          )
+          .join('')}
+        ${duels
+          .map(
+            (l) => `<div class="menu-duel"><span>Duel vs bot · ${levelName(l)}</span>
+              <div class="menu-duel-levels">
+                <button class="menu-button" data-level="${l.id}" data-bot="easy">Easy</button>
+                <button class="menu-button" data-level="${l.id}" data-bot="medium">Medium</button>
+                <button class="menu-button" data-level="${l.id}" data-bot="hard">Hard</button>
+              </div></div>`,
           )
           .join('')}
         <button class="menu-button" data-click="settings">Settings</button>
@@ -69,7 +81,7 @@ export function startMainMenu(root: HTMLElement): void {
   menu.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
-    if (el.dataset.level) goTo(el.dataset.level);
+    if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
     else if (el.dataset.click === 'settings') {
       menu.hidden = true;
       settingsMenu.setVisible(true);

@@ -1,8 +1,15 @@
 import type { WebGLRenderer } from 'three';
 import { clampMove, createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
-import type { EntityState } from '../sim/types';
+import type { EntityState, InputCmd } from '../sim/types';
 import type { DebugViewKind } from '../render/debugView';
 import type { ReplayFile } from './replay';
+
+export interface DuelSnapshot {
+  scores: number[];
+  ticksLeft: number;
+  finished: boolean;
+  botEntity: number;
+}
 
 export interface RunSnapshot {
   started: boolean;
@@ -32,6 +39,8 @@ export interface PlayerSnapshot {
   slideTicks: number;
   charges: number;
   lastWallFace: number;
+  hp: number;
+  alive: boolean;
 }
 
 export interface PlayerOverride {
@@ -67,6 +76,8 @@ export interface KickflipTestHook {
   /** Time-trial state (null on other levels). */
   getRun(): RunSnapshot | null;
   exportReplay(): ReplayFile | null;
+  /** Duel state (null on other levels). */
+  getDuel(): DuelSnapshot | null;
 }
 
 declare global {
@@ -94,6 +105,9 @@ export interface TestHookDeps {
   getRingOuts(): number;
   getRun(): RunSnapshot | null;
   exportReplay(): ReplayFile | null;
+  getDuel(): DuelSnapshot | null;
+  /** One tick through the game mode (bots think first in duels). */
+  step(cmd: InputCmd): void;
 }
 
 export function installTestHook(deps: TestHookDeps): KickflipTestHook {
@@ -110,6 +124,8 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       slideTicks: p.slideTicks,
       charges: p.charges,
       lastWallFace: p.lastWallFace,
+      hp: p.hp,
+      alive: p.alive,
     };
   };
   const snapshot = (): PlayerSnapshot => snapshotOf(deps.session.player);
@@ -145,7 +161,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       cmd.yaw = quantizeYaw(input.yaw ?? deps.session.player.yaw);
       cmd.pitch = quantizePitch(input.pitch ?? deps.session.player.pitch);
       cmd.buttons = input.buttons ?? 0;
-      for (let i = 0; i < ticks; i++) deps.session.tick(cmd);
+      for (let i = 0; i < ticks; i++) deps.step(cmd);
       return snapshot();
     },
     getPlayer: snapshot,
@@ -166,6 +182,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     getRingOuts: deps.getRingOuts,
     getRun: deps.getRun,
     exportReplay: deps.exportReplay,
+    getDuel: deps.getDuel,
   };
   window.__kickflip = hook;
   return hook;

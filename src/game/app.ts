@@ -31,12 +31,9 @@ import { SettingsMenu } from '../ui/settingsMenu';
 import { TuningPanel } from '../ui/tuningPanel';
 import { FeedbackController } from './feedback';
 import { FixedLoop } from './loop';
-import { PlaygroundMode } from './modes/playground';
-import { TimeTrialMode } from './modes/timeTrial';
-import { Session } from './session';
+import { createModeSetup, parseBotLevel } from './modeSetup';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
-import { TimeTrialController } from './timeTrialController';
 
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
@@ -50,9 +47,6 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const ctx = createRenderContext(canvas, level);
   const { camera, renderer, scene } = ctx;
   const config = cloneConfig(defaultConfig);
-  const trialMode = level.course ? new TimeTrialMode(level.course) : null;
-  const playMode = trialMode ? null : new PlaygroundMode();
-  const session = new Session(level, config, trialMode ?? playMode);
   const keyboard = new Keyboard(window);
   const look = new MouseLook(document);
   const sampler = new InputSampler(keyboard, look, document);
@@ -66,16 +60,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       if (out) playSound(out, name, intensity);
     },
   });
-  hud.showRingOuts(playMode !== null && level.dummies.length > 0);
-  if (playMode) {
-    playMode.onRingOut = (count) => {
-      hud.setRingOuts(count, true);
-      audio.ringOut();
-    };
-  }
-  const trial = trialMode
-    ? new TimeTrialController(session, trialMode, config, scene, root, audio)
-    : null;
+  const botParam = new URLSearchParams(window.location.search).get('bot');
+  const modes = createModeSetup(level, config, scene, root, hud, audio, parseBotLevel(botParam));
+  const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
@@ -115,21 +102,18 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   let manual = false;
 
   const restart = (): void => {
-    session.restart();
-    look.yaw = level.spawnYaw;
+    modes.restart();
+    look.yaw = session.player.yaw;
     look.pitch = 0;
     loop.reset();
     eyeHeight.snap(config.body.eyeHeight);
-    trial?.onRestart();
   };
   restart();
-  if (trialMode) {
-    // After a fall, face the direction of the checkpoint respawn.
-    trialMode.onRespawn = (yaw) => {
-      look.yaw = yaw;
-      look.pitch = 0;
-    };
-  }
+  // After a fall or a duel respawn, face the direction of the respawn point.
+  modes.onPlayerFacing = (yaw) => {
+    look.yaw = yaw;
+    look.pitch = 0;
+  };
 
   const tuning = new TuningPanel(config);
   tuning.setVisible(false);
@@ -192,6 +176,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
     trial?.update(alpha);
+    modes.update(alpha, camera);
     arrow.update(debug.isVisible, eye, session.player.vel);
     camera.position.set(eye.x, eye.y + eyeHeight.value, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
@@ -241,6 +226,14 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
           splits: [...trialMode.splits],
         },
       exportReplay: () => trial?.exportReplay() ?? null,
+      getDuel: () =>
+        modes.duel && {
+          scores: [...modes.duel.mode.scores],
+          ticksLeft: modes.duel.mode.ticksLeft(session.world.tick),
+          finished: modes.duel.mode.finished,
+          botEntity: modes.duel.botEntity,
+        },
+      step: (cmd) => modes.step(cmd),
     });
   }
 
@@ -251,7 +244,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     last = now;
     if (!paused && !manual) {
       const ticks = loop.advance(dt);
-      for (let i = 0; i < ticks; i++) session.tick(sampler.sample());
+      for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
     }
     const p = session.player;
     const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);

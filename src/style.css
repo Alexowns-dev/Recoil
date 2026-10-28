@@ -627,3 +627,222 @@ body {
   text-align: center;
   cursor: pointer;
 }
+
+.hud-hp {
+  position: absolute;
+  left: 22px;
+  bottom: 22px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: #f6f7f9;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.hud-hp[hidden] {
+  display: none;
+}
+
+.hud-hp-label {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.hud-hp-value {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+.hud-hp-bar {
+  grid-column: 1 / -1;
+  width: 180px;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(16, 20, 26, 0.6);
+  overflow: hidden;
+}
+
+.hud-hp-fill {
+  width: 100%;
+  height: 100%;
+  background: #5dff8f;
+  transition: width 0.12s;
+}
+
+.hud-hp.low .hud-hp-value {
+  color: #ff5a36;
+}
+
+.hud-hp.low .hud-hp-fill {
+  background: #ff5a36;
+}
+
+.hud-damage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 180px;
+  height: 180px;
+  margin: -90px 0 0 -90px;
+  border-radius: 50%;
+  border-top: 6px solid rgba(255, 60, 40, 0.85);
+  opacity: 0;
+  transform: rotate(var(--angle, 0rad));
+}
+
+.hud-damage.flash {
+  animation: damage-flash 0.7s ease-out;
+}
+
+@keyframes damage-flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.hit-marker.kill {
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 3px #ffc933,
+    0 0 14px rgba(255, 201, 51, 0.8);
+}
+
+.duel-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #f6f7f9;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.debug-view .duel-hud {
+  display: none;
+}
+
+.duel-score {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: rgba(16, 20, 26, 0.55);
+}
+
+.duel-score b {
+  font-size: 30px;
+}
+
+.duel-score .you {
+  color: #4de8ff;
+  font-weight: 700;
+}
+
+.duel-score .bot {
+  color: #a38cff;
+  font-weight: 700;
+}
+
+.duel-score b.flash {
+  animation: score-pop 0.5s ease-out;
+}
+
+@keyframes score-pop {
+  from {
+    color: #ffc933;
+    transform: scale(1.5);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.duel-clock {
+  position: absolute;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 18px;
+}
+
+.duel-clock.low {
+  color: #ff5a36;
+}
+
+.duel-respawn {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 22px;
+  letter-spacing: 0.2em;
+}
+
+.duel-respawn[hidden],
+.duel-end[hidden] {
+  display: none;
+}
+
+.duel-end {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 280px;
+  padding: 18px 26px;
+  border-radius: 8px;
+  background: rgba(16, 20, 26, 0.8);
+  text-align: center;
+}
+
+.duel-end-title {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.duel-end.win .duel-end-title {
+  color: #5dff8f;
+}
+
+.duel-end.loss .duel-end-title {
+  color: #ff5a36;
+}
+
+.duel-end-score {
+  margin: 6px 0;
+  font-size: 26px;
+}
+
+.menu-duel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+}
+
+.menu-duel-levels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.menu-duel-levels .menu-button {
+  justify-content: center;
+  padding: 8px;
+  font-size: 14px;
+}

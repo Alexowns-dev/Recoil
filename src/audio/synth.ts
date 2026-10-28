@@ -12,7 +12,10 @@ export type SoundName =
   | 'headshot'
   | 'checkpoint'
   | 'newBest'
-  | 'ringOut';
+  | 'ringOut'
+  | 'enemyShot'
+  | 'hurt'
+  | 'kill';
 
 type Out = { ctx: AudioContext; destination: AudioNode };
 
@@ -78,8 +81,18 @@ function hiss(
   src.stop(t + decay + 0.05);
 }
 
-/** Plays `name`; `intensity` (0..1) scales loudness where it matters (landings). */
-export function playSound(o: Out, name: SoundName, intensity = 1): void {
+/**
+ * Plays `name`; `intensity` (0..1) scales loudness where it matters (landings, distant
+ * shots), `pan` (-1 left .. 1 right) places it in stereo.
+ */
+export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0): void {
+  let o = target;
+  if (pan !== 0) {
+    const panner = target.ctx.createStereoPanner();
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    panner.connect(target.destination);
+    o = { ctx: target.ctx, destination: panner };
+  }
   const t = o.ctx.currentTime;
   switch (name) {
     case 'shot': // dry snap with a falling punch
@@ -118,6 +131,20 @@ export function playSound(o: Out, name: SoundName, intensity = 1): void {
       break;
     case 'ringOut':
       tone(o, t, 'sine', 420, 110, 0.35, 0.45);
+      break;
+    case 'enemyShot': // the opponent's shot: duller and quieter than your own
+      hiss(o, t, 'bandpass', 1500, 600, 0.3 * intensity, 0.08);
+      tone(o, t, 'sine', 130, 40, 0.35 * intensity, 0.14);
+      break;
+    case 'hurt': // you got hit: low crunch
+      hiss(o, t, 'lowpass', 900, 200, 0.45, 0.12);
+      tone(o, t, 'square', 110, 60, 0.18, 0.12);
+      break;
+    case 'kill': // your shot finished the opponent: bright rising chord
+      [880, 1320, 1760].forEach((f, i) =>
+        tone(o, t + i * 0.045, 'triangle', f, f * 1.02, 0.32, 0.22),
+      );
+      tone(o, t, 'sine', 160, 60, 0.5, 0.16);
       break;
   }
 }

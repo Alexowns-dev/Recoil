@@ -1,5 +1,5 @@
 import { Vector3, type Camera } from 'three';
-import type { ShotEvent, SimEvent } from '../sim/types';
+import { SimEventKind, type EntityState, type ShotEvent, type SimEvent } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
 import type { Effects } from '../render/effects';
 import type { EntityView } from '../render/entities';
@@ -26,6 +26,7 @@ export interface FeedbackDeps {
 export class FeedbackController {
   private readonly muzzle = new Vector3();
   private readonly dir = new Vector3();
+  private lastOwnHead = false;
 
   constructor(private readonly d: FeedbackDeps) {
     d.session.onShot = (shot) => this.onShot(shot);
@@ -56,11 +57,33 @@ export class FeedbackController {
     if (own) {
       d.weapon.onFire();
       if (shot.hitEntity >= 0) d.hud.flashHit(shot.headshot);
+      this.lastOwnHead = shot.headshot;
+      d.audio.onShot(shot);
+    } else {
+      const { side, distance } = this.relative(shot.origin.x, shot.origin.z);
+      d.audio.onShot(shot, Math.sin(side), distance);
     }
-    d.audio.onShot(shot);
   }
 
   private onEvent(event: Readonly<SimEvent>): void {
-    this.d.audio.onSimEvent(event);
+    const { d } = this;
+    d.audio.onSimEvent(event);
+    if (event.kind === SimEventKind.damage && event.entity === 0 && event.other >= 0) {
+      const attacker = d.session.world.entities[event.other] as EntityState;
+      d.hud.damageFrom(this.relative(attacker.pos.x, attacker.pos.z).side);
+    } else if (event.kind === SimEventKind.kill && event.other === 0 && event.entity !== 0) {
+      d.hud.flashKill(this.lastOwnHead);
+    }
+  }
+
+  /** Angle of a world point relative to the view (0 ahead, + right) and its distance. */
+  private relative(x: number, z: number): { side: number; distance: number } {
+    const cam = this.d.camera.position;
+    const dx = x - cam.x;
+    const dz = z - cam.z;
+    const yaw = this.d.camera.rotation.y;
+    const ahead = -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+    const right = Math.cos(yaw) * dx - Math.sin(yaw) * dz;
+    return { side: Math.atan2(right, ahead), distance: Math.hypot(dx, dz) };
   }
 }

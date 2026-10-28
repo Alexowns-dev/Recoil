@@ -3,7 +3,7 @@ import type { SoundName } from './synth';
 
 /** Anything that can play a named sound (the synth, or a fake in tests). */
 export interface SoundPlayer {
-  play(name: SoundName, intensity?: number): void;
+  play(name: SoundName, intensity?: number, pan?: number): void;
 }
 
 /** Landings slower than this stay silent (stepping off a curb). */
@@ -22,7 +22,15 @@ export class GameAudio {
   ) {}
 
   onSimEvent(e: Readonly<SimEvent>): void {
+    if (e.kind === SimEventKind.kill && e.other === this.localEntity && e.entity !== e.other) {
+      this.player.play('kill');
+      return;
+    }
     if (e.entity !== this.localEntity) return;
+    if (e.kind === SimEventKind.damage) {
+      this.player.play('hurt');
+      return;
+    }
     if (e.kind === SimEventKind.wallKick) this.player.play('wallKick');
     else if (e.kind === SimEventKind.land && e.value >= QUIET_LANDING) {
       const intensity = Math.min(1, (e.value - QUIET_LANDING) / (HARD_LANDING - QUIET_LANDING));
@@ -30,8 +38,12 @@ export class GameAudio {
     }
   }
 
-  onShot(shot: Readonly<ShotEvent>): void {
-    if (shot.shooter !== this.localEntity) return;
+  /** `pan` and `distance` (m) place other players' shots; own shots ignore them. */
+  onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0): void {
+    if (shot.shooter !== this.localEntity) {
+      this.player.play('enemyShot', Math.max(0.25, 1 - distance / 40), pan);
+      return;
+    }
     this.player.play(shot.recoil ? 'shot' : 'dryFire');
     if (shot.recoil) this.player.play('recoil');
     if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');

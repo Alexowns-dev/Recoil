@@ -16,6 +16,8 @@ import type { EntityState } from '../sim/types';
 import type { Session } from '../game/session';
 
 const DUMMY_COLOR = new Color(0xff6a1a);
+const BOT_COLOR = new Color(0x7c5cff);
+const VISOR_COLOR = 0x1a1d24;
 const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 /** s a hit flash lasts. */
@@ -58,11 +60,13 @@ function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
 }
 
 /**
- * Dummies (signal-colored boxes) and blob shadows under every entity, the player
- * included, so landing spots are readable without real-time shadows.
+ * Dummies (signal-colored boxes), duel bots (violet, with a visor that shows where they
+ * look) and blob shadows under every living entity, the player included, so landing spots
+ * are readable without real-time shadows.
  */
 export class EntityView {
   private readonly bodies: (Mesh<BoxGeometry, MeshLambertMaterial> | null)[] = [];
+  private readonly baseColors: Color[] = [];
   /** performance.now() of the last hit per entity, and whether it was a head hit. */
   private readonly flashAt: number[] = [];
   private readonly flashHead: boolean[] = [];
@@ -85,10 +89,16 @@ export class EntityView {
     const { width, height } = config.body;
     const geometry = new BoxGeometry(width, height, width);
     geometry.translate(0, height / 2, 0); // origin at the feet
+    const visorGeometry = new BoxGeometry(width * 0.85, 0.18, 0.1);
+    visorGeometry.translate(0, height - 0.3, -width / 2 - 0.03);
+    const visorMaterial = new MeshLambertMaterial({ color: VISOR_COLOR });
     session.world.entities.forEach((_, i) => {
-      // Own material per dummy so each can flash on its own.
-      const body =
-        i === 0 ? null : new Mesh(geometry, new MeshLambertMaterial({ color: DUMMY_COLOR }));
+      const bot = i >= session.firstBot;
+      const color = bot ? BOT_COLOR : DUMMY_COLOR;
+      this.baseColors.push(color);
+      // Own material per figure so each can flash on its own.
+      const body = i === 0 ? null : new Mesh(geometry, new MeshLambertMaterial({ color }));
+      if (body && bot) body.add(new Mesh(visorGeometry, visorMaterial));
       this.flashAt.push(-Infinity);
       this.flashHead.push(false);
       if (body) scene.add(body);
@@ -113,15 +123,19 @@ export class EntityView {
       this.session.interpolatedPosition(i, alpha, this.pos);
       const body = this.bodies[i];
       if (body) {
+        body.visible = e.alive;
         body.position.copy(this.pos);
+        body.rotation.y = e.yaw;
         const height = e.crouched ? this.config.body.crouchHeight / this.config.body.height : 1;
         const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
         body.scale.set(1 + SQUASH * k, height * (1 - SQUASH * k), 1 + SQUASH * k);
         body.material.color
-          .copy(DUMMY_COLOR)
+          .copy(this.baseColors[i] as Color)
           .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, k);
       }
-      this.placeShadow(this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>, this.pos);
+      const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
+      if (e.alive) this.placeShadow(shadow, this.pos);
+      else shadow.visible = false;
     }
   }
 

@@ -47,10 +47,19 @@ describe('GameAudio', () => {
     ]);
   });
 
-  it('ignores other shooters', () => {
+  it('plays other shooters as a quieter, panned enemy shot', () => {
     const f = fake();
-    new GameAudio(f.player).onShot(shot({ shooter: 2, hitEntity: 0 }));
-    expect(f.played).toEqual([]);
+    new GameAudio(f.player).onShot(shot({ shooter: 2, hitEntity: 0 }), -0.5, 20);
+    expect(f.played).toEqual([['enemyShot', 0.5]]);
+  });
+
+  it('plays hurt when the local player takes damage and kill on a kill by the player', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.onSimEvent({ kind: SimEventKind.damage, entity: 0, value: 34, other: 1 });
+    audio.onSimEvent({ kind: SimEventKind.kill, entity: 1, value: 0, other: 0 });
+    audio.onSimEvent({ kind: SimEventKind.damage, entity: 1, value: 34, other: 0 });
+    expect(f.played.map(([n]) => n)).toEqual(['hurt', 'kill']);
   });
 
   it('scales landings with impact speed and skips soft ones', () => {

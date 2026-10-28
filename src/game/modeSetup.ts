@@ -1,0 +1,102 @@
+import type { Camera, Scene } from 'three';
+import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
+import type { EntityState, InputCmd, LevelDef } from '../sim/types';
+import type { GameAudio } from '../audio/gameAudio';
+import { HpBar } from '../render/hpBar';
+import { vec3 } from '../sim/vec';
+import { DuelHud } from '../ui/duelHud';
+import type { Hud } from '../ui/hud';
+import { DuelMatch } from './duelMatch';
+import { PlaygroundMode } from './modes/playground';
+import { TimeTrialMode } from './modes/timeTrial';
+import { Session } from './session';
+import { TimeTrialController } from './timeTrialController';
+
+export function parseBotLevel(value: string | null): BotLevel {
+  return value === 'easy' || value === 'hard' ? value : 'medium';
+}
+
+/** Everything that depends on the kind of level: playground, time trial or duel. */
+export interface ModeSetup {
+  session: Session;
+  playMode: PlaygroundMode | null;
+  trialMode: TimeTrialMode | null;
+  trial: TimeTrialController | null;
+  duel: DuelMatch | null;
+  /** Steps the world once with the player's command (bots decide first in duels). */
+  step(cmd: InputCmd): void;
+  restart(): void;
+  /** Per frame, after the world state for this frame is final. */
+  update(alpha: number, camera: Camera): void;
+  /** Called when the player respawns somewhere and should face `yaw`. */
+  onPlayerFacing: ((yaw: number) => void) | null;
+}
+
+export function createModeSetup(
+  level: LevelDef,
+  config: GameConfig,
+  scene: Scene,
+  root: HTMLElement,
+  hud: Hud,
+  audio: GameAudio,
+  botLevel: BotLevel,
+): ModeSetup {
+  const duel = level.duel
+    ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
+    : null;
+  const trialMode = !duel && level.course ? new TimeTrialMode(level.course) : null;
+  const playMode = !duel && !trialMode ? new PlaygroundMode() : null;
+  const session = duel ? duel.session : new Session(level, config, trialMode ?? playMode);
+  const trial = trialMode
+    ? new TimeTrialController(session, trialMode, config, scene, root, audio)
+    : null;
+
+  const setup: ModeSetup = {
+    session,
+    playMode,
+    trialMode,
+    trial,
+    duel,
+    step: (cmd) => (duel ? duel.tick(cmd) : session.tick(cmd)),
+    restart: () => {
+      if (duel) duel.restart();
+      else session.restart();
+      trial?.onRestart();
+      duelHud?.hideEnd();
+    },
+    update: () => undefined,
+    onPlayerFacing: null,
+  };
+
+  hud.showRingOuts(playMode !== null && level.dummies.length > 0);
+  hud.showHp(duel !== null);
+  if (playMode) {
+    playMode.onRingOut = (count) => {
+      hud.setRingOuts(count, true);
+      audio.ringOut();
+    };
+  }
+  if (trialMode) trialMode.onRespawn = (yaw) => setup.onPlayerFacing?.(yaw);
+
+  let duelHud: DuelHud | null = null;
+  if (duel) {
+    const dh = new DuelHud(root, botLevel);
+    duelHud = dh;
+    const bar = new HpBar(scene);
+    const bot = session.world.entities[duel.botEntity] as EntityState;
+    duel.onRespawn = (side, yaw) => {
+      if (side === 0) setup.onPlayerFacing?.(yaw);
+    };
+    duel.mode.onScore = (side) => dh.flashScore(side);
+    duel.mode.onFinish = (scores) => dh.showEnd(scores);
+    const botPos = vec3();
+    setup.update = (alpha, camera) => {
+      const { mode } = duel;
+      dh.update(mode.scores, mode.ticksLeft(session.world.tick), session.player.alive);
+      hud.setHp(session.player.hp, config.weapon.maxHp);
+      session.interpolatedPosition(duel.botEntity, alpha, botPos);
+      bar.update(bot.alive, botPos, config.body.height, bot.hp, config.weapon.maxHp, camera);
+    };
+  }
+  return setup;
+}
