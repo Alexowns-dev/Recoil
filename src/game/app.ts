@@ -17,6 +17,7 @@ import { Effects } from '../render/effects';
 import { EntityView } from '../render/entities';
 import { EyeHeight } from '../render/eyeHeight';
 import { LandingDip } from '../render/landingDip';
+import { CameraMotion } from '../render/cameraMotion';
 import { speedFovDeg, sprintFovExtraDeg } from '../render/fov';
 import { HitBurst } from '../render/hitBurst';
 import { createRenderContext } from '../render/scene';
@@ -77,6 +78,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const sparks = new HitBurst(scene);
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
+  const cameraMotion = new CameraMotion();
   new FeedbackController({
     session,
     camera,
@@ -100,6 +102,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     sampler.setBindings(s.bindings);
     sampler.doubleTapSprint = s.doubleTapSprint;
     landing.enabled = s.landingDip;
+    cameraMotion.bobEnabled = s.viewBob;
     keyboard.setGameKeys(boundCodes(s.bindings));
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
     saveSettings(s);
@@ -117,6 +120,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     loop.reset();
     eyeHeight.snap(config.body.eyeHeight);
     landing.reset();
+    cameraMotion.reset();
   };
   restart();
   // After a fall or a duel respawn, face the direction of the respawn point.
@@ -195,11 +199,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     modes.update(alpha, camera);
     arrow.update(debug.isVisible, eye, session.player.vel);
     // The landing dip is left out in manual test mode (screenshots must not depend on timing).
-    const dip = manual ? 0 : landing.offset;
+    const dip = manual ? 0 : landing.offset + cameraMotion.bob;
     camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
-    else camera.rotation.set(look.pitch, look.yaw, 0);
+    else camera.rotation.set(look.pitch, look.yaw, cameraMotion.roll);
     renderer.info.reset();
     renderer.clear();
     if (debugCamera) {
@@ -283,6 +287,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const targetFov =
       (settings.speedFov ? speedFovDeg(settings.fovDeg, speed) : settings.fovDeg) + sprintExtra;
     landing.update(dt);
+    cameraMotion.update(dt, {
+      sliding: p.slideTicks > 0,
+      onGround: p.onGround,
+      speed,
+      sprintSpeed: mv.sprintMaxSpeed,
+    });
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
     if (Math.abs(fovNow - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(fovNow);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);

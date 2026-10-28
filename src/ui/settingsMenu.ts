@@ -12,7 +12,13 @@ import { defaultSettings, SENSITIVITY_RANGE, type Settings } from '../game/setti
 
 type NumberKey = 'sensitivity' | 'fovDeg' | 'masterVolume' | 'sfxVolume';
 type ToggleKey =
-  'autoHop' | 'doubleTapSprint' | 'speedLines' | 'speedFov' | 'sprintFov' | 'landingDip';
+  | 'autoHop'
+  | 'doubleTapSprint'
+  | 'speedLines'
+  | 'speedFov'
+  | 'sprintFov'
+  | 'landingDip'
+  | 'viewBob';
 
 const SLIDERS: [NumberKey, string, number, number, number][] = [
   ['sensitivity', 'Mouse sensitivity', SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1], 0.05],
@@ -27,6 +33,7 @@ const TOGGLES: [ToggleKey, string][] = [
   ['speedFov', 'Wider view at high speed'],
   ['sprintFov', 'Slightly wider view while sprinting'],
   ['landingDip', 'Camera dip on hard landings'],
+  ['viewBob', 'View bob while walking'],
 ];
 
 function format(key: NumberKey, v: number): string {

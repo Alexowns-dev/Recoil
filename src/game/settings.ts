@@ -17,6 +17,8 @@ export interface Settings {
   sprintFov: boolean;
   /** Camera dips on hard landings (render only). */
   landingDip: boolean;
+  /** Camera bobs while walking (render only, M11). */
+  viewBob: boolean;
   bindings: Bindings;
 }
 
@@ -33,6 +35,7 @@ export const defaultSettings: Settings = {
   doubleTapSprint: true,
   sprintFov: true,
   landingDip: true,
+  viewBob: false,
   bindings: defaultBindings,
 };
 
@@ -62,6 +65,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     doubleTapSprint: bool(r.doubleTapSprint, d.doubleTapSprint),
     sprintFov: bool(r.sprintFov, d.sprintFov),
     landingDip: bool(r.landingDip, d.landingDip),
+    viewBob: bool(r.viewBob, d.viewBob),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }
