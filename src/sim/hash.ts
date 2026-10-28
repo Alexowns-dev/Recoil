@@ -41,6 +41,11 @@ export function hashWorld(world: World): number {
     mix(e.lastImpulse.y);
     mix(e.lastImpulse.z);
     mix(e.lastImpulseKind);
+    mix(e.hp);
+    mix(e.alive ? 1 : 0);
+    mix(e.invulnerable ? 1 : 0);
+    mix(e.pendingDamage);
+    mix(e.pendingDamageFrom);
   }
   return h;
 }

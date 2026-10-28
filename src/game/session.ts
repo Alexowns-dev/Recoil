@@ -29,10 +29,13 @@ export class Session {
     readonly level: LevelDef,
     config: GameConfig,
     readonly mode: GameMode | null = null,
+    /** Extra players after the dummies (duel bots); the mode places them on reset. */
+    readonly botCount = 0,
   ) {
     this.world = createWorld(level, config);
     this.player = addEntity(this.world, level.spawn, level.spawnYaw);
-    for (const d of level.dummies) addEntity(this.world, d);
+    for (const d of level.dummies) addEntity(this.world, d).invulnerable = true;
+    for (let i = 0; i < botCount; i++) addEntity(this.world, level.spawn);
     this.prevPos = new Float64Array(64 * 3);
     this.syncPrev();
     mode?.reset(this);
@@ -64,16 +67,23 @@ export class Session {
     this.mode?.reset(this);
   }
 
-  /** Puts entity `index` back at its spawn (player: level spawn, others: their dummy spot). */
+  /** Index of the first bot entity. */
+  get firstBot(): number {
+    return 1 + this.level.dummies.length;
+  }
+
+  /** Puts entity `index` back at its spawn (player: level spawn, dummies: their spot). */
   respawn(index: number): void {
-    if (index === 0) this.respawnAt(0, this.level.spawn, this.level.spawnYaw);
-    else this.respawnAt(index, this.level.dummies[index - 1] as Vec3, 0);
+    if (index === 0 || index >= this.firstBot) {
+      this.respawnAt(index, this.level.spawn, this.level.spawnYaw);
+    } else this.respawnAt(index, this.level.dummies[index - 1] as Vec3, 0);
   }
 
   /** Resets entity `index` to a fresh state at `pos` facing `yaw`. */
   respawnAt(index: number, pos: Readonly<Vec3>, yaw: number): void {
     const e = this.world.entities[index] as EntityState;
-    resetEntity(e, pos, yaw, this.world.config.weapon.maxCharges);
+    const w = this.world.config.weapon;
+    resetEntity(e, pos, yaw, w.maxCharges, w.maxHp);
     // No interpolation streak across the teleport.
     this.prevPos[index * 3] = e.pos.x;
     this.prevPos[index * 3 + 1] = e.pos.y;

@@ -34,12 +34,13 @@ function createShotEvent(): ShotEvent {
 }
 
 /** Records an event for this tick (dropped silently if the buffer is full). */
-export function emitEvent(world: World, kind: number, entity: number, value = 0): void {
+export function emitEvent(world: World, kind: number, entity: number, value = 0, other = -1): void {
   if (world.eventCount >= world.events.length) return;
   const e = world.events[world.eventCount++] as SimEvent;
   e.kind = kind;
   e.entity = entity;
   e.value = value;
+  e.other = other;
 }
 
 export function createWorld(level: LevelDef, config: GameConfig): World {
@@ -48,6 +49,7 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
     kind: 0,
     entity: -1,
     value: 0,
+    other: -1,
   }));
   return { tick: 0, level, config, entities: [], shots, shotCount: 0, events, eventCount: 0 };
 }
@@ -57,6 +59,7 @@ export function createEntity(
   pos: Readonly<Vec3>,
   yaw: number,
   charges: number,
+  hp: number,
 ): EntityState {
   return {
     id,
@@ -78,11 +81,17 @@ export function createEntity(
     pendingImpulse: vec3(),
     lastImpulse: vec3(),
     lastImpulseKind: 0,
+    hp,
+    alive: true,
+    invulnerable: false,
+    pendingDamage: 0,
+    pendingDamageFrom: -1,
   };
 }
 
 export function addEntity(world: World, pos: Readonly<Vec3>, yaw = 0): EntityState {
-  const e = createEntity(world.entities.length, pos, yaw, world.config.weapon.maxCharges);
+  const w = world.config.weapon;
+  const e = createEntity(world.entities.length, pos, yaw, w.maxCharges, w.maxHp);
   world.entities.push(e);
   return e;
 }
@@ -93,6 +102,7 @@ export function resetEntity(
   pos: Readonly<Vec3>,
   yaw: number,
   charges: number,
+  hp: number,
 ): void {
   e.pos.x = pos.x;
   e.pos.y = pos.y;
@@ -120,4 +130,8 @@ export function resetEntity(
   e.lastImpulse.y = 0;
   e.lastImpulse.z = 0;
   e.lastImpulseKind = 0;
+  e.hp = hp;
+  e.alive = true;
+  e.pendingDamage = 0;
+  e.pendingDamageFrom = -1;
 }

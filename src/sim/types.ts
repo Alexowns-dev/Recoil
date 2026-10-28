@@ -100,6 +100,16 @@ export interface EntityState {
   /** Last impulse applied to this entity (debug), and its kind (`ImpulseKind`). */
   lastImpulse: Vec3;
   lastImpulseKind: number;
+  /** Health (SPEC 5.7); 0 means dead. */
+  hp: number;
+  /** Dead entities do not move, shoot or get hit until a game mode respawns them. */
+  alive: boolean;
+  /** Takes no damage (playground dummies). */
+  invulnerable: boolean;
+  /** Damage collected this tick, applied at the start of the next (like impacts). */
+  pendingDamage: number;
+  /** Entity that dealt the pending damage (-1 if none). */
+  pendingDamageFrom: number;
 }
 
 export const ImpulseKind = { none: 0, recoil: 1, impact: 2 } as const;
@@ -120,12 +130,21 @@ export interface ShotEvent {
 }
 
 /** Kinds of `SimEvent`. */
-export const SimEventKind = { jump: 1, land: 2, wallKick: 3, slideStart: 4 } as const;
+export const SimEventKind = {
+  jump: 1,
+  land: 2,
+  wallKick: 3,
+  slideStart: 4,
+  damage: 5,
+  kill: 6,
+} as const;
 
 /** Something that happened to an entity in the last tick (sounds, effects, later netcode). */
 export interface SimEvent {
   kind: number;
   entity: number;
-  /** land: downward speed at impact in m/s; otherwise 0. */
+  /** land: downward speed at impact in m/s; damage: hit points lost; otherwise 0. */
   value: number;
+  /** damage / kill: the attacking entity; otherwise -1. */
+  other: number;
 }

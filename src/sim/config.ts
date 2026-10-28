@@ -75,6 +75,11 @@ export interface WeaponConfig {
   impactUp: number;
   /** Kick charge capacity (SPEC 5.7). */
   maxCharges: number;
+  /** Hit points per body hit (SPEC 5.7: 3 hits kill). */
+  damage: number;
+  /** Hit points per head hit (user decision for M7: 2 head hits kill). */
+  headDamage: number;
+  maxHp: number;
 }
 
 /** Game mode rules (applied by `src/game/modes`, not by the world step). */
@@ -129,6 +134,9 @@ export const defaultConfig: GameConfig = {
     impactImpulse: 7,
     impactUp: 2.5,
     maxCharges: 2,
+    damage: 34,
+    headDamage: 50,
+    maxHp: 100,
   },
   rules: {
     dummyRespawnDelay: 3,

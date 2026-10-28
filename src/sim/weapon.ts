@@ -2,9 +2,16 @@ import type { BodyExtents } from './collision';
 import { secondsToTicks } from './config';
 import { bodyExtents } from './crouch';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
-import { Buttons, ImpulseKind, type EntityState, type InputCmd, type ShotEvent } from './types';
+import {
+  Buttons,
+  ImpulseKind,
+  SimEventKind,
+  type EntityState,
+  type InputCmd,
+  type ShotEvent,
+} from './types';
 import { vec3 } from './vec';
-import type { World } from './world';
+import { emitEvent, type World } from './world';
 
 // Scratch, reused every shot.
 const origin = vec3();
@@ -20,9 +27,31 @@ export function viewDirection(yaw: number, pitch: number, out = dir): typeof dir
   return out;
 }
 
-/** SPEC 5.1 step 1: apply impact impulses collected in the previous tick. */
-export function applyPendingImpulse(e: EntityState): void {
+/**
+ * SPEC 5.1 step 1: apply the impacts and damage collected in the previous tick. Two
+ * entities can kill each other in the same tick; both die.
+ */
+export function applyPending(world: World, index: number): void {
+  const e = world.entities[index] as EntityState;
   const p = e.pendingImpulse;
+  if (!e.alive) {
+    p.x = 0;
+    p.y = 0;
+    p.z = 0;
+    e.pendingDamage = 0;
+    return;
+  }
+  if (e.pendingDamage > 0) {
+    const dealt = Math.min(e.hp, e.pendingDamage);
+    e.hp -= dealt;
+    emitEvent(world, SimEventKind.damage, index, dealt, e.pendingDamageFrom);
+    if (e.hp <= 0) {
+      e.alive = false;
+      emitEvent(world, SimEventKind.kill, index, 0, e.pendingDamageFrom);
+    }
+    e.pendingDamage = 0;
+    e.pendingDamageFrom = -1;
+  }
   if (p.x === 0 && p.y === 0 && p.z === 0) return;
   e.vel.x += p.x;
   e.vel.y += p.y;
@@ -54,6 +83,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   const e = world.entities[index] as EntityState;
   const config = world.config;
   const w = config.weapon;
+  if (!e.alive) return;
   if (e.fireCooldownTicks > 0) e.fireCooldownTicks--;
   if ((cmd.buttons & Buttons.fire) === 0 || e.fireCooldownTicks > 0) return;
   e.fireCooldownTicks = secondsToTicks(w.fireInterval);
@@ -68,6 +98,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   for (let i = 0; i < entities.length; i++) {
     if (i === index) continue;
     const target = entities[i] as EntityState;
+    if (!target.alive) continue;
     raycastEntity(origin, dir, target.pos, bodyExtents(target, config, targetExtents), i);
   }
 
@@ -77,6 +108,10 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     // Head zone: the top `headZone` m of the target's (crouch-aware) box.
     const top = target.pos.y + bodyExtents(target, config, targetExtents).height;
     headshot = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
+    if (!target.invulnerable) {
+      target.pendingDamage += headshot ? w.headDamage : w.damage;
+      target.pendingDamageFrom = index;
+    }
     target.pendingImpulse.x += dir.x * w.impactImpulse;
     target.pendingImpulse.y += dir.y * w.impactImpulse + w.impactUp;
     target.pendingImpulse.z += dir.z * w.impactImpulse;

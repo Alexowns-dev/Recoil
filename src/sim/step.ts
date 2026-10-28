@@ -13,7 +13,7 @@ import { applyHorizontal, tryJump } from './movement';
 import { SimEventKind, type EntityState, type InputCmd } from './types';
 import { vec3 } from './vec';
 import { tryWallKick } from './wallKick';
-import { applyPendingImpulse, tryFire } from './weapon';
+import { applyPending, tryFire } from './weapon';
 import { emitEvent, type World } from './world';
 
 // Scratch state, reused every tick.
@@ -34,12 +34,13 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   world.eventCount = 0;
 
   // Step 1: impact impulses collected in the previous tick.
-  for (let i = 0; i < entities.length; i++) applyPendingImpulse(entities[i] as EntityState);
+  for (let i = 0; i < entities.length; i++) applyPending(world, i);
 
   // Step 2: view angles, crouch/slide state, jumps and wall-kicks.
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i] as EntityState;
     const cmd = cmds[i] ?? EMPTY_CMD;
+    if (!e.alive) continue;
     e.yaw = dequantizeAngle(cmd.yaw);
     e.pitch = dequantizeAngle(cmd.pitch);
     const wasSliding = e.slideTicks > 0;
@@ -62,7 +63,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i] as EntityState;
     const cmd = cmds[i] ?? EMPTY_CMD;
-    integrate(world, i, e, cmd);
+    if (e.alive) integrate(world, i, e, cmd);
     e.prevButtons = cmd.buttons;
   }
 

@@ -56,9 +56,9 @@ describe('GameAudio', () => {
   it('scales landings with impact speed and skips soft ones', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
-    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 2 });
-    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 6 });
-    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 30 });
+    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 2, other: -1 });
+    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 6, other: -1 });
+    audio.onSimEvent({ kind: SimEventKind.land, entity: 0, value: 30, other: -1 });
     expect(f.played).toHaveLength(2);
     const [soft, hard] = f.played;
     expect(soft![1]).toBeGreaterThan(0);
@@ -69,9 +69,9 @@ describe('GameAudio', () => {
   it('plays the wall-kick sound for the local player only', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
-    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 0, value: 0 });
-    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 3, value: 0 });
-    audio.onSimEvent({ kind: SimEventKind.jump, entity: 0, value: 0 });
+    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 0, value: 0, other: -1 });
+    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 3, value: 0, other: -1 });
+    audio.onSimEvent({ kind: SimEventKind.jump, entity: 0, value: 0, other: -1 });
     expect(f.played.map(([n]) => n)).toEqual(['wallKick']);
   });
 });
