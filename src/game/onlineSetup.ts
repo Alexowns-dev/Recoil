@@ -1,6 +1,6 @@
 import type { Scene } from 'three';
 import type { GameAudio } from '../audio/gameAudio';
-import { NetClient, ME, OPP } from '../net/client/netClient';
+import { NetClient, OPP } from '../net/client/netClient';
 import { gameServerUrl } from '../net/client/serverUrl';
 import type { ServerMsg } from '../net/protocol';
 import { HpBar } from '../render/hpBar';
@@ -68,6 +68,16 @@ export function createOnlineSetup(
       if (net.finished) net.rematch();
     },
     attachPauseNote: (el) => onlineHud.mirrorTo(el),
+    getOnline: () => ({
+      code: net.code,
+      started: net.started,
+      scores: [...net.scores],
+      ticksLeft: net.ticksLeft,
+      finished: net.finished,
+      rttMs: net.clock.rttMs,
+      corrections: net.corrections.length,
+      unexplained: net.corrections.filter((c) => c.cause === 'other').length,
+    }),
     update: (_alpha, camera) => {
       const opp = net.world.entities[OPP] as EntityState;
       duelHud.update(net.scores, net.ticksLeft, net.player.alive);
@@ -106,10 +116,7 @@ export function createOnlineSetup(
       net.update(dt);
     },
   };
-  net.onStart = () => {
-    onlineHud.setStatus(null);
-    const me = net.world.entities[ME] as EntityState;
-    setup.onPlayerFacing?.(me.yaw);
-  };
+  net.onStart = () => onlineHud.setStatus(null);
+  net.onSpawn = (yaw) => setup.onPlayerFacing?.(yaw);
   return setup;
 }

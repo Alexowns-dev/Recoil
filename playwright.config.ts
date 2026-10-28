@@ -20,10 +20,19 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: true,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+    {
+      // Game server for the online tests (M8).
+      command: 'npm run server',
+      port: 8787,
+      reuseExistingServer: true,
+      timeout: 60_000,
+    },
+  ],
 });

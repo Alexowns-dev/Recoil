@@ -3,6 +3,7 @@ import { clampMove, createInputCmd, quantizePitch, quantizeYaw } from '../sim/in
 import type { EntityState, InputCmd } from '../sim/types';
 import type { DebugViewKind } from '../render/debugView';
 import type { ReplayFile } from './replay';
+import type { ViewSession } from './viewSession';
 
 export interface DuelSnapshot {
   scores: number[];
@@ -18,7 +19,19 @@ export interface RunSnapshot {
   elapsedTicks: number;
   splits: number[];
 }
-import type { ViewSession } from './viewSession';
+
+export interface OnlineSnapshot {
+  code: string;
+  started: boolean;
+  /** [own, opponent]. */
+  scores: number[];
+  ticksLeft: number;
+  finished: boolean;
+  rttMs: number;
+  corrections: number;
+  /** Corrections without a known cause (should stay 0). */
+  unexplained: number;
+}
 
 /** Input for `step`: angles in radians for convenience, buttons as bitmask. */
 export interface TestInput {
@@ -32,6 +45,7 @@ export interface TestInput {
 export interface PlayerSnapshot {
   tick: number;
   pos: { x: number; y: number; z: number };
+  yaw: number;
   vel: { x: number; y: number; z: number };
   onGround: boolean;
   horizontalSpeed: number;
@@ -78,6 +92,13 @@ export interface KickflipTestHook {
   exportReplay(): ReplayFile | null;
   /** Duel state (null on other levels). */
   getDuel(): DuelSnapshot | null;
+  /** Online state (null offline); the opponent is entity 1. */
+  getOnline(): OnlineSnapshot | null;
+  /**
+   * Holds this input until replaced (null: back to mouse and keyboard). Online games follow
+   * the server clock, so they take real-time input instead of `step`.
+   */
+  holdInput(input: TestInput | null): void;
 }
 
 declare global {
@@ -106,17 +127,29 @@ export interface TestHookDeps {
   getRun(): RunSnapshot | null;
   exportReplay(): ReplayFile | null;
   getDuel(): DuelSnapshot | null;
+  getOnline(): OnlineSnapshot | null;
+  setHeldInput(cmd: InputCmd | null): void;
   /** One tick through the game mode (bots think first in duels). */
   step(cmd: InputCmd): void;
 }
 
 export function installTestHook(deps: TestHookDeps): KickflipTestHook {
   const cmd = createInputCmd();
+  const held = createInputCmd();
+  const toCmd = (input: TestInput, out: InputCmd): InputCmd => {
+    out.moveX = clampMove(input.moveX ?? 0);
+    out.moveZ = clampMove(input.moveZ ?? 0);
+    out.yaw = quantizeYaw(input.yaw ?? deps.session.player.yaw);
+    out.pitch = quantizePitch(input.pitch ?? deps.session.player.pitch);
+    out.buttons = input.buttons ?? 0;
+    return out;
+  };
   const pixel = new Uint8Array(4);
   const snapshotOf = (p: EntityState): PlayerSnapshot => {
     return {
       tick: deps.session.world.tick,
       pos: { ...p.pos },
+      yaw: p.yaw,
       vel: { ...p.vel },
       onGround: p.onGround,
       horizontalSpeed: Math.hypot(p.vel.x, p.vel.z),
@@ -156,11 +189,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     },
     setManual: deps.setManual,
     step(input, ticks = 1) {
-      cmd.moveX = clampMove(input.moveX ?? 0);
-      cmd.moveZ = clampMove(input.moveZ ?? 0);
-      cmd.yaw = quantizeYaw(input.yaw ?? deps.session.player.yaw);
-      cmd.pitch = quantizePitch(input.pitch ?? deps.session.player.pitch);
-      cmd.buttons = input.buttons ?? 0;
+      toCmd(input, cmd);
       for (let i = 0; i < ticks; i++) deps.step(cmd);
       return snapshot();
     },
@@ -183,6 +212,10 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     getRun: deps.getRun,
     exportReplay: deps.exportReplay,
     getDuel: deps.getDuel,
+    getOnline: deps.getOnline,
+    holdInput(input) {
+      deps.setHeldInput(input && toCmd(input, held));
+    },
   };
   window.__kickflip = hook;
   return hook;

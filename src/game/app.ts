@@ -1,6 +1,6 @@
 import { Vector3, type Camera } from 'three';
 import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
-import type { LevelDef } from '../sim/types';
+import type { InputCmd, LevelDef } from '../sim/types';
 import type { BodyExtents } from '../sim/collision';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
@@ -204,6 +204,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   };
 
   let hook: KickflipTestHook | undefined;
+  let heldInput: InputCmd | null = null;
   if (testHookEnabled) {
     hook = installTestHook({
       session,
@@ -243,6 +244,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           finished: modes.duel.mode.finished,
           botEntity: modes.duel.botEntity,
         },
+      getOnline: () => modes.getOnline?.() ?? null,
+      setHeldInput: (cmd) => {
+        heldInput = cmd;
+      },
       step: (cmd) => modes.step(cmd),
     });
   }
@@ -252,7 +257,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
     last = now;
-    if (modes.drive) modes.drive(dt, () => sampler.sample(), paused);
+    if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
     else if (!paused && !manual) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) modes.step(sampler.sample());

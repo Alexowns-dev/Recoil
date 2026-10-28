@@ -83,6 +83,8 @@ export class NetClient {
 
   onWelcome: (() => void) | null = null;
   onStart: (() => void) | null = null;
+  /** The server placed us at a spawn (round start, respawn): face `yaw` from now on. */
+  onSpawn: ((yaw: number) => void) | null = null;
   onOpponentLeft: (() => void) | null = null;
   onError: ((message: string) => void) | null = null;
   /** Own predicted shots (no hit info) and the opponent's shots from the server. */
@@ -318,6 +320,7 @@ export class NetClient {
       // First snapshot after the start: adopt it and jump ahead to the lead tick. The ticks
       // in between get no input from us, so step them the way the server will: idle.
       readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
+      this.onSpawn?.(this.spawnYaw(me));
       const start = Math.max(msg.tick, this.targetTick());
       for (let t = msg.tick; t < start; t++) this.step(EMPTY_CMD);
       this.prevPos.x = me.pos.x;
@@ -334,6 +337,8 @@ export class NetClient {
     const wasAlive = me.alive;
     readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
     if (me.alive !== wasAlive) this.lastLifeMs = now;
+    // Respawned: the inputs replayed below still look the old way, new ones should not.
+    if (me.alive && !wasAlive) this.onSpawn?.(this.spawnYaw(me));
     // A hit is collected in one tick and applied in the next: a snapshot in between already
     // carries it, the damage event only comes with the next one.
     const p = me.pendingImpulse;
@@ -363,6 +368,23 @@ export class NetClient {
         this.renderOffset.z -= dz;
       }
     }
+  }
+
+  /**
+   * Facing of the spawn we were just placed at. The snapshot's yaw does not tell: the server
+   * already stepped us with our last (or an empty) input, which turns us the old way.
+   */
+  private spawnYaw(me: EntityState): number {
+    let best = me.yaw;
+    let bestDist = Infinity;
+    for (const s of this.level.duel?.spawns ?? []) {
+      const d = (s.pos.x - me.pos.x) ** 2 + (s.pos.z - me.pos.z) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = s.yaw;
+      }
+    }
+    return best;
   }
 
   private emitServerShot(w: readonly number[]): void {

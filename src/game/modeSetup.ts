@@ -10,6 +10,7 @@ import { DuelMatch } from './duelMatch';
 import { PlaygroundMode } from './modes/playground';
 import { TimeTrialMode } from './modes/timeTrial';
 import { Session } from './session';
+import type { OnlineSnapshot } from './testHook';
 import type { ViewSession } from './viewSession';
 import { TimeTrialController } from './timeTrialController';
 
@@ -35,6 +36,8 @@ export interface ModeSetup {
   drive?: (dtSeconds: number, sample: () => InputCmd, paused: boolean) => void;
   /** Online: mirrors the connection state into the pause menu, which covers the screen. */
   attachPauseNote?: (el: HTMLElement) => void;
+  /** Online state for the test hook. */
+  getOnline?: () => OnlineSnapshot;
 }
 
 export function createModeSetup(
