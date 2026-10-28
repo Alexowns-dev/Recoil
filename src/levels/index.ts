@@ -1,10 +1,12 @@
 import type { LevelDef } from '../sim/types';
+import { course1 } from './course1';
 import { playground } from './playground';
 import { testRoom } from './testRoom';
 
 /** All levels by id. Selected with `?level=<id>` until the menu exists (M6). */
 export const levels: Readonly<Record<string, LevelDef>> = {
   [playground.id]: playground,
+  [course1.id]: course1,
   [testRoom.id]: testRoom,
 };
 

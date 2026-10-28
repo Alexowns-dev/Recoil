@@ -16,6 +16,10 @@ export interface ReachLimits {
   maxRise: number;
   /** m of horizontal gap a running jump clears. */
   maxGap: number;
+  /** m of height a plain jump gains. */
+  jumpHeight: number;
+  /** m of gap a running jump clears with a shot backwards (no extra height). */
+  maxBoostGap: number;
 }
 
 function tap(s: Scenario, buttons: number): void {
@@ -38,21 +42,38 @@ export function computeReachLimits(config: GameConfig): ReachLimits {
     return up.player.onGround;
   });
 
-  // Gap: running jump at ground max speed, no air input.
-  const far = createScenario(undefined, config);
-  far.cmd.yaw = quantizeYaw(-Math.PI / 2);
-  far.cmd.moveZ = 1;
-  run(far, 120);
-  far.cmd.moveZ = 0;
-  const x0 = far.player.pos.x;
-  tap(far, Buttons.jump);
-  runUntil(far, () => far.player.onGround);
+  const jump = runningJump(config, false);
+  const boost = runningJump(config, true);
+  return {
+    maxRise: peak - RISE_MARGIN,
+    maxGap: jump.distance,
+    jumpHeight: jump.height,
+    maxBoostGap: boost.distance,
+  };
+}
 
-  return { maxRise: peak - RISE_MARGIN, maxGap: far.player.pos.x - x0 };
+/** Running jump at ground max speed along +X, optionally with a shot backwards. */
+function runningJump(config: GameConfig, boost: boolean): { distance: number; height: number } {
+  const s = createScenario(undefined, config);
+  s.cmd.yaw = quantizeYaw(-Math.PI / 2);
+  s.cmd.moveZ = 1;
+  run(s, 120);
+  s.cmd.moveZ = 0;
+  if (boost) s.cmd.yaw = quantizeYaw(Math.PI / 2); // look back along -X
+  const x0 = s.player.pos.x;
+  tap(s, Buttons.jump | (boost ? Buttons.fire : 0));
+  let height = 0;
+  runUntil(s, () => {
+    height = Math.max(height, s.player.pos.y);
+    return s.player.onGround;
+  });
+  return { distance: s.player.pos.x - x0, height };
 }
 
 interface Surface {
   name: string;
+  /** Box tops that should be reachable (wall tops may be out of reach on purpose). */
+  walkable?: boolean;
   y: number;
   minX: number;
   maxX: number;
@@ -112,16 +133,23 @@ function canReach(from: Surface, to: Surface, limits: ReachLimits): boolean {
     // Enter a shaft from a surface inside or next to its bottom part.
     return from.y >= to.shaftBottom - 0.5 && from.y <= to.y && gapBetween(from, to) <= 1;
   }
-  return to.y - from.y <= limits.maxRise && gapBetween(from, to) <= limits.maxGap;
+  const rise = to.y - from.y;
+  const gap = gapBetween(from, to);
+  if (rise <= limits.maxRise && gap <= limits.maxGap) return true;
+  // Recoil long jump: a shot backwards trades the climb for distance.
+  return rise <= limits.jumpHeight && gap <= limits.maxBoostGap;
 }
 
 /**
  * Walks from the surface under the spawn to every box top it can reach (jumps, recoil
- * climbs, drops, wall-kick shafts) and returns the box tops it never reaches.
+ * climbs and long jumps, drops, wall-kick shafts) and returns what it never reaches:
+ * walkable box tops (floor and platform; wall tops may be out of reach on purpose) and
+ * time-trial checkpoints (they must lie on a reached surface).
  */
 export function findUnreachable(level: LevelDef, limits: ReachLimits): string[] {
   const surfaces: Surface[] = level.boxes.map((b, i) => ({
     name: `box ${i} (top ${b.max.y} m)`,
+    walkable: b.material !== 'wall',
     y: b.max.y,
     minX: b.min.x,
     maxX: b.max.x,
@@ -149,5 +177,19 @@ export function findUnreachable(level: LevelDef, limits: ReachLimits): string[] 
       queue.push(to);
     }
   }
-  return surfaces.filter((f) => !reached.has(f)).map((f) => f.name);
+  const problems = surfaces.filter((f) => f.walkable && !reached.has(f)).map((f) => f.name);
+  level.course?.checkpoints.forEach((cp, i) => {
+    const onReached = surfaces.some(
+      (f) =>
+        reached.has(f) &&
+        f.y >= cp.min.y - 0.05 &&
+        f.y <= cp.max.y &&
+        f.minX < cp.max.x &&
+        f.maxX > cp.min.x &&
+        f.minZ < cp.max.z &&
+        f.maxZ > cp.min.z,
+    );
+    if (!onReached) problems.push(`checkpoint ${i}`);
+  });
+  return problems;
 }

@@ -12,6 +12,8 @@ describe('reach limits from the sim', () => {
     expect(limits.maxRise).toBeGreaterThan(7);
     expect(limits.maxRise).toBeLessThan(8);
     expect(limits.maxGap).toBeCloseTo(5.2, 1);
+    expect(limits.jumpHeight).toBeCloseTo(1.06, 2);
+    expect(limits.maxBoostGap).toBeGreaterThan(10);
   });
 });
 
@@ -47,12 +49,12 @@ describe('reachability check', () => {
     expect(findUnreachable(level, limits)).toEqual(['box 1 (top 9 m)']);
   });
 
-  it('reports a platform that is too far away', () => {
+  it('reports a platform beyond even a recoil long jump', () => {
     const level = {
       ...base,
       boxes: [
         ...base.boxes,
-        { min: { x: 20, y: -1, z: 0 }, max: { x: 22, y: 0, z: 2 }, material: 'floor' as const },
+        { min: { x: 30, y: -1, z: 0 }, max: { x: 32, y: 0, z: 2 }, material: 'floor' as const },
       ],
     };
     expect(findUnreachable(level, limits)).toEqual(['box 1 (top 0 m)']);

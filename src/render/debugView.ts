@@ -40,17 +40,27 @@ export function createDebugCamera(level: LevelDef, kind: DebugViewKind, aspect: 
     cam.updateMatrixWorld();
     return cam;
   }
+  // Side and overview look across the longer horizontal axis, so long courses fit.
+  const alongZ = size.z > size.x;
+  const length = alongZ ? size.z : size.x;
   if (kind === 'side') {
-    // Seen from the south (+Z), looking north.
-    const cam = ortho(size.x + 2 * MARGIN, size.y + 2 * MARGIN, aspect, size.z + 200);
-    cam.position.set(center.x, center.y, max.z + 100);
+    const cam = ortho(
+      length + 2 * MARGIN,
+      size.y + 2 * MARGIN,
+      aspect,
+      Math.max(size.x, size.z) + 200,
+    );
+    if (alongZ)
+      cam.position.set(max.x + 100, center.y, center.z); // from +X: +Z (the start) on the left
+    else cam.position.set(center.x, center.y, max.z + 100); // from +Z (south)
     cam.lookAt(center.x, center.y, center.z);
     cam.updateMatrixWorld();
     return cam;
   }
-  const cam = new PerspectiveCamera(50, aspect, 0.5, 1000);
-  const reach = Math.max(size.x, size.z);
-  cam.position.set(max.x + reach * 0.35, max.y + reach * 0.6, max.z + reach * 0.55);
+  const cam = new PerspectiveCamera(50, aspect, 0.5, 2000);
+  if (alongZ)
+    cam.position.set(max.x + length * 0.55, max.y + length * 0.35, center.z + length * 0.1);
+  else cam.position.set(max.x + length * 0.35, max.y + length * 0.6, max.z + length * 0.55);
   cam.lookAt(center.x, min.y + size.y * 0.25, center.z);
   cam.updateMatrixWorld();
   return cam;

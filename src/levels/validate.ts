@@ -57,5 +57,22 @@ export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
     if (!standsOnGround(level, d, half)) errors.push(`dummy ${di} does not stand on ground`);
   });
 
+  const course = level.course;
+  if (course) {
+    const n = course.checkpoints.length;
+    if (n < 8 || n > 12) errors.push(`course has ${n} checkpoints, SPEC 6.2 wants 8 to 12`);
+    course.checkpoints.forEach((cp, i) => {
+      if (!(cp.min.x < cp.max.x && cp.min.y < cp.max.y && cp.min.z < cp.max.z)) {
+        errors.push(`checkpoint ${i}: min must be smaller than max`);
+      }
+      if (!standsOnGround(level, cp.respawn, half)) {
+        errors.push(`checkpoint ${i}: respawn does not stand on ground`);
+      }
+    });
+    const { gold, silver, bronze } = course.medals;
+    if (!(gold < silver && silver < bronze))
+      errors.push('medal times must rise gold < silver < bronze');
+  }
+
   return errors;
 }
