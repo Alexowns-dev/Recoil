@@ -152,3 +152,68 @@ export function findGround(pos: Readonly<Vec3>, boxes: readonly Box[], e: BodyEx
   }
   return groundHit.found;
 }
+
+/** True if a body with feet at `pos` and the given extents overlaps no box (touching is fine). */
+export function fitsAt(pos: Readonly<Vec3>, boxes: readonly Box[], e: BodyExtents): boolean {
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i] as Box;
+    if (
+      pos.x - e.halfWidth < b.max.x &&
+      pos.x + e.halfWidth > b.min.x &&
+      pos.y < b.max.y &&
+      pos.y + e.height > b.min.y &&
+      pos.z - e.halfWidth < b.max.z &&
+      pos.z + e.halfWidth > b.min.z
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** Wall face ids: box index * 4 + side (0: +X face, 1: -X face, 2: +Z face, 3: -Z face). */
+export function wallFaceId(boxIndex: number, side: number): number {
+  return boxIndex * 4 + side;
+}
+
+/** Output of `findWall`, reused every call. `nx`/`nz` is the face normal (away from the wall). */
+export const wallHit = { found: false, face: -1, nx: 0, nz: 0, gap: 0 };
+
+/**
+ * Finds the nearest vertical box face within `range` of the body's sides that overlaps
+ * the body vertically and along the face, and writes it to `wallHit`.
+ */
+export function findWall(
+  pos: Readonly<Vec3>,
+  boxes: readonly Box[],
+  e: BodyExtents,
+  range: number,
+): boolean {
+  wallHit.found = false;
+  wallHit.gap = Infinity;
+  const hw = e.halfWidth;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i] as Box;
+    if (!(pos.y < b.max.y && pos.y + e.height > b.min.y)) continue;
+    const overlapsZ = pos.z - hw < b.max.z && pos.z + hw > b.min.z;
+    const overlapsX = pos.x - hw < b.max.x && pos.x + hw > b.min.x;
+    if (overlapsZ) {
+      considerWall(pos.x - hw - b.max.x, wallFaceId(i, 0), 1, 0, range);
+      considerWall(b.min.x - (pos.x + hw), wallFaceId(i, 1), -1, 0, range);
+    }
+    if (overlapsX) {
+      considerWall(pos.z - hw - b.max.z, wallFaceId(i, 2), 0, 1, range);
+      considerWall(b.min.z - (pos.z + hw), wallFaceId(i, 3), 0, -1, range);
+    }
+  }
+  return wallHit.found;
+}
+
+function considerWall(gap: number, face: number, nx: number, nz: number, range: number): void {
+  if (gap < -T_EPSILON || gap > range || gap >= wallHit.gap) return;
+  wallHit.found = true;
+  wallHit.face = face;
+  wallHit.nx = nx;
+  wallHit.nz = nz;
+  wallHit.gap = gap;
+}

@@ -61,4 +61,14 @@ export interface EntityState {
   /** Remaining ticks in which a buffered jump press is still honored. */
   jumpBufferTicks: number;
   prevButtons: number;
+  /** Collision box is crouch height (also while sliding). */
+  crouched: boolean;
+  /** Remaining slide ticks; > 0 means sliding. */
+  slideTicks: number;
+  /** Ticks until the next slide may start. */
+  slideCooldownTicks: number;
+  /** Kick charges (SPEC 5.7); refilled on the ground, +1 per wall-kick. */
+  charges: number;
+  /** Wall face of the last wall-kick (`wallFaceId`), -1 if none since landing. */
+  lastWallFace: number;
 }

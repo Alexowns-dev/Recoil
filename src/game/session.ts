@@ -36,7 +36,12 @@ export class Session {
 
   /** Full restart of the run: player at spawn, tick 0, empty recording. */
   restart(): void {
-    resetEntity(this.player, this.level.spawn, this.level.spawnYaw);
+    resetEntity(
+      this.player,
+      this.level.spawn,
+      this.level.spawnYaw,
+      this.world.config.movement.maxCharges,
+    );
     this.world.tick = 0;
     this.recorder.clear();
     this.syncPrev();

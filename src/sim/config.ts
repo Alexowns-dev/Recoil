@@ -42,6 +42,24 @@ export interface MovementConfig {
   jumpBuffer: number;
   /** Holding jump re-jumps on landing. */
   autoHop: boolean;
+  /** m/s; ground speed limit while crouched (not sliding). */
+  crouchMaxSpeed: number;
+  /** m/s; minimum horizontal speed to start a slide. */
+  slideMinSpeed: number;
+  /** Ground friction while sliding (instead of `friction`). */
+  slideFriction: number;
+  /** s */
+  slideDuration: number;
+  /** s; after a slide ends, before the next may start. */
+  slideCooldown: number;
+  /** m; max gap between body side and wall for a wall-kick. */
+  wallKickRange: number;
+  /** m/s; push away from the wall. */
+  wallKickImpulse: number;
+  /** m/s; vertical speed is raised to at least this. */
+  wallKickMinUpSpeed: number;
+  /** Kick charge capacity (SPEC 5.7). Lives here until the weapon gets its own section in M3. */
+  maxCharges: number;
 }
 
 export interface GameConfig {
@@ -71,6 +89,15 @@ export const defaultConfig: GameConfig = {
     coyoteTime: 0.1,
     jumpBuffer: 0.1,
     autoHop: true,
+    crouchMaxSpeed: 3,
+    slideMinSpeed: 6,
+    slideFriction: 0.6,
+    slideDuration: 1.0,
+    slideCooldown: 0.4,
+    wallKickRange: 0.35,
+    wallKickImpulse: 5,
+    wallKickMinUpSpeed: 5.5,
+    maxCharges: 2,
   },
 };
 

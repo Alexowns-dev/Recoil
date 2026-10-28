@@ -15,7 +15,12 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
   return { tick: 0, level, config, entities: [] };
 }
 
-export function createEntity(id: number, pos: Readonly<Vec3>, yaw: number): EntityState {
+export function createEntity(
+  id: number,
+  pos: Readonly<Vec3>,
+  yaw: number,
+  charges: number,
+): EntityState {
   return {
     id,
     pos: vec3(pos.x, pos.y, pos.z),
@@ -27,17 +32,27 @@ export function createEntity(id: number, pos: Readonly<Vec3>, yaw: number): Enti
     jumpedSinceGrounded: false,
     jumpBufferTicks: 0,
     prevButtons: 0,
+    crouched: false,
+    slideTicks: 0,
+    slideCooldownTicks: 0,
+    charges,
+    lastWallFace: -1,
   };
 }
 
 export function addEntity(world: World, pos: Readonly<Vec3>, yaw = 0): EntityState {
-  const e = createEntity(world.entities.length, pos, yaw);
+  const e = createEntity(world.entities.length, pos, yaw, world.config.movement.maxCharges);
   world.entities.push(e);
   return e;
 }
 
 /** Puts an entity back to a fresh state at `pos` without allocating. */
-export function resetEntity(e: EntityState, pos: Readonly<Vec3>, yaw: number): void {
+export function resetEntity(
+  e: EntityState,
+  pos: Readonly<Vec3>,
+  yaw: number,
+  charges: number,
+): void {
   e.pos.x = pos.x;
   e.pos.y = pos.y;
   e.pos.z = pos.z;
@@ -51,4 +66,9 @@ export function resetEntity(e: EntityState, pos: Readonly<Vec3>, yaw: number): v
   e.jumpedSinceGrounded = false;
   e.jumpBufferTicks = 0;
   e.prevButtons = 0;
+  e.crouched = false;
+  e.slideTicks = 0;
+  e.slideCooldownTicks = 0;
+  e.charges = charges;
+  e.lastWallFace = -1;
 }

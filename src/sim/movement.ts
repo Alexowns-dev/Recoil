@@ -48,10 +48,10 @@ function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): void {
  * Ground friction: speed drops by friction * max(speed, stopSpeed) per second, so
  * fast bodies slow down proportionally and slow ones stop in a short, fixed time.
  */
-export function applyFriction(vel: Vec3, m: MovementConfig): void {
+export function applyFriction(vel: Vec3, friction: number, stopSpeed: number): void {
   const speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
   if (speed === 0) return;
-  const drop = Math.max(speed, m.stopSpeed) * m.friction * TICK_DT;
+  const drop = Math.max(speed, stopSpeed) * friction * TICK_DT;
   const k = Math.max(speed - drop, 0) / speed;
   vel.x *= k;
   vel.z *= k;
@@ -79,10 +79,13 @@ export function applyHorizontal(
 ): void {
   computeWishDir(cmd, e.yaw);
   const amount = wish.amount;
-  if (grounded) {
-    applyFriction(e.vel, m);
+  if (grounded && e.slideTicks > 0) {
+    // Slide: low friction, no input acceleration (no speed bonus, no steering).
+    applyFriction(e.vel, m.slideFriction, m.stopSpeed);
+  } else if (grounded) {
+    applyFriction(e.vel, m.friction, m.stopSpeed);
     if (amount > 0) {
-      const wishSpeed = m.groundMaxSpeed * amount;
+      const wishSpeed = (e.crouched ? m.crouchMaxSpeed : m.groundMaxSpeed) * amount;
       accelerate(e.vel, wishSpeed, wishSpeed, m.groundAccel);
     }
   } else if (amount > 0) {

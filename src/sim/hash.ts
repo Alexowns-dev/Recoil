@@ -28,6 +28,11 @@ export function hashWorld(world: World): number {
     mix(e.jumpedSinceGrounded ? 1 : 0);
     mix(e.jumpBufferTicks);
     mix(e.prevButtons);
+    mix(e.crouched ? 1 : 0);
+    mix(e.slideTicks);
+    mix(e.slideCooldownTicks);
+    mix(e.charges);
+    mix(e.lastWallFace);
   }
   return h;
 }

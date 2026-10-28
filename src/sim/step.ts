@@ -7,10 +7,12 @@ import {
   type MoveResult,
 } from './collision';
 import { TICK_DT } from './config';
+import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { applyHorizontal, tryJump } from './movement';
 import type { EntityState, InputCmd } from './types';
 import { vec3 } from './vec';
+import { tryWallKick } from './wallKick';
 import type { World } from './world';
 
 // Scratch state, reused every tick.
@@ -25,18 +27,20 @@ const extents: BodyExtents = { halfWidth: 0, height: 0 };
 export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): void {
   const { entities, config } = world;
   const m = config.movement;
-  extents.halfWidth = config.body.width / 2;
-  extents.height = config.body.height;
+  const boxes = world.level.boxes;
 
   // Step 1: impact impulses from the previous tick (M3).
 
-  // Step 2: view angles and jumps.
+  // Step 2: view angles, crouch/slide state, jumps and wall-kicks.
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i] as EntityState;
     const cmd = cmds[i] ?? EMPTY_CMD;
     e.yaw = dequantizeAngle(cmd.yaw);
     e.pitch = dequantizeAngle(cmd.pitch);
-    tryJump(e, cmd, m);
+    updateCrouch(e, cmd, config, boxes);
+    bodyExtents(e, config, extents);
+    const jumped = tryJump(e, cmd, m) || tryWallKick(e, m, boxes, extents);
+    if (jumped && e.slideTicks > 0) endSlide(e, m);
   }
 
   // Step 3: shots against tick-start positions (M3).
@@ -55,6 +59,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
 function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void {
   const m = world.config.movement;
   const boxes = world.level.boxes;
+  bodyExtents(e, world.config, extents);
 
   applyHorizontal(e, cmd, m, e.onGround);
 
@@ -76,6 +81,9 @@ function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void 
     e.onGround = true;
     e.ticksSinceGrounded = 0;
     e.jumpedSinceGrounded = false;
+    e.charges = m.maxCharges;
+    e.lastWallFace = -1;
   }
+  tickSlide(e, m);
   if (e.jumpBufferTicks > 0) e.jumpBufferTicks--;
 }

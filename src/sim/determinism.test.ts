@@ -31,7 +31,7 @@ function scriptedInputs(seconds: number, seed: number): InputCmd[] {
     if (t % 20 === 0) {
       moveX = Math.floor(rand() * 3) - 1;
       moveZ = Math.floor(rand() * 3) - 1;
-      buttons = rand() < 0.4 ? Buttons.jump : 0;
+      buttons = (rand() < 0.4 ? Buttons.jump : 0) | (rand() < 0.25 ? Buttons.crouch : 0);
     }
     yaw += (rand() - 0.5) * 0.2;
     const cmd = createInputCmd();
