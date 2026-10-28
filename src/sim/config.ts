@@ -27,6 +27,13 @@ export interface MovementConfig {
   sprintMaxSpeed: number;
   /** m/s; wish speed for air control and air strafing (the pre-M10 ground speed). */
   airMaxSpeed: number;
+  /** Ground acceleration above walking speed while sprinting: the sprint builds up (M11). */
+  sprintAccel: number;
+  /**
+   * Friction while still pushing a direction but faster than the wish speed (up to sprint
+   * speed), e.g. after releasing Shift: a short glide instead of a brake (M11).
+   */
+  coastFriction: number;
   groundAccel: number;
   friction: number;
   /** m/s; below this speed friction acts as if moving at this speed, so you stop quickly. */
@@ -54,6 +61,8 @@ export interface MovementConfig {
   slideMinSpeed: number;
   /** m/s added along the velocity when a slide starts (M10). */
   slideBoost: number;
+  /** deg/s a slide turns toward the move keys' direction (no speed gain, M11). */
+  slideSteerRate: number;
   /** Ground friction while sliding (instead of `friction`). */
   slideFriction: number;
   /** s */
@@ -118,6 +127,8 @@ export const defaultConfig: GameConfig = {
     groundMaxSpeed: 6.5,
     sprintMaxSpeed: 9,
     airMaxSpeed: 8,
+    sprintAccel: 6.3,
+    coastFriction: 2,
     groundAccel: 10,
     friction: 6,
     stopSpeed: 2.5,
@@ -133,7 +144,8 @@ export const defaultConfig: GameConfig = {
     crouchMaxSpeed: 3,
     slideMinSpeed: 7.5,
     slideBoost: 1.5,
-    slideFriction: 0.6,
+    slideSteerRate: 90,
+    slideFriction: 0.45,
     slideDuration: 1.0,
     slideCooldown: 0.4,
     wallKickRange: 0.35,

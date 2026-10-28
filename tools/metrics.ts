@@ -146,6 +146,7 @@ add('Jump buffer window', `${secondsToTicks(m.jumpBuffer)} ticks`, `${m.jumpBuff
 // Slides: crouch held on the ground at a given entry speed, no other input.
 for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
   const s = createScenario();
+  s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
   s.player.vel.x = entry;
   s.cmd.buttons = Buttons.crouch;
   const x0 = s.player.pos.x;

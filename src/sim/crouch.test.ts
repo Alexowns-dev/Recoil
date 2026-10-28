@@ -99,6 +99,42 @@ describe('slide', () => {
     expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(8);
   });
 
+  it('bends toward the move keys at slideSteerRate without gaining speed (M11)', () => {
+    const straight = onGroundAt(10);
+    const steered = onGroundAt(10);
+    for (const s of [straight, steered]) {
+      s.cmd.buttons = Buttons.crouch;
+      run(s, 1);
+    }
+    steered.cmd.yaw = quantizeYaw(YAW_PLUS_X + Math.PI / 4); // look 45 deg to the side
+    steered.cmd.moveZ = 1; // and push forward (toward the view)
+    run(straight, 20);
+    run(steered, 20);
+    const turned = Math.abs(Math.atan2(steered.player.vel.z, steered.player.vel.x));
+    // 20 ticks at 90 deg/s = 30 deg (the view is 45 deg away, so no overshoot).
+    expect(turned).toBeCloseTo((30 * Math.PI) / 180, 2);
+    expect(horizontalSpeed(steered.player.vel)).toBeCloseTo(
+      horizontalSpeed(straight.player.vel),
+      9,
+    );
+  });
+
+  it('slides straight while only looking around, and never turns back', () => {
+    for (const [yaw, moveZ] of [
+      [YAW_PLUS_X + Math.PI / 2, 0], // looking sideways (aiming), no keys
+      [YAW_PLUS_X + Math.PI, 1], // pushing backwards along -X
+    ] as const) {
+      const s = onGroundAt(10);
+      s.cmd.buttons = Buttons.crouch;
+      run(s, 1);
+      s.cmd.yaw = quantizeYaw(yaw);
+      s.cmd.moveZ = moveZ;
+      run(s, 20);
+      expect(s.player.vel.z).toBeCloseTo(0, 9);
+      expect(s.player.vel.x).toBeGreaterThan(0);
+    }
+  });
+
   it(`waits ${COOLDOWN_TICKS} ticks before the next slide`, () => {
     function slideAgainAfter(gap: number): boolean {
       const s = onGroundAt(10);

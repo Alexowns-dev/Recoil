@@ -4,6 +4,26 @@ import { Buttons, type EntityState, type InputCmd, type Vec3 } from './types';
 
 // Scratch, reused every tick: unit wish direction and input amount (0..1).
 const wish = { x: 0, z: 0, amount: 0 };
+const DEG = Math.PI / 180;
+/** m/s above sprint speed up to which the gentle coast friction applies (not for bunny-hops). */
+const COAST_MARGIN = 0.5;
+/** A slide only bends toward the input direction if it is less than this far off. */
+const SLIDE_STEER_MAX_ANGLE = 100 * DEG;
+
+/** Turns the horizontal velocity toward the wish direction by at most `maxStep` radians. */
+function steerTowardWish(vel: Vec3, maxStep: number): void {
+  const speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
+  if (speed < 1e-6 || maxStep <= 0 || wish.amount === 0) return;
+  const current = Math.atan2(vel.z, vel.x);
+  const target = Math.atan2(wish.z, wish.x);
+  let d = target - current;
+  if (d > Math.PI) d -= 2 * Math.PI;
+  else if (d < -Math.PI) d += 2 * Math.PI;
+  if (Math.abs(d) > SLIDE_STEER_MAX_ANGLE) return;
+  const angle = current + (d > maxStep ? maxStep : d < -maxStep ? -maxStep : d);
+  vel.x = Math.cos(angle) * speed;
+  vel.z = Math.sin(angle) * speed;
+}
 
 /**
  * Jump phase of a tick (SPEC 5.1 step 2). Handles press buffering, auto-hop and
@@ -80,16 +100,24 @@ export function applyHorizontal(
   computeWishDir(cmd, e.yaw);
   const amount = wish.amount;
   if (grounded && e.slideTicks > 0) {
-    // Slide: low friction, no input acceleration (no speed bonus, no steering).
+    // Slide: low friction, no input acceleration (no speed bonus). Move keys bend it a little
+    // (W = toward the view); without keys it runs straight, so aiming sideways never steers.
     applyFriction(e.vel, m.slideFriction, m.stopSpeed);
+    steerTowardWish(e.vel, m.slideSteerRate * DEG * TICK_DT);
   } else if (grounded) {
-    applyFriction(e.vel, m.friction, m.stopSpeed);
+    // Sprint only forward (diagonals included), never while crouched.
+    const sprint = !e.crouched && cmd.moveZ > 0 && (cmd.buttons & Buttons.sprint) !== 0;
+    const max = e.crouched ? m.crouchMaxSpeed : sprint ? m.sprintMaxSpeed : m.groundMaxSpeed;
+    const wishSpeed = max * amount;
+    const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
+    const coasting =
+      amount > 0 && !e.crouched && speed > wishSpeed && speed <= m.sprintMaxSpeed + COAST_MARGIN;
+    applyFriction(e.vel, coasting ? m.coastFriction : m.friction, m.stopSpeed);
     if (amount > 0) {
-      // Sprint only forward (diagonals included), never while crouched.
-      const sprint = !e.crouched && cmd.moveZ > 0 && (cmd.buttons & Buttons.sprint) !== 0;
-      const max = e.crouched ? m.crouchMaxSpeed : sprint ? m.sprintMaxSpeed : m.groundMaxSpeed;
-      const wishSpeed = max * amount;
-      accelerate(e.vel, wishSpeed, wishSpeed, m.groundAccel);
+      // Up to walking speed as always; the sprint part on top builds up more slowly.
+      const along = e.vel.x * wish.x + e.vel.z * wish.z;
+      const accel = sprint && along >= m.groundMaxSpeed * amount ? m.sprintAccel : m.groundAccel;
+      accelerate(e.vel, wishSpeed, wishSpeed, accel);
     }
   } else if (amount > 0) {
     const wishSpeed = m.airMaxSpeed * amount;

@@ -102,6 +102,31 @@ describe('sprint (M10)', () => {
     }
   });
 
+  it('builds the sprint up over ~0.3 s from walking (M11)', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    run(s, 120);
+    s.cmd.buttons = Buttons.sprint;
+    const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) >= m.sprintMaxSpeed - 0.1);
+    expect(ticks * TICK_DT).toBeGreaterThan(0.2);
+    expect(ticks * TICK_DT).toBeLessThan(0.4);
+    run(s, 60);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.sprintMaxSpeed, 6);
+  });
+
+  it('glides back to walking speed when Shift is released, but still stops fast', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = Buttons.sprint;
+    run(s, 120);
+    s.cmd.buttons = 0; // W still held
+    const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) <= m.groundMaxSpeed + 0.1);
+    expect(ticks * TICK_DT).toBeGreaterThan(0.12);
+    expect(ticks * TICK_DT).toBeLessThan(0.35);
+    run(s, 60);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.groundMaxSpeed, 6);
+  });
+
   it('air control does not depend on the walking speed', () => {
     const a = cloneConfig(defaultConfig);
     const b = cloneConfig(defaultConfig);
