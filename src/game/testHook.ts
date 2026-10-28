@@ -18,7 +18,7 @@ export interface RunSnapshot {
   elapsedTicks: number;
   splits: number[];
 }
-import type { Session } from './session';
+import type { ViewSession } from './viewSession';
 
 /** Input for `step`: angles in radians for convenience, buttons as bitmask. */
 export interface TestInput {
@@ -93,7 +93,7 @@ export function isTestMode(): boolean {
 }
 
 export interface TestHookDeps {
-  session: Session;
+  session: ViewSession;
   renderer: WebGLRenderer;
   renderFrame(): void;
   isPaused(): boolean;

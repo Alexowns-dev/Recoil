@@ -10,6 +10,7 @@ import {
   type LevelDef,
   type ShotEvent,
   type SimEvent,
+  type Vec3,
 } from '../../sim/types';
 import { vec3 } from '../../sim/vec';
 import { addEntity, createWorld, type World } from '../../sim/world';
@@ -245,6 +246,25 @@ export class NetClient {
     this.renderOffset.x *= k;
     this.renderOffset.y *= k;
     this.renderOffset.z *= k;
+  }
+
+  /** ViewSession: the opponent is entity 1. */
+  readonly firstBot = OPP;
+
+  get player(): EntityState {
+    return this.world.entities[ME] as EntityState;
+  }
+
+  /** ViewSession: own position predicted and smoothed; the opponent is already interpolated. */
+  interpolatedPosition(index: number, alpha: number, out: Vec3): Vec3 {
+    if (index === ME) this.ownPosition(alpha, out);
+    else {
+      const e = this.world.entities[index] as EntityState;
+      out.x = e.pos.x;
+      out.y = e.pos.y;
+      out.z = e.pos.z;
+    }
+    return out;
   }
 
   /** Own position blended between the last two predicted ticks, plus the smoothing offset. */

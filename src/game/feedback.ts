@@ -6,10 +6,10 @@ import type { EntityView } from '../render/entities';
 import type { HitBurst } from '../render/hitBurst';
 import type { WeaponView } from '../render/weaponView';
 import type { Hud } from '../ui/hud';
-import type { Session } from './session';
+import type { ViewSession } from './viewSession';
 
 export interface FeedbackDeps {
-  session: Session;
+  session: ViewSession;
   camera: Camera;
   audio: GameAudio;
   effects: Effects;
@@ -31,6 +31,23 @@ export class FeedbackController {
   constructor(private readonly d: FeedbackDeps) {
     d.session.onShot = (shot) => this.onShot(shot);
     d.session.onEvent = (event) => this.onEvent(event);
+    d.session.onConfirmedHit = (shot) => this.onConfirmedHit(shot);
+  }
+
+  /** Online: the server confirmed one of our shots as a hit. */
+  private onConfirmedHit(shot: Readonly<ShotEvent>): void {
+    const { d } = this;
+    this.dir.set(
+      shot.end.x - shot.origin.x,
+      shot.end.y - shot.origin.y,
+      shot.end.z - shot.origin.z,
+    );
+    this.dir.normalize();
+    d.sparks.spawn(shot.end, this.dir, shot.headshot);
+    d.entities.flash(shot.hitEntity, shot.headshot);
+    d.hud.flashHit(shot.headshot);
+    this.lastOwnHead = shot.headshot;
+    d.audio.confirmedHit(shot.headshot);
   }
 
   private onShot(shot: Readonly<ShotEvent>): void {

@@ -10,6 +10,7 @@ import { DuelMatch } from './duelMatch';
 import { PlaygroundMode } from './modes/playground';
 import { TimeTrialMode } from './modes/timeTrial';
 import { Session } from './session';
+import type { ViewSession } from './viewSession';
 import { TimeTrialController } from './timeTrialController';
 
 export function parseBotLevel(value: string | null): BotLevel {
@@ -18,7 +19,7 @@ export function parseBotLevel(value: string | null): BotLevel {
 
 /** Everything that depends on the kind of level: playground, time trial or duel. */
 export interface ModeSetup {
-  session: Session;
+  session: ViewSession;
   playMode: PlaygroundMode | null;
   trialMode: TimeTrialMode | null;
   trial: TimeTrialController | null;
@@ -30,6 +31,10 @@ export interface ModeSetup {
   update(alpha: number, camera: Camera): void;
   /** Called when the player respawns somewhere and should face `yaw`. */
   onPlayerFacing: ((yaw: number) => void) | null;
+  /** Online: ticks follow the server clock, not the local loop (render alpha is then 1). */
+  drive?: (dtSeconds: number, sample: () => InputCmd, paused: boolean) => void;
+  /** Online: mirrors the connection state into the pause menu, which covers the screen. */
+  attachPauseNote?: (el: HTMLElement) => void;
 }
 
 export function createModeSetup(
@@ -80,7 +85,7 @@ export function createModeSetup(
 
   let duelHud: DuelHud | null = null;
   if (duel) {
-    const dh = new DuelHud(root, botLevel);
+    const dh = new DuelHud(root, `BOT · ${botLevel}`);
     duelHud = dh;
     const bar = new HpBar(scene);
     const bot = session.world.entities[duel.botEntity] as EntityState;

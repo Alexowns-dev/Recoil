@@ -6,7 +6,11 @@ import { startMainMenu } from './ui/mainMenu';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
-const levelParam = new URLSearchParams(window.location.search).get('level');
-// No level chosen: main menu. Test mode always starts a level (default: playground).
-if (levelParam === null && !isTestMode()) startMainMenu(root);
+const params = new URLSearchParams(window.location.search);
+const levelParam = params.get('level');
+const online = params.get('online');
+// ?online=create or ?online=<code>: online duel. No level chosen: main menu.
+// Test mode always starts a level (default: playground).
+if (online) startApp(root, levelById('duel-1'), online);
+else if (levelParam === null && !isTestMode()) startMainMenu(root);
 else startApp(root, levelById(levelParam));

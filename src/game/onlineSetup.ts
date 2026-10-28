@@ -1,0 +1,115 @@
+import type { Scene } from 'three';
+import type { GameAudio } from '../audio/gameAudio';
+import { NetClient, ME, OPP } from '../net/client/netClient';
+import { gameServerUrl } from '../net/client/serverUrl';
+import type { ServerMsg } from '../net/protocol';
+import { HpBar } from '../render/hpBar';
+import type { EntityState, InputCmd } from '../sim/types';
+import { vec3 } from '../sim/vec';
+import { DuelHud } from '../ui/duelHud';
+import type { Hud } from '../ui/hud';
+import { OnlineHud } from '../ui/onlineHud';
+import type { ModeSetup } from './modeSetup';
+
+const PING_EVERY_MS = 500;
+
+/**
+ * Online 1v1 (SPEC M8): connects to the game server, creates or joins a room and lets the
+ * NetClient predict the player in step with the server clock.
+ */
+export function createOnlineSetup(
+  room: string,
+  scene: Scene,
+  root: HTMLElement,
+  hud: Hud,
+  _audio: GameAudio,
+): ModeSetup {
+  const net = new NetClient(
+    (msg) => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+    },
+    () => performance.now(),
+  );
+  const onlineHud = new OnlineHud(root);
+  const duelHud = new DuelHud(root, 'OPPONENT');
+  const bar = new HpBar(scene);
+  const oppPos = vec3();
+  const idle: InputCmd = { tick: 0, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons: 0 };
+  let lastPing = 0;
+  let shownEnd = false;
+  hud.showHp(true);
+  onlineHud.setStatus('Connecting…');
+
+  const socket = new WebSocket(gameServerUrl());
+  socket.addEventListener('open', () => {
+    if (room === 'create') net.create();
+    else net.join(room);
+    net.ping();
+  });
+  socket.addEventListener('message', (e) => net.receive(JSON.parse(String(e.data)) as ServerMsg));
+  socket.addEventListener('close', () => onlineHud.setStatus('Connection lost.'));
+  socket.addEventListener('error', () =>
+    onlineHud.setStatus(`Cannot reach the game server (${gameServerUrl()}).`),
+  );
+  net.onWelcome = () => onlineHud.setStatus('Waiting for an opponent…', net.code);
+  net.onError = (message) => onlineHud.setStatus(`Server: ${message}`);
+  net.onOpponentLeft = () =>
+    onlineHud.setStatus('Your opponent left. Waiting for someone new…', net.code);
+
+  const setup: ModeSetup = {
+    session: net,
+    playMode: null,
+    trialMode: null,
+    trial: null,
+    duel: null,
+    onPlayerFacing: null,
+    step: (cmd) => net.predict(cmd),
+    restart: () => {
+      if (net.finished) net.rematch();
+    },
+    attachPauseNote: (el) => onlineHud.mirrorTo(el),
+    update: (_alpha, camera) => {
+      const opp = net.world.entities[OPP] as EntityState;
+      duelHud.update(net.scores, net.ticksLeft, net.player.alive);
+      hud.setHp(net.player.hp, net.config.weapon.maxHp);
+      net.interpolatedPosition(OPP, 1, oppPos);
+      bar.update(
+        net.started && opp.alive,
+        oppPos,
+        net.config.body.height,
+        opp.hp,
+        net.config.weapon.maxHp,
+        camera,
+      );
+      onlineHud.setPing(net.clock.rttMs);
+      if (net.finished && !shownEnd) duelHud.showEnd(net.scores);
+      if (!net.finished && shownEnd) duelHud.hideEnd();
+      shownEnd = net.finished;
+    },
+    drive: (dt, sample, paused) => {
+      const now = performance.now();
+      if (now - lastPing > PING_EVERY_MS) {
+        lastPing = now;
+        net.ping();
+      }
+      for (let n = net.ticksDue(); n > 0; n--) {
+        // The server does not pause: while in the menu, stand still and keep looking.
+        if (paused) net.predict(idle);
+        else {
+          const cmd = sample();
+          idle.yaw = cmd.yaw;
+          idle.pitch = cmd.pitch;
+          net.predict(cmd);
+        }
+      }
+      net.flush();
+      net.update(dt);
+    },
+  };
+  net.onStart = () => {
+    onlineHud.setStatus(null);
+    const me = net.world.entities[ME] as EntityState;
+    setup.onPlayerFacing?.(me.yaw);
+  };
+  return setup;
+}

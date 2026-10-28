@@ -68,6 +68,13 @@ export function startMainMenu(root: HTMLElement): void {
               </div></div>`,
           )
           .join('')}
+        <div class="menu-duel online-menu"><span>Online duel vs a friend</span>
+          <div class="menu-online-row">
+            <button class="menu-button" data-click="create">Create room</button>
+            <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
+            <button class="menu-button" data-click="join">Join</button>
+          </div>
+        </div>
         <button class="menu-button" data-click="settings">Settings</button>
       </div>
       <p class="menu-footer">Mouse and keyboard. Click into the game to capture the mouse, Esc to pause.</p>
@@ -82,7 +89,11 @@ export function startMainMenu(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
     if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
-    else if (el.dataset.click === 'settings') {
+    else if (el.dataset.click === 'create') window.location.href = '?online=create';
+    else if (el.dataset.click === 'join') {
+      const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
+      if (/^\d{6}$/.test(code)) window.location.href = `?online=${code}`;
+    } else if (el.dataset.click === 'settings') {
       menu.hidden = true;
       settingsMenu.setVisible(true);
     }

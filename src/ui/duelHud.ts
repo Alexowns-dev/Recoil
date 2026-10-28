@@ -9,11 +9,11 @@ export class DuelHud {
   private readonly endEl: HTMLDivElement;
   private shown = '';
 
-  constructor(parent: HTMLElement, botLabel: string) {
+  constructor(parent: HTMLElement, opponentLabel: string) {
     this.root = document.createElement('div');
     this.root.className = 'duel-hud';
     this.root.innerHTML = `
-      <div class="duel-score"><span class="you">YOU</span><b class="s0">0</b><i>:</i><b class="s1">0</b><span class="bot">BOT · ${botLabel}</span></div>
+      <div class="duel-score"><span class="you">YOU</span><b class="s0">0</b><i>:</i><b class="s1">0</b><span class="bot">${opponentLabel}</span></div>
       <div class="duel-clock">1:00</div>
       <div class="duel-respawn" hidden>Respawning…</div>
       <div class="duel-end" hidden></div>`;
@@ -48,7 +48,7 @@ export class DuelHud {
 
   showEnd(scores: readonly [number, number]): void {
     const [you, bot] = scores;
-    const title = you > bot ? 'YOU WIN' : you < bot ? 'BOT WINS' : 'DRAW';
+    const title = you > bot ? 'YOU WIN' : you < bot ? 'YOU LOSE' : 'DRAW';
     this.endEl.className = `duel-end ${you > bot ? 'win' : you < bot ? 'loss' : 'draw'}`;
     this.endEl.innerHTML = `
       <div class="duel-end-title">${title}</div>

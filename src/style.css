@@ -846,3 +846,118 @@ body {
   padding: 8px;
   font-size: 14px;
 }
+
+.online-menu .menu-online-row {
+  display: grid;
+  grid-template-columns: 1fr 90px auto;
+  gap: 6px;
+}
+
+.online-menu .menu-button {
+  justify-content: center;
+  padding: 8px;
+  font-size: 14px;
+}
+
+.online-code-input {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font:
+    600 15px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  text-align: center;
+  letter-spacing: 0.15em;
+}
+
+.online-panel {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 300px;
+  padding: 20px 26px;
+  border-radius: 8px;
+  background: rgba(16, 20, 26, 0.85);
+  color: #f2f4f7;
+  text-align: center;
+}
+
+.online-panel[hidden] {
+  display: none;
+}
+
+.online-code-label {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.online-code {
+  margin: 4px 0 8px;
+  font:
+    800 48px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  letter-spacing: 0.12em;
+  color: #4de8ff;
+}
+
+.online-hint {
+  margin-bottom: 12px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.online-status {
+  font-size: 17px;
+}
+
+.online-back {
+  justify-content: center;
+  margin-top: 14px;
+  text-decoration: none;
+}
+
+.online-ping {
+  position: absolute;
+  right: 18px;
+  bottom: 14px;
+  color: #f2f4f7;
+  font:
+    12px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.pause-note:empty {
+  display: none;
+}
+
+.pause-note {
+  margin: -4px 0 14px;
+  padding: 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  text-align: center;
+}
+
+.pause-note .online-code {
+  margin: 0 0 4px;
+  font-size: 36px;
+}
+
+/* The pause menu shows the online state itself while it is open. */
+#app:has(.pause-overlay:not([hidden])) .online-panel {
+  display: none;
+}

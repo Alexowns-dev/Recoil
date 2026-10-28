@@ -13,7 +13,7 @@ import {
 import type { GameConfig } from '../sim/config';
 import { raycastLevel, rayHit } from '../sim/raycast';
 import type { EntityState } from '../sim/types';
-import type { Session } from '../game/session';
+import type { ViewSession } from '../game/viewSession';
 
 const DUMMY_COLOR = new Color(0xff6a1a);
 const BOT_COLOR = new Color(0x7c5cff);
@@ -77,7 +77,7 @@ export class EntityView {
 
   constructor(
     scene: Scene,
-    private readonly session: Session,
+    private readonly session: ViewSession,
     private readonly config: GameConfig,
   ) {
     // Lights only affect the standard materials (dummies, weapon); the level shader lights itself.

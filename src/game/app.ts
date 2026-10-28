@@ -32,6 +32,7 @@ import { TuningPanel } from '../ui/tuningPanel';
 import { FeedbackController } from './feedback';
 import { FixedLoop } from './loop';
 import { createModeSetup, parseBotLevel } from './modeSetup';
+import { createOnlineSetup } from './onlineSetup';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
@@ -39,7 +40,8 @@ const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
 const FOG_FAR = 140;
 
-export function startApp(root: HTMLElement, level: LevelDef): void {
+/** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
+export function startApp(root: HTMLElement, level: LevelDef, online: string | null = null): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   root.appendChild(canvas);
@@ -61,7 +63,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     },
   });
   const botParam = new URLSearchParams(window.location.search).get('bot');
-  const modes = createModeSetup(level, config, scene, root, hud, audio, parseBotLevel(botParam));
+  const modes = online
+    ? createOnlineSetup(online, scene, root, hud, audio)
+    : createModeSetup(level, config, scene, root, hud, audio, parseBotLevel(botParam));
   const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
@@ -139,21 +143,27 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       sampler.clearLatched();
     }
   });
-  const pauseMenu = new PauseMenu(root, levelName(level), {
-    resume: () => {
-      audioEngine.unlock(); // browsers only allow audio after a user gesture
-      void lock.request().then((error) => pauseMenu.setError(error));
+  const pauseMenu = new PauseMenu(
+    root,
+    online ? `Online duel · ${levelName(level)}` : levelName(level),
+    {
+      resume: () => {
+        audioEngine.unlock(); // browsers only allow audio after a user gesture
+        void lock.request().then((error) => pauseMenu.setError(error));
+      },
+      restart: () => restart(),
+      settings: () => {
+        pauseMenu.setPanelVisible(false);
+        settingsMenu.setVisible(true);
+      },
+      tuning: () => tuning.setVisible(true),
+      mainMenu: () => {
+        window.location.href = window.location.pathname;
+      },
     },
-    restart: () => restart(),
-    settings: () => {
-      pauseMenu.setPanelVisible(false);
-      settingsMenu.setVisible(true);
-    },
-    tuning: () => tuning.setVisible(true),
-    mainMenu: () => {
-      window.location.href = window.location.pathname;
-    },
-  });
+    online ? { restartLabel: 'Rematch (after the round)', showTuning: false } : {},
+  );
+  modes.attachPauseNote?.(pauseMenu.note);
   const settingsMenu = new SettingsMenu(root, settings, applySettings, () => {
     settingsMenu.setVisible(false);
     pauseMenu.setPanelVisible(true);
@@ -242,7 +252,8 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
     last = now;
-    if (!paused && !manual) {
+    if (modes.drive) modes.drive(dt, () => sampler.sample(), paused);
+    else if (!paused && !manual) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
     }
@@ -256,7 +267,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
     if (Math.abs(fovNow - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(fovNow);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
-    renderFrame(manual ? 1 : loop.alpha);
+    renderFrame(manual || modes.drive ? 1 : loop.alpha);
     effects.update(dt);
     sparks.update(dt);
     weaponView.update(dt, p.charges, config.weapon.maxCharges);

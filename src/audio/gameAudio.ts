@@ -49,6 +49,11 @@ export class GameAudio {
     if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');
   }
 
+  /** Online: hit sound once the server confirms an own hit. */
+  confirmedHit(head: boolean): void {
+    this.player.play(head ? 'headshot' : 'hit');
+  }
+
   checkpoint(): void {
     this.player.play('checkpoint');
   }
