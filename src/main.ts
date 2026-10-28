@@ -8,6 +8,8 @@ import { activeStyle } from './render/style';
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
 document.documentElement.style.setProperty('--accent', activeStyle().accent);
+// Styles the menus and HUD per look (Sky Isles theme in style.css).
+document.documentElement.dataset.look = activeStyle().id;
 document.documentElement.style.setProperty('--opponent', activeStyle().opponentText);
 const params = new URLSearchParams(window.location.search);
 const levelParam = params.get('level');
