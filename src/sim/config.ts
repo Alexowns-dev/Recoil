@@ -75,10 +75,17 @@ export interface WeaponConfig {
   maxCharges: number;
 }
 
+/** Game mode rules (applied by `src/game/modes`, not by the world step). */
+export interface RulesConfig {
+  /** s after a dummy falls below killY until it reappears at its spawn. */
+  dummyRespawnDelay: number;
+}
+
 export interface GameConfig {
   body: BodyConfig;
   movement: MovementConfig;
   weapon: WeaponConfig;
+  rules: RulesConfig;
 }
 
 export const defaultConfig: GameConfig = {
@@ -120,6 +127,9 @@ export const defaultConfig: GameConfig = {
     impactUp: 2.5,
     maxCharges: 2,
   },
+  rules: {
+    dummyRespawnDelay: 3,
+  },
 };
 
 export function cloneConfig(config: GameConfig): GameConfig {
@@ -127,5 +137,6 @@ export function cloneConfig(config: GameConfig): GameConfig {
     body: { ...config.body },
     movement: { ...config.movement },
     weapon: { ...config.weapon },
+    rules: { ...config.rules },
   };
 }

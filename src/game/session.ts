@@ -4,6 +4,12 @@ import type { EntityState, InputCmd, LevelDef, ShotEvent, Vec3 } from '../sim/ty
 import { addEntity, createWorld, resetEntity, type World } from '../sim/world';
 import { InputRecorder } from './inputRecorder';
 
+/** Rules of a game mode, run after every world tick (tick-based, deterministic). */
+export interface GameMode {
+  afterTick(session: Session): void;
+  reset(session: Session): void;
+}
+
 /**
  * One run: the world (player first, then the level's dummies), the input recording
  * and the previous positions needed for render interpolation.
@@ -20,12 +26,14 @@ export class Session {
   constructor(
     readonly level: LevelDef,
     config: GameConfig,
+    readonly mode: GameMode | null = null,
   ) {
     this.world = createWorld(level, config);
     this.player = addEntity(this.world, level.spawn, level.spawnYaw);
     for (const d of level.dummies) addEntity(this.world, d);
     this.prevPos = new Float64Array(64 * 3);
     this.syncPrev();
+    mode?.reset(this);
   }
 
   /** Runs one tick with the player's command (stamped with the current tick). */
@@ -38,18 +46,27 @@ export class Session {
     if (this.onShot) {
       for (let i = 0; i < this.world.shotCount; i++) this.onShot(this.world.shots[i] as ShotEvent);
     }
+    this.mode?.afterTick(this);
   }
 
   /** Full restart of the run: everyone back at their spawn, tick 0, empty recording. */
   restart(): void {
-    const charges = this.world.config.weapon.maxCharges;
-    resetEntity(this.player, this.level.spawn, this.level.spawnYaw, charges);
-    this.level.dummies.forEach((d, i) => {
-      resetEntity(this.world.entities[i + 1] as EntityState, d, 0, charges);
-    });
+    for (let i = 0; i < this.world.entities.length; i++) this.respawn(i);
     this.world.tick = 0;
     this.recorder.clear();
-    this.syncPrev();
+    this.mode?.reset(this);
+  }
+
+  /** Puts entity `index` back at its spawn (player: level spawn, others: their dummy spot). */
+  respawn(index: number): void {
+    const e = this.world.entities[index] as EntityState;
+    const charges = this.world.config.weapon.maxCharges;
+    if (index === 0) resetEntity(e, this.level.spawn, this.level.spawnYaw, charges);
+    else resetEntity(e, this.level.dummies[index - 1] as Vec3, 0, charges);
+    // No interpolation streak across the teleport.
+    this.prevPos[index * 3] = e.pos.x;
+    this.prevPos[index * 3 + 1] = e.pos.y;
+    this.prevPos[index * 3 + 2] = e.pos.z;
   }
 
   /** Writes the entity position blended between the last two ticks into `out`. */
