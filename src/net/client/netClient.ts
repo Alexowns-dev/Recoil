@@ -1,0 +1,333 @@
+import { levels } from '../../levels';
+import { cloneConfig, TICK_RATE, type GameConfig } from '../../sim/config';
+import { EMPTY_CMD } from '../../sim/input';
+import { ENTITY_FIELDS, readEntity } from '../../sim/serialize';
+import { stepWorld } from '../../sim/step';
+import {
+  SimEventKind,
+  type EntityState,
+  type InputCmd,
+  type LevelDef,
+  type ShotEvent,
+  type SimEvent,
+} from '../../sim/types';
+import { vec3 } from '../../sim/vec';
+import { addEntity, createWorld, type World } from '../../sim/world';
+import {
+  PROTOCOL_VERSION,
+  type ClientMsg,
+  type ServerMsg,
+  type SnapshotMsg,
+  type WireCmd,
+} from '../protocol';
+import { OpponentBuffer } from './opponentBuffer';
+import { ServerClock } from './serverClock';
+
+/** The opponent is shown this many ticks in the past (100 ms, SPEC M8). */
+const INTERP_TICKS = 6;
+/** Extra lead so inputs arrive before their tick despite jitter (ms). */
+const LEAD_MARGIN_MS = 30;
+/** Corrections above this are teleports (respawn): shown at once, not smoothed (m). */
+const SNAP_DISTANCE = 2;
+/** Visual smoothing of a correction (s, time constant). */
+const SMOOTH_TAU = 0.12;
+const MAX_TICKS_PER_FRAME = 5;
+/** Own events the client predicts (and therefore ignores in snapshots). */
+const PREDICTED_EVENTS = new Set<number>([
+  SimEventKind.jump,
+  SimEventKind.land,
+  SimEventKind.wallKick,
+  SimEventKind.slideStart,
+]);
+
+export interface Correction {
+  /** ms timestamp, distance (m) and whether the player was hit shortly before. */
+  atMs: number;
+  distance: number;
+  afterHit: boolean;
+}
+
+/**
+ * Online client (SPEC M8): predicts its own player with the same sim, reconciles with
+ * every server snapshot (adopt the server state, replay unacknowledged inputs), shows the
+ * opponent interpolated in the past and smooths visible corrections.
+ */
+export class NetClient {
+  code = '';
+  you = -1;
+  level: LevelDef | null = null;
+  config: GameConfig | null = null;
+  world: World | null = null;
+  started = false;
+  scores: [number, number] = [0, 0];
+  ticksLeft = 0;
+  finished = false;
+  readonly clock = new ServerClock();
+  /** Added to the drawn own position; decays to zero. */
+  readonly renderOffset = vec3();
+  readonly corrections: Correction[] = [];
+
+  onWelcome: (() => void) | null = null;
+  onStart: (() => void) | null = null;
+  onOpponentLeft: (() => void) | null = null;
+  onError: ((message: string) => void) | null = null;
+  /** Own predicted shots (no hit info) and the opponent's shots from the server. */
+  onShot: ((shot: Readonly<ShotEvent>) => void) | null = null;
+  /** Own shots the server confirmed as hits. */
+  onConfirmedHit: ((shot: Readonly<ShotEvent>) => void) | null = null;
+  onEvent: ((event: Readonly<SimEvent>) => void) | null = null;
+
+  private nextTick = -1;
+  private readonly pending = new Map<number, InputCmd>();
+  private outbox: WireCmd[] = [];
+  private readonly opponentBuffer = new OpponentBuffer();
+  private readonly prevPos = vec3();
+  private readonly cmds: InputCmd[] = [];
+  private readonly pingSent = new Map<number, number>();
+  private pingId = 0;
+  private lastHitMs = -Infinity;
+  private readonly shot: ShotEvent = {
+    shooter: 0,
+    origin: vec3(),
+    end: vec3(),
+    normal: vec3(),
+    hitEntity: -1,
+    hitSomething: false,
+    headshot: false,
+    recoil: false,
+  };
+  private readonly event: SimEvent = { kind: 0, entity: 0, value: 0, other: -1 };
+
+  constructor(
+    private readonly send: (msg: ClientMsg) => void,
+    private readonly now: () => number,
+  ) {}
+
+  get opponent(): number {
+    return this.you === 0 ? 1 : 0;
+  }
+
+  create(): void {
+    this.send({ t: 'create', v: PROTOCOL_VERSION });
+  }
+
+  join(code: string): void {
+    this.send({ t: 'join', v: PROTOCOL_VERSION, code });
+  }
+
+  ping(): void {
+    const id = ++this.pingId;
+    this.pingSent.set(id, this.now());
+    this.send({ t: 'ping', id });
+  }
+
+  rematch(): void {
+    this.send({ t: 'rematch' });
+  }
+
+  receive(msg: ServerMsg): void {
+    const now = this.now();
+    switch (msg.t) {
+      case 'welcome':
+        this.welcome(msg.code, msg.you, msg.levelId, msg.config);
+        this.clock.observe(msg.serverTick, now);
+        this.onWelcome?.();
+        break;
+      case 'start':
+        this.started = true;
+        this.finished = false;
+        this.nextTick = -1; // re-align with the server on the next snapshot
+        this.pending.clear();
+        this.opponentBuffer.clear();
+        this.onStart?.();
+        break;
+      case 'pong': {
+        const sent = this.pingSent.get(msg.id);
+        if (sent !== undefined) {
+          this.pingSent.delete(msg.id);
+          this.clock.addRtt(now - sent);
+        }
+        if (this.started) this.clock.observe(msg.serverTick, now);
+        break;
+      }
+      case 'snapshot':
+        this.clock.observe(msg.tick, now);
+        this.snapshot(msg, now);
+        break;
+      case 'opponentLeft':
+        this.started = false;
+        this.onOpponentLeft?.();
+        break;
+      case 'error':
+        this.onError?.(msg.message);
+        break;
+    }
+  }
+
+  /** The tick the client should be predicting now: half a round trip plus a margin ahead. */
+  private targetTick(): number {
+    const lead = Math.ceil(((this.clock.rttMs / 2 + LEAD_MARGIN_MS) * TICK_RATE) / 1000) + 1;
+    return Math.floor(this.clock.tickAt(this.now())) + lead;
+  }
+
+  /** Ticks to predict this frame (the client runs ahead of the server, see targetTick). */
+  ticksDue(): number {
+    if (!this.started || this.nextTick < 0) return 0;
+    return Math.max(0, Math.min(MAX_TICKS_PER_FRAME, this.targetTick() - this.nextTick + 1));
+  }
+
+  /** Predicts one tick with the player's command and queues it for the server. */
+  predict(cmd: InputCmd): void {
+    const world = this.world;
+    if (!world || this.nextTick < 0) return;
+    const tick = this.nextTick++;
+    const me = world.entities[this.you] as EntityState;
+    this.prevPos.x = me.pos.x;
+    this.prevPos.y = me.pos.y;
+    this.prevPos.z = me.pos.z;
+    const copy = { ...cmd, tick };
+    this.pending.set(tick, copy);
+    const viewTick = Math.max(-1, Math.floor(this.clock.tickAt(this.now()) - INTERP_TICKS));
+    this.outbox.push([tick, copy.moveX, copy.moveZ, copy.yaw, copy.pitch, copy.buttons, viewTick]);
+    this.step(copy);
+    for (let i = 0; i < world.shotCount; i++) {
+      const s = world.shots[i] as ShotEvent;
+      if (s.shooter !== this.you) continue;
+      // Hits only count once the server confirms them: no false hit markers.
+      this.onShot?.({
+        ...s,
+        hitEntity: -1,
+        hitSomething: s.hitEntity >= 0 ? false : s.hitSomething,
+      });
+    }
+    for (let i = 0; i < world.eventCount; i++) {
+      const e = world.events[i] as SimEvent;
+      if (e.entity === this.you && PREDICTED_EVENTS.has(e.kind)) this.onEvent?.(e);
+    }
+  }
+
+  /** Sends the queued inputs (once per frame). */
+  flush(): void {
+    if (this.outbox.length === 0) return;
+    this.send({ t: 'input', cmds: this.outbox });
+    this.outbox = [];
+  }
+
+  /** Per frame: opponent interpolation and decay of the correction offset. */
+  update(dtSeconds: number): void {
+    const world = this.world;
+    if (!world) return;
+    const renderTick = this.clock.tickAt(this.now()) - INTERP_TICKS;
+    this.opponentBuffer.sample(renderTick, world.entities[this.opponent] as EntityState);
+    const k = Math.exp(-dtSeconds / SMOOTH_TAU);
+    this.renderOffset.x *= k;
+    this.renderOffset.y *= k;
+    this.renderOffset.z *= k;
+  }
+
+  /** Own position blended between the last two predicted ticks, plus the smoothing offset. */
+  ownPosition(alpha: number, out: { x: number; y: number; z: number }): void {
+    const me = (this.world as World).entities[this.you] as EntityState;
+    out.x = this.prevPos.x + (me.pos.x - this.prevPos.x) * alpha + this.renderOffset.x;
+    out.y = this.prevPos.y + (me.pos.y - this.prevPos.y) * alpha + this.renderOffset.y;
+    out.z = this.prevPos.z + (me.pos.z - this.prevPos.z) * alpha + this.renderOffset.z;
+  }
+
+  private welcome(code: string, you: number, levelId: string, config: GameConfig): void {
+    const level = levels[levelId];
+    if (!level) throw new Error(`unknown level ${levelId}`);
+    this.code = code;
+    this.you = you;
+    this.level = level;
+    this.config = cloneConfig(config);
+    const world = createWorld(level, this.config);
+    addEntity(world, level.spawn, level.spawnYaw);
+    addEntity(world, level.spawn, level.spawnYaw);
+    this.world = world;
+  }
+
+  private step(cmd: InputCmd): void {
+    const world = this.world as World;
+    this.cmds[this.you] = cmd;
+    this.cmds[this.opponent] = EMPTY_CMD; // the opponent is not predicted
+    stepWorld(world, this.cmds);
+  }
+
+  private snapshot(msg: SnapshotMsg, now: number): void {
+    const world = this.world;
+    if (!world) return;
+    this.scores = msg.scores;
+    this.ticksLeft = msg.ticksLeft;
+    this.finished = msg.finished;
+    this.opponentBuffer.push(msg.tick, msg.entities, this.opponent);
+    const me = world.entities[this.you] as EntityState;
+    for (const [kind, entity, value, other] of msg.events) {
+      if (entity === this.you && kind === SimEventKind.damage) this.lastHitMs = now;
+      if (entity === this.you && PREDICTED_EVENTS.has(kind)) continue;
+      this.event.kind = kind;
+      this.event.entity = entity;
+      this.event.value = value;
+      this.event.other = other;
+      this.onEvent?.(this.event);
+    }
+    for (const w of msg.shots) this.emitServerShot(w);
+
+    if (this.nextTick < 0) {
+      // First snapshot after the start: adopt it and jump ahead to the lead tick. The ticks
+      // in between get no input from us, so step them the way the server will: idle.
+      readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
+      const start = Math.max(msg.tick, this.targetTick());
+      for (let t = msg.tick; t < start; t++) this.step(EMPTY_CMD);
+      this.prevPos.x = me.pos.x;
+      this.prevPos.y = me.pos.y;
+      this.prevPos.z = me.pos.z;
+      this.nextTick = start;
+      return;
+    }
+
+    // Reconcile: the server state is the truth at msg.tick; replay our inputs from there.
+    const oldX = me.pos.x;
+    const oldY = me.pos.y;
+    const oldZ = me.pos.z;
+    readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
+    for (const t of this.pending.keys()) if (t <= msg.ack || t < msg.tick) this.pending.delete(t);
+    for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD);
+    const dx = me.pos.x - oldX;
+    const dy = me.pos.y - oldY;
+    const dz = me.pos.z - oldZ;
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (distance > 1e-6) {
+      this.corrections.push({ atMs: now, distance, afterHit: now - this.lastHitMs < 500 });
+      if (distance > SNAP_DISTANCE) {
+        this.renderOffset.x = 0;
+        this.renderOffset.y = 0;
+        this.renderOffset.z = 0;
+      } else {
+        this.renderOffset.x -= dx;
+        this.renderOffset.y -= dy;
+        this.renderOffset.z -= dz;
+      }
+    }
+  }
+
+  private emitServerShot(w: readonly number[]): void {
+    const s = this.shot;
+    s.shooter = w[0] ?? -1;
+    s.origin.x = w[1] ?? 0;
+    s.origin.y = w[2] ?? 0;
+    s.origin.z = w[3] ?? 0;
+    s.end.x = w[4] ?? 0;
+    s.end.y = w[5] ?? 0;
+    s.end.z = w[6] ?? 0;
+    s.normal.x = w[7] ?? 0;
+    s.normal.y = w[8] ?? 0;
+    s.normal.z = w[9] ?? 0;
+    s.hitEntity = w[10] ?? -1;
+    s.headshot = w[11] === 1;
+    s.recoil = w[12] === 1;
+    s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
+    if (s.shooter === this.you) {
+      if (s.hitEntity >= 0) this.onConfirmedHit?.(s);
+    } else this.onShot?.(s);
+  }
+}

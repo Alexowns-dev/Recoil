@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { runNetDuel } from './testing/netHarness';
+
+describe('online client over a simulated network', () => {
+  it('predicts its own movement exactly: no corrections without hits (80 +- 20 ms)', () => {
+    const { clients, lateInputs, room } = runNetDuel({
+      seconds: 10,
+      latencyMs: 80,
+      jitterMs: 20,
+      seed: 1,
+      shooting: false,
+    });
+    expect(room.isStarted).toBe(true);
+    expect(lateInputs).toBe(0);
+    for (const c of clients) {
+      expect(c.started).toBe(true);
+      expect(c.corrections).toEqual([]);
+    }
+  });
+
+  it('agrees with the server on the score', () => {
+    const { clients, room } = runNetDuel({ seconds: 20, latencyMs: 80, jitterMs: 20, seed: 2 });
+    // The last snapshot is at most one round trip old.
+    for (const c of clients) {
+      expect(c.scores[0] + c.scores[1]).toBeGreaterThan(0);
+      expect(Math.abs(c.scores[0] - room.mode.scores[0])).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.scores[1] - room.mode.scores[1])).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('corrects only after being hit, when shots are on', () => {
+    const { clients } = runNetDuel({ seconds: 20, latencyMs: 80, jitterMs: 20, seed: 3 });
+    const all = clients.flatMap((c) => c.corrections);
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter((c) => !c.afterHit)).toEqual([]);
+  });
+});

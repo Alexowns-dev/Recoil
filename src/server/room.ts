@@ -185,6 +185,9 @@ export class Room {
       if (!slot) return;
       slot.wantsRematch = false;
       slot.queue.clear();
+      // Clients step the first ticks of a round idle; the server must match that.
+      Object.assign(slot.cmd, createInputCmd());
+      slot.viewTick = -1;
     }
     this.session.restart();
     this.started = true;
