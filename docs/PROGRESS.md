@@ -239,6 +239,27 @@
     light beam. Draw calls: 19 in the duel arena (budget 100).
   - Frame cost measured in the app's browser pane (Intel iGPU, forced frames with pixel reads):
     Sky Isles 18 ms, classic 20 ms, i.e. no measurable extra cost. Real FPS: user test.
+- **M12 (effects and polish) done.** `check` (232 tests), `build` and `test:e2e` (28 tests)
+  green. No gameplay values changed.
+  - Shots: camera-facing beams with a white-hot core (own gold, opponent red) instead of 1 px
+    lines, starting exactly at the on-screen muzzle; star muzzle flash; impact dust and
+    sparks instead of white rings; a light cone for charged shots of others (own shots only
+    when shooting down, so it never blinds).
+  - Movement: dust on landings (by impact), jumps and slide starts, slide trails, wall-kick
+    sparks, cloud puff when a body falls into the cloud sea, gold speed lines.
+  - Kills: flash and a ground shockwave ring on top of the M11 break-apart.
+  - Weapon "artifact": stone and brass, golden core, two charge crystals that pop on refill,
+    sway, run bob, lowered sprint pose (only with sprint held).
+  - UI: Sky Isles theme (warm dark glass, engraved gold title, gold buttons, crystal charge
+    pips, gold crosshair) scoped by `data-look`, classic unchanged; checkpoint gates as
+    sandstone arches with a glowing band and a faint veil on the next gate and the finish.
+  - Sounds (synth): pulse shot with a metallic ring, whoosh recoil, stone landings,
+    singing-bowl checkpoint, shatter on kills, sand rush on slides, charge hum, wind bed that
+    rises with speed (10 Hz automation).
+  - Budgets: draw calls with beams, sparks and dust 29 (playground), 42 course-1, 24 duel-1
+    (limit 100); particle pools 220 + 260, all effects pooled without per-frame allocations.
+  - Protocol v4: the version now also changes with the shared sim; an outdated local server
+    (pre-M11 movement) made the two-browser e2e fail under load.
 
 ## Decisions
 
@@ -362,18 +383,20 @@
   online and offline. Bots do not avoid edges yet.
 - Robots are 0.5 m deep at the chest and slimmer at the legs, the hit box is 0.8 x 0.8 m: from
   the side a shot can still hit just next to the figure.
-- Checkpoint gates, menus and HUD still use the old cyan look (M12).
-- e2e takes ~1.6 min now: software WebGL renders the cloud and sky shaders slowly.
+- Particles are billboards without soft depth fade: puffs start 0.3 m above the floor so
+  they do not cut into it; very close to walls they can still show a hard edge.
+- Frame-time measurements in the app's browser pane are too noisy to compare looks (18-51 ms
+  for forced frames); real FPS on the laptop: user test.
+- e2e takes ~2.3 min now: software WebGL renders the cloud and sky shaders slowly. The
+  online e2e renders the classic look (it tests the netcode).
+- After pulling new sim changes, the local game server (`npm run server`) must be restarted.
 - After a long stall (hidden tab) the client catches up 5 ticks per frame and its inputs reach
   the server too late for a while: visible as "late" corrections. A jump-ahead like at the
   round start would be cleaner.
 
 ## Next step
 
-- User: playtest the movement changes and the new look (FPS on the real laptop).
-- **M12 effects and polish:** thick glowing shot beams instead of 1 px lines, muzzle flash,
-  dust on landing/slide, wall-kick sparks, cloud puff on ring-outs, the weapon as a golden
-  artifact with sway/bob, HUD/menus/checkpoint gates in the Sky Isles style, fitting sounds.
-- Then M13 aim training, M14 more parkour (course 2, course selection, real medal times).
+- User: playtest M12 (look, effects, sounds, FPS on the laptop).
+- **M13 aim training**, **M14 more parkour** (course 2, course selection, real medal times).
 - Later: online polish, edge-aware bots, website upload (static, free), game server.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.
