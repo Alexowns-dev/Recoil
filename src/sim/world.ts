@@ -1,5 +1,5 @@
 import type { GameConfig } from './config';
-import type { EntityState, LevelDef, ShotEvent, Vec3 } from './types';
+import type { EntityState, LevelDef, ShotEvent, SimEvent, Vec3 } from './types';
 import { vec3 } from './vec';
 
 export interface World {
@@ -12,9 +12,13 @@ export interface World {
   /** Shots of the last tick: the first `shotCount` entries are valid. */
   shots: ShotEvent[];
   shotCount: number;
+  /** Events of the last tick: the first `eventCount` entries are valid. */
+  events: SimEvent[];
+  eventCount: number;
 }
 
 const MAX_SHOTS_PER_TICK = 64;
+const MAX_EVENTS_PER_TICK = 256;
 
 function createShotEvent(): ShotEvent {
   return {
@@ -24,13 +28,28 @@ function createShotEvent(): ShotEvent {
     normal: vec3(),
     hitEntity: -1,
     hitSomething: false,
+    headshot: false,
     recoil: false,
   };
 }
 
+/** Records an event for this tick (dropped silently if the buffer is full). */
+export function emitEvent(world: World, kind: number, entity: number, value = 0): void {
+  if (world.eventCount >= world.events.length) return;
+  const e = world.events[world.eventCount++] as SimEvent;
+  e.kind = kind;
+  e.entity = entity;
+  e.value = value;
+}
+
 export function createWorld(level: LevelDef, config: GameConfig): World {
   const shots = Array.from({ length: MAX_SHOTS_PER_TICK }, createShotEvent);
-  return { tick: 0, level, config, entities: [], shots, shotCount: 0 };
+  const events = Array.from({ length: MAX_EVENTS_PER_TICK }, () => ({
+    kind: 0,
+    entity: -1,
+    value: 0,
+  }));
+  return { tick: 0, level, config, entities: [], shots, shotCount: 0, events, eventCount: 0 };
 }
 
 export function createEntity(

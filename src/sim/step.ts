@@ -10,11 +10,11 @@ import { TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { applyHorizontal, tryJump } from './movement';
-import type { EntityState, InputCmd } from './types';
+import { SimEventKind, type EntityState, type InputCmd } from './types';
 import { vec3 } from './vec';
 import { tryWallKick } from './wallKick';
 import { applyPendingImpulse, tryFire } from './weapon';
-import type { World } from './world';
+import { emitEvent, type World } from './world';
 
 // Scratch state, reused every tick.
 const delta = vec3();
@@ -31,6 +31,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   const boxes = world.level.boxes;
 
   world.shotCount = 0;
+  world.eventCount = 0;
 
   // Step 1: impact impulses collected in the previous tick.
   for (let i = 0; i < entities.length; i++) applyPendingImpulse(entities[i] as EntityState);
@@ -41,9 +42,16 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     const cmd = cmds[i] ?? EMPTY_CMD;
     e.yaw = dequantizeAngle(cmd.yaw);
     e.pitch = dequantizeAngle(cmd.pitch);
+    const wasSliding = e.slideTicks > 0;
     updateCrouch(e, cmd, config, boxes);
+    if (!wasSliding && e.slideTicks > 0) emitEvent(world, SimEventKind.slideStart, i);
     bodyExtents(e, config, extents);
-    const jumped = tryJump(e, cmd, m) || tryWallKick(e, config, boxes, extents);
+    let jumped = tryJump(e, cmd, m);
+    if (jumped) emitEvent(world, SimEventKind.jump, i);
+    else if (tryWallKick(e, config, boxes, extents)) {
+      jumped = true;
+      emitEvent(world, SimEventKind.wallKick, i);
+    }
     if (jumped && e.slideTicks > 0) endSlide(e, m);
   }
 
@@ -54,14 +62,14 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i] as EntityState;
     const cmd = cmds[i] ?? EMPTY_CMD;
-    integrate(world, e, cmd);
+    integrate(world, i, e, cmd);
     e.prevButtons = cmd.buttons;
   }
 
   world.tick++;
 }
 
-function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void {
+function integrate(world: World, index: number, e: EntityState, cmd: Readonly<InputCmd>): void {
   const m = world.config.movement;
   const boxes = world.level.boxes;
   bodyExtents(e, world.config, extents);
@@ -75,12 +83,15 @@ function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void 
   delta.x = e.vel.x * TICK_DT;
   delta.y = ((vyOld + e.vel.y) / 2) * TICK_DT;
   delta.z = e.vel.z * TICK_DT;
+  const wasGrounded = e.onGround;
+  const fallSpeed = -e.vel.y; // before a floor hit zeroes it
   moveAndSlide(e.pos, e.vel, delta, boxes, extents, moveResult);
 
   if (!(e.vel.y <= 0 && findGround(e.pos, boxes, extents))) {
     e.onGround = false;
     e.ticksSinceGrounded++;
   } else {
+    if (!wasGrounded) emitEvent(world, SimEventKind.land, index, Math.max(0, fallSpeed));
     e.pos.y = groundHit.top + SKIN;
     e.vel.y = 0;
     e.onGround = true;

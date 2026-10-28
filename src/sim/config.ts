@@ -16,6 +16,8 @@ export interface BodyConfig {
   crouchHeight: number;
   eyeHeight: number;
   crouchEyeHeight: number;
+  /** m at the top of the hit box that count as the head (feedback only, damage from M7). */
+  headZone: number;
 }
 
 export interface MovementConfig {
@@ -95,6 +97,7 @@ export const defaultConfig: GameConfig = {
     crouchHeight: 1.0,
     eyeHeight: 1.6,
     crouchEyeHeight: 0.8,
+    headZone: 0.35,
   },
   movement: {
     groundMaxSpeed: 8,

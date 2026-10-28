@@ -114,5 +114,18 @@ export interface ShotEvent {
   /** Index of the hit entity, -1 for level geometry or nothing. */
   hitEntity: number;
   hitSomething: boolean;
+  /** The hit landed in the target's head zone (top `body.headZone` m of its box). */
+  headshot: boolean;
   recoil: boolean;
+}
+
+/** Kinds of `SimEvent`. */
+export const SimEventKind = { jump: 1, land: 2, wallKick: 3, slideStart: 4 } as const;
+
+/** Something that happened to an entity in the last tick (sounds, effects, later netcode). */
+export interface SimEvent {
+  kind: number;
+  entity: number;
+  /** land: downward speed at impact in m/s; otherwise 0. */
+  value: number;
 }

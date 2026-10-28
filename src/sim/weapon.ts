@@ -71,8 +71,12 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     raycastEntity(origin, dir, target.pos, bodyExtents(target, config, targetExtents), i);
   }
 
+  let headshot = false;
   if (rayHit.entity >= 0) {
     const target = entities[rayHit.entity] as EntityState;
+    // Head zone: the top `headZone` m of the target's (crouch-aware) box.
+    const top = target.pos.y + bodyExtents(target, config, targetExtents).height;
+    headshot = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
     target.pendingImpulse.x += dir.x * w.impactImpulse;
     target.pendingImpulse.y += dir.y * w.impactImpulse + w.impactUp;
     target.pendingImpulse.z += dir.z * w.impactImpulse;
@@ -91,10 +95,10 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     leaveGroundIfRising(e);
   }
 
-  recordShot(world, index, recoil);
+  recordShot(world, index, recoil, headshot);
 }
 
-function recordShot(world: World, shooter: number, recoil: boolean): void {
+function recordShot(world: World, shooter: number, recoil: boolean, headshot: boolean): void {
   if (world.shotCount >= world.shots.length) return;
   const s = world.shots[world.shotCount++] as ShotEvent;
   const t = rayHit.t;
@@ -110,5 +114,6 @@ function recordShot(world: World, shooter: number, recoil: boolean): void {
   s.normal.z = rayHit.hit ? rayHit.nz : 0;
   s.hitEntity = rayHit.entity;
   s.hitSomething = rayHit.hit;
+  s.headshot = headshot;
   s.recoil = recoil;
 }
