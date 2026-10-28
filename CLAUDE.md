@@ -19,10 +19,11 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - `npm run test:e2e`: Playwright smoke tests + screenshots to `artifacts/`
 - `npm run metrics`: movement metrics table for the current config
 - `npm run bench`: sim tick benchmark
+- `npm run duels`: 240 headless bot duels, exchange-length statistics (M7)
 
 ## Architecture rules
 
-1. `src/sim` is pure and deterministic: no `three`, no imports from outside `src/sim`, no DOM/`window`,
+1. `src/sim` (and `src/bot`) is pure and deterministic: no `three`, no imports from outside `src/sim`, no DOM/`window`,
    no `Math.random`/`Date.now`/`performance.now`. Time = tick number. Randomness only via seeded PRNG.
    Enforced by ESLint.
 2. Fixed 60 Hz sim, accumulator loop, max 5 ticks per frame. Render as fast as possible, interpolate

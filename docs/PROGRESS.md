@@ -97,6 +97,28 @@
   - Budgets proven: draw calls with all effects 13 / 18 / 11 (playground / course-1 / test room),
     bench p99 < 0.005 ms per tick.
   - Playground v2: kick walls end 2 m before the spawn (see known issues).
+- **M7 (duel vs bot) done.** `check` (175 tests), `build` and `test:e2e` (21 tests) green.
+  - Sim: `hp`/`alive`/`invulnerable` on entities, damage collected like impacts and applied in
+    step 1 (mutual kills order-independent), `damage`/`kill` events with the attacker, dead
+    entities frozen and not hittable. `sim/prng.ts` (mulberry32).
+  - `game/modes/duel.ts` (60 s, kill -> shooter scores, ring-out -> opponent scores, respawn
+    after 1 s at the spawn farthest from the opponent), `game/duelMatch.ts` (session + mode +
+    bot(s), player-vs-bot and bot-vs-bot), `game/modeSetup.ts` (playground / time trial / duel).
+  - `src/bot/`: `Bot` reads the world and returns an InputCmd only; waypoint BFS navigation,
+    line of sight (no wallhack), reaction time, turn rate, aim error from a seeded PRNG,
+    strafing, hops. Difficulties easy/medium/hard in `config.ts` (`botDifficulties`). src/bot
+    has the same ESLint purity rules as src/sim (it will run on the server in M8).
+  - `src/levels/duel1.ts` (`?level=duel-1&bot=easy|medium|hard`): 30 x 30 m, open edges, center
+    block, covers, 3 m / 5 m platforms, side kick walls, 4 spawns, 12 waypoints. Validation checks
+    spawns, waypoints and that every link is walkable for a body.
+  - In game: violet bot with a visor and a floating HP bar, HP HUD, red arc toward an attacker,
+    gold kill ring, duel score/clock/result, panned enemy shots, hurt and kill sounds; menu entry.
+  - `npm run duels`: 240 bot duels. Exchange (first sight -> kill or ring-out): mean 1.64 s,
+    median 1.03 s, 3 % within the 5-15 s target (medium vs medium: mean 2.66 s, 9 %).
+    Tuning experiments (medium vs medium, nothing changed in the game):
+    bot aim 3 -> 6 deg + reaction 0.3 -> 0.4 s: 4.8 s, 36 %; damage 34/50 -> 25/40: 3.5 s, 16 %;
+    fire interval 0.35 -> 0.5 s: 3.1 s, 12 %; damage 25/40 + weaker bot: 5.2 s, 39 %; all three:
+    6.8 s, 51 % (but only 1.4 points per duel). Decision on tuning is with the user.
 
 ## Decisions
 
@@ -156,8 +178,14 @@
 - Course medal times (gold 30 / silver 38 / bronze 48 s) are estimates until real runs exist.
 - Non-null assertions are allowed in `*.test.ts` and `e2e/` (fixtures and the dev hook are known).
 - The race timer text updates at most once per tick (string per tick, not per frame).
-- **M6:** head hits change only feedback (marker, sound, sparks), not impulses; damage comes in
-  M7. Sounds are not positional yet (only the local player's own actions and hits are heard).
+- **M7 head hits (user decision 2026-10-28):** 50 damage (2 head hits kill), body 34 (3 hits).
+- **M7:** ring-out point always goes to the opponent (no last-hitter tracking). Damage lives in
+  the sim (server-authoritative later), score/respawn in the duel mode. Playground dummies are
+  invulnerable. No health regeneration, no pickups. Bots do not use recoil jumps or platforms
+  yet (ground waypoints only); planned for later if bots feel too static. Bot seeds come from
+  Math.random in the game layer (each duel differs), fixed seeds in tests and `npm run duels`.
+- **M6:** head hits changed only feedback (marker, sound, sparks), not impulses (superseded in
+  M7 by head damage). Sounds are not positional yet (only the local player's own actions and hits are heard).
   Level changes reload the page (`?level=<id>`); R restarts without a reload. Auto-hop is a
   player setting and does not mark runs as tuned. The tuning panel is behind a pause-menu button.
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
@@ -191,6 +219,6 @@
 
 ## Next step
 
-- Playtest M6 with the user (sounds, hit feedback, menus, speed lines).
-- Still open: real course times / exported runs from the user to set medals and add replays.
-- Then M7 (duel vs bot, optional but recommended before M8): propose plan, wait for approval.
+- User playtests M7 (duels at all three levels) and answers the SPEC 9 playtest questions.
+- Decide tuning for exchange length (table above), then M8 only with the user's explicit OK.
+- Still open: real course-1 times / exported runs to set medals and add replays.

@@ -27,6 +27,7 @@ slide, R restart, H debug overlay, Esc pause (with tuning panel).
   `artifacts/levels/`)
 - `npm run metrics`: movement numbers for the current config
 - `npm run bench`: sim tick time with player + 6 dummies
+- `npm run duels`: headless bot-vs-bot duels with exchange statistics
 - `http://localhost:5173/?test=1`: test mode without pointer lock (dev builds only)
 
 Project brief: `docs/SPEC.md`. Current state: `docs/PROGRESS.md`.
