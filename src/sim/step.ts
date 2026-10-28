@@ -13,6 +13,7 @@ import { applyHorizontal, tryJump } from './movement';
 import type { EntityState, InputCmd } from './types';
 import { vec3 } from './vec';
 import { tryWallKick } from './wallKick';
+import { applyPendingImpulse, tryFire } from './weapon';
 import type { World } from './world';
 
 // Scratch state, reused every tick.
@@ -29,7 +30,10 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   const m = config.movement;
   const boxes = world.level.boxes;
 
-  // Step 1: impact impulses from the previous tick (M3).
+  world.shotCount = 0;
+
+  // Step 1: impact impulses collected in the previous tick.
+  for (let i = 0; i < entities.length; i++) applyPendingImpulse(entities[i] as EntityState);
 
   // Step 2: view angles, crouch/slide state, jumps and wall-kicks.
   for (let i = 0; i < entities.length; i++) {
@@ -43,7 +47,8 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     if (jumped && e.slideTicks > 0) endSlide(e, m);
   }
 
-  // Step 3: shots against tick-start positions (M3).
+  // Step 3: shots against tick-start positions; own recoil now, impacts next tick.
+  for (let i = 0; i < entities.length; i++) tryFire(world, i, cmds[i] ?? EMPTY_CMD);
 
   // Step 4: acceleration, friction, gravity, movement, ground state, timers.
   for (let i = 0; i < entities.length; i++) {
