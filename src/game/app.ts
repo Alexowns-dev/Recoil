@@ -23,6 +23,9 @@ import type { BodyExtents } from '../sim/collision';
 import { FixedLoop } from './loop';
 import { Session } from './session';
 import { PlaygroundMode } from './modes/playground';
+import { TimeTrialMode } from './modes/timeTrial';
+import { TimeTrialController } from './timeTrialController';
+import { downloadJson } from '../ui/download';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
 const MAX_TICKS_PER_FRAME = 5;
@@ -37,15 +40,17 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const ctx = createRenderContext(canvas, level);
   const { camera, renderer, scene } = ctx;
   const config = cloneConfig(defaultConfig);
-  const mode = new PlaygroundMode();
-  const session = new Session(level, config, mode);
+  const trialMode = level.course ? new TimeTrialMode(level.course) : null;
+  const playMode = trialMode ? null : new PlaygroundMode();
+  const session = new Session(level, config, trialMode ?? playMode);
   const keyboard = new Keyboard(window);
   const look = new MouseLook(document);
   const sampler = new InputSampler(keyboard, look, document);
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
   const hud = new Hud(root);
-  hud.showRingOuts(level.dummies.length > 0);
-  mode.onRingOut = (count) => hud.setRingOuts(count, true);
+  hud.showRingOuts(playMode !== null && level.dummies.length > 0);
+  if (playMode) playMode.onRingOut = (count) => hud.setRingOuts(count, true);
+  const trial = trialMode ? new TimeTrialController(session, trialMode, config, scene, root) : null;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
@@ -78,8 +83,16 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     look.pitch = 0;
     loop.reset();
     eyeHeight.snap(config.body.eyeHeight);
+    trial?.onRestart();
   };
   restart();
+  if (trialMode) {
+    // After a fall, face the direction of the checkpoint respawn.
+    trialMode.onRespawn = (yaw) => {
+      look.yaw = yaw;
+      look.pitch = 0;
+    };
+  }
 
   const lock = new PointerLock(canvas, (locked) => {
     if (testMode) return;
@@ -95,6 +108,15 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     void lock.request().then((error) => overlay.setError(error));
   });
   const tuning = new TuningPanel(config);
+  if (trial) {
+    tuning.addActions('Run', {
+      'Export last run (replay)': () => {
+        const replay = trial.exportReplay();
+        downloadJson(`kickflip-${level.id}-${replay.result.ticks}t.json`, JSON.stringify(replay));
+      },
+      'Clear best time': () => trial.clearRecord(),
+    });
+  }
   const showPauseMenu = (on: boolean): void => {
     overlay.setVisible(on);
     tuning.setVisible(on);
@@ -116,6 +138,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
+    trial?.update(alpha);
     arrow.update(debug.isVisible, eye, session.player.vel);
     camera.position.set(eye.x, eye.y + eyeHeight.value, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
@@ -154,7 +177,16 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
         if (view) ctx.setFog(1e6, 2e6);
         else ctx.setFog(FOG_NEAR, FOG_FAR);
       },
-      getRingOuts: () => mode.ringOuts,
+      getRingOuts: () => playMode?.ringOuts ?? 0,
+      getRun: () =>
+        trialMode && {
+          started: trialMode.started,
+          finished: trialMode.finished,
+          next: trialMode.next,
+          elapsedTicks: trialMode.elapsedTicks(session.world.tick),
+          splits: [...trialMode.splits],
+        },
+      exportReplay: () => trial?.exportReplay() ?? null,
     });
   }
 
@@ -177,7 +209,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     weaponView.update(dt, p.charges, config.weapon.maxCharges);
     hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
     hud.setCharges(p.charges, config.weapon.maxCharges);
-    hud.setRingOuts(mode.ringOuts, false);
+    if (playMode) hud.setRingOuts(playMode.ringOuts, false);
     if (debug.isVisible) {
       bodyExtents(p, config, debugExtents);
       const kickReady = canWallKick(p, config.movement, level.boxes, debugExtents);

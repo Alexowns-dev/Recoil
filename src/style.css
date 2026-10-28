@@ -224,3 +224,132 @@ body {
 .debug-view .hud {
   display: none;
 }
+
+.race-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #f6f7f9;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.debug-view .race-hud {
+  display: none;
+}
+
+.race-time {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 30px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.race-cp {
+  position: absolute;
+  top: 52px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.race-split {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 20px;
+  font-weight: 700;
+  color: #ff5d5d;
+}
+
+.race-split.faster {
+  color: #5dff8f;
+}
+
+.race-tuned {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: rgba(200, 120, 20, 0.85);
+  font-size: 12px;
+}
+
+.race-split[hidden],
+.race-tuned[hidden],
+.race-finish[hidden] {
+  display: none;
+}
+
+.race-finish {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 280px;
+  padding: 18px 26px;
+  border-radius: 8px;
+  background: rgba(16, 20, 26, 0.78);
+  text-align: center;
+}
+
+.race-finish-title {
+  font-size: 16px;
+  letter-spacing: 0.3em;
+  opacity: 0.8;
+}
+
+.race-finish-time {
+  margin: 6px 0 10px;
+  font-size: 44px;
+  font-weight: 800;
+}
+
+.race-medal {
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.race-medal small {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.race-medal.gold {
+  color: #ffc933;
+}
+
+.race-medal.silver {
+  color: #d9e0e8;
+}
+
+.race-medal.bronze {
+  color: #e0915a;
+}
+
+.race-medal.none {
+  opacity: 0.6;
+}
+
+.race-best {
+  margin-top: 8px;
+  font-size: 15px;
+}
+
+.race-best.new {
+  color: #5dff8f;
+  font-weight: 800;
+}
+
+.race-finish-hint {
+  margin-top: 12px;
+  font-size: 13px;
+  opacity: 0.7;
+}

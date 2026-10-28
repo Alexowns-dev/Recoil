@@ -1,0 +1,110 @@
+import type { Scene } from 'three';
+import { TICK_RATE, type GameConfig } from '../sim/config';
+import type { CourseDef, LevelDef } from '../sim/types';
+import { vec3 } from '../sim/vec';
+import { CheckpointGates } from '../render/checkpointGates';
+import { GhostView } from '../render/ghostView';
+import { RaceHud } from '../ui/raceHud';
+import { GhostTrack } from './ghost';
+import type { TimeTrialMode } from './modes/timeTrial';
+import { createReplay, type ReplayFile } from './replay';
+import { isDefaultConfig, medalFor, RecordStore, type RunRecord } from './records';
+import type { Session } from './session';
+
+/**
+ * Glue for time-trial levels: checkpoint gates, ghost of the best run, race HUD,
+ * saving records, replay export.
+ */
+export class TimeTrialController {
+  private readonly records = new RecordStore();
+  private readonly gates: CheckpointGates;
+  private readonly ghostView: GhostView;
+  private readonly hud: RaceHud;
+  private readonly ghostPos = vec3();
+  private best: RunRecord | null;
+  private bestGhost: GhostTrack | null = null;
+  private tuned = false;
+  private readonly course: CourseDef;
+
+  constructor(
+    private readonly session: Session,
+    private readonly mode: TimeTrialMode,
+    private readonly config: GameConfig,
+    scene: Scene,
+    hudParent: HTMLElement,
+  ) {
+    const level = session.level;
+    const course = level.course as CourseDef;
+    this.course = course;
+    this.gates = new CheckpointGates(scene, course);
+    this.ghostView = new GhostView(scene, config.body);
+    this.hud = new RaceHud(hudParent);
+    this.best = this.records.load(level);
+    this.loadGhost();
+
+    mode.onCheckpoint = (index, split) => {
+      if (index === 0) this.refreshTuned();
+      if (index > 0 && index < course.checkpoints.length - 1) {
+        const bestSplit = this.best?.splits[index];
+        this.hud.showSplit(bestSplit === undefined ? null : split - bestSplit, performance.now());
+      }
+    };
+    mode.onFinish = (ticks) => this.finish(level, course, ticks);
+  }
+
+  /** Per frame: gates, ghost and timer. `alpha` smooths the ghost between ticks. */
+  update(alpha: number): void {
+    const { mode, session } = this;
+    this.gates.update(mode.next);
+    const elapsed = mode.elapsedTicks(session.world.tick);
+    // The rendered player sits between the last two ticks; keep the ghost in step.
+    const ghostTicks = mode.started && !mode.finished ? Math.max(0, elapsed - 1 + alpha) : elapsed;
+    const hasGhost = this.bestGhost?.sample(ghostTicks, this.ghostPos) ?? false;
+    this.ghostView.update(hasGhost, this.ghostPos);
+    const total = this.course.checkpoints.length - 1;
+    this.hud.update(elapsed, Math.max(0, mode.next - 1), total, performance.now());
+  }
+
+  onRestart(): void {
+    this.hud.hideFinish();
+    this.refreshTuned();
+  }
+
+  exportReplay(): ReplayFile {
+    return createReplay(this.session, this.mode);
+  }
+
+  clearRecord(): void {
+    this.records.clear(this.session.level);
+    this.best = null;
+    this.loadGhost();
+  }
+
+  private finish(level: LevelDef, course: CourseDef, ticks: number): void {
+    this.refreshTuned();
+    const previous = this.best;
+    const newBest = !this.tuned && (previous === null || ticks < previous.ticks);
+    if (newBest) {
+      this.best = { ticks, splits: [...this.mode.splits], ghost: this.mode.ghost.samples() };
+      this.records.save(level, this.best);
+      this.loadGhost();
+    }
+    this.hud.showFinish({
+      ticks,
+      medal: medalFor(ticks / TICK_RATE, course.medals),
+      medalsProvisional: course.medalsProvisional,
+      newBest,
+      bestTicks: previous?.ticks ?? null,
+      tuned: this.tuned,
+    });
+  }
+
+  private loadGhost(): void {
+    this.bestGhost = this.best ? new GhostTrack(this.best.ghost) : null;
+  }
+
+  private refreshTuned(): void {
+    this.tuned = !isDefaultConfig(this.config);
+    this.hud.setTuned(this.tuned);
+  }
+}

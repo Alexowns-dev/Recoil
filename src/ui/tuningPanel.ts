@@ -6,6 +6,7 @@ import {
   type WeaponConfig,
 } from '../sim/config';
 import { applyTunable, importConfig, serializeConfig, type TunableConfig } from './configIO';
+import { downloadJson } from './download';
 import { PresetStore } from './presetStore';
 
 type NumericKey = {
@@ -96,6 +97,14 @@ export class TuningPanel {
     this.gui.show(on);
   }
 
+  /** Adds a folder of buttons (label -> action) to the panel. */
+  addActions(title: string, actions: Record<string, () => void>): void {
+    const folder = this.gui.addFolder(title);
+    for (const [label, action] of Object.entries(actions)) {
+      folder.add({ run: action }, 'run').name(label);
+    }
+  }
+
   private apply(values: TunableConfig): void {
     // Presets from before M3 may carry keys that moved; those are skipped.
     applyTunable(this.config, values);
@@ -133,13 +142,7 @@ export class TuningPanel {
   }
 
   private exportJson(): void {
-    const blob = new Blob([serializeConfig(this.config)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'kickflip-config.json';
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJson('kickflip-config.json', serializeConfig(this.config));
   }
 
   private pickFile(): void {
