@@ -219,6 +219,26 @@
   setting). **Style choice: Sky Isles world, but with robots** instead of robed figures and
   no tower-like stacking. It must look much more catchy: clean graphics, animations and
   effects are not there yet.
+- **M11 (Sky Isles with robots, smoother movement) done.** `check` (227 tests), `build` and
+  `test:e2e` (27 tests) green.
+  - Movement (user OK): sprint part above walking speed with `sprintAccel` 6.3 (walk -> sprint
+    ~0.3 s, was 0.15 s); `coastFriction` 2 while pushing but faster than the wish speed (Shift
+    released: 9 -> 6.5 m/s in ~0.2 s, was ~0.05 s); slides turn toward the move keys at
+    `slideSteerRate` 90 deg/s without speed gain (looking around never steers); slide friction
+    0.6 -> 0.45. Metrics: slide from sprint 7.85 -> 8.42 m, 0.2 s into it 9.31 -> 9.59 m/s, slide
+    jump 5.89 -> 6.08 m. Duels: exchange mean 2.83 s, 14 % within 5-15 s (unchanged).
+  - Render-only: camera rolls 3 deg into slides; optional view bob (setting, off).
+  - Look: Sky Isles is the default (`?style=classic` for the old look; the M10 picker and the
+    Constructs/League prototypes are gone). Sky dome with sun, drifting cloud sea 5 m above
+    killY, low-poly rock bases under floors (`render/rocks.ts`, kept clear of all level boxes),
+    12 far islands with ruins in the haze, stone variation, moss tops and soft bevels.
+  - Robots (`render/figures.ts`, `figureAnimator.ts`): merged blocks with part ids and pivots,
+    posed in the vertex shader (one draw call per mesh): walk cycle by speed, lean, aim with
+    head/torso/right arm, jump and slide poses, hit flash. On a kill they break into their
+    blocks (`figureDebris.ts`, one instanced mesh); on a respawn they grow from the feet in a
+    light beam. Draw calls: 19 in the duel arena (budget 100).
+  - Frame cost measured in the app's browser pane (Intel iGPU, forced frames with pixel reads):
+    Sky Isles 18 ms, classic 20 ms, i.e. no measurable extra cost. Real FPS: user test.
 
 ## Decisions
 
@@ -340,20 +360,20 @@
 - The two-browser e2e takes ~20 s under load (two SwiftShader pages); its timeout is 60 s.
 - Bots sometimes knock themselves off the arena with recoil (ring-out point for the opponent),
   online and offline. Bots do not avoid edges yet.
-- Style figures are thin from the side (depth ~0.3 m) while the hit box is 0.8 m deep: shots
-  can hit next to a figure seen from the side. M11 should make figures fill the box more.
-- Sky Isles figures read as stacked blocks; organic shapes need more work if chosen.
+- Robots are 0.5 m deep at the chest and slimmer at the legs, the hit box is 0.8 x 0.8 m: from
+  the side a shot can still hit just next to the figure.
+- Checkpoint gates, menus and HUD still use the old cyan look (M12).
+- e2e takes ~1.6 min now: software WebGL renders the cloud and sky shaders slowly.
 - After a long stall (hidden tab) the client catches up 5 ticks per frame and its inputs reach
   the server too late for a while: visible as "late" corrections. A jump-ahead like at the
   round start would be cleaner.
 
 ## Next step
 
-- User: playtest walking/sprint/slide and pick a style (or a mix) from the screenshots and
-  the "Look" row in the main menu.
-- **M11 apply the style** to levels, figures (players, bots, dummies), weapon, effects, menus,
-  sounds; make figures fill the hit box.
-- **M12 aim training**, **M13 more parkour** (course 2, course selection, real medal times).
-- Later: online polish (shorter opponent delay, ping hints), edge-aware bots, website upload
-  (static, free; `docs/DEPLOY.md` step 1), game server when the user decides.
+- User: playtest the movement changes and the new look (FPS on the real laptop).
+- **M12 effects and polish:** thick glowing shot beams instead of 1 px lines, muzzle flash,
+  dust on landing/slide, wall-kick sparks, cloud puff on ring-outs, the weapon as a golden
+  artifact with sway/bob, HUD/menus/checkpoint gates in the Sky Isles style, fitting sounds.
+- Then M13 aim training, M14 more parkour (course 2, course selection, real medal times).
+- Later: online polish, edge-aware bots, website upload (static, free), game server.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.

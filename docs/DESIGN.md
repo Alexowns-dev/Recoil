@@ -61,8 +61,18 @@ _Masked wanderers duel on floating stone islands above the clouds._
 - **Trade-offs:** the most distinctive; organic shapes (rocks, cloth) are the hardest to do
   convincingly with boxes, so it needs the most work in M11.
 
-## Decision
+## Decision (user, 2026-10-28)
 
-The user picks a direction (or a mix) after looking at the screenshots and playing with
-`?style=`. M11 then applies it to levels, figures (players, bots, dummies), weapon, effects,
-HUD, menus and sounds.
+**Sky Isles, but with robots** instead of robed figures, no tower-like stacking, and it must
+look catchy: clean graphics, animations and effects. Built in M11:
+
+- World: sky dome with sun, drifting cloud sea, low-poly rock bases under the floors, far
+  islands with ruins in the haze, sandstone with subtle variation, moss on platform tops,
+  soft light bevels instead of dark outlines.
+- Figures: stone-and-frame automatons with a glowing eye slit and chest core, opponent red,
+  dummies gray. Animated (walk cycle, lean, aim, jump and slide poses), break apart on a
+  kill, materialize in a light beam on a respawn.
+- Next (M12): effects, weapon, HUD, menus and sounds in this style.
+
+The other two directions (Constructs, Kinetic League) stay here as history; their
+prototypes were removed. `?style=classic` shows the pre-M10 look.
