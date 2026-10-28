@@ -61,3 +61,54 @@ test('pause menu shows the tuning panel', async ({ page }) => {
   await expect(page.locator('.lil-gui.lil-root')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m1-pause-tuning.png' });
 });
+
+test('slides under the low bar and climbs the wall-kick shaft', async ({ page }) => {
+  const errors = await startManual(page);
+  const CROUCH = 2;
+
+  // Low bar spans x -14..-8, z 2..6, underside at 1.2 m. Approach along -Z at 10 m/s.
+  const standing = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setPlayer({ pos: { x: -11, y: 0, z: 10 }, vel: { x: 0, y: 0, z: -10 } });
+    return hook.step({ yaw: 0, moveZ: 1 }, 60);
+  });
+  expect(standing.pos.z).toBeGreaterThan(6); // blocked by the bar
+
+  const slid = await page.evaluate((crouch) => {
+    const hook = window.__kickflip!;
+    hook.restart();
+    hook.setPlayer({ pos: { x: -11, y: 0, z: 10 }, vel: { x: 0, y: 0, z: -10 } });
+    hook.step({ yaw: 0, buttons: crouch }, 2);
+    const during = hook.getPlayer();
+    const after = hook.step({ yaw: 0, moveZ: 1, buttons: crouch }, 90);
+    return { during, after };
+  }, CROUCH);
+  expect(slid.during.slideTicks).toBeGreaterThan(0);
+  expect(slid.after.pos.z).toBeLessThan(2); // passed under the bar
+
+  // Shaft walls: inner faces at x 12.5 and 15, z -16..-8. Kick on every contact.
+  const climb = await page.evaluate((jump) => {
+    const hook = window.__kickflip!;
+    hook.restart();
+    hook.setPlayer({ pos: { x: 13.75, y: 0, z: -12 }, vel: { x: 3, y: 0, z: 0 } });
+    hook.step({ yaw: Math.PI / 2, buttons: jump }, 1);
+    let maxY = 0;
+    for (let t = 0; t < 240; t++) {
+      const p = hook.step({ yaw: Math.PI / 2, buttons: t % 2 === 0 ? jump : 0 }, 1);
+      maxY = Math.max(maxY, p.pos.y);
+    }
+    return maxY;
+  }, JUMP);
+  expect(climb).toBeGreaterThan(5);
+
+  await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setDebugVisible(true);
+    hook.setPlayer({ pos: { x: 13.75, y: 4, z: -4 }, vel: { x: 0, y: 0, z: 0 } });
+    hook.step({ yaw: 0, pitch: 0.3 }, 1);
+  });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'artifacts/m2-shaft.png' });
+
+  expect(errors).toEqual([]);
+});

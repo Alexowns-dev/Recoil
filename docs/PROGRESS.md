@@ -20,6 +20,16 @@
 - **M1 playtest (user, 2026-10-28):** movement feel rated "very good". No tuning changes.
 - Fix after M1: pointer lock failures are shown in the pause overlay. Embedded views (e.g. the
   Claude app preview pane) reject the lock with `WrongDocumentError`; play in a normal browser tab.
+- **M2 (crouch, slide, wall-kick) done.** `check` (74 tests), `build` and `test:e2e` (5 tests) green.
+  - `src/sim/crouch.ts`: crouch (box 1.0 m, shrinks from the top), stand-up only if the full box
+    fits (`fitsAt`), slide start/end and timers.
+  - `src/sim/wallKick.ts` + `findWall`: wall-kick with same-face lock, `canWallKick` shared with the
+    debug overlay. Kick charges: refill on ground, +1 per wall-kick, max 2 (no shots yet).
+  - Render: eye height eases between 1.6 and 0.8 m (render only). Debug overlay shows crouch/slide,
+    wall-kick readiness, last face and charges. Tuning panel has Slide and Wall-kick folders.
+  - Test room: low bar (underside 1.2 m) and a 2.5 m wall-kick shaft (8 m) with a ledge on top.
+  - Test hook: `setPlayer({ pos, vel })`; snapshots include crouch/slide/charges/last face.
+  - Metrics: slide distances, wall-kick apex height, shaft climb gain per kick.
 
 ## Decisions
 
@@ -46,7 +56,16 @@
   jumps on the first ground tick (press on the landing tick itself or later is a normal jump).
   Coyote: jump allowed while `ticksSinceGrounded <= 6` and no jump since leaving the ground.
 - `autoHop` lives in the config (so it is part of every config snapshot / replay). Per-player later.
-- Crouch moves to M2 (needs the same collision-height change as slide and the stand-up check).
+- **M2 crouch/slide:** crouch box shrinks from the top (feet stay, also in the air). Slide starts
+  with crouch held, on the ground, >= `slideMinSpeed`, cooldown over (also on landing). During the
+  slide: `slideFriction`, no input acceleration (no bonus, no steering). It ends after
+  `slideDuration`, on jump, on leaving the ground, or on release if standing up fits. The 0.4 s
+  cooldown starts when a slide ends; a new slide can start 24 ticks after the ending tick.
+- **M2 wall-kick:** needs a fresh or buffered jump press (held auto-hop never kicks), in the air,
+  a vertical box face within `wallKickRange` of the body side that overlaps it vertically and along
+  the face. Ground/coyote jump is checked first and wins. Face identity = box index + side, so two
+  boxes forming one visual wall count as two faces: build kick walls as single boxes.
+- `maxCharges` lives in `MovementConfig` until the weapon gets its own config section in M3.
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
 - Restart (R) resets world tick to 0 and clears the input recording.
 - Typing in text fields (tuning panel) does not trigger game keys.
@@ -69,4 +88,4 @@
 
 ## Next step
 
-- M2 (slide and wall-kick, crouch with stand-up check): propose plan, wait for approval.
+- M3 (impulse weapon): propose plan, wait for approval. After M3: playtest questions (SPEC 9).

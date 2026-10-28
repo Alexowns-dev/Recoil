@@ -17,6 +17,15 @@ export interface PlayerSnapshot {
   vel: { x: number; y: number; z: number };
   onGround: boolean;
   horizontalSpeed: number;
+  crouched: boolean;
+  slideTicks: number;
+  charges: number;
+  lastWallFace: number;
+}
+
+export interface PlayerOverride {
+  pos?: { x: number; y: number; z: number };
+  vel?: { x: number; y: number; z: number };
 }
 
 /**
@@ -35,6 +44,8 @@ export interface KickflipTestHook {
   setManual(on: boolean): void;
   step(input: TestInput, ticks?: number): PlayerSnapshot;
   getPlayer(): PlayerSnapshot;
+  /** Places the player (tests only). Ground state is re-evaluated on the next tick. */
+  setPlayer(override: PlayerOverride): PlayerSnapshot;
   restart(): void;
   setDebugVisible(on: boolean): void;
 }
@@ -73,6 +84,10 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       vel: { ...p.vel },
       onGround: p.onGround,
       horizontalSpeed: Math.hypot(p.vel.x, p.vel.z),
+      crouched: p.crouched,
+      slideTicks: p.slideTicks,
+      charges: p.charges,
+      lastWallFace: p.lastWallFace,
     };
   };
 
@@ -111,6 +126,12 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       return snapshot();
     },
     getPlayer: snapshot,
+    setPlayer(override) {
+      const p = deps.session.player;
+      if (override.pos) Object.assign(p.pos, override.pos);
+      if (override.vel) Object.assign(p.vel, override.vel);
+      return snapshot();
+    },
     restart: deps.restart,
     setDebugVisible: deps.setDebugVisible,
   };
