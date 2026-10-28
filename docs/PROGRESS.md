@@ -162,6 +162,10 @@
     unexplained corrections 0 on all links. Knockback corrections (mean / p90 / max, largest
     part shown in one frame): 40 +- 10 ms 1.24 / 1.65 / 2.39 m (0.31 m); 80 +- 20 ms 1.95 /
     2.76 / 3.53 m (0.46 m); 150 +- 30 ms 2.69 / 3.95 / 4.39 m (0.57 m).
+- **M8 playtest (user, 2026-10-28, two windows on one PC):** own movement online feels
+  direct ("ganz gut"), hits feel fair, room code / waiting / rematch all worked. Knockback when
+  being hit (smoothed correction) could not be judged: hard to play against oneself on one PC.
+  Needs a test with a real opponent or artificial latency.
 
 ## Decisions
 
