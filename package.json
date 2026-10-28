@@ -15,7 +15,9 @@
     "metrics": "tsx tools/metrics.ts",
     "bench": "node --expose-gc --import tsx tools/bench.ts",
     "format": "prettier --write .",
-    "duels": "tsx tools/duels.ts"
+    "duels": "tsx tools/duels.ts",
+    "server": "tsx src/server/main.ts",
+    "dev:server": "tsx watch src/server/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

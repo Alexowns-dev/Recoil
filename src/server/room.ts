@@ -1,0 +1,253 @@
+import { DuelMode } from '../game/modes/duel';
+import { Session } from '../game/session';
+import type { GameConfig } from '../sim/config';
+import { createInputCmd } from '../sim/input';
+import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
+import { Buttons, type EntityState, type InputCmd, type LevelDef, type Vec3 } from '../sim/types';
+import {
+  MAX_REWIND_TICKS,
+  SNAPSHOT_EVERY,
+  type ServerMsg,
+  type WireCmd,
+  type WireEvent,
+  type WireShot,
+} from '../net/protocol';
+import { isValidCmd, RateLimiter, TickOrder } from '../net/validate';
+
+/** A connected client as the room sees it (a WebSocket in production, a fake in tests). */
+export interface Peer {
+  send(msg: ServerMsg): void;
+  close(reason: string): void;
+}
+
+/** Rejected inputs (bad values, flooding) a client may send before it is kicked. */
+const MAX_REJECTED = 240;
+const HISTORY = 32;
+
+interface Slot {
+  peer: Peer;
+  queue: Map<number, WireCmd>;
+  cmd: InputCmd;
+  /** Last input tick the server applied for this player. */
+  ack: number;
+  /** Server tick at which this player saw the opponent when giving the current input. */
+  viewTick: number;
+  limiter: RateLimiter;
+  order: TickOrder;
+  rejected: number;
+  late: number;
+  wantsRematch: boolean;
+}
+
+/**
+ * One private 1v1 room (SPEC M8): an authoritative duel with the same sim as the client.
+ * Only InputCmds come in, validated; snapshots with the full state go out at 30 Hz.
+ * Player 1 is entity 0, player 2 entity 1 (the duel's "bot" seat).
+ */
+export class Room {
+  readonly session: Session;
+  readonly mode: DuelMode;
+  private readonly slots: [Slot | null, Slot | null] = [null, null];
+  private started = false;
+  private readonly history = new Float64Array(HISTORY * 2 * 3);
+  private readonly rewound = { x: 0, y: 0, z: 0 };
+  private shots: WireShot[] = [];
+  private events: WireEvent[] = [];
+
+  constructor(
+    readonly code: string,
+    readonly level: LevelDef,
+    readonly config: GameConfig,
+  ) {
+    this.mode = new DuelMode(level.duel as NonNullable<LevelDef['duel']>);
+    this.session = new Session(level, config, this.mode, 1);
+    this.session.onShot = (s) =>
+      this.shots.push([
+        s.shooter,
+        s.origin.x,
+        s.origin.y,
+        s.origin.z,
+        s.end.x,
+        s.end.y,
+        s.end.z,
+        s.normal.x,
+        s.normal.y,
+        s.normal.z,
+        s.hitEntity,
+        s.headshot ? 1 : 0,
+        s.recoil ? 1 : 0,
+      ]);
+    this.session.onEvent = (e) => this.events.push([e.kind, e.entity, e.value, e.other]);
+    this.session.world.hitPosition = (shooter, target) => this.lagCompensated(shooter, target);
+  }
+
+  get tick(): number {
+    return this.session.world.tick;
+  }
+
+  get playerCount(): number {
+    return (this.slots[0] ? 1 : 0) + (this.slots[1] ? 1 : 0);
+  }
+
+  get isStarted(): boolean {
+    return this.started;
+  }
+
+  /** Seats a peer; returns its entity index, or null if the room is full. */
+  join(peer: Peer): number | null {
+    const free = this.slots[0] === null ? 0 : this.slots[1] === null ? 1 : -1;
+    if (free < 0) return null;
+    const index: 0 | 1 = free === 0 ? 0 : 1;
+    this.slots[index] = {
+      peer,
+      queue: new Map(),
+      cmd: createInputCmd(),
+      ack: -1,
+      viewTick: -1,
+      limiter: new RateLimiter(),
+      order: new TickOrder(),
+      rejected: 0,
+      late: 0,
+      wantsRematch: false,
+    };
+    peer.send({
+      t: 'welcome',
+      code: this.code,
+      you: index,
+      levelId: this.level.id,
+      config: this.config,
+      serverTick: this.tick,
+    });
+    if (this.playerCount === 2) this.start();
+    return index;
+  }
+
+  leave(index: number): void {
+    this.slots[index] = null;
+    this.started = false;
+    this.slots[index === 0 ? 1 : 0]?.peer.send({ t: 'opponentLeft' });
+  }
+
+  /** Never trusts the client: bad, duplicate, too-far-ahead or flooding inputs are dropped. */
+  onInput(index: number, cmds: unknown, nowMs: number): void {
+    const slot = this.slots[index];
+    if (!slot || !Array.isArray(cmds)) return;
+    if (!slot.limiter.allow(nowMs, cmds.length)) {
+      this.reject(slot, index, cmds.length);
+      return;
+    }
+    for (const c of cmds) {
+      if (!isValidCmd(c)) {
+        this.reject(slot, index, 1);
+        continue;
+      }
+      const verdict = slot.order.check(c[0], this.tick);
+      if (verdict === 'ok') slot.queue.set(c[0], c);
+      else if (verdict === 'old') slot.late++;
+    }
+  }
+
+  rematch(index: number): void {
+    const slot = this.slots[index];
+    if (!slot || !this.mode.finished) return;
+    slot.wantsRematch = true;
+    if (this.slots.every((s) => s?.wantsRematch)) this.start();
+  }
+
+  /** One server tick (call at 60 Hz). Does nothing until two players are in. */
+  step(): void {
+    if (!this.started) return;
+    const t = this.tick;
+    const { entities } = this.session.world;
+    // Tick-start positions, for lag compensation of shots in later ticks.
+    for (let e = 0; e < 2; e++) {
+      const p = (entities[e] as EntityState).pos;
+      const o = ((t % HISTORY) * 2 + e) * 3;
+      this.history[o] = p.x;
+      this.history[o + 1] = p.y;
+      this.history[o + 2] = p.z;
+    }
+    for (const slot of this.slots) if (slot) this.takeInput(slot, t);
+    const [a, b] = this.slots as [Slot, Slot];
+    this.session.setCommand(1, b.cmd);
+    this.session.tick(a.cmd);
+    if (this.tick % SNAPSHOT_EVERY === 0) this.broadcast();
+  }
+
+  /** Stats for logs and tests. */
+  stats(index: number): { ack: number; late: number; rejected: number } | null {
+    const s = this.slots[index];
+    return s ? { ack: s.ack, late: s.late, rejected: s.rejected } : null;
+  }
+
+  private start(): void {
+    for (const slot of this.slots) {
+      if (!slot) return;
+      slot.wantsRematch = false;
+      slot.queue.clear();
+    }
+    this.session.restart();
+    this.started = true;
+    this.shots = [];
+    this.events = [];
+    for (const slot of this.slots) slot?.peer.send({ t: 'start', serverTick: this.tick });
+  }
+
+  private takeInput(slot: Slot, t: number): void {
+    const wire = slot.queue.get(t);
+    const c = slot.cmd;
+    if (wire) {
+      slot.queue.delete(t);
+      c.moveX = wire[1];
+      c.moveZ = wire[2];
+      c.yaw = wire[3];
+      c.pitch = wire[4];
+      c.buttons = wire[5];
+      slot.viewTick = wire[6];
+      slot.ack = t;
+    } else {
+      // Missing input: keep moving and looking, but never invent a jump or a shot.
+      c.buttons &= Buttons.crouch;
+    }
+    for (const k of slot.queue.keys()) if (k < t) slot.queue.delete(k);
+  }
+
+  private lagCompensated(shooter: number, target: number): Readonly<Vec3> | null {
+    const slot = this.slots[shooter];
+    if (!slot || slot.viewTick < 0 || target > 1) return null;
+    const rewind = Math.min(MAX_REWIND_TICKS, Math.max(0, this.tick - slot.viewTick));
+    if (rewind === 0) return null;
+    const o = (((this.tick - rewind) % HISTORY) * 2 + target) * 3;
+    this.rewound.x = this.history[o] as number;
+    this.rewound.y = this.history[o + 1] as number;
+    this.rewound.z = this.history[o + 2] as number;
+    return this.rewound;
+  }
+
+  private broadcast(): void {
+    const { entities } = this.session.world;
+    const state: number[] = new Array(entities.length * ENTITY_FIELDS);
+    entities.forEach((e, i) => writeEntity(e, state, i * ENTITY_FIELDS));
+    const base = {
+      t: 'snapshot' as const,
+      tick: this.tick,
+      entities: state,
+      scores: [this.mode.scores[0], this.mode.scores[1]] as [number, number],
+      ticksLeft: this.mode.ticksLeft(this.tick),
+      finished: this.mode.finished,
+      shots: this.shots,
+      events: this.events,
+    };
+    for (const slot of this.slots) slot?.peer.send({ ...base, ack: slot.ack });
+    this.shots = [];
+    this.events = [];
+  }
+
+  private reject(slot: Slot, index: number, count: number): void {
+    slot.rejected += count;
+    if (slot.rejected > MAX_REJECTED) {
+      slot.peer.close('too many invalid or excess inputs');
+      this.leave(index);
+    }
+  }
+}
