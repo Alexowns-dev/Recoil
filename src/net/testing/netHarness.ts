@@ -50,11 +50,14 @@ export interface NetDuelOptions {
   botLevel?: BotLevel;
   /** When false the bots never shoot (pure movement: prediction must be exact). */
   shooting?: boolean;
+  /** Practice room: one client against a bot on the server (M9). */
+  serverBot?: BotLevel | undefined;
 }
 
 export interface NetDuelResult {
   room: Room;
-  clients: [NetClient, NetClient];
+  /** Two clients, or one against a server bot. */
+  clients: NetClient[];
   lateInputs: number;
 }
 
@@ -65,17 +68,18 @@ export interface NetDuelResult {
  */
 export function runNetDuel(o: NetDuelOptions): NetDuelResult {
   const rng = new Prng(o.seed);
-  const room = new Room('000000', duel1, cloneConfig(defaultConfig));
+  const room = new Room('000000', duel1, cloneConfig(defaultConfig), o.serverBot ?? null, o.seed);
+  const people = o.serverBot ? 1 : 2;
   let now = 0;
   const up = [0, 1].map(() => new LatencyLink<ClientMsg>(rng, o.latencyMs, o.jitterMs));
   const down = [0, 1].map(() => new LatencyLink<ServerMsg>(rng, o.latencyMs, o.jitterMs));
-  const clients = [0, 1].map(
+  const clients = [0, 1].slice(0, people).map(
     (i) =>
       new NetClient(
         (msg) => up[i]!.send(msg, now),
         () => now,
       ),
-  ) as [NetClient, NetClient];
+  );
   const peers: Peer[] = [0, 1].map((i) => ({
     send: (msg: ServerMsg) => down[i]!.send(msg, now),
     close: () => undefined,
@@ -85,7 +89,7 @@ export function runNetDuel(o: NetDuelOptions): NetDuelResult {
   const bots = [0, 1].map((i) => new Bot(duel1.duel!, skill, o.seed * 31 + i));
   const cmd: InputCmd = createInputCmd();
 
-  clients[0].create();
+  clients[0]!.create(o.serverBot);
   let joined = false;
   const tickMs = 1000 / TICK_RATE;
   let nextServerTick = 0;
@@ -94,12 +98,12 @@ export function runNetDuel(o: NetDuelOptions): NetDuelResult {
   const end = o.seconds * 1000;
   for (now = 0; now <= end; now++) {
     // Network delivery.
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < people; i++) {
       up[i]!.deliver(now, (msg) => handleOnServer(room, peers[i]!, i, msg, now));
       down[i]!.deliver(now, (msg) => clients[i]!.receive(msg));
     }
-    if (!joined && clients[0].code) {
-      clients[1].join(clients[0].code);
+    if (!joined && people === 2 && clients[0]!.code) {
+      clients[1]!.join(clients[0]!.code);
       joined = true;
     }
     if (now >= nextServerTick) {
@@ -110,7 +114,7 @@ export function runNetDuel(o: NetDuelOptions): NetDuelResult {
       clients.forEach((c) => c.ping());
       nextPing += 500;
     }
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < people; i++) {
       if (now < nextFrame[i]!) continue;
       nextFrame[i]! += tickMs;
       const c = clients[i]!;

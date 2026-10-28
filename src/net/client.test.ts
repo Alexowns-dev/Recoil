@@ -36,4 +36,19 @@ describe('online client over a simulated network', () => {
     expect(all.some((c) => c.cause === 'hit')).toBe(true);
     expect(all.filter((c) => c.cause === 'other')).toEqual([]);
   });
+
+  it('plays against a server bot with only explained corrections (80 +- 20 ms)', () => {
+    const { clients, room } = runNetDuel({
+      seconds: 20,
+      latencyMs: 80,
+      jitterMs: 20,
+      seed: 4,
+      serverBot: 'medium',
+    });
+    const [c] = clients;
+    expect(clients).toHaveLength(1);
+    expect(c!.started).toBe(true);
+    expect(room.mode.scores[0] + room.mode.scores[1]).toBeGreaterThan(0);
+    expect(c!.corrections.filter((x) => x.cause === 'other')).toEqual([]);
+  });
 });

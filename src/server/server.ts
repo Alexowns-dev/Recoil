@@ -10,7 +10,7 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { levels } from '../levels';
-import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
+import { botDifficulties, cloneConfig, defaultConfig, TICK_DT, type BotLevel } from '../sim/config';
 import { PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from '../net/protocol';
 import { Room, type Peer } from './room';
 
@@ -32,6 +32,11 @@ export interface ServerOptions {
   port: number;
   /** Folder with the built game to serve over HTTP, or null for WebSocket only. */
   staticDir: string | null;
+  /**
+   * Pages that may connect (exact origins like `https://example.com`); null allows any.
+   * Browsers always send the page's origin, so this stops other websites using the server.
+   */
+  allowedOrigins?: string[] | null;
 }
 
 export interface RunningServer {
@@ -56,11 +61,19 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
   if (!level?.duel) throw new Error(`level ${ROOM_LEVEL} is not a duel level`);
   const rooms = new Map<string, Room>();
   const staticDir = options.staticDir ? resolve(options.staticDir) : null;
+  const allowed = options.allowedOrigins ?? null;
   const http = createServer((req, res) => {
-    if (staticDir) serveStatic(staticDir, req, res);
+    if (req.url === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
+    } else if (staticDir) serveStatic(staticDir, req, res);
     else res.writeHead(200, { 'content-type': 'text/plain' }).end('KICKFLIP game server');
   });
-  const wss = new WebSocketServer({ server: http, maxPayload: MAX_MESSAGE_BYTES });
+  const wss = new WebSocketServer({
+    server: http,
+    maxPayload: MAX_MESSAGE_BYTES,
+    verifyClient: (info: { origin: string }) => allowed === null || allowed.includes(info.origin),
+  });
 
   const newCode = (): string => {
     for (;;) {
@@ -93,9 +106,17 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       } else if (msg.t === 'create' || msg.t === 'join') {
         if (room) return fail('already in a room');
         if (msg.v !== PROTOCOL_VERSION) return fail('version mismatch: reload the page');
+        const bot = msg.t === 'create' ? msg.bot : undefined;
+        if (bot !== undefined && !Object.hasOwn(botDifficulties, bot)) return fail('unknown bot');
         const target =
           msg.t === 'create'
-            ? new Room(newCode(), level, cloneConfig(defaultConfig))
+            ? new Room(
+                newCode(),
+                level,
+                cloneConfig(defaultConfig),
+                (bot as BotLevel | undefined) ?? null,
+                randomInt(1, 2 ** 31),
+              )
             : rooms.get(String(msg.code));
         if (!target) return fail('no room with that code');
         const index = target.join(peer);

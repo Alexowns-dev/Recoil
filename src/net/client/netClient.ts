@@ -1,5 +1,11 @@
 import { levels } from '../../levels';
-import { cloneConfig, defaultConfig, TICK_RATE, type GameConfig } from '../../sim/config';
+import {
+  cloneConfig,
+  defaultConfig,
+  TICK_RATE,
+  type BotLevel,
+  type GameConfig,
+} from '../../sim/config';
 import { EMPTY_CMD } from '../../sim/input';
 import { ENTITY_FIELDS, readEntity } from '../../sim/serialize';
 import { stepWorld } from '../../sim/step';
@@ -133,8 +139,11 @@ export class NetClient {
     return serverIndex === this.you ? ME : OPP;
   }
 
-  create(): void {
-    this.send({ t: 'create', v: PROTOCOL_VERSION });
+  /** `bot`: practice room against a server bot. */
+  create(bot?: BotLevel): void {
+    this.send(
+      bot ? { t: 'create', v: PROTOCOL_VERSION, bot } : { t: 'create', v: PROTOCOL_VERSION },
+    );
   }
 
   join(code: string): void {

@@ -1,6 +1,7 @@
+import { Bot } from '../bot/bot';
 import { DuelMode } from '../game/modes/duel';
 import { Session } from '../game/session';
-import type { GameConfig } from '../sim/config';
+import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
 import { createInputCmd } from '../sim/input';
 import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
 import { Buttons, type EntityState, type InputCmd, type LevelDef, type Vec3 } from '../sim/types';
@@ -42,7 +43,8 @@ interface Slot {
 /**
  * One private 1v1 room (SPEC M8): an authoritative duel with the same sim as the client.
  * Only InputCmds come in, validated; snapshots with the full state go out at 30 Hz.
- * Player 1 is entity 0, player 2 entity 1 (the duel's "bot" seat).
+ * Player 1 is entity 0, player 2 entity 1 (the duel's "bot" seat). In a practice room a
+ * server bot takes entity 1: it only produces InputCmds from the server world, like offline.
  */
 export class Room {
   readonly session: Session;
@@ -53,14 +55,22 @@ export class Room {
   private readonly rewound = { x: 0, y: 0, z: 0 };
   private shots: WireShot[] = [];
   private events: WireEvent[] = [];
+  private readonly bot: Bot | null;
 
   constructor(
     readonly code: string,
     readonly level: LevelDef,
     readonly config: GameConfig,
+    readonly botLevel: BotLevel | null = null,
+    botSeed = 1,
   ) {
-    this.mode = new DuelMode(level.duel as NonNullable<LevelDef['duel']>);
+    const duel = level.duel as NonNullable<LevelDef['duel']>;
+    this.mode = new DuelMode(duel);
     this.session = new Session(level, config, this.mode, 1);
+    this.bot = botLevel ? new Bot(duel, botDifficulties[botLevel], botSeed) : null;
+    this.mode.onRespawn = (side, yaw) => {
+      if (side === 1) this.bot?.reset(yaw);
+    };
     this.session.onShot = (s) =>
       this.shots.push([
         s.shooter,
@@ -85,8 +95,13 @@ export class Room {
     return this.session.world.tick;
   }
 
+  /** Connected people (the server bot does not count). */
   get playerCount(): number {
     return (this.slots[0] ? 1 : 0) + (this.slots[1] ? 1 : 0);
+  }
+
+  private get seatsForPeople(): number {
+    return this.bot ? 1 : 2;
   }
 
   get isStarted(): boolean {
@@ -95,7 +110,7 @@ export class Room {
 
   /** Seats a peer; returns its entity index, or null if the room is full. */
   join(peer: Peer): number | null {
-    const free = this.slots[0] === null ? 0 : this.slots[1] === null ? 1 : -1;
+    const free = this.slots[0] === null ? 0 : this.slots[1] === null && !this.bot ? 1 : -1;
     if (free < 0) return null;
     const index: 0 | 1 = free === 0 ? 0 : 1;
     this.slots[index] = {
@@ -117,8 +132,9 @@ export class Room {
       levelId: this.level.id,
       config: this.config,
       serverTick: this.tick,
+      bot: this.botLevel,
     });
-    if (this.playerCount === 2) this.start();
+    if (this.playerCount === this.seatsForPeople) this.start();
     return index;
   }
 
@@ -151,10 +167,10 @@ export class Room {
     const slot = this.slots[index];
     if (!slot || !this.mode.finished) return;
     slot.wantsRematch = true;
-    if (this.slots.every((s) => s?.wantsRematch)) this.start();
+    if (this.people().every((s) => s?.wantsRematch)) this.start();
   }
 
-  /** One server tick (call at 60 Hz). Does nothing until two players are in. */
+  /** One server tick (call at 60 Hz). Does nothing until all seats are taken. */
   step(): void {
     if (!this.started) return;
     const t = this.tick;
@@ -168,8 +184,10 @@ export class Room {
       this.history[o + 2] = p.z;
     }
     for (const slot of this.slots) if (slot) this.takeInput(slot, t);
-    const [a, b] = this.slots as [Slot, Slot];
-    this.session.setCommand(1, b.cmd);
+    const a = this.slots[0] as Slot;
+    // The bot decides on the tick-start state, like offline (DuelMatch).
+    const b = this.bot ? this.bot.think(this.session.world, 1, 0) : (this.slots[1] as Slot).cmd;
+    this.session.setCommand(1, b);
     this.session.tick(a.cmd);
     if (this.tick % SNAPSHOT_EVERY === 0) this.broadcast();
   }
@@ -180,9 +198,15 @@ export class Room {
     return s ? { ack: s.ack, late: s.late, rejected: s.rejected } : null;
   }
 
+  /** The seats people play on (one in a practice room). */
+  private people(): (Slot | null)[] {
+    return this.slots.slice(0, this.seatsForPeople);
+  }
+
   private start(): void {
-    for (const slot of this.slots) {
-      if (!slot) return;
+    const people = this.people();
+    if (people.some((s) => s === null)) return;
+    for (const slot of people as Slot[]) {
       slot.wantsRematch = false;
       slot.queue.clear();
       // Clients step the first ticks of a round idle; the server must match that.
@@ -190,6 +214,7 @@ export class Room {
       slot.viewTick = -1;
     }
     this.session.restart();
+    this.bot?.reset((this.session.world.entities[1] as EntityState).yaw);
     this.started = true;
     this.shots = [];
     this.events = [];

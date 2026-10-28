@@ -152,4 +152,30 @@ describe('room', () => {
     expect(b.inbox.at(-1)).toEqual({ t: 'opponentLeft' });
     expect(room.isStarted).toBe(false);
   });
+
+  it('practice room: a server bot takes the second seat and plays', () => {
+    const room = new Room('7', duel1, cloneConfig(defaultConfig), 'hard', 5);
+    const a = new FakePeer();
+    expect(room.join(a)).toBe(0);
+    expect(a.inbox[0]).toMatchObject({ t: 'welcome', you: 0, bot: 'hard' });
+    expect(room.isStarted).toBe(true); // no second person needed
+    expect(room.join(new FakePeer())).toBeNull(); // the bot's seat is not free
+    // The player stands still; a hard bot finds and hits them within 20 s.
+    for (let i = 0; i < 1200 && room.session.player.hp === 100 && room.mode.scores[1] === 0; i++) {
+      room.step();
+    }
+    expect(room.session.player.hp < 100 || room.mode.scores[1] > 0).toBe(true);
+  });
+
+  it('practice room: rematch needs only the one person', () => {
+    const room = new Room('8', duel1, cloneConfig(defaultConfig), 'easy', 1);
+    const a = new FakePeer();
+    room.join(a);
+    const end = room.mode.ticksLeft(room.tick) + 5;
+    for (let i = 0; i < end; i++) room.step();
+    expect(room.mode.finished).toBe(true);
+    room.rematch(0);
+    expect(a.inbox.filter((m) => m.t === 'start')).toHaveLength(2);
+    expect(room.mode.finished).toBe(false);
+  });
 });
