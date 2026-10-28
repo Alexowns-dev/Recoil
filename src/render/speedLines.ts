@@ -1,4 +1,5 @@
 import {
+  Color,
   AdditiveBlending,
   Mesh,
   OrthographicCamera,
@@ -7,6 +8,7 @@ import {
   ShaderMaterial,
   type WebGLRenderer,
 } from 'three';
+import { activeStyle } from './style';
 
 /** Horizontal speed where the lines start, and where they are at full strength (m/s). */
 export const SPEED_LINES_START = 15;
@@ -31,6 +33,7 @@ const fragmentShader = /* glsl */ `
   uniform float uStrength;
   uniform float uTime;
   uniform float uAspect;
+  uniform vec3 uColor;
   varying vec2 vUv;
 
   float hash(float n) { return fract(sin(n) * 43758.5453); }
@@ -49,7 +52,7 @@ const fragmentShader = /* glsl */ `
     float dash = smoothstep(0.0, 0.25, along) * (1.0 - smoothstep(0.45, 0.7, along));
     float edge = smoothstep(0.38, 0.75, r);
     float alpha = uStrength * onLane * thin * dash * edge * 0.55;
-    gl_FragColor = vec4(vec3(1.0), alpha);
+    gl_FragColor = vec4(uColor, alpha);
   }
 `;
 
@@ -67,7 +70,13 @@ export class SpeedLines {
     this.material = new ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { uStrength: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 } },
+      uniforms: {
+        uStrength: { value: 0 },
+        uTime: { value: 0 },
+        uAspect: { value: 1 },
+        // Sky Isles: warm white-gold streaks; classic: white.
+        uColor: { value: new Color(activeStyle().world ? 0xffeec8 : 0xffffff) },
+      },
       transparent: true,
       depthTest: false,
       depthWrite: false,

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Online 1v1 (M8): two browsers, one game server (`npm run server`, started by Playwright). */
 test('online: two browsers play a duel through the game server', async ({ browser }) => {
-  test.setTimeout(60_000); // two software-rendered browsers
+  test.setTimeout(120_000); // two software-rendered browsers
   const errors: string[] = [];
   const open = async (url: string): Promise<Page> => {
     // Separate contexts: both pages count as visible and keep rendering.
@@ -12,13 +12,15 @@ test('online: two browsers play a duel through the game server', async ({ browse
     return page;
   };
 
-  const a = await open('/?test=1&online=create');
+  // The classic look renders cheaply: these tests are about the netcode, and two software
+  // WebGL pages under load otherwise send their inputs too late to shoot.
+  const a = await open('/?test=1&style=classic&online=create');
   const codeEl = a.locator('.online-panel .online-code');
   await expect(codeEl).toHaveText(/^\d{6}$/);
   await expect(a.locator('.online-panel')).toContainText('Waiting for an opponent');
   const code = (await codeEl.textContent())!;
 
-  const b = await open(`/?test=1&online=${code}`);
+  const b = await open(`/?test=1&style=classic&online=${code}`);
   for (const page of [a, b]) {
     await page.waitForFunction(() => window.__kickflip?.getOnline()?.started === true);
     await expect(page.locator('.online-panel')).toBeHidden();
@@ -81,7 +83,7 @@ test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', 
   test.setTimeout(60_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1&online=bot-hard&lag=80&jitter=20');
+  await page.goto('/?test=1&style=classic&online=bot-hard&lag=80&jitter=20');
   await page.waitForFunction(() => window.__kickflip?.getOnline()?.started === true);
   await expect(page.locator('.online-panel')).toBeHidden();
   await expect(page.locator('.duel-score')).toContainText('BOT · HARD');

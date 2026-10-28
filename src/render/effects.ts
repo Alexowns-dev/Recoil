@@ -61,14 +61,16 @@ export class Effects {
     this.beams = new Beams(scene);
     this.dust = createDustPool(scene);
     this.light = createLightPool(scene);
+    // Dust is unlit: a little darker than the sunlit floor, so it does not glow.
     this.dustColor = new Color(style.world ? (style.topColors?.floor ?? 0xd2b98f) : 0xc8ccd2);
+    this.dustColor.multiplyScalar(0.8);
     this.dustDark = this.dustColor.clone().multiplyScalar(0.75);
     this.glow = new Color(style.weapon.core);
     this.enemy = new Color(style.opponent).lerp(new Color(0xff8a5a), 0.35);
     this.cloudY = level.killY + CLOUD_ABOVE_KILL;
 
     this.rings = new InstancedMesh(
-      new RingGeometry(0.82, 1, 48),
+      new RingGeometry(0.9, 1, 48),
       new MeshBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }),
       MAX_RINGS,
     );
@@ -180,24 +182,25 @@ export class Effects {
     const count = 6 + Math.round(10 * k);
     for (let n = 0; n < count; n++) {
       const a = (n / count) * Math.PI * 2 + Math.random() * 0.4;
-      const out = 1.5 + 3.5 * k + Math.random();
-      this.t1.set(feet.x, feet.y + 0.08, feet.z);
+      const out = 1.5 + 3 * k + Math.random();
+      // Start on a small circle and high enough that the puffs do not cut into the floor
+      // (no soft particles), and not right in front of one's own eyes.
+      this.t1.set(feet.x + Math.cos(a) * 0.55, feet.y + 0.3, feet.z + Math.sin(a) * 0.55);
       this.emit(
         this.dust,
         this.t1,
         Math.cos(a) * out,
-        0.4 + Math.random() * 0.6,
+        0.3 + Math.random() * 0.4,
         Math.sin(a) * out,
-        0.5 + 0.4 * k,
-        0.25,
-        0.8 + 0.8 * k,
-        this.dustColor,
-        0.55 + 0.25 * k,
+        0.45 + 0.3 * k,
+        0.2,
+        0.55 + 0.45 * k,
+        Math.random() < 0.5 ? this.dustColor : this.dustDark,
+        0.4 + 0.2 * k,
         0,
         4,
       );
     }
-    if (k > 0.6) this.ring(feet, 2 + 2 * k);
   }
 
   /** A small puff where a jump leaves the ground. */
@@ -312,18 +315,19 @@ export class Effects {
         this.trailClock[i] = (this.trailClock[i] as number) - dt;
         if ((this.trailClock[i] as number) <= 0) {
           this.trailClock[i] = TRAIL_EVERY;
-          this.t1.set(p.x - e.vel.x * 0.04, p.y + 0.06, p.z - e.vel.z * 0.04);
+          // High enough that the puff does not cut into the floor (no soft particles).
+          this.t1.set(p.x - e.vel.x * 0.04, p.y + 0.3, p.z - e.vel.z * 0.04);
           this.emit(
             this.dust,
             this.t1,
             -e.vel.x * 0.15 + (Math.random() - 0.5),
             0.5 + Math.random() * 0.5,
             -e.vel.z * 0.15 + (Math.random() - 0.5),
-            0.55,
-            0.25,
-            0.9,
-            Math.random() < 0.5 ? this.dustColor : this.dustDark,
             0.5,
+            0.2,
+            0.6,
+            Math.random() < 0.5 ? this.dustColor : this.dustDark,
+            0.45,
             0,
             3,
           );
@@ -371,7 +375,7 @@ export class Effects {
       const r = (this.ringSize[i] as number) * (0.2 + 0.8 * Math.sqrt(t));
       this.s.set(r, r, r);
       this.rings.setMatrixAt(i, this.m.compose(this.ringPos[i] as Vector3, this.q, this.s));
-      this.rings.setColorAt(i, this.tmp.copy(this.glow).multiplyScalar((1 - t) * (1 - t)));
+      this.rings.setColorAt(i, this.tmp.copy(this.glow).multiplyScalar(0.7 * (1 - t) * (1 - t)));
     }
     this.rings.instanceMatrix.needsUpdate = true;
     if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;

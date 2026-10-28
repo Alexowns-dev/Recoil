@@ -1,7 +1,10 @@
 import type { BotLevel, GameConfig } from '../sim/config';
 
-/** Bump when messages change incompatibly; client and server must match. */
-export const PROTOCOL_VERSION = 3;
+/**
+ * Bump when messages change incompatibly or the shared sim changes (both sides must step
+ * the same physics); client and server must match. v4: M11 movement.
+ */
+export const PROTOCOL_VERSION = 4;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];

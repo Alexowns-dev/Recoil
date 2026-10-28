@@ -31,6 +31,8 @@ describe('effects', () => {
     const fx = new Effects(new Scene(), duel1);
     fx.landing(at, 20);
     expect(fx.activeParticles).toBeGreaterThan(10);
+    fx.landing(at, 2); // stepping down: nothing
+    expect(fx.activeParticles).toBe(16);
     fx.jump(at);
     fx.wallKick(at);
     fx.kill(at);
