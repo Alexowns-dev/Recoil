@@ -26,6 +26,11 @@ import { PlaygroundMode } from './modes/playground';
 import { TimeTrialMode } from './modes/timeTrial';
 import { TimeTrialController } from './timeTrialController';
 import { downloadJson } from '../ui/download';
+import { AudioEngine } from '../audio/engine';
+import { GameAudio } from '../audio/gameAudio';
+import { playSound } from '../audio/synth';
+import { HitBurst } from '../render/hitBurst';
+import { FeedbackController } from './feedback';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 
 const MAX_TICKS_PER_FRAME = 5;
@@ -48,28 +53,40 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const sampler = new InputSampler(keyboard, look, document);
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
   const hud = new Hud(root);
+  const audioEngine = new AudioEngine();
+  const audio = new GameAudio({
+    play: (name, intensity) => {
+      const out = audioEngine.output;
+      if (out) playSound(out, name, intensity);
+    },
+  });
   hud.showRingOuts(playMode !== null && level.dummies.length > 0);
-  if (playMode) playMode.onRingOut = (count) => hud.setRingOuts(count, true);
-  const trial = trialMode ? new TimeTrialController(session, trialMode, config, scene, root) : null;
+  if (playMode) {
+    playMode.onRingOut = (count) => {
+      hud.setRingOuts(count, true);
+      audio.ringOut();
+    };
+  }
+  const trial = trialMode
+    ? new TimeTrialController(session, trialMode, config, scene, root, audio)
+    : null;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
   const effects = new Effects(scene);
   const weaponView = new WeaponView();
   weaponView.setAspect(camera.aspect);
-  const muzzle = new Vector3();
-  session.onShot = (shot) => {
-    const own = shot.shooter === 0;
-    // The ray starts at the eye; the player's tracer starts visibly at the muzzle.
-    effects.spawnTracer(own ? weaponView.muzzleWorld(camera, muzzle) : shot.origin, shot.end);
-    // World markers only on level surfaces: on a dummy they would hang in the air once
-    // it flies off. Entity hits show the HUD hit marker instead.
-    if (shot.hitSomething && shot.hitEntity < 0) effects.spawnMarker(shot.end, shot.normal);
-    if (own) {
-      weaponView.onFire();
-      if (shot.hitEntity >= 0) hud.flashHit();
-    }
-  };
+  const sparks = new HitBurst(scene);
+  new FeedbackController({
+    session,
+    camera,
+    audio,
+    effects,
+    sparks,
+    entities: entityView,
+    weapon: weaponView,
+    hud,
+  });
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const debugExtents: BodyExtents = { halfWidth: 0, height: 0 };
 
@@ -105,6 +122,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     }
   });
   const overlay = new PauseOverlay(root, () => {
+    audioEngine.unlock(); // browsers only allow audio after a user gesture
     void lock.request().then((error) => overlay.setError(error));
   });
   const tuning = new TuningPanel(config);
@@ -206,6 +224,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     else eyeHeight.update(targetEye, dt);
     renderFrame(manual ? 1 : loop.alpha);
     effects.update(dt);
+    sparks.update(dt);
     weaponView.update(dt, p.charges, config.weapon.maxCharges);
     hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
     hud.setCharges(p.charges, config.weapon.maxCharges);

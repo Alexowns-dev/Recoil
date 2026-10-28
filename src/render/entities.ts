@@ -1,5 +1,6 @@
 import {
   BoxGeometry,
+  Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
@@ -14,7 +15,13 @@ import { raycastLevel, rayHit } from '../sim/raycast';
 import type { EntityState } from '../sim/types';
 import type { Session } from '../game/session';
 
-const DUMMY_COLOR = 0xff6a1a;
+const DUMMY_COLOR = new Color(0xff6a1a);
+const FLASH_COLOR = new Color(0xffffff);
+const HEAD_FLASH_COLOR = new Color(0xffe0d0);
+/** s a hit flash lasts. */
+const FLASH_TIME = 0.16;
+/** Squash amount at the start of a hit flash. */
+const SQUASH = 0.14;
 /** Shadows fade out completely at this height above the ground. */
 const SHADOW_FADE_HEIGHT = 15;
 const SHADOW_MAX_OPACITY = 0.45;
@@ -55,7 +62,10 @@ function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
  * included, so landing spots are readable without real-time shadows.
  */
 export class EntityView {
-  private readonly bodies: (Mesh | null)[] = [];
+  private readonly bodies: (Mesh<BoxGeometry, MeshLambertMaterial> | null)[] = [];
+  /** performance.now() of the last hit per entity, and whether it was a head hit. */
+  private readonly flashAt: number[] = [];
+  private readonly flashHead: boolean[] = [];
   private readonly shadows: Mesh<PlaneGeometry, ShaderMaterial>[] = [];
   private readonly pos = new Vector3();
   private readonly down = new Vector3(0, -1, 0);
@@ -75,9 +85,12 @@ export class EntityView {
     const { width, height } = config.body;
     const geometry = new BoxGeometry(width, height, width);
     geometry.translate(0, height / 2, 0); // origin at the feet
-    const material = new MeshLambertMaterial({ color: DUMMY_COLOR });
     session.world.entities.forEach((_, i) => {
-      const body = i === 0 ? null : new Mesh(geometry, material);
+      // Own material per dummy so each can flash on its own.
+      const body =
+        i === 0 ? null : new Mesh(geometry, new MeshLambertMaterial({ color: DUMMY_COLOR }));
+      this.flashAt.push(-Infinity);
+      this.flashHead.push(false);
       if (body) scene.add(body);
       this.bodies.push(body);
       const shadow = createShadow();
@@ -86,15 +99,27 @@ export class EntityView {
     });
   }
 
+  /** Starts the hit flash and squash of entity `index`. */
+  flash(index: number, head: boolean): void {
+    this.flashAt[index] = performance.now();
+    this.flashHead[index] = head;
+  }
+
   update(alpha: number): void {
     const { entities } = this.session.world;
+    const now = performance.now();
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i] as EntityState;
       this.session.interpolatedPosition(i, alpha, this.pos);
       const body = this.bodies[i];
       if (body) {
         body.position.copy(this.pos);
-        body.scale.y = e.crouched ? this.config.body.crouchHeight / this.config.body.height : 1;
+        const height = e.crouched ? this.config.body.crouchHeight / this.config.body.height : 1;
+        const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
+        body.scale.set(1 + SQUASH * k, height * (1 - SQUASH * k), 1 + SQUASH * k);
+        body.material.color
+          .copy(DUMMY_COLOR)
+          .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, k);
       }
       this.placeShadow(this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>, this.pos);
     }

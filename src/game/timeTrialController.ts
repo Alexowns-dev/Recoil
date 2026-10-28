@@ -10,6 +10,7 @@ import type { TimeTrialMode } from './modes/timeTrial';
 import { createReplay, type ReplayFile } from './replay';
 import { isDefaultConfig, medalFor, RecordStore, type RunRecord } from './records';
 import type { Session } from './session';
+import type { GameAudio } from '../audio/gameAudio';
 
 /**
  * Glue for time-trial levels: checkpoint gates, ghost of the best run, race HUD,
@@ -32,6 +33,7 @@ export class TimeTrialController {
     private readonly config: GameConfig,
     scene: Scene,
     hudParent: HTMLElement,
+    private readonly audio: GameAudio | null = null,
   ) {
     const level = session.level;
     const course = level.course as CourseDef;
@@ -44,6 +46,7 @@ export class TimeTrialController {
 
     mode.onCheckpoint = (index, split) => {
       if (index === 0) this.refreshTuned();
+      else this.audio?.checkpoint();
       if (index > 0 && index < course.checkpoints.length - 1) {
         const bestSplit = this.best?.splits[index];
         this.hud.showSplit(bestSplit === undefined ? null : split - bestSplit, performance.now());
@@ -88,6 +91,7 @@ export class TimeTrialController {
       this.best = { ticks, splits: [...this.mode.splits], ghost: this.mode.ghost.samples() };
       this.records.save(level, this.best);
       this.loadGhost();
+      this.audio?.newBest();
     }
     this.hud.showFinish({
       ticks,

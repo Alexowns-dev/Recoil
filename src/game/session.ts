@@ -1,6 +1,6 @@
 import type { GameConfig } from '../sim/config';
 import { stepWorld } from '../sim/step';
-import type { EntityState, InputCmd, LevelDef, ShotEvent, Vec3 } from '../sim/types';
+import type { EntityState, InputCmd, LevelDef, ShotEvent, SimEvent, Vec3 } from '../sim/types';
 import { addEntity, createWorld, resetEntity, type World } from '../sim/world';
 import { InputRecorder } from './inputRecorder';
 
@@ -22,6 +22,8 @@ export class Session {
   private readonly cmds: InputCmd[] = [];
   /** Called for every shot right after its tick (effects, hit markers). */
   onShot: ((shot: Readonly<ShotEvent>) => void) | null = null;
+  /** Called for every sim event right after its tick (sounds, effects). */
+  onEvent: ((event: Readonly<SimEvent>) => void) | null = null;
 
   constructor(
     readonly level: LevelDef,
@@ -45,6 +47,11 @@ export class Session {
     stepWorld(this.world, this.cmds);
     if (this.onShot) {
       for (let i = 0; i < this.world.shotCount; i++) this.onShot(this.world.shots[i] as ShotEvent);
+    }
+    if (this.onEvent) {
+      for (let i = 0; i < this.world.eventCount; i++) {
+        this.onEvent(this.world.events[i] as SimEvent);
+      }
     }
     this.mode?.afterTick(this);
   }

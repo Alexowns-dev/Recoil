@@ -64,8 +64,9 @@ export class Hud {
     });
   }
 
-  /** Short flash at the crosshair when the player's shot hits an entity. */
-  flashHit(): void {
+  /** Pop at the crosshair when the player's shot hits an entity (bigger, red for the head). */
+  flashHit(head: boolean): void {
+    this.hitEl.classList.toggle('head', head);
     restartAnimation(this.hitEl, 'flash');
   }
 }
