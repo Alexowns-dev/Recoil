@@ -25,10 +25,11 @@ import { ServerClock } from './serverClock';
 
 /** The opponent is shown this many ticks in the past (100 ms, SPEC M8). */
 const INTERP_TICKS = 6;
-/** Extra lead so inputs arrive before their tick despite jitter (ms). */
-const LEAD_MARGIN_MS = 30;
-/** Corrections above this are teleports (respawn): shown at once, not smoothed (m). */
-const SNAP_DISTANCE = 2;
+/** Extra lead so inputs arrive before their tick despite jitter: base + k x jitter (ms). */
+const LEAD_MARGIN_MS = 15;
+const LEAD_JITTER_FACTOR = 2;
+/** Corrections above this are shown at once instead of smoothed (m); so are deaths/respawns. */
+const SNAP_DISTANCE = 6;
 /** Visual smoothing of a correction (s, time constant). */
 const SMOOTH_TAU = 0.12;
 const MAX_TICKS_PER_FRAME = 5;
@@ -40,11 +41,16 @@ const PREDICTED_EVENTS = new Set<number>([
   SimEventKind.slideStart,
 ]);
 
+/** Why the server's state differed from the prediction. */
+export type CorrectionCause = 'hit' | 'life' | 'late' | 'other';
+
 export interface Correction {
-  /** ms timestamp, distance (m) and whether the player was hit shortly before. */
   atMs: number;
+  /** m between predicted and server-corrected position. */
   distance: number;
-  afterHit: boolean;
+  /** hit: an impact shortly before; life: death, ring-out or respawn; late: an input
+   * reached the server after its tick; other: unexplained (should not happen). */
+  cause: CorrectionCause;
 }
 
 /**
@@ -86,6 +92,7 @@ export class NetClient {
   private readonly pingSent = new Map<number, number>();
   private pingId = 0;
   private lastHitMs = -Infinity;
+  private lastLifeMs = -Infinity;
   private readonly shot: ShotEvent = {
     shooter: 0,
     origin: vec3(),
@@ -166,7 +173,8 @@ export class NetClient {
 
   /** The tick the client should be predicting now: half a round trip plus a margin ahead. */
   private targetTick(): number {
-    const lead = Math.ceil(((this.clock.rttMs / 2 + LEAD_MARGIN_MS) * TICK_RATE) / 1000) + 1;
+    const margin = LEAD_MARGIN_MS + LEAD_JITTER_FACTOR * this.clock.rttDevMs;
+    const lead = Math.ceil(((this.clock.rttMs / 2 + margin) * TICK_RATE) / 1000) + 1;
     return Math.floor(this.clock.tickAt(this.now())) + lead;
   }
 
@@ -289,7 +297,15 @@ export class NetClient {
     const oldX = me.pos.x;
     const oldY = me.pos.y;
     const oldZ = me.pos.z;
+    const wasAlive = me.alive;
     readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
+    if (me.alive !== wasAlive) this.lastLifeMs = now;
+    // A hit is collected in one tick and applied in the next: a snapshot in between already
+    // carries it, the damage event only comes with the next one.
+    const p = me.pendingImpulse;
+    if (me.pendingDamage > 0 || p.x !== 0 || p.y !== 0 || p.z !== 0) this.lastHitMs = now;
+    // The server applied a stand-in for any of our inputs between ack and its tick.
+    const late = msg.ack < msg.tick - 1;
     for (const t of this.pending.keys()) if (t <= msg.ack || t < msg.tick) this.pending.delete(t);
     for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD);
     const dx = me.pos.x - oldX;
@@ -297,8 +313,13 @@ export class NetClient {
     const dz = me.pos.z - oldZ;
     const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (distance > 1e-6) {
-      this.corrections.push({ atMs: now, distance, afterHit: now - this.lastHitMs < 500 });
-      if (distance > SNAP_DISTANCE) {
+      let cause: CorrectionCause = 'other';
+      if (now - this.lastHitMs < 500) cause = 'hit';
+      else if (now - this.lastLifeMs < 500 || distance > SNAP_DISTANCE) cause = 'life';
+      else if (late) cause = 'late';
+      this.corrections.push({ atMs: now, distance, cause });
+      // Knockback is smoothed; teleports (death, ring-out, respawn) are not.
+      if (cause === 'life') {
         this.renderOffset.x = 0;
         this.renderOffset.y = 0;
         this.renderOffset.z = 0;

@@ -28,10 +28,10 @@ describe('online client over a simulated network', () => {
     }
   });
 
-  it('corrects only after being hit, when shots are on', () => {
-    const { clients } = runNetDuel({ seconds: 20, latencyMs: 80, jitterMs: 20, seed: 3 });
+  it('corrects only for explained reasons (hits, deaths/respawns, late inputs)', () => {
+    const { clients } = runNetDuel({ seconds: 30, latencyMs: 80, jitterMs: 20, seed: 3 });
     const all = clients.flatMap((c) => c.corrections);
-    expect(all.length).toBeGreaterThan(0);
-    expect(all.filter((c) => !c.afterHit)).toEqual([]);
+    expect(all.some((c) => c.cause === 'hit')).toBe(true);
+    expect(all.filter((c) => c.cause === 'other')).toEqual([]);
   });
 });

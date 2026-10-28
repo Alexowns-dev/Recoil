@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "duels": "tsx tools/duels.ts",
     "server": "tsx src/server/main.ts",
-    "dev:server": "tsx watch src/server/main.ts"
+    "dev:server": "tsx watch src/server/main.ts",
+    "netsim": "tsx tools/netsim.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

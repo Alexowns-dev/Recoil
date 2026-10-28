@@ -10,6 +10,8 @@ const BLEND = 0.1;
  */
 export class ServerClock {
   rttMs = 100;
+  /** Mean deviation of the round trip: how much the link jitters. */
+  rttDevMs = 10;
   private baseTick = 0;
   private baseMs = 0;
   private synced = false;
@@ -20,6 +22,7 @@ export class ServerClock {
 
   /** Round-trip sample from a ping. */
   addRtt(rttMs: number): void {
+    this.rttDevMs = this.rttDevMs * 0.8 + Math.abs(rttMs - this.rttMs) * 0.2;
     this.rttMs = this.synced ? this.rttMs * 0.8 + rttMs * 0.2 : rttMs;
   }
 
