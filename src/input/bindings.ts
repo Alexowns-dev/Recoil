@@ -1,0 +1,117 @@
+/** Keyboard actions (shooting stays on the left mouse button). */
+export const ACTIONS = [
+  'forward',
+  'back',
+  'left',
+  'right',
+  'jump',
+  'crouch',
+  'restart',
+  'debug',
+] as const;
+export type Action = (typeof ACTIONS)[number];
+
+/** Up to two `KeyboardEvent.code`s per action. */
+export type Bindings = Record<Action, string[]>;
+
+export const MAX_KEYS_PER_ACTION = 2;
+
+export const ACTION_LABELS: Record<Action, string> = {
+  forward: 'Forward',
+  back: 'Back',
+  left: 'Left',
+  right: 'Right',
+  jump: 'Jump / wall-kick',
+  crouch: 'Crouch / slide',
+  restart: 'Restart run',
+  debug: 'Debug overlay',
+};
+
+/** SPEC 5.9 defaults. No Ctrl combinations (Ctrl+W closes the tab). */
+export const defaultBindings: Bindings = {
+  forward: ['KeyW'],
+  back: ['KeyS'],
+  left: ['KeyA'],
+  right: ['KeyD'],
+  jump: ['Space'],
+  crouch: ['ShiftLeft', 'KeyC'],
+  restart: ['KeyR'],
+  debug: ['KeyH'],
+};
+
+/** Keys that never become game keys: menus, modifiers and browser shortcuts need them. */
+const RESERVED = new Set([
+  'Escape',
+  'Tab',
+  'ControlLeft',
+  'ControlRight',
+  'MetaLeft',
+  'MetaRight',
+  'AltLeft',
+  'AltRight',
+  'F5',
+  'F11',
+  'F12',
+]);
+
+export function isBindable(code: string): boolean {
+  return code.length > 0 && !RESERVED.has(code);
+}
+
+export function cloneBindings(b: Bindings): Bindings {
+  const out = {} as Bindings;
+  for (const a of ACTIONS) out[a] = [...b[a]];
+  return out;
+}
+
+/**
+ * Puts `code` into `slot` of `action`. A key belongs to one action only, so it is
+ * removed from wherever it was before. Returns a new object.
+ */
+export function rebind(b: Bindings, action: Action, slot: number, code: string): Bindings {
+  if (!isBindable(code) || slot < 0 || slot >= MAX_KEYS_PER_ACTION) return b;
+  const out = cloneBindings(b);
+  for (const a of ACTIONS) out[a] = out[a].filter((c) => c !== code);
+  const keys = out[action];
+  if (slot < keys.length) keys[slot] = code;
+  else keys.push(code);
+  return out;
+}
+
+export function clearKey(b: Bindings, action: Action, slot: number): Bindings {
+  const out = cloneBindings(b);
+  out[action] = out[action].filter((_, i) => i !== slot);
+  return out;
+}
+
+/** Turns stored data into valid bindings; anything unusable falls back to the default. */
+export function sanitizeBindings(raw: unknown): Bindings {
+  const out = cloneBindings(defaultBindings);
+  if (typeof raw !== 'object' || raw === null) return out;
+  const seen = new Set<string>();
+  for (const a of ACTIONS) {
+    const value = (raw as Record<string, unknown>)[a];
+    if (!Array.isArray(value)) continue;
+    const keys = value
+      .filter((c): c is string => typeof c === 'string' && isBindable(c) && !seen.has(c))
+      .slice(0, MAX_KEYS_PER_ACTION);
+    keys.forEach((c) => seen.add(c));
+    out[a] = keys;
+  }
+  return out;
+}
+
+export function boundCodes(b: Bindings): Set<string> {
+  const codes = new Set<string>();
+  for (const a of ACTIONS) for (const c of b[a]) codes.add(c);
+  return codes;
+}
+
+/** Readable key name for menus, e.g. "KeyW" -> "W", "ShiftLeft" -> "Left Shift". */
+export function keyLabel(code: string): string {
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  if (code.endsWith('Left')) return `Left ${code.slice(0, -4)}`;
+  if (code.endsWith('Right') && code !== 'ArrowRight') return `Right ${code.slice(0, -5)}`;
+  return code.replace('Arrow', 'Arrow ');
+}

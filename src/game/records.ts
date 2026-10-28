@@ -54,10 +54,14 @@ export function parseRecord(json: string | null): RunRecord | null {
   }
 }
 
-/** True if every tunable value equals the default (only such runs set records). */
+/**
+ * True if every tunable value equals the default (only such runs set records). Auto-hop
+ * is a player setting, not tuning, so runs with and without it both count.
+ */
 export function isDefaultConfig(config: GameConfig): boolean {
+  const movement = { ...config.movement, autoHop: defaultConfig.movement.autoHop };
   return (
-    JSON.stringify(config.movement) === JSON.stringify(defaultConfig.movement) &&
+    JSON.stringify(movement) === JSON.stringify(defaultConfig.movement) &&
     JSON.stringify(config.weapon) === JSON.stringify(defaultConfig.weapon) &&
     JSON.stringify(config.rules) === JSON.stringify(defaultConfig.rules) &&
     JSON.stringify(config.body) === JSON.stringify(defaultConfig.body)

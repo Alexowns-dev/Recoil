@@ -1,0 +1,72 @@
+import { cloneBindings, defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
+import { DEFAULT_SENSITIVITY } from '../input/mouseLook';
+import { DEFAULT_FOV_H_DEG, MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
+
+/** Player settings (SPEC M6), stored per browser. Not part of the sim config except autoHop. */
+export interface Settings {
+  sensitivity: number;
+  fovDeg: number;
+  masterVolume: number;
+  sfxVolume: number;
+  autoHop: boolean;
+  speedLines: boolean;
+  speedFov: boolean;
+  bindings: Bindings;
+}
+
+export const SENSITIVITY_RANGE = [0.1, 10] as const;
+
+export const defaultSettings: Settings = {
+  sensitivity: DEFAULT_SENSITIVITY,
+  fovDeg: DEFAULT_FOV_H_DEG,
+  masterVolume: 0.8,
+  sfxVolume: 1,
+  autoHop: true,
+  speedLines: true,
+  speedFov: false,
+  bindings: defaultBindings,
+};
+
+const STORAGE_KEY = 'kickflip.settings.v1';
+
+function num(value: unknown, fallback: number, min: number, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(max, Math.max(min, value));
+}
+
+function bool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/** Any stored value -> valid settings; out-of-range numbers are clamped. */
+export function sanitizeSettings(raw: unknown): Settings {
+  const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
+  const d = defaultSettings;
+  return {
+    sensitivity: num(r.sensitivity, d.sensitivity, ...SENSITIVITY_RANGE),
+    fovDeg: num(r.fovDeg, d.fovDeg, MIN_FOV_H_DEG, MAX_FOV_H_DEG),
+    masterVolume: num(r.masterVolume, d.masterVolume, 0, 1),
+    sfxVolume: num(r.sfxVolume, d.sfxVolume, 0, 1),
+    autoHop: bool(r.autoHop, d.autoHop),
+    speedLines: bool(r.speedLines, d.speedLines),
+    speedFov: bool(r.speedFov, d.speedFov),
+    bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
+  };
+}
+
+export function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return sanitizeSettings(raw ? JSON.parse(raw) : null);
+  } catch {
+    return sanitizeSettings(null);
+  }
+}
+
+export function saveSettings(s: Settings): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    // Storage blocked: settings last for this page only.
+  }
+}
