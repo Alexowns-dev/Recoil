@@ -20,7 +20,7 @@ until one is chosen; M11 then applies the chosen one everywhere.
 
 ## 1. Constructs (`?style=constructs`) - recommended
 
-*You are a combat construct in a training simulation. Every shot is a kinetic pulse.*
+_You are a combat construct in a training simulation. Every shot is a kinetic pulse._
 
 - **World:** a simulation space: dark slate surfaces floating in a deep blue void, glowing
   cyan edge lines, faint 1 m grid. The void below explains ring-outs, the simulation explains
@@ -35,7 +35,7 @@ until one is chosen; M11 then applies the chosen one everywhere.
 
 ## 2. Kinetic League (`?style=league`)
 
-*Pro athletes of a future sport: arenas are stadiums, every ring-out is a goal.*
+_Pro athletes of a future sport: arenas are stadiums, every ring-out is a goal._
 
 - **World:** bright stadium courts: white walls, light floors, team-colored edge stripes,
   sky-blue platforms, open daylight sky.
@@ -49,7 +49,7 @@ until one is chosen; M11 then applies the chosen one everywhere.
 
 ## 3. Sky Isles (`?style=isles`)
 
-*Masked wanderers duel on floating stone islands above the clouds.*
+_Masked wanderers duel on floating stone islands above the clouds._
 
 - **World:** warm sandstone floors and walls, moss-green platforms, a warm hazy sky; the void
   becomes a sea of clouds.

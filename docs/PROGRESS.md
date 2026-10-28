@@ -193,6 +193,27 @@
   offline plays better; `lag=150` is "kaum spielbar, macht keinen Spaß"; the online bot feels
   partly like offline medium. New wish: movement cleaner and smoother: W walks, Shift or
   double-tap W sprints, slide and jump should flow; check what is fun and feels good.
+- **M10 (walk/sprint, feel, design concept) done.** `check` (220 tests), `build` and
+  `test:e2e` (29 tests) green.
+  - Movement (user OK for the values): walking 8 -> 6.5 m/s, new sprint 9 m/s (`Buttons.sprint`,
+    forward and diagonals only, not crouched), air control keeps 8 m/s (`airMaxSpeed`), slide
+    start 6 -> 7.5 m/s (slides come from sprint or fast landings), new slide push +1.5 m/s.
+  - Keys: Shift sprints (hold), double-tap W sprints until W is released (setting), C crouches
+    and slides. Saved pre-M10 bindings move Shift from crouch to sprint (test).
+  - Render-only feel: view widens up to +4 deg from walking to sprint speed, camera dip on hard
+    landings (from 7.5 m/s impact, max 14 cm, spring back ~0.25 s); both can be switched off.
+  - Bots hold sprint (the sim only sprints forward). Protocol v3. Old replays get the legacy
+    values (`withLegacyDefaults`); records are keyed by a physics version (old times hidden).
+  - Metrics: walk 6.5 / sprint 9 m/s reached in 0.15 s; braking 0.33 / 0.38 s; jump distance
+    4.22 / 5.85 m (reach limit now uses the sprint jump); slide from sprint 7.85 m, 0.2 s into
+    the slide 9.31 m/s, slide jump 5.89 m; sprint + jump + shot backwards 18.0 m/s (was 15.5).
+  - `npm run duels`: exchange mean 2.93 s (was 2.81), 15 % within 5-15 s (was 14 %); hard vs
+    medium 26:5. Ring-outs are about half of medium-vs-medium points, as before M10 (51 %).
+  - Design concept `docs/DESIGN.md` (Constructs, recommended; Kinetic League; Sky Isles) and a
+    style prototype: `?style=classic|constructs|league|isles` or the "Look" row in the main menu
+    (remembered per browser). A style sets sky, level palette, grid and edge lines, procedural
+    figures (merged boxes, inside the hit box), weapon colors and HUD accent/opponent colors.
+    Screenshots `artifacts/m10-style-*.png`; draw calls < 100 in every style.
 
 ## Decisions
 
@@ -284,6 +305,10 @@
 - Playwright runs 4 workers: with 7, software-rendered pages got slow enough to break
   timing-based tests (page load > 5 s, too few frames for a kill in the two-browser test).
 
+- **M10:** figures are visual only; the hit box stays the 0.8 x 1.8 m column. The new figures
+  are slimmer than the hit box (fairness check: nothing but thin visors sticks out). Sprinting
+  is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
+
 ## Known issues
 
 - **Residual per-tick garbage:** a moving, firing player still causes ~25-50 bytes of short-lived
@@ -310,20 +335,20 @@
 - The two-browser e2e takes ~20 s under load (two SwiftShader pages); its timeout is 60 s.
 - Bots sometimes knock themselves off the arena with recoil (ring-out point for the opponent),
   online and offline. Bots do not avoid edges yet.
+- Style figures are thin from the side (depth ~0.3 m) while the hit box is 0.8 m deep: shots
+  can hit next to a figure seen from the side. M11 should make figures fill the box more.
+- Sky Isles figures read as stacked blocks; organic shapes need more work if chosen.
 - After a long stall (hidden tab) the client catches up 5 ticks per frame and its inputs reach
   the server too late for a while: visible as "late" corrections. A jump-ahead like at the
   round start would be cleaner.
 
 ## Next step
 
-Roadmap (user OK 2026-10-28 for the order up to M13; each milestone still starts with a plan):
-
-- **M10 design concept:** world, characters, colors, weapon, HUD and menu style as a short
-  concept with 2-3 directions shown as in-game screenshots; the user picks one.
-- **M11 apply the style:** levels, characters (players and bots), weapon, effects, menus.
-- **M12 aim training.**
-- **M13 more parkour:** course 2, course selection, real medal times.
-- **Later:** polish (edge-aware bots, more duel maps, positional sounds), putting the game on
-  the user's website (static, free; see `docs/DEPLOY.md` step 1) once the site is ready, and
-  online play with a paid or free game server when the user decides.
+- User: playtest walking/sprint/slide and pick a style (or a mix) from the screenshots and
+  the "Look" row in the main menu.
+- **M11 apply the style** to levels, figures (players, bots, dummies), weapon, effects, menus,
+  sounds; make figures fill the hit box.
+- **M12 aim training**, **M13 more parkour** (course 2, course selection, real medal times).
+- Later: online polish (shorter opponent delay, ping hints), edge-aware bots, website upload
+  (static, free; `docs/DEPLOY.md` step 1), game server when the user decides.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.
