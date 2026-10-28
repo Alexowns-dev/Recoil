@@ -967,7 +967,3 @@ body {
   font-size: 13px;
   opacity: 0.75;
 }
-
-.style-menu .menu-duel-levels {
-  grid-template-columns: repeat(4, 1fr);
-}

@@ -32,6 +32,9 @@ const fragmentShader = /* glsl */ `
   uniform vec2 uGrid;
   uniform vec3 uEdgeColor;
   uniform float uEdgeAmount;
+  uniform float uEdgeWidth;
+  uniform vec3 uShade;
+  uniform float uNoise;
   uniform float uFogNear;
   uniform float uFogFar;
   varying vec3 vWorld;
@@ -48,12 +51,33 @@ const fragmentShader = /* glsl */ `
     return 1.0 - min(min(g.x, g.y), 1.0);
   }
 
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+
+  // Smooth value noise: cheap procedural stone without textures.
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
   void main() {
     vec3 n = normalize(vNormal);
     vec2 plane = abs(n.y) > 0.5 ? vWorld.xz : (abs(n.x) > 0.5 ? vWorld.zy : vWorld.xy);
 
-    float light = 0.62 + 0.38 * max(dot(n, uLightDir), 0.0);
+    // Sun side full light, the other sides the style's (cool) shade.
+    vec3 light = mix(uShade, vec3(1.0), max(dot(n, uLightDir), 0.0));
     vec3 color = vColor * light;
+    if (uNoise > 0.0) {
+      float stone = 0.6 * vnoise(plane * 0.9) + 0.4 * vnoise(plane * 3.7);
+      color *= 1.0 + uNoise * (stone - 0.5) * 2.0;
+    }
 
     // Lines blend toward the style's grid and edge colors (dark outlines or glow lines).
     float lines = uGrid.x * grid(plane, 1.0) + uGrid.y * grid(plane, 4.0);
@@ -61,7 +85,7 @@ const fragmentShader = /* glsl */ `
 
     vec2 toEdge = min(vFaceUv, vFaceSize - vFaceUv);
     float d = min(toEdge.x, toEdge.y);
-    float edge = 1.0 - smoothstep(0.025, 0.025 + 1.5 * fwidth(d), d);
+    float edge = 1.0 - smoothstep(uEdgeWidth, uEdgeWidth + 1.5 * fwidth(d), d);
     color = mix(color, uEdgeColor, uEdgeAmount * edge);
 
     float fog = smoothstep(uFogNear, uFogFar, vDepth);
@@ -70,20 +94,26 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function createLevelMaterial(): ShaderMaterial {
+/** The level surface shader; `fog` overrides the distance fog (far decorations). */
+export function createLevelMaterial(fog?: { near: number; far: number }): ShaderMaterial {
   const style = activeStyle();
+  const sun = style.world?.sunDir ?? [0.45, 1.0, 0.3];
   return new ShaderMaterial({
     vertexShader,
     fragmentShader,
     uniforms: {
-      uLightDir: { value: new Vector3(0.45, 1.0, 0.3).normalize() },
+      uLightDir: { value: new Vector3(...sun).normalize() },
       uFogColor: { value: new Color(style.sky) },
       uGridColor: { value: new Color(style.gridColor) },
       uGrid: { value: new Vector2(...style.grid) },
       uEdgeColor: { value: new Color(style.edgeColor) },
       uEdgeAmount: { value: style.edgeAmount },
-      uFogNear: { value: 40 },
-      uFogFar: { value: 140 },
+      // Isles: wider, soft light bevels; classic: thin dark outlines.
+      uEdgeWidth: { value: style.world ? 0.05 : 0.025 },
+      uShade: { value: new Vector3(...style.shade) },
+      uNoise: { value: style.noise },
+      uFogNear: { value: fog?.near ?? 40 },
+      uFogFar: { value: fog?.far ?? 140 },
     },
   });
 }

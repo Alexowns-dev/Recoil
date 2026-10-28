@@ -1,86 +1,188 @@
-import { BoxGeometry, type BufferGeometry } from 'three';
+import {
+  BoxGeometry,
+  BufferAttribute,
+  type BufferGeometry,
+  type Material,
+  type MeshBasicMaterial,
+  type MeshLambertMaterial,
+} from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FigureKind } from './style';
 
-/** [width, height, depth, x, y (center), z] of one block; -Z is the front. */
-type Part = [number, number, number, number, number, number];
+/**
+ * Animated parts. Each rotates about the X axis (forward/back) around its own pivot;
+ * head and arms also follow the torso. Index = slot in the pose uniform.
+ */
+export const Part = {
+  torso: 0,
+  head: 1,
+  armL: 2,
+  armR: 3,
+  legL: 4,
+  legR: 5,
+  /** Moves only with the whole figure (pelvis, classic block). */
+  fixed: 6,
+} as const;
+export const PART_COUNT = 7;
+
+/** Where each part turns (design units: 1.8 m tall, 0.8 m wide body, origin at the feet). */
+const PIVOTS: readonly [number, number, number][] = [
+  [0, 0.95, 0],
+  [0, 1.52, 0],
+  [-0.36, 1.42, 0],
+  [0.36, 1.42, 0],
+  [-0.15, 0.86, 0],
+  [0.15, 0.86, 0],
+  [0, 0, 0],
+];
+
+/** [part, width, height, depth, x, y (center), z, shade]; -Z is the front. Shade 1 = main color. */
+type Block = [number, number, number, number, number, number, number, number];
 
 export interface FigureGeometry {
-  /** Lit, flashes on hits. Origin at the feet. */
+  /** Lit, flashes on hits; vertex colors darken the frame parts. */
   body: BufferGeometry;
-  /** Unlit accent parts (visor, core, mask), or null. */
-  accent: BufferGeometry | null;
+  /** Unlit glowing parts (eyes, core, classic visor), or null. */
+  glow: BufferGeometry | null;
+  /** The blocks, for the break-apart effect (design units scaled to the body). */
+  pieces: { size: [number, number, number]; center: [number, number, number]; shade: number }[];
 }
 
-function merge(parts: readonly Part[]): BufferGeometry {
-  const boxes = parts.map(([w, h, d, x, y, z]) => new BoxGeometry(w, h, d).translate(x, y, z));
-  const merged = mergeGeometries(boxes);
-  for (const b of boxes) b.dispose();
+/** Shade of frame and joint parts relative to the main color. */
+const FRAME = 0.32;
+
+const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
+  // Pre-M10 look: one block with a visor.
+  block: {
+    body: [[Part.fixed, 0.8, 1.8, 0.8, 0, 0.9, 0, 1]],
+    glow: [[Part.fixed, 0.68, 0.18, 0.1, 0, 1.5, -0.43, 1]],
+  },
+  // Sky Isles automaton: stone plates on a dark frame, glowing eye slit and core.
+  robot: {
+    body: [
+      [Part.legL, 0.18, 0.42, 0.22, -0.15, 0.64, 0, FRAME],
+      [Part.legL, 0.26, 0.38, 0.32, -0.15, 0.25, -0.01, 1],
+      [Part.legL, 0.24, 0.08, 0.38, -0.15, 0.04, -0.05, FRAME],
+      [Part.legR, 0.18, 0.42, 0.22, 0.15, 0.64, 0, FRAME],
+      [Part.legR, 0.26, 0.38, 0.32, 0.15, 0.25, -0.01, 1],
+      [Part.legR, 0.24, 0.08, 0.38, 0.15, 0.04, -0.05, FRAME],
+      [Part.fixed, 0.44, 0.16, 0.3, 0, 0.9, 0, FRAME],
+      [Part.torso, 0.36, 0.2, 0.28, 0, 1.06, 0, FRAME],
+      [Part.torso, 0.64, 0.36, 0.5, 0, 1.33, 0, 1],
+      [Part.torso, 0.2, 0.12, 0.34, -0.36, 1.48, 0, 1],
+      [Part.torso, 0.2, 0.12, 0.34, 0.36, 1.48, 0, 1],
+      [Part.head, 0.12, 0.06, 0.12, 0, 1.54, 0, FRAME],
+      [Part.head, 0.36, 0.24, 0.36, 0, 1.68, 0, 1],
+      [Part.armL, 0.12, 0.3, 0.14, -0.36, 1.27, 0, FRAME],
+      [Part.armL, 0.16, 0.32, 0.2, -0.36, 0.95, -0.02, 1],
+      [Part.armR, 0.12, 0.3, 0.14, 0.36, 1.27, 0, FRAME],
+      [Part.armR, 0.16, 0.32, 0.2, 0.36, 0.95, -0.02, 1],
+    ],
+    glow: [
+      [Part.head, 0.26, 0.05, 0.02, 0, 1.7, -0.19, 1],
+      [Part.torso, 0.14, 0.14, 0.03, 0, 1.34, -0.26, 1],
+    ],
+  },
+};
+
+function build(blocks: readonly Block[], sx: number, sy: number, shaded: boolean): BufferGeometry {
+  const parts = blocks.map(([part, w, h, d, x, y, z, shade]) => {
+    const g = new BoxGeometry(w * sx, h * sy, d * sx).translate(x * sx, y * sy, z * sx);
+    const n = g.getAttribute('position').count;
+    const pivot = PIVOTS[part] as [number, number, number];
+    const partAttr = new Float32Array(n).fill(part);
+    const pivotAttr = new Float32Array(n * 3);
+    const colorAttr = new Float32Array(n * 3).fill(shade);
+    for (let i = 0; i < n; i++) pivotAttr.set([pivot[0] * sx, pivot[1] * sy, pivot[2] * sx], i * 3);
+    g.setAttribute('aPart', new BufferAttribute(partAttr, 1));
+    g.setAttribute('aPivot', new BufferAttribute(pivotAttr, 3));
+    if (shaded) g.setAttribute('color', new BufferAttribute(colorAttr, 3));
+    g.deleteAttribute('uv');
+    return g;
+  });
+  const merged = mergeGeometries(parts);
+  for (const p of parts) p.dispose();
   if (!merged) throw new Error('figure parts do not merge');
   return merged;
 }
 
 /**
- * Procedural figures for the styles in docs/DESIGN.md, built for a body of `height` x
- * `width` (the hit box; the figure only looks different, it never changes collisions).
- * Each figure is two merged meshes, so it costs two draw calls at most.
+ * Procedural figures (docs/DESIGN.md), built for a body of `height` x `width` (the hit box;
+ * the figure only looks different, it never changes collisions). Each figure is two merged
+ * meshes, so it costs two draw calls; the parts move in the vertex shader (see posable).
  */
 export function createFigure(kind: FigureKind, width: number, height: number): FigureGeometry {
-  // Parts are designed for a 1.8 m tall, 0.8 m wide body and scaled to the real one.
   const sx = width / 0.8;
   const sy = height / 1.8;
-  const scale = (parts: Part[]): Part[] =>
-    parts.map(([w, h, d, x, y, z]) => [w * sx, h * sy, d * sx, x * sx, y * sy, z * sx]);
-  const p = FIGURES[kind];
+  const f = FIGURES[kind];
   return {
-    body: merge(scale(p.body)),
-    accent: p.accent.length > 0 ? merge(scale(p.accent)) : null,
+    body: build(f.body, sx, sy, true),
+    glow: f.glow.length > 0 ? build(f.glow, sx, sy, false) : null,
+    pieces: f.body.map(([, w, h, d, x, y, z, shade]) => ({
+      size: [w * sx, h * sy, d * sx],
+      center: [x * sx, y * sy, z * sx],
+      shade,
+    })),
   };
 }
 
-const FIGURES: Record<FigureKind, { body: Part[]; accent: Part[] }> = {
-  // Pre-M10 look: one block with a visor.
-  block: {
-    body: [[0.8, 1.8, 0.8, 0, 0.9, 0]],
-    accent: [[0.68, 0.18, 0.1, 0, 1.5, -0.43]],
-  },
-  // Constructs: separate blocks with a gap at the neck, glowing chest core and eye line.
-  android: {
-    body: [
-      [0.2, 0.8, 0.24, -0.13, 0.4, 0],
-      [0.2, 0.8, 0.24, 0.13, 0.4, 0],
-      [0.56, 0.6, 0.32, 0, 1.12, 0],
-      [0.14, 0.6, 0.18, -0.36, 1.1, 0],
-      [0.14, 0.6, 0.18, 0.36, 1.1, 0],
-      [0.3, 0.28, 0.3, 0, 1.62, 0],
-    ],
-    accent: [
-      [0.16, 0.16, 0.04, 0, 1.2, -0.17],
-      [0.26, 0.05, 0.03, 0, 1.65, -0.16],
-    ],
-  },
-  // Kinetic League: athlete with shoulder pads and a big helmet with a dark visor.
-  athlete: {
-    body: [
-      [0.22, 0.82, 0.26, -0.12, 0.41, 0],
-      [0.22, 0.82, 0.26, 0.12, 0.41, 0],
-      [0.5, 0.58, 0.3, 0, 1.11, 0],
-      [0.66, 0.12, 0.36, 0, 1.38, 0],
-      [0.13, 0.55, 0.16, -0.34, 1.07, 0],
-      [0.13, 0.55, 0.16, 0.34, 1.07, 0],
-      [0.36, 0.36, 0.38, 0, 1.62, 0],
-    ],
-    accent: [[0.32, 0.12, 0.04, 0, 1.65, -0.19]],
-  },
-  // Sky Isles: stepped robe, cowl and hood with a pale mask.
-  robed: {
-    body: [
-      [0.62, 0.5, 0.5, 0, 0.25, 0],
-      [0.54, 0.45, 0.44, 0, 0.72, 0],
-      [0.46, 0.4, 0.36, 0, 1.15, 0],
-      [0.52, 0.14, 0.4, 0, 1.42, 0],
-      [0.3, 0.32, 0.32, 0, 1.64, 0],
-    ],
-    accent: [[0.22, 0.24, 0.03, 0, 1.63, -0.17]],
-  },
-};
+/** Per-figure pose: one angle per part (radians about X, + swings forward / looks up). */
+export type Pose = Float32Array;
+
+export function createPose(): Pose {
+  return new Float32Array(PART_COUNT);
+}
+
+const poseShader = /* glsl */ `
+  attribute float aPart;
+  attribute vec3 aPivot;
+  uniform float uPose[${PART_COUNT}];
+  uniform vec3 uTorsoPivot;
+  vec3 rotX(vec3 v, float a) {
+    float s = sin(a);
+    float c = cos(a);
+    return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+  }
+  // Own joint first, then head and arms follow the torso.
+  vec3 posePoint(vec3 p) {
+    int part = int(aPart + 0.5);
+    p = aPivot + rotX(p - aPivot, uPose[part]);
+    if (part >= 1 && part <= 3) p = uTorsoPivot + rotX(p - uTorsoPivot, uPose[0]);
+    return p;
+  }
+  vec3 poseNormal(vec3 n) {
+    int part = int(aPart + 0.5);
+    n = rotX(n, uPose[part]);
+    if (part >= 1 && part <= 3) n = rotX(n, uPose[0]);
+    return n;
+  }
+`;
+
+/**
+ * Makes a standard material pose its figure from `pose` (vertex animation: one draw call
+ * per mesh however many parts move). `width`/`height` as in createFigure.
+ */
+export function posable<M extends MeshLambertMaterial | MeshBasicMaterial>(
+  material: M,
+  pose: Pose,
+  height: number,
+): M {
+  const [, pivotY] = PIVOTS[Part.torso] as [number, number, number];
+  const torsoPivot = { value: [0, pivotY * (height / 1.8), 0] };
+  (material as Material).onBeforeCompile = (shader) => {
+    shader.uniforms.uPose = { value: pose };
+    shader.uniforms.uTorsoPivot = torsoPivot;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${poseShader}`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nobjectNormal = poseNormal(objectNormal);',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ntransformed = posePoint(transformed);',
+      );
+  };
+  (material as Material).customProgramCacheKey = () => 'posable-figure';
+  return material;
+}

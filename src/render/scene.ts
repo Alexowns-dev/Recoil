@@ -1,4 +1,5 @@
 import { Color, PerspectiveCamera, Scene, WebGLRenderer, type ShaderMaterial } from 'three';
+import { createIslesScenery } from './skyIsles';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { createLevelMesh } from './levelMesh';
@@ -14,6 +15,8 @@ export interface RenderContext {
   setFog(near: number, far: number): void;
   /** Sets the horizontal FOV (degrees) and updates the projection. */
   setFov(horizontalDeg: number): void;
+  /** Per frame before rendering: sky and clouds follow the camera, clouds drift. */
+  updateScenery(seconds: number): void;
 }
 
 export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef): RenderContext {
@@ -28,9 +31,13 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
   renderer.info.autoReset = false;
 
   const scene = new Scene();
-  scene.background = new Color(activeStyle().sky);
+  const style = activeStyle();
+  scene.background = new Color(style.sky);
+  const world = style.world;
   const levelMesh = createLevelMesh(level);
   scene.add(levelMesh);
+  const scenery = world ? createIslesScenery(level, style, world) : null;
+  if (scenery) scene.add(...scenery.meshes);
   const levelMaterial = levelMesh.material as ShaderMaterial;
 
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
@@ -54,6 +61,9 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
       ctx.fovHorizontalDeg = horizontalDeg;
       camera.fov = horizontalToVerticalFovDeg(horizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
+    },
+    updateScenery(seconds) {
+      scenery?.update(camera, seconds);
     },
     setFog(near, far) {
       const u = levelMaterial.uniforms;

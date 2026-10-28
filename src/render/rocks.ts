@@ -1,0 +1,189 @@
+import {
+  BufferAttribute,
+  Color,
+  ConeGeometry,
+  Mesh,
+  ShaderMaterial,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Prng } from '../sim/prng';
+import type { Box } from '../sim/types';
+import type { StyleDef } from './style';
+
+const rockVertex = /* glsl */ `
+  attribute vec3 color;
+  varying vec3 vWorld;
+  varying vec3 vColor;
+  varying float vDepth;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vec4 view = viewMatrix * world;
+    vWorld = world.xyz;
+    vColor = color;
+    vDepth = -view.z;
+    gl_Position = projectionMatrix * view;
+  }
+`;
+const rockFragment = /* glsl */ `
+  uniform vec3 uLightDir;
+  uniform vec3 uShade;
+  uniform vec3 uFogColor;
+  uniform float uFogNear;
+  uniform float uFogFar;
+  varying vec3 vWorld;
+  varying vec3 vColor;
+  varying float vDepth;
+  void main() {
+    // Flat shading from screen-space derivatives: crisp low-poly facets.
+    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
+    vec3 light = mix(uShade, vec3(1.0), max(dot(n, uLightDir), 0.0));
+    vec3 c = vColor * light;
+    gl_FragColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDepth)), 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+function overlapsAny(
+  min: { x: number; y: number; z: number },
+  max: { x: number; y: number; z: number },
+  boxes: readonly Box[],
+  skip: Box | null,
+): boolean {
+  for (const b of boxes) {
+    if (b === skip) continue;
+    if (
+      min.x < b.max.x &&
+      max.x > b.min.x &&
+      min.y < b.max.y &&
+      max.y > b.min.y &&
+      min.z < b.max.z &&
+      max.z > b.min.z
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Low-poly rocks hanging under slabs (floating island bases, M11). Decoration only: they
+ * never collide, and they stay out of every level box, so nothing hides walkable space.
+ * All rocks of one builder become one mesh (one draw call).
+ */
+export class RockBuilder {
+  private readonly parts: BufferGeometry[] = [];
+  private readonly light: Color;
+  private readonly dark: Color;
+
+  constructor(
+    private readonly rng: Prng,
+    light: number,
+    dark: number,
+  ) {
+    this.light = new Color(light);
+    this.dark = new Color(dark);
+  }
+
+  /** A rock under `slab` (plus a smaller one beside it on bigger slabs). */
+  addUnder(
+    slab: { min: Box['min']; max: Box['max'] },
+    avoid: readonly Box[] = [],
+    self: Box | null = null,
+  ): void {
+    const hx = (slab.max.x - slab.min.x) / 2;
+    const hz = (slab.max.z - slab.min.z) / 2;
+    const cx = (slab.min.x + slab.max.x) / 2;
+    const cz = (slab.min.z + slab.max.z) / 2;
+    const size = Math.min(hx, hz);
+    const depth = Math.min(18, Math.max(3, size * 1.3)) * (0.8 + this.rng.next() * 0.4);
+    this.addCone(cx, slab.min.y, cz, hx * 1.08, hz * 1.08, depth, avoid, self);
+    if (size > 3) {
+      const ox = this.rng.spread(0.35) * hx;
+      const oz = this.rng.spread(0.35) * hz;
+      const r = size * (0.25 + this.rng.next() * 0.15);
+      this.addCone(cx + ox, slab.min.y, cz + oz, r, r, depth * 1.25, avoid, self);
+    }
+  }
+
+  private addCone(
+    x: number,
+    top: number,
+    z: number,
+    rx: number,
+    rz: number,
+    depth: number,
+    avoid: readonly Box[],
+    self: Box | null,
+  ): void {
+    // Shorten the rock until it is clear of every other level box (or drop it).
+    let h = depth;
+    while (
+      h > 0.8 &&
+      overlapsAny(
+        { x: x - rx, y: top - h, z: z - rz },
+        { x: x + rx, y: top, z: z + rz },
+        avoid,
+        self,
+      )
+    ) {
+      h *= 0.6;
+    }
+    if (h <= 0.8) return;
+    const segments = 7 + Math.floor(this.rng.next() * 3);
+    const cone = new ConeGeometry(1, 1, segments, 3).toNonIndexed();
+    cone.rotateX(Math.PI); // tip down
+    cone.translate(0, -0.5, 0); // flat top at y = 0
+    const pos = cone.getAttribute('position');
+    const colors = new Float32Array(pos.count * 3);
+    const c = new Color();
+    const v = new Vector3();
+    // Same jitter for vertices at the same place, so the facets stay closed.
+    const jitter = new Map<string, number>();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      const key = `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+      let j = jitter.get(key);
+      if (j === undefined) {
+        j = 0.75 + this.rng.next() * 0.5;
+        jitter.set(key, j);
+      }
+      const ring = v.y < -1e-3 ? j : 1; // keep the top ring flush with the slab
+      pos.setXYZ(
+        i,
+        x + v.x * rx * ring,
+        top + v.y * h * (v.y < -0.99 ? j : 1),
+        z + v.z * rz * ring,
+      );
+      c.copy(this.light).lerp(this.dark, Math.min(1, -v.y));
+      colors.set([c.r, c.g, c.b], i * 3);
+    }
+    cone.setAttribute('color', new BufferAttribute(colors, 3));
+    cone.deleteAttribute('normal');
+    cone.deleteAttribute('uv');
+    this.parts.push(cone);
+  }
+
+  build(style: StyleDef, fog: { near: number; far: number }): Mesh | null {
+    if (this.parts.length === 0) return null;
+    const geometry = mergeGeometries(this.parts);
+    for (const p of this.parts) p.dispose();
+    if (!geometry) return null;
+    const sun = style.world?.sunDir ?? [0.45, 1, 0.3];
+    const material = new ShaderMaterial({
+      vertexShader: rockVertex,
+      fragmentShader: rockFragment,
+      uniforms: {
+        uLightDir: { value: new Vector3(...sun).normalize() },
+        uShade: { value: new Vector3(...style.shade) },
+        uFogColor: { value: new Color(style.sky) },
+        uFogNear: { value: fog.near },
+        uFogFar: { value: fog.far },
+      },
+    });
+    const mesh = new Mesh(geometry, material);
+    mesh.matrixAutoUpdate = false;
+    return mesh;
+  }
+}

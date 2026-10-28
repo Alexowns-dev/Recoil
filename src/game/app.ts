@@ -204,6 +204,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
     else camera.rotation.set(look.pitch, look.yaw, cameraMotion.roll);
+    ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
     renderer.clear();
     if (debugCamera) {

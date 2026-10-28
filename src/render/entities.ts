@@ -1,4 +1,6 @@
 import {
+  AdditiveBlending,
+  BoxGeometry,
   Color,
   DirectionalLight,
   HemisphereLight,
@@ -15,7 +17,9 @@ import type { GameConfig } from '../sim/config';
 import { raycastLevel, rayHit } from '../sim/raycast';
 import type { EntityState } from '../sim/types';
 import type { ViewSession } from '../game/viewSession';
-import { createFigure } from './figures';
+import { FigureAnimator, type AnimInput } from './figureAnimator';
+import { FigureDebris } from './figureDebris';
+import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
 import { activeStyle } from './style';
 
 const FLASH_COLOR = new Color(0xffffff);
@@ -24,6 +28,10 @@ const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 const FLASH_TIME = 0.16;
 /** Squash amount at the start of a hit flash. */
 const SQUASH = 0.14;
+/** s a respawned figure takes to materialize (grows from the feet, glowing). */
+const MATERIALIZE_TIME = 0.4;
+/** s the light beam at a respawn stays visible. */
+const BEAM_TIME = 0.7;
 /** Shadows fade out completely at this height above the ground. */
 const SHADOW_FADE_HEIGHT = 15;
 const SHADOW_MAX_OPACITY = 0.45;
@@ -59,14 +67,28 @@ function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
   return mesh;
 }
 
+interface Figure {
+  body: Mesh<BufferGeometry, MeshLambertMaterial>;
+  beam: Mesh<BoxGeometry, MeshBasicMaterial>;
+  pose: Pose;
+  animator: FigureAnimator;
+  color: Color;
+  aims: boolean;
+  wasAlive: boolean;
+  /** performance.now() of the last respawn (materialize), -Infinity if none. */
+  spawnedAt: number;
+}
+
 /**
- * Dummies and opponents as figures of the active style (docs/DESIGN.md; the accent parts
- * show where they look) and blob shadows under every living entity, the player included,
- * so landing spots are readable without real-time shadows.
+ * Opponents and dummies as animated figures of the active style (docs/DESIGN.md): walk
+ * cycle, lean, aim, jump and slide poses, a hit flash, breaking apart on a kill and
+ * materializing on a respawn. Blob shadows under every living entity, the player included,
+ * keep landing spots readable without real-time shadows. All of it is render only.
  */
 export class EntityView {
-  private readonly bodies: (Mesh<BufferGeometry, MeshLambertMaterial> | null)[] = [];
-  private readonly baseColors: Color[] = [];
+  private readonly figures: (Figure | null)[] = [];
+  private readonly geometry: FigureGeometry;
+  private readonly debris: FigureDebris;
   /** performance.now() of the last hit per entity, and whether it was a head hit. */
   private readonly flashAt: number[] = [];
   private readonly flashHead: boolean[] = [];
@@ -74,38 +96,82 @@ export class EntityView {
   private readonly pos = new Vector3();
   private readonly down = new Vector3(0, -1, 0);
   private readonly probe = new Vector3();
+  private last = performance.now();
+  /** Reused every frame (no allocations in the render loop). */
+  private readonly anim: AnimInput = {
+    velX: 0,
+    velZ: 0,
+    yaw: 0,
+    pitch: 0,
+    onGround: true,
+    sliding: false,
+    aims: false,
+    time: 0,
+  };
 
   constructor(
     scene: Scene,
     private readonly session: ViewSession,
     private readonly config: GameConfig,
   ) {
-    // Lights only affect the standard materials (dummies, weapon); the level shader lights itself.
-    scene.add(new HemisphereLight(0xffffff, 0x7c828c, 1.8));
-    const sun = new DirectionalLight(0xffffff, 1.4);
-    sun.position.set(0.45, 1, 0.3);
+    // Lights only affect the standard materials (figures, weapon); the level shader lights itself.
+    const style = activeStyle();
+    scene.add(new HemisphereLight(0xfff6e6, 0x7c828c, 1.8));
+    const sun = new DirectionalLight(style.world?.sunColor ?? 0xffffff, 1.5);
+    sun.position.set(...(style.world?.sunDir ?? [0.45, 1, 0.3]));
     scene.add(sun);
 
-    const style = activeStyle();
-    const figure = createFigure(style.figure, config.body.width, config.body.height);
-    const accentMaterial = new MeshBasicMaterial({ color: style.figureAccent });
+    const { width, height } = config.body;
+    this.geometry = createFigure(style.figure, width, height);
+    this.debris = new FigureDebris(scene);
+    const beamGeometry = new BoxGeometry(width * 0.9, 6, width * 0.9).translate(0, 3, 0);
     session.world.entities.forEach((_, i) => {
-      const bot = i >= session.firstBot;
-      const color = new Color(bot ? style.opponent : style.dummy);
-      this.baseColors.push(color);
-      // Own material per figure so each can flash on its own.
-      const body = i === 0 ? null : new Mesh(figure.body, new MeshLambertMaterial({ color }));
-      // Classic dummies stay plain blocks; every other figure shows its accent parts.
-      if (body && figure.accent && (bot || style.figure !== 'block')) {
-        body.add(new Mesh(figure.accent, accentMaterial));
-      }
       this.flashAt.push(-Infinity);
       this.flashHead.push(false);
-      if (body) scene.add(body);
-      this.bodies.push(body);
       const shadow = createShadow();
       scene.add(shadow);
       this.shadows.push(shadow);
+      if (i === 0) {
+        this.figures.push(null); // the player is seen from inside
+        return;
+      }
+      const bot = i >= session.firstBot;
+      const color = new Color(bot ? style.opponent : style.dummy);
+      const pose = createPose();
+      // Own materials per figure: each flashes and poses on its own.
+      const material = posable(
+        new MeshLambertMaterial({ color, vertexColors: true }),
+        pose,
+        height,
+      );
+      const body = new Mesh(this.geometry.body, material);
+      // Classic dummies stay plain blocks; every other figure shows its glowing parts.
+      if (this.geometry.glow && (bot || style.figure !== 'block')) {
+        const glow = posable(new MeshBasicMaterial({ color: style.figureGlow }), pose, height);
+        body.add(new Mesh(this.geometry.glow, glow));
+      }
+      const beam = new Mesh(
+        beamGeometry,
+        new MeshBasicMaterial({
+          color: style.figureGlow,
+          transparent: true,
+          opacity: 0,
+          blending: AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      beam.visible = false;
+      scene.add(body, beam);
+      this.figures.push({
+        body,
+        beam,
+        pose,
+        animator: new FigureAnimator(),
+        color,
+        aims: bot,
+        wasAlive: true,
+        spawnedAt: -Infinity,
+      });
     });
   }
 
@@ -118,24 +184,67 @@ export class EntityView {
   update(alpha: number): void {
     const { entities } = this.session.world;
     const now = performance.now();
+    const dt = Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    const { height, crouchHeight } = this.config.body;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i] as EntityState;
       this.session.interpolatedPosition(i, alpha, this.pos);
-      const body = this.bodies[i];
-      if (body) {
-        body.visible = e.alive;
-        body.position.copy(this.pos);
-        body.rotation.y = e.yaw;
-        const height = e.crouched ? this.config.body.crouchHeight / this.config.body.height : 1;
-        const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
-        body.scale.set(1 + SQUASH * k, height * (1 - SQUASH * k), 1 + SQUASH * k);
-        body.material.color
-          .copy(this.baseColors[i] as Color)
-          .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, k);
-      }
+      const f = this.figures[i];
+      if (f) this.updateFigure(f, i, e, now, dt, height, crouchHeight);
       const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
       if (e.alive) this.placeShadow(shadow, this.pos);
       else shadow.visible = false;
+    }
+    this.debris.update(dt);
+  }
+
+  private updateFigure(
+    f: Figure,
+    i: number,
+    e: EntityState,
+    now: number,
+    dt: number,
+    height: number,
+    crouchHeight: number,
+  ): void {
+    const { body } = f;
+    if (f.wasAlive && !e.alive) {
+      this.debris.burst(this.geometry, this.pos, e.yaw, e.vel, f.color);
+    } else if (!f.wasAlive && e.alive) {
+      f.spawnedAt = now;
+    }
+    f.wasAlive = e.alive;
+
+    body.visible = e.alive;
+    body.position.copy(this.pos);
+    body.rotation.y = e.yaw;
+    const a = this.anim;
+    a.velX = e.vel.x;
+    a.velZ = e.vel.z;
+    a.yaw = e.yaw;
+    a.pitch = e.pitch;
+    a.onGround = e.onGround;
+    a.sliding = e.slideTicks > 0;
+    a.aims = f.aims;
+    a.time = now / 1000;
+    f.animator.update(dt, a, f.pose);
+
+    // Hit flash: squash and a color flash; respawn: grow from the feet, glowing.
+    const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
+    const grow = Math.min(1, (now - f.spawnedAt) / 1000 / MATERIALIZE_TIME);
+    const crouch = e.crouched ? crouchHeight / height : 1;
+    body.scale.set(1 + SQUASH * k, crouch * (1 - SQUASH * k) * grow, 1 + SQUASH * k);
+    body.material.color
+      .copy(f.color)
+      .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, Math.max(k, 1 - grow));
+
+    const beamAge = (now - f.spawnedAt) / 1000;
+    f.beam.visible = beamAge < BEAM_TIME;
+    if (f.beam.visible) {
+      f.beam.position.copy(this.pos);
+      f.beam.material.opacity = 0.55 * (1 - beamAge / BEAM_TIME);
+      f.beam.scale.set(1 - beamAge / BEAM_TIME / 2, 1, 1 - beamAge / BEAM_TIME / 2);
     }
   }
 

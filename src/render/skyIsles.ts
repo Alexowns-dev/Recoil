@@ -1,0 +1,236 @@
+import {
+  BackSide,
+  Color,
+  Mesh,
+  PlaneGeometry,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  type Camera,
+  type Object3D,
+} from 'three';
+import { Prng } from '../sim/prng';
+import type { LevelDef } from '../sim/types';
+import { createLevelMaterial } from './levelMaterial';
+import { createBoxMesh, type ColoredBox } from './levelMesh';
+import { RockBuilder } from './rocks';
+import type { IslesWorld, StyleDef } from './style';
+
+const SKY_RADIUS = 450;
+const CLOUD_SIZE = 1600;
+/** m above killY: falling bodies pass the clouds shortly before they respawn. */
+const CLOUD_ABOVE_KILL = 5;
+const FAR_ISLANDS = 12;
+
+const skyVertex = /* glsl */ `
+  varying vec3 vDir;
+  void main() {
+    vDir = position;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+const skyFragment = /* glsl */ `
+  uniform vec3 uHorizon;
+  uniform vec3 uTop;
+  uniform vec3 uSun;
+  uniform vec3 uSunDir;
+  varying vec3 vDir;
+  void main() {
+    vec3 d = normalize(vDir);
+    vec3 c = mix(uHorizon, uTop, pow(clamp(d.y, 0.0, 1.0), 0.55));
+    float s = max(dot(d, uSunDir), 0.0);
+    c += uSun * (pow(s, 900.0) * 1.6 + pow(s, 14.0) * 0.32);
+    gl_FragColor = vec4(c, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+const cloudVertex = /* glsl */ `
+  varying vec3 vWorld;
+  void main() {
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+const cloudFragment = /* glsl */ `
+  uniform vec3 uLight;
+  uniform vec3 uShadow;
+  uniform vec3 uHorizon;
+  uniform vec3 uCamera;
+  uniform float uTime;
+  varying vec3 vWorld;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * vnoise(p);
+      p = p * 2.03 + vec2(1.7, 9.2);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  void main() {
+    vec2 p = vWorld.xz * 0.014 + uTime * vec2(0.012, 0.005);
+    float d = fbm(p);
+    float puff = smoothstep(0.32, 0.72, d);
+    // Puffs lit from above, the gaps between them a deeper haze.
+    vec3 c = mix(uShadow, uLight, puff * (0.75 + 0.25 * fbm(p * 2.7 + 3.0)));
+    float dist = length(vWorld.xz - uCamera.xz);
+    c = mix(c, uHorizon, smoothstep(120.0, 700.0, dist));
+    gl_FragColor = vec4(c, 1.0);
+    #include <colorspace_fragment>
+  }
+`;
+
+export interface IslesScenery {
+  meshes: Object3D[];
+  /** Keeps sky and clouds around the camera and lets the clouds drift. */
+  update(camera: Camera, seconds: number): void;
+}
+
+/** Bounds of all level boxes (x/z center and radius, lowest point). */
+function levelBounds(level: LevelDef): { cx: number; cz: number; radius: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const b of level.boxes) {
+    minX = Math.min(minX, b.min.x);
+    maxX = Math.max(maxX, b.max.x);
+    minZ = Math.min(minZ, b.min.z);
+    maxZ = Math.max(maxZ, b.max.z);
+  }
+  return {
+    cx: (minX + maxX) / 2,
+    cz: (minZ + maxZ) / 2,
+    radius: Math.hypot(maxX - minX, maxZ - minZ) / 2,
+  };
+}
+
+/** Low-poly rock bases under every floor of the level (one mesh, level fog). */
+function levelRocks(level: LevelDef, style: StyleDef, w: IslesWorld): Mesh | null {
+  const rocks = new RockBuilder(new Prng(1234), w.rockLight, w.rockDark);
+  for (const b of level.boxes) if (b.material === 'floor') rocks.addUnder(b, level.boxes, b);
+  return rocks.build(style, { near: 40, far: 140 });
+}
+
+/** Far islands around the level, in the haze (some with ruined pillars). */
+function farIslands(
+  level: LevelDef,
+  style: StyleDef,
+  w: IslesWorld,
+  rocks: RockBuilder,
+): ColoredBox[] {
+  const rng = new Prng(77);
+  const { cx, cz, radius } = levelBounds(level);
+  const out: ColoredBox[] = [];
+  const topColor = new Color(w.islandTop);
+  const rock = new Color(w.rockLight);
+  const pillar = new Color(style.materials.wall);
+  for (let i = 0; i < FAR_ISLANDS; i++) {
+    const angle = (i / FAR_ISLANDS) * Math.PI * 2 + rng.spread(0.15);
+    const dist = radius + 140 + rng.next() * 160;
+    const x = cx + Math.cos(angle) * dist;
+    const z = cz + Math.sin(angle) * dist;
+    const y = -12 + rng.next() * 50;
+    const half = 7 + rng.next() * 16;
+    const depth = half * (0.6 + rng.next() * 0.6);
+    const slab = {
+      min: { x: x - half, y: y - 2.5, z: z - depth },
+      max: { x: x + half, y, z: z + depth },
+    };
+    out.push({ ...slab, side: rock, top: topColor });
+    rocks.addUnder(slab);
+    const pillars = Math.floor(rng.next() * 4);
+    for (let k = 0; k < pillars; k++) {
+      const px = x + rng.spread(0.4) * half;
+      const pz = z + rng.spread(0.4) * depth;
+      const h = 4 + rng.next() * 7;
+      out.push({
+        min: { x: px - 0.8, y, z: pz - 0.8 },
+        max: { x: px + 0.8, y: y + h, z: pz + 0.8 },
+        side: pillar,
+        top: pillar,
+      });
+    }
+  }
+  return out;
+}
+
+export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWorld): IslesScenery {
+  const sunDir = new Vector3(...w.sunDir).normalize();
+  const horizon = new Color(style.sky);
+
+  const sky = new Mesh(
+    new SphereGeometry(SKY_RADIUS, 32, 16),
+    new ShaderMaterial({
+      vertexShader: skyVertex,
+      fragmentShader: skyFragment,
+      uniforms: {
+        uHorizon: { value: horizon },
+        uTop: { value: new Color(w.skyTop) },
+        uSun: { value: new Color(w.sunColor) },
+        uSunDir: { value: sunDir },
+      },
+      side: BackSide,
+      depthWrite: false,
+    }),
+  );
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+
+  const cloudUniforms = {
+    uLight: { value: new Color(w.cloudLight) },
+    uShadow: { value: new Color(w.cloudShadow) },
+    uHorizon: { value: horizon },
+    uCamera: { value: new Vector3() },
+    uTime: { value: 0 },
+  };
+  const clouds = new Mesh(
+    new PlaneGeometry(CLOUD_SIZE, CLOUD_SIZE),
+    new ShaderMaterial({
+      vertexShader: cloudVertex,
+      fragmentShader: cloudFragment,
+      uniforms: cloudUniforms,
+    }),
+  );
+  clouds.rotation.x = -Math.PI / 2;
+  clouds.position.y = level.killY + CLOUD_ABOVE_KILL;
+  clouds.frustumCulled = false;
+
+  // Far islands fade out much later than the level (aerial perspective, not fog).
+  const farFog = { near: 120, far: 650 };
+  const farRocks = new RockBuilder(new Prng(78), w.rockLight, w.rockDark);
+  const far = createBoxMesh(farIslands(level, style, w, farRocks), createLevelMaterial(farFog));
+  const meshes: Object3D[] = [sky, clouds, far];
+  for (const m of [levelRocks(level, style, w), farRocks.build(style, farFog)])
+    if (m) meshes.push(m);
+
+  return {
+    meshes,
+    update(camera, seconds) {
+      sky.position.copy(camera.position);
+      sky.updateMatrix();
+      clouds.position.x = camera.position.x;
+      clouds.position.z = camera.position.z;
+      cloudUniforms.uCamera.value.copy(camera.position);
+      cloudUniforms.uTime.value = seconds;
+    },
+  };
+}
