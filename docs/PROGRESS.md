@@ -77,6 +77,9 @@
   - Reachability knows recoil long jumps (`maxBoostGap`, ~11 m measured on flat), ignores wall tops
     and checks every checkpoint. Course validation: 8-12 checkpoints, respawns on ground, medal order.
   - Debug views look across the longer axis (side view of long courses).
+- **M5 playtest (user, 2026-10-28):** reached the finish (gold gate) after one or two tries.
+  Wall-kicks are a bit harder, otherwise shooter players get along quickly; a learning curve is
+  wanted. No tuning changes. No times reported yet, so medal times stay provisional.
 
 ## Decisions
 
@@ -163,6 +166,5 @@
 
 ## Next step
 
-- User plays course 1: report times, export runs (pause menu) into `replays/`, then set medal
-  times from real runs. Playtest questions after M5 (SPEC 9) are with the user.
-- Then M6 (game feel, audio, menus; hit feedback wish lives here): propose plan, wait for OK.
+- M6 (game feel, audio, menus; hit feedback wish lives here): plan proposed, waiting for OK.
+- Still open: real course times / exported runs from the user to set medals and add replays.
