@@ -60,6 +60,23 @@
     `e2e/levels.spec.ts` to `artifacts/levels/` (part of `test:e2e`).
   - HUD ring-out counter with flash. Material colors: cool floor, light walls, warm platforms.
   - Bench runs in the arena (player + 6 dummies).
+- **M5 (time trial) done.** `check` (125 tests), `build` and `test:e2e` (11 tests) green.
+  - Level format: optional `course` (checkpoints = trigger box + respawn point/yaw, medal times,
+    `medalsProvisional`). A level with a course runs `TimeTrialMode`, others `PlaygroundMode`.
+  - `src/levels/course1.ts` (`?level=course-1`): 8 checkpoints along -Z, ~160 m: jump parkour
+    (3-3.5 m gaps), slide tunnel (1.2 m, 12 m), 2.5 m wall-kick shaft to a ledge 8.5 m above the
+    floor, drop, recoil catapult onto 5.5 m, 10 m gap needing a shot backwards, second tunnel.
+  - `src/game/modes/timeTrial.ts`: in-order checkpoints, ticks from the start gate, killY respawn
+    at the last checkpoint (yaw passed to the mouse look), ghost samples every 2 ticks.
+  - `src/game/replay.ts`: replay JSON (all InputCmds since restart, config snapshot, level id and
+    version, result incl. hash); `simulateReplay` reproduces time, splits and hash. `replays/*.json`
+    are regression tests (`src/game/replay.test.ts`).
+  - `src/game/records.ts`: best run per level id + version in localStorage (ghost base64 Float32),
+    medals, only untuned configs count. `TimeTrialController` ties mode, records, ghost, gates
+    and `RaceHud` together. Pause menu "Run": export last run, clear best time.
+  - Reachability knows recoil long jumps (`maxBoostGap`, ~11 m measured on flat), ignores wall tops
+    and checks every checkpoint. Course validation: 8-12 checkpoints, respawns on ground, medal order.
+  - Debug views look across the longer axis (side view of long courses).
 
 ## Decisions
 
@@ -110,6 +127,15 @@
 - Impact markers only on level surfaces; on dummies they hung in mid-air after the dummy flew off.
 - Reachability is a plausibility check (surface tops, gaps between rectangles, shafts), not a
   path simulation: it can accept a jump that needs good technique.
+- **M5:** the clock starts when the start gate is passed and counts ticks (16.7 ms steps, shown as
+  ms). Falls cost only the lost time. Records and ghosts are per level version and only for runs
+  with the default config ("TUNED" label otherwise). Checkpoints are trigger boxes drawn as
+  glowing gates (posts + bar), not round rings: the gates are up to 16 m wide but 3 m high.
+- Wall-material tops are exempt from the reachability check (tunnel blocks are unreachable on
+  purpose); build walkable surfaces as floor/platform.
+- Course medal times (gold 30 / silver 38 / bronze 48 s) are estimates until real runs exist.
+- Non-null assertions are allowed in `*.test.ts` and `e2e/` (fixtures and the dev hook are known).
+- The race timer text updates at most once per tick (string per tick, not per frame).
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
 - Restart (R) resets world tick to 0 and clears the input recording.
 - Typing in text fields (tuning panel) does not trigger game keys.
@@ -130,9 +156,13 @@
 - Tracers are 1 px lines (WebGL line width is fixed); may be hard to see. Option: camera-facing quads.
 - The viewmodel FOV (60 deg) differs from the main camera, so the tracer start is approximate.
 - E2E runs only Chromium; Firefox pointer lock fallback is untested automatically.
+- Course 1 has not been completed by a real player or a bot yet; only geometry plausibility,
+  checkpoint logic and replays are tested. The intended line may need tuning after playtests.
 - Real-hardware FPS and input feel are not measured by me (user tests).
 - On this machine PowerShell blocks `npm.ps1` (execution policy); use `npm.cmd run dev` or cmd.exe.
 
 ## Next step
 
-- M5 (time trial with ghost, replays): propose plan, wait for approval.
+- User plays course 1: report times, export runs (pause menu) into `replays/`, then set medal
+  times from real runs. Playtest questions after M5 (SPEC 9) are with the user.
+- Then M6 (game feel, audio, menus; hit feedback wish lives here): propose plan, wait for OK.

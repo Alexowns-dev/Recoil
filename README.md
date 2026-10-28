@@ -12,7 +12,8 @@ npm run dev
 
 Then open http://localhost:5173 in Chrome, Edge or Firefox (a normal tab, not an embedded
 preview) and click into the window. The playground arena loads by default; the test room is at
-http://localhost:5173/?level=test-room. On Windows PowerShell, use `npm.cmd` if `npm` is blocked.
+http://localhost:5173/?level=test-room and the time trial at
+http://localhost:5173/?level=course-1. On Windows PowerShell, use `npm.cmd` if `npm` is blocked.
 
 Controls: WASD move, mouse aim, left click shoot, Space jump / wall-kick, Shift or C crouch /
 slide, R restart, H debug overlay, Esc pause (with tuning panel).
