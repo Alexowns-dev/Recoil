@@ -11,6 +11,12 @@ export interface Settings {
   autoHop: boolean;
   speedLines: boolean;
   speedFov: boolean;
+  /** Double-tap forward to sprint (M10). */
+  doubleTapSprint: boolean;
+  /** View widens a little while sprinting (render only). */
+  sprintFov: boolean;
+  /** Camera dips on hard landings (render only). */
+  landingDip: boolean;
   bindings: Bindings;
 }
 
@@ -24,6 +30,9 @@ export const defaultSettings: Settings = {
   autoHop: true,
   speedLines: true,
   speedFov: false,
+  doubleTapSprint: true,
+  sprintFov: true,
+  landingDip: true,
   bindings: defaultBindings,
 };
 
@@ -50,6 +59,9 @@ export function sanitizeSettings(raw: unknown): Settings {
     autoHop: bool(r.autoHop, d.autoHop),
     speedLines: bool(r.speedLines, d.speedLines),
     speedFov: bool(r.speedFov, d.speedFov),
+    doubleTapSprint: bool(r.doubleTapSprint, d.doubleTapSprint),
+    sprintFov: bool(r.sprintFov, d.sprintFov),
+    landingDip: bool(r.landingDip, d.landingDip),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

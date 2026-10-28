@@ -83,18 +83,20 @@ describe('slide', () => {
     expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(m.slideMinSpeed);
   });
 
-  it('uses the low slide friction and never gains speed', () => {
+  it('gives a push at the start, then the low slide friction and no more speed', () => {
     const s = onGroundAt(10);
     s.cmd.buttons = Buttons.crouch;
     s.cmd.moveZ = 1; // input must not add speed
-    let last = 10;
-    run(s, 30, () => {
+    run(s, 1); // slide starts: +slideBoost, minus one tick of slide friction
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(10 + m.slideBoost - 0.2);
+    let last = horizontalSpeed(s.player.vel);
+    run(s, 29, () => {
       const v = horizontalSpeed(s.player.vel);
       expect(v).toBeLessThanOrEqual(last);
       last = v;
     });
     // 0.5 s at friction 0.6 keeps ~74 % of the speed; normal friction would keep ~5 %.
-    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(7);
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(8);
   });
 
   it(`waits ${COOLDOWN_TICKS} ticks before the next slide`, () => {

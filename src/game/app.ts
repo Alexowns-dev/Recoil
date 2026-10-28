@@ -95,6 +95,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     look.sensitivity = s.sensitivity;
     config.movement.autoHop = s.autoHop;
     sampler.setBindings(s.bindings);
+    sampler.doubleTapSprint = s.doubleTapSprint;
     keyboard.setGameKeys(boundCodes(s.bindings));
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
     saveSettings(s);

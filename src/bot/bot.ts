@@ -60,7 +60,8 @@ export class Bot {
     const c = this.cmd;
     c.moveX = 0;
     c.moveZ = 0;
-    c.buttons = 0;
+    // Like a player holding Shift: the sim only sprints when moving forward (M10).
+    c.buttons = Buttons.sprint;
     if (!me.alive) {
       this.seenTicks = 0;
       return this.output();

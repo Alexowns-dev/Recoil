@@ -52,12 +52,14 @@ export function computeReachLimits(config: GameConfig): ReachLimits {
   };
 }
 
-/** Running jump at ground max speed along +X, optionally with a shot backwards. */
+/** Sprinting jump along +X (the fastest run-up), optionally with a shot backwards. */
 function runningJump(config: GameConfig, boost: boolean): { distance: number; height: number } {
   const s = createScenario(undefined, config);
   s.cmd.yaw = quantizeYaw(-Math.PI / 2);
   s.cmd.moveZ = 1;
+  s.cmd.buttons = Buttons.sprint;
   run(s, 120);
+  s.cmd.buttons = 0;
   s.cmd.moveZ = 0;
   if (boost) s.cmd.yaw = quantizeYaw(Math.PI / 2); // look back along -X
   const x0 = s.player.pos.x;

@@ -38,7 +38,13 @@ export function updateCrouch(
     if (!e.crouched || !e.onGround) endSlide(e, m);
   } else if (wants && e.onGround && e.slideCooldownTicks === 0) {
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
-    if (speed >= m.slideMinSpeed) e.slideTicks = secondsToTicks(m.slideDuration);
+    if (speed >= m.slideMinSpeed) {
+      e.slideTicks = secondsToTicks(m.slideDuration);
+      // A short push into the slide (M10).
+      const k = (speed + m.slideBoost) / speed;
+      e.vel.x *= k;
+      e.vel.z *= k;
+    }
   }
 }
 

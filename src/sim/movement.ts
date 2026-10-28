@@ -85,11 +85,14 @@ export function applyHorizontal(
   } else if (grounded) {
     applyFriction(e.vel, m.friction, m.stopSpeed);
     if (amount > 0) {
-      const wishSpeed = (e.crouched ? m.crouchMaxSpeed : m.groundMaxSpeed) * amount;
+      // Sprint only forward (diagonals included), never while crouched.
+      const sprint = !e.crouched && cmd.moveZ > 0 && (cmd.buttons & Buttons.sprint) !== 0;
+      const max = e.crouched ? m.crouchMaxSpeed : sprint ? m.sprintMaxSpeed : m.groundMaxSpeed;
+      const wishSpeed = max * amount;
       accelerate(e.vel, wishSpeed, wishSpeed, m.groundAccel);
     }
   } else if (amount > 0) {
-    const wishSpeed = m.groundMaxSpeed * amount;
+    const wishSpeed = m.airMaxSpeed * amount;
     accelerate(e.vel, wishSpeed, Math.min(wishSpeed, m.airWishSpeedCap), m.airAccel);
   }
   applySoftCap(e.vel, m);

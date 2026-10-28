@@ -21,8 +21,12 @@ export interface BodyConfig {
 }
 
 export interface MovementConfig {
-  /** m/s */
+  /** m/s; walking speed on the ground. */
   groundMaxSpeed: number;
+  /** m/s; ground speed while sprinting forward (M10). */
+  sprintMaxSpeed: number;
+  /** m/s; wish speed for air control and air strafing (the pre-M10 ground speed). */
+  airMaxSpeed: number;
   groundAccel: number;
   friction: number;
   /** m/s; below this speed friction acts as if moving at this speed, so you stop quickly. */
@@ -48,6 +52,8 @@ export interface MovementConfig {
   crouchMaxSpeed: number;
   /** m/s; minimum horizontal speed to start a slide. */
   slideMinSpeed: number;
+  /** m/s added along the velocity when a slide starts (M10). */
+  slideBoost: number;
   /** Ground friction while sliding (instead of `friction`). */
   slideFriction: number;
   /** s */
@@ -109,7 +115,9 @@ export const defaultConfig: GameConfig = {
     headZone: 0.35,
   },
   movement: {
-    groundMaxSpeed: 8,
+    groundMaxSpeed: 6.5,
+    sprintMaxSpeed: 9,
+    airMaxSpeed: 8,
     groundAccel: 10,
     friction: 6,
     stopSpeed: 2.5,
@@ -123,7 +131,8 @@ export const defaultConfig: GameConfig = {
     jumpBuffer: 0.1,
     autoHop: true,
     crouchMaxSpeed: 3,
-    slideMinSpeed: 6,
+    slideMinSpeed: 7.5,
+    slideBoost: 1.5,
     slideFriction: 0.6,
     slideDuration: 1.0,
     slideCooldown: 0.4,

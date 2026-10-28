@@ -5,6 +5,7 @@ export const ACTIONS = [
   'left',
   'right',
   'jump',
+  'sprint',
   'crouch',
   'restart',
   'debug',
@@ -22,6 +23,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   left: 'Left',
   right: 'Right',
   jump: 'Jump / wall-kick',
+  sprint: 'Sprint (hold)',
   crouch: 'Crouch / slide',
   restart: 'Restart run',
   debug: 'Debug overlay',
@@ -34,7 +36,8 @@ export const defaultBindings: Bindings = {
   left: ['KeyA'],
   right: ['KeyD'],
   jump: ['Space'],
-  crouch: ['ShiftLeft', 'KeyC'],
+  sprint: ['ShiftLeft'],
+  crouch: ['KeyC'],
   restart: ['KeyR'],
   debug: ['KeyH'],
 };
@@ -91,7 +94,13 @@ export function sanitizeBindings(raw: unknown): Bindings {
   const seen = new Set<string>();
   for (const a of ACTIONS) {
     const value = (raw as Record<string, unknown>)[a];
-    if (!Array.isArray(value)) continue;
+    if (!Array.isArray(value)) {
+      // Missing (e.g. sprint in pre-M10 settings): the default, minus keys taken already.
+      // Sprint comes before crouch, so the old crouch key Shift moves over to sprint.
+      out[a] = out[a].filter((c) => !seen.has(c));
+      out[a].forEach((c) => seen.add(c));
+      continue;
+    }
     const keys = value
       .filter((c): c is string => typeof c === 'string' && isBindable(c) && !seen.has(c))
       .slice(0, MAX_KEYS_PER_ACTION);

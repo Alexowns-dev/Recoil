@@ -8,10 +8,10 @@ import { validateLevel } from './validate';
 const limits = computeReachLimits(defaultConfig);
 
 describe('reach limits from the sim', () => {
-  it('match the metrics (two charges, running jump)', () => {
+  it('match the metrics (two charges, sprinting jump)', () => {
     expect(limits.maxRise).toBeGreaterThan(7);
     expect(limits.maxRise).toBeLessThan(8);
-    expect(limits.maxGap).toBeCloseTo(5.2, 1);
+    expect(limits.maxGap).toBeCloseTo(5.85, 1); // 9 m/s sprint x 0.65 s airtime (M10)
     expect(limits.jumpHeight).toBeCloseTo(1.06, 2);
     expect(limits.maxBoostGap).toBeGreaterThan(10);
   });

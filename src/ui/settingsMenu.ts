@@ -11,7 +11,8 @@ import { MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
 import { defaultSettings, SENSITIVITY_RANGE, type Settings } from '../game/settings';
 
 type NumberKey = 'sensitivity' | 'fovDeg' | 'masterVolume' | 'sfxVolume';
-type ToggleKey = 'autoHop' | 'speedLines' | 'speedFov';
+type ToggleKey =
+  'autoHop' | 'doubleTapSprint' | 'speedLines' | 'speedFov' | 'sprintFov' | 'landingDip';
 
 const SLIDERS: [NumberKey, string, number, number, number][] = [
   ['sensitivity', 'Mouse sensitivity', SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1], 0.05],
@@ -21,8 +22,11 @@ const SLIDERS: [NumberKey, string, number, number, number][] = [
 ];
 const TOGGLES: [ToggleKey, string][] = [
   ['autoHop', 'Auto-hop (hold jump to hop on landing)'],
+  ['doubleTapSprint', 'Double-tap forward to sprint'],
   ['speedLines', 'Speed lines'],
   ['speedFov', 'Wider view at high speed'],
+  ['sprintFov', 'Slightly wider view while sprinting'],
+  ['landingDip', 'Camera dip on hard landings'],
 ];
 
 function format(key: NumberKey, v: number): string {

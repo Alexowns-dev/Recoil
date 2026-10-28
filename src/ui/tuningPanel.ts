@@ -26,6 +26,8 @@ const WEAPON_SLIDERS: [keyof WeaponConfig, number, number, number][] = [
 const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
   Ground: [
     ['groundMaxSpeed', 1, 30, 0.1],
+    ['sprintMaxSpeed', 1, 30, 0.1],
+    ['airMaxSpeed', 1, 30, 0.1],
     ['groundAccel', 0, 50, 0.5],
     ['friction', 0, 20, 0.1],
     ['stopSpeed', 0, 10, 0.1],
@@ -45,6 +47,7 @@ const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
   Slide: [
     ['crouchMaxSpeed', 0, 10, 0.1],
     ['slideMinSpeed', 0, 20, 0.1],
+    ['slideBoost', 0, 10, 0.1],
     ['slideFriction', 0, 6, 0.05],
     ['slideDuration', 0, 3, 0.05],
     ['slideCooldown', 0, 2, 0.05],

@@ -114,7 +114,7 @@ describe('bot', () => {
 
   it('uses only player buttons', () => {
     const match = botDuel(2);
-    const allowed = Buttons.jump | Buttons.crouch | Buttons.fire;
+    const allowed = Buttons.jump | Buttons.crouch | Buttons.fire | Buttons.sprint;
     const bot = new Bot(duel1.duel!, botDifficulties.hard, 9);
     bot.reset(0);
     for (let t = 0; t < 300; t++) {

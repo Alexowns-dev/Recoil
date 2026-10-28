@@ -75,6 +75,19 @@ export function parseReplay(json: string): ReplayFile {
   return data as ReplayFile;
 }
 
+/**
+ * Runs recorded before M10 lack the sprint values: their ground speed was also the air
+ * speed and slides had no boost. Filling them in this way keeps old runs exact.
+ */
+export function withLegacyDefaults(config: GameConfig): GameConfig {
+  const c = cloneConfig(config);
+  const m = c.movement as Partial<GameConfig['movement']> & GameConfig['movement'];
+  if (m.airMaxSpeed === undefined) m.airMaxSpeed = m.groundMaxSpeed;
+  if (m.sprintMaxSpeed === undefined) m.sprintMaxSpeed = m.groundMaxSpeed;
+  if (m.slideBoost === undefined) m.slideBoost = 0;
+  return c;
+}
+
 /** Plays the recorded inputs through a fresh session on `level` and reports the result. */
 export function simulateReplay(replay: ReplayFile, level: LevelDef): ReplayResult {
   if (level.id !== replay.levelId || level.version !== replay.levelVersion) {
@@ -84,7 +97,7 @@ export function simulateReplay(replay: ReplayFile, level: LevelDef): ReplayResul
   }
   if (!level.course) throw new Error(`${level.id} is not a time-trial level`);
   const mode = new TimeTrialMode(level.course);
-  const session = new Session(level, cloneConfig(replay.config), mode);
+  const session = new Session(level, withLegacyDefaults(replay.config), mode);
   const cmd = createInputCmd();
   const d = replay.inputs;
   for (let o = 0; o < d.length; o += FIELDS) {

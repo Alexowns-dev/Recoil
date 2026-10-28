@@ -53,7 +53,8 @@ describe('input validation', () => {
     expect(isValidCmd([10, 2, 0, 0, 0, 0, 0])).toBe(false); // moveX out of range
     expect(isValidCmd([10, 0, 0, 70000, 0, 0, 0])).toBe(false); // yaw
     expect(isValidCmd([10, 0, 0, 0, 20000, 0, 0])).toBe(false); // pitch beyond 89 deg
-    expect(isValidCmd([10, 0, 0, 0, 0, 8, 0])).toBe(false); // unknown button
+    expect(isValidCmd([10, 0, 0, 0, 0, 8, 0])).toBe(true); // sprint (M10)
+    expect(isValidCmd([10, 0, 0, 0, 0, 16, 0])).toBe(false); // unknown button
     expect(isValidCmd([10, 0, 0, 0.5, 0, 0, 0])).toBe(false); // not an integer
     expect(isValidCmd([10, 0, 0, 0, 0, 0])).toBe(false); // too short
     expect(isValidCmd('hello')).toBe(false);

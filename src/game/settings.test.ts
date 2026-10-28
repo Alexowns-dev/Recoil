@@ -34,7 +34,8 @@ describe('settings', () => {
 describe('key bindings', () => {
   it('match SPEC 5.9 and avoid Ctrl', () => {
     expect(defaultBindings.jump).toEqual(['Space']);
-    expect(defaultBindings.crouch).toEqual(['ShiftLeft', 'KeyC']);
+    expect(defaultBindings.sprint).toEqual(['ShiftLeft']); // M10: Shift sprints
+    expect(defaultBindings.crouch).toEqual(['KeyC']);
     expect([...boundCodes(defaultBindings)].some((c) => c.startsWith('Control'))).toBe(false);
   });
 
@@ -46,7 +47,23 @@ describe('key bindings', () => {
   });
 
   it('replace a slot', () => {
-    expect(rebind(defaultBindings, 'crouch', 0, 'KeyQ').crouch).toEqual(['KeyQ', 'KeyC']);
+    expect(rebind(defaultBindings, 'crouch', 0, 'KeyQ').crouch).toEqual(['KeyQ']);
+    expect(rebind(defaultBindings, 'crouch', 1, 'KeyQ').crouch).toEqual(['KeyC', 'KeyQ']);
+  });
+
+  it('move Shift from crouch to sprint in settings saved before M10', () => {
+    const old = { ...defaultBindings, crouch: ['ShiftLeft', 'KeyC'] } as Record<string, unknown>;
+    delete old.sprint;
+    const b = sanitizeBindings(old);
+    expect(b.sprint).toEqual(['ShiftLeft']);
+    expect(b.crouch).toEqual(['KeyC']);
+  });
+
+  it('keep an own sprint key and leave Shift on crouch then', () => {
+    const own = { ...defaultBindings, sprint: ['KeyE'], crouch: ['ShiftLeft', 'KeyC'] };
+    const b = sanitizeBindings(own);
+    expect(b.sprint).toEqual(['KeyE']);
+    expect(b.crouch).toEqual(['ShiftLeft', 'KeyC']);
   });
 
   it('refuse reserved keys', () => {

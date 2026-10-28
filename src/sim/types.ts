@@ -70,6 +70,8 @@ export const Buttons = {
   jump: 1,
   crouch: 2,
   fire: 4,
+  /** Sprint (Shift or double-tap forward); only while moving forward on the ground. */
+  sprint: 8,
 } as const;
 
 /**

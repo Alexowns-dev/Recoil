@@ -4,12 +4,19 @@ import { defaultBindings, type Action, type Bindings } from './bindings';
 import type { Keyboard } from './keyboard';
 import type { MouseLook } from './mouseLook';
 
+/** Two forward presses within this time start a sprint. */
+const DOUBLE_TAP_MS = 300;
+
 /** Turns the current keyboard/mouse state into one InputCmd per tick (reused object). */
 export class InputSampler {
   private readonly cmd = createInputCmd();
   private fireHeld = false;
   private fireLatched = false;
   private bindings: Bindings = defaultBindings;
+  /** Double-tap forward starts a sprint that lasts until forward is released. */
+  doubleTapSprint = true;
+  private lastForwardPress = -Infinity;
+  private sprintLatched = false;
 
   constructor(
     private readonly keys: Keyboard,
@@ -23,6 +30,13 @@ export class InputSampler {
     });
     target.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.fireHeld = false;
+    });
+    target.addEventListener('keydown', (e) => {
+      if (e.repeat || !this.bindings.forward.includes(e.code)) return;
+      if (this.doubleTapSprint && e.timeStamp - this.lastForwardPress < DOUBLE_TAP_MS) {
+        this.sprintLatched = true;
+      }
+      this.lastForwardPress = e.timeStamp;
     });
   }
 
@@ -56,6 +70,8 @@ export class InputSampler {
     let buttons = 0;
     if (this.heldOrTapped('jump')) buttons |= Buttons.jump;
     if (this.heldOrTapped('crouch')) buttons |= Buttons.crouch;
+    if (!this.held('forward')) this.sprintLatched = false;
+    if (this.sprintLatched || this.held('sprint')) buttons |= Buttons.sprint;
     if (this.fireLatched || this.fireHeld) buttons |= Buttons.fire;
     this.fireLatched = false;
     c.buttons = buttons;

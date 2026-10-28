@@ -1,7 +1,7 @@
 import type { BotLevel, GameConfig } from '../sim/config';
 
 /** Bump when messages change incompatibly; client and server must match. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];
