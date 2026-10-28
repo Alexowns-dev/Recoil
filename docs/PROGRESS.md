@@ -189,6 +189,10 @@
   - `npm run netsim` new row, client vs server bot (medium) at 80 +- 20 ms: late inputs 0,
     unexplained 0; knockback corrections mean 1.70 / p90 2.79 / max 3.04 m (0.39 m per frame
     at most). The other rows are unchanged from M8.
+- **M9 playtest (user, 2026-10-28):** at `lag=80` hits and knockback arrive noticeably late,
+  offline plays better; `lag=150` is "kaum spielbar, macht keinen Spaß"; the online bot feels
+  partly like offline medium. New wish: movement cleaner and smoother: W walks, Shift or
+  double-tap W sprints, slide and jump should flow; check what is fun and feels good.
 
 ## Decisions
 
