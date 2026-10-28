@@ -119,6 +119,10 @@
     bot aim 3 -> 6 deg + reaction 0.3 -> 0.4 s: 4.8 s, 36 %; damage 34/50 -> 25/40: 3.5 s, 16 %;
     fire interval 0.35 -> 0.5 s: 3.1 s, 12 %; damage 25/40 + weaker bot: 5.2 s, 39 %; all three:
     6.8 s, 51 % (but only 1.4 points per duel). Decision on tuning is with the user.
+- **M7 playtest (user, 2026-10-28), SPEC 9:** 1) recoil is fun, needs testing with several
+  players; 2) beginners can move but need to get into it; 3) a good player should be clearly
+  better through aim and movement; 4) spectacular moments happen. Bots: easy is fine, medium
+  needs concentration, hard is barely doable (laptop, and probably on a gaming setup too): too hard.
 
 ## Decisions
 
