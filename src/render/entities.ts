@@ -1,23 +1,23 @@
 import {
-  BoxGeometry,
   Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   PlaneGeometry,
   ShaderMaterial,
   Vector3,
+  type BufferGeometry,
   type Scene,
 } from 'three';
 import type { GameConfig } from '../sim/config';
 import { raycastLevel, rayHit } from '../sim/raycast';
 import type { EntityState } from '../sim/types';
 import type { ViewSession } from '../game/viewSession';
+import { createFigure } from './figures';
+import { activeStyle } from './style';
 
-const DUMMY_COLOR = new Color(0xff6a1a);
-const BOT_COLOR = new Color(0x7c5cff);
-const VISOR_COLOR = 0x1a1d24;
 const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 /** s a hit flash lasts. */
@@ -60,12 +60,12 @@ function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
 }
 
 /**
- * Dummies (signal-colored boxes), duel bots (violet, with a visor that shows where they
- * look) and blob shadows under every living entity, the player included, so landing spots
- * are readable without real-time shadows.
+ * Dummies and opponents as figures of the active style (docs/DESIGN.md; the accent parts
+ * show where they look) and blob shadows under every living entity, the player included,
+ * so landing spots are readable without real-time shadows.
  */
 export class EntityView {
-  private readonly bodies: (Mesh<BoxGeometry, MeshLambertMaterial> | null)[] = [];
+  private readonly bodies: (Mesh<BufferGeometry, MeshLambertMaterial> | null)[] = [];
   private readonly baseColors: Color[] = [];
   /** performance.now() of the last hit per entity, and whether it was a head hit. */
   private readonly flashAt: number[] = [];
@@ -86,19 +86,19 @@ export class EntityView {
     sun.position.set(0.45, 1, 0.3);
     scene.add(sun);
 
-    const { width, height } = config.body;
-    const geometry = new BoxGeometry(width, height, width);
-    geometry.translate(0, height / 2, 0); // origin at the feet
-    const visorGeometry = new BoxGeometry(width * 0.85, 0.18, 0.1);
-    visorGeometry.translate(0, height - 0.3, -width / 2 - 0.03);
-    const visorMaterial = new MeshLambertMaterial({ color: VISOR_COLOR });
+    const style = activeStyle();
+    const figure = createFigure(style.figure, config.body.width, config.body.height);
+    const accentMaterial = new MeshBasicMaterial({ color: style.figureAccent });
     session.world.entities.forEach((_, i) => {
       const bot = i >= session.firstBot;
-      const color = bot ? BOT_COLOR : DUMMY_COLOR;
+      const color = new Color(bot ? style.opponent : style.dummy);
       this.baseColors.push(color);
       // Own material per figure so each can flash on its own.
-      const body = i === 0 ? null : new Mesh(geometry, new MeshLambertMaterial({ color }));
-      if (body && bot) body.add(new Mesh(visorGeometry, visorMaterial));
+      const body = i === 0 ? null : new Mesh(figure.body, new MeshLambertMaterial({ color }));
+      // Classic dummies stay plain blocks; every other figure shows its accent parts.
+      if (body && figure.accent && (bot || style.figure !== 'block')) {
+        body.add(new Mesh(figure.accent, accentMaterial));
+      }
       this.flashAt.push(-Infinity);
       this.flashHead.push(false);
       if (body) scene.add(body);

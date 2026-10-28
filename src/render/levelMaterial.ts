@@ -1,6 +1,5 @@
-import { Color, ShaderMaterial, Vector3 } from 'three';
-
-export const SKY_COLOR = new Color(0xa9b7c6);
+import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { activeStyle } from './style';
 
 const vertexShader = /* glsl */ `
   attribute vec3 aColor;
@@ -29,6 +28,10 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform vec3 uLightDir;
   uniform vec3 uFogColor;
+  uniform vec3 uGridColor;
+  uniform vec2 uGrid;
+  uniform vec3 uEdgeColor;
+  uniform float uEdgeAmount;
   uniform float uFogNear;
   uniform float uFogFar;
   varying vec3 vWorld;
@@ -52,12 +55,14 @@ const fragmentShader = /* glsl */ `
     float light = 0.62 + 0.38 * max(dot(n, uLightDir), 0.0);
     vec3 color = vColor * light;
 
-    color *= 1.0 - 0.10 * grid(plane, 1.0) - 0.16 * grid(plane, 4.0);
+    // Lines blend toward the style's grid and edge colors (dark outlines or glow lines).
+    float lines = uGrid.x * grid(plane, 1.0) + uGrid.y * grid(plane, 4.0);
+    color = mix(color, uGridColor, lines);
 
     vec2 toEdge = min(vFaceUv, vFaceSize - vFaceUv);
     float d = min(toEdge.x, toEdge.y);
     float edge = 1.0 - smoothstep(0.025, 0.025 + 1.5 * fwidth(d), d);
-    color *= 1.0 - 0.35 * edge;
+    color = mix(color, uEdgeColor, uEdgeAmount * edge);
 
     float fog = smoothstep(uFogNear, uFogFar, vDepth);
     gl_FragColor = vec4(mix(color, uFogColor, fog), 1.0);
@@ -66,12 +71,17 @@ const fragmentShader = /* glsl */ `
 `;
 
 export function createLevelMaterial(): ShaderMaterial {
+  const style = activeStyle();
   return new ShaderMaterial({
     vertexShader,
     fragmentShader,
     uniforms: {
       uLightDir: { value: new Vector3(0.45, 1.0, 0.3).normalize() },
-      uFogColor: { value: SKY_COLOR },
+      uFogColor: { value: new Color(style.sky) },
+      uGridColor: { value: new Color(style.gridColor) },
+      uGrid: { value: new Vector2(...style.grid) },
+      uEdgeColor: { value: new Color(style.edgeColor) },
+      uEdgeAmount: { value: style.edgeAmount },
       uFogNear: { value: 40 },
       uFogFar: { value: 140 },
     },

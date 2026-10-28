@@ -1,8 +1,8 @@
-import { PerspectiveCamera, Scene, WebGLRenderer, type ShaderMaterial } from 'three';
+import { Color, PerspectiveCamera, Scene, WebGLRenderer, type ShaderMaterial } from 'three';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { createLevelMesh } from './levelMesh';
-import { SKY_COLOR } from './levelMaterial';
+import { activeStyle } from './style';
 
 export interface RenderContext {
   renderer: WebGLRenderer;
@@ -28,7 +28,7 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
   renderer.info.autoReset = false;
 
   const scene = new Scene();
-  scene.background = SKY_COLOR;
+  scene.background = new Color(activeStyle().sky);
   const levelMesh = createLevelMesh(level);
   scene.add(levelMesh);
   const levelMaterial = levelMesh.material as ShaderMaterial;

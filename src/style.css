@@ -144,7 +144,7 @@ body {
 }
 
 .charge-pip.full {
-  background: #4de8ff;
+  background: var(--accent, #4de8ff);
   box-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.35),
     0 0 6px rgba(77, 232, 255, 0.8);
@@ -486,7 +486,7 @@ body {
 }
 
 .menu-button.primary:hover {
-  background: #4de8ff;
+  background: var(--accent, #4de8ff);
 }
 
 .menu-button.subtle {
@@ -610,8 +610,8 @@ body {
 }
 
 .key-button.waiting {
-  border-color: #4de8ff;
-  color: #4de8ff;
+  border-color: var(--accent, #4de8ff);
+  color: var(--accent, #4de8ff);
 }
 
 .key-clear {
@@ -746,12 +746,12 @@ body {
 }
 
 .duel-score .you {
-  color: #4de8ff;
+  color: var(--accent, #4de8ff);
   font-weight: 700;
 }
 
 .duel-score .bot {
-  color: #a38cff;
+  color: var(--opponent, #a38cff);
   font-weight: 700;
 }
 
@@ -907,7 +907,7 @@ body {
     Consolas,
     monospace;
   letter-spacing: 0.12em;
-  color: #4de8ff;
+  color: var(--accent, #4de8ff);
 }
 
 .online-hint {
@@ -966,4 +966,8 @@ body {
   margin-top: 4px;
   font-size: 13px;
   opacity: 0.75;
+}
+
+.style-menu .menu-duel-levels {
+  grid-template-columns: repeat(4, 1fr);
 }

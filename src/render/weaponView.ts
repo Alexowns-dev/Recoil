@@ -14,6 +14,7 @@ import {
   type Camera,
   type WebGLRenderer,
 } from 'three';
+import { activeStyle } from './style';
 
 const BASE = new Vector3(0.21, -0.2, -0.58);
 const SCALE = 0.75;
@@ -21,7 +22,6 @@ const SCALE = 0.75;
 const MUZZLE_VIEW = new Vector3(0.17, -0.15, -0.9);
 /** Recoil animation decay time constant (s). */
 const KICK_TAU = 0.07;
-const CORE_FULL = new Color(0x4de8ff);
 const CORE_EMPTY = new Color(0x3a4048);
 
 /**
@@ -32,12 +32,14 @@ export class WeaponView {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(60, 1, 0.01, 5);
   private readonly root = new Group();
-  private readonly coreMaterial = new MeshBasicMaterial({ color: CORE_FULL.clone() });
+  private readonly coreFull = new Color(activeStyle().weapon.core);
+  private readonly coreMaterial = new MeshBasicMaterial({ color: this.coreFull.clone() });
   private kick = 0;
 
   constructor() {
-    const dark = new MeshLambertMaterial({ color: 0x2b3038 });
-    const light = new MeshLambertMaterial({ color: 0xc9ced6 });
+    const { weapon } = activeStyle();
+    const dark = new MeshLambertMaterial({ color: weapon.dark });
+    const light = new MeshLambertMaterial({ color: weapon.light });
 
     const body = new Mesh(new BoxGeometry(0.09, 0.11, 0.36), light);
     const grip = new Mesh(new BoxGeometry(0.06, 0.13, 0.07), dark);
@@ -74,7 +76,7 @@ export class WeaponView {
     this.root.rotation.x = this.kick * 0.2;
     // The glowing core shows the kick charges at a glance.
     const fill = maxCharges > 0 ? charges / maxCharges : 0;
-    this.coreMaterial.color.copy(CORE_EMPTY).lerp(CORE_FULL, fill);
+    this.coreMaterial.color.copy(CORE_EMPTY).lerp(this.coreFull, fill);
   }
 
   render(renderer: WebGLRenderer): void {

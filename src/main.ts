@@ -3,9 +3,12 @@ import { startApp } from './game/app';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
+import { activeStyle } from './render/style';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
+document.documentElement.style.setProperty('--accent', activeStyle().accent);
+document.documentElement.style.setProperty('--opponent', activeStyle().opponentText);
 const params = new URLSearchParams(window.location.search);
 const levelParam = params.get('level');
 const online = params.get('online');

@@ -1,13 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
 import type { Box, LevelDef, Material } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
-
-const MATERIAL_COLORS: Record<Material, Color> = {
-  // Distinct but calm: cool floors, light walls, warm platforms.
-  floor: new Color(0x8f98a3),
-  wall: new Color(0xd6d9de),
-  platform: new Color(0xe6d6bb),
-};
+import { activeStyle } from './style';
 
 // Per face: outward normal, then the two in-plane axes (u, v) as axis indices.
 const FACES: readonly { n: [number, number, number]; u: number; v: number }[] = [
@@ -26,6 +20,13 @@ function axisValue(b: Box, which: 'min' | 'max', axis: number): number {
 
 /** Merges all level boxes into one mesh, so static geometry costs a single draw call. */
 export function createLevelMesh(level: LevelDef): Mesh {
+  // Floors, walls and platforms differ in brightness, not only in hue (docs/DESIGN.md).
+  const palette = activeStyle().materials;
+  const MATERIAL_COLORS: Record<Material, Color> = {
+    floor: new Color(palette.floor),
+    wall: new Color(palette.wall),
+    platform: new Color(palette.platform),
+  };
   const faceCount = level.boxes.length * FACES.length;
   const positions = new Float32Array(faceCount * 4 * 3);
   const normals = new Float32Array(faceCount * 4 * 3);

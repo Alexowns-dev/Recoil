@@ -8,6 +8,14 @@ import { loadSettings, saveSettings } from '../game/settings';
 import { formatTicks } from './raceHud';
 import { onlineEnabled } from '../net/client/serverUrl';
 import { SettingsMenu } from './settingsMenu';
+import { activeStyle, STYLE_IDS, type StyleId } from '../render/style';
+
+const STYLE_NAMES: Record<StyleId, string> = {
+  classic: 'Classic',
+  constructs: 'Constructs',
+  league: 'League',
+  isles: 'Sky Isles',
+};
 
 const NAMES: Record<string, string> = {
   playground: 'Playground',
@@ -96,6 +104,14 @@ export function startMainMenu(root: HTMLElement): void {
           )
           .join('')}
         ${onlineEnabled() ? ONLINE_MENU : ''}
+        <div class="menu-duel style-menu"><span>Look (preview, docs/DESIGN.md)</span>
+          <div class="menu-duel-levels">
+            ${STYLE_IDS.map(
+              (id) =>
+                `<button class="menu-button${id === activeStyle().id ? ' primary' : ''}" data-style="${id}">${STYLE_NAMES[id]}</button>`,
+            ).join('')}
+          </div>
+        </div>
         <button class="menu-button" data-click="settings">Settings</button>
       </div>
       <p class="menu-footer">Mouse and keyboard. Click into the game to capture the mouse, Esc to pause.</p>
@@ -111,6 +127,7 @@ export function startMainMenu(root: HTMLElement): void {
     if (!el) return;
     if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
     else if (el.dataset.online) goOnline(el.dataset.online);
+    else if (el.dataset.style) window.location.href = `?style=${el.dataset.style}`;
     else if (el.dataset.click === 'create') window.location.href = '?online=create';
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
