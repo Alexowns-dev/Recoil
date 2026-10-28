@@ -41,6 +41,25 @@
     viewmodel in a second pass (core glow shows charges), pooled tracers (1 LineSegments) and
     impact markers (1 InstancedMesh). HUD: 2 charge pips, hit marker. Debug: last impulse, fire cd.
   - 13 draw calls after a shot with 3 dummies (budget 100). Bench player now keeps firing.
+- **M3 playtest (user, 2026-10-28):** "gefällt mir sehr gut". No tuning changes requested.
+  Wish for later: a very rewarding hit feeling (strong hit marker, distinct head hits, sound,
+  visuals). Not in SPEC yet; head hit zones need the user's OK (damage only matters from M7).
+  Own style only (SPEC 11), no look or sound copied from other games.
+- **M4 (playground arena) done.** `check` (105 tests), `build` and `test:e2e` (9 tests) green.
+  - `src/levels/playground.ts`: ~60 x 60 m over the void (killY -20), open edges, 18 boxes:
+    3 floors with a 4 m gap and a 4 m pit, bridge, low cover, slide beam, 2 kick walls, platforms
+    at 2.5/3/5/9 m, 15 m tower with a 2.5 m wall-kick shaft, 6 dummies (3 near edges).
+  - `src/levels/index.ts`: registry, `?level=<id>` (default `playground`, test room `test-room`).
+  - `src/game/modes/playground.ts`: player below killY respawns at once; dummy below killY is a
+    ring-out and respawns after `rules.dummyRespawnDelay` (3 s = 180 ticks). `Session` has a
+    `GameMode` hook (after each tick) and `respawn(i)` (also resets interpolation).
+  - Validation: spawn and dummies must stand on ground. `src/levels/reach.ts`: BFS over box tops
+    plus detected wall-kick shafts; limits measured with the sim (rise = two-charge height - 0.5 m
+    = ~7.4 m, gap = running jump = 5.2 m). Every level must be fully reachable (test).
+  - Level screenshots: `setDebugView('top' | 'side' | 'overview')` in the hook, written by
+    `e2e/levels.spec.ts` to `artifacts/levels/` (part of `test:e2e`).
+  - HUD ring-out counter with flash. Material colors: cool floor, light walls, warm platforms.
+  - Bench runs in the arena (player + 6 dummies).
 
 ## Decisions
 
@@ -116,23 +135,4 @@
 
 ## Next step
 
-- **M4 (playground arena) done.** `check` (105 tests), `build` and `test:e2e` (9 tests) green.
-  - `src/levels/playground.ts`: ~60 x 60 m over the void (killY -20), open edges, 18 boxes:
-    3 floors with a 4 m gap and a 4 m pit, bridge, low cover, slide beam, 2 kick walls, platforms
-    at 2.5/3/5/9 m, 15 m tower with a 2.5 m wall-kick shaft, 6 dummies (3 near edges).
-  - `src/levels/index.ts`: registry, `?level=<id>` (default `playground`, test room `test-room`).
-  - `src/game/modes/playground.ts`: player below killY respawns at once; dummy below killY is a
-    ring-out and respawns after `rules.dummyRespawnDelay` (3 s = 180 ticks). `Session` has a
-    `GameMode` hook (after each tick) and `respawn(i)` (also resets interpolation).
-  - Validation: spawn and dummies must stand on ground. `src/levels/reach.ts`: BFS over box tops
-    plus detected wall-kick shafts; limits measured with the sim (rise = two-charge height - 0.5 m
-    = ~7.4 m, gap = running jump = 5.2 m). Every level must be fully reachable (test).
-  - Level screenshots: `setDebugView('top' | 'side' | 'overview')` in the hook, written by
-    `e2e/levels.spec.ts` to `artifacts/levels/` (part of `test:e2e`).
-  - HUD ring-out counter with flash. Material colors: cool floor, light walls, warm platforms.
-  - Bench runs in the arena (player + 6 dummies).
-    "gefällt mir sehr gut". No tuning changes requested.
-    Wish for later: a very rewarding hit feeling (strong hit marker, distinct head hits, sound,
-    visuals). Not in SPEC yet; head hit zones need the user's OK (damage only matters from M7).
-    Own style only (SPEC 11), no look or sound copied from other games.
-- Then M4 (playground arena): propose plan, wait for approval.
+- M5 (time trial with ghost, replays): propose plan, wait for approval.
