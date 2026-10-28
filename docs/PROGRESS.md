@@ -80,6 +80,23 @@
 - **M5 playtest (user, 2026-10-28):** reached the finish (gold gate) after one or two tries.
   Wall-kicks are a bit harder, otherwise shooter players get along quickly; a learning curve is
   wanted. No tuning changes. No times reported yet, so medal times stay provisional.
+- **M6 (game feel, audio, menus) done.** `check` (148 tests), `build` and `test:e2e` (17 tests) green.
+  - Sim events (`world.events`: jump, land with impact speed, wall-kick, slide start) and a head
+    zone on shots (top `body.headZone` = 0.35 m of the crouch-aware box; feedback only).
+  - `src/audio/`: `AudioEngine` (context unlocked on the first click, master/sfx volume),
+    synthesized sounds (`synth.ts`, no files), `GameAudio` maps events to sounds (tested with a fake).
+  - Hit feedback (user wish): popping hit marker (bigger, red on head hits), dummy flash + squash,
+    spark burst (`render/hitBurst.ts`, one InstancedMesh), distinct hit / head-hit sounds.
+    `game/feedback.ts` routes shots and events to effects, HUD and audio.
+  - Speed lines from 15 m/s (full at 25, own pass), optional speed FOV (+8 deg max, default off).
+  - Settings (`game/settings.ts`, localStorage, sanitized): sensitivity, FOV, volumes, auto-hop,
+    speed lines, speed FOV, key bindings (`input/bindings.ts`: two keys per action, reserved keys
+    refused, a reused key moves). Fire stays on the left mouse button.
+  - Menus: main menu at `/` (no `level` param) with playground, time trials (best + medal) and
+    settings over an orbiting arena; pause menu (resume, restart, settings, tuning, main menu).
+  - Budgets proven: draw calls with all effects 13 / 18 / 11 (playground / course-1 / test room),
+    bench p99 < 0.005 ms per tick.
+  - Playground v2: kick walls end 2 m before the spawn (see known issues).
 
 ## Decisions
 
@@ -139,6 +156,10 @@
 - Course medal times (gold 30 / silver 38 / bronze 48 s) are estimates until real runs exist.
 - Non-null assertions are allowed in `*.test.ts` and `e2e/` (fixtures and the dev hook are known).
 - The race timer text updates at most once per tick (string per tick, not per frame).
+- **M6:** head hits change only feedback (marker, sound, sparks), not impulses; damage comes in
+  M7. Sounds are not positional yet (only the local player's own actions and hits are heard).
+  Level changes reload the page (`?level=<id>`); R restarts without a reload. Auto-hop is a
+  player setting and does not mark runs as tuned. The tuning panel is behind a pause-menu button.
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
 - Restart (R) resets world tick to 0 and clears the input recording.
 - Typing in text fields (tuning panel) does not trigger game keys.
@@ -159,6 +180,10 @@
 - Tracers are 1 px lines (WebGL line width is fixed); may be hard to see. Option: camera-facing quads.
 - The viewmodel FOV (60 deg) differs from the main camera, so the tracer start is approximate.
 - E2E runs only Chromium; Firefox pointer lock fallback is untested automatically.
+- Headless SwiftShader drew one triangle of a face black when the camera sat exactly in the plane
+  of that face's edge (playground spawn at the kick walls' end). Worked around in the level; if
+  black triangles ever show on real GPUs, look at near-plane clipping of faces at view depth 0.
+- Sounds are untested by ear on my side (only the event-to-sound mapping is tested).
 - Course 1 has not been completed by a real player or a bot yet; only geometry plausibility,
   checkpoint logic and replays are tested. The intended line may need tuning after playtests.
 - Real-hardware FPS and input feel are not measured by me (user tests).
@@ -166,5 +191,6 @@
 
 ## Next step
 
-- M6 (game feel, audio, menus; hit feedback wish lives here): plan proposed, waiting for OK.
+- Playtest M6 with the user (sounds, hit feedback, menus, speed lines).
 - Still open: real course times / exported runs from the user to set medals and add replays.
+- Then M7 (duel vs bot, optional but recommended before M8): propose plan, wait for approval.
