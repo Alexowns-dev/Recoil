@@ -18,9 +18,8 @@ const MAX_TRACERS = 16;
 const TRACER_LIFE = 0.12;
 const MAX_MARKERS = 24;
 const MARKER_LIFE = 0.9;
-const MARKER_SIZE = 0.35;
-const LEVEL_HIT = new Color(0xffffff);
-const ENTITY_HIT = new Color(0xffd23d);
+const MARKER_SIZE = 0.3;
+const MARKER_COLOR = new Color(0xffffff);
 const FORWARD = new Vector3(0, 0, 1);
 
 /**
@@ -57,7 +56,12 @@ export class Effects {
 
     this.markers = new InstancedMesh(
       new RingGeometry(0.18, 0.5, 16),
-      new MeshBasicMaterial({ depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+      new MeshBasicMaterial({
+        color: MARKER_COLOR,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -4,
+      }),
       MAX_MARKERS,
     );
     this.markers.frustumCulled = false;
@@ -65,7 +69,6 @@ export class Effects {
       this.markerPos.push(new Vector3());
       this.markerRot.push(new Quaternion());
       this.markers.setMatrixAt(i, this.matrix.makeScale(0, 0, 0));
-      this.markers.setColorAt(i, LEVEL_HIT);
     }
     scene.add(this.markers);
   }
@@ -77,7 +80,7 @@ export class Effects {
     this.tracerAge[i] = 0;
   }
 
-  spawnMarker(point: Readonly<Vec3>, normal: Readonly<Vec3>, onEntity: boolean): void {
+  spawnMarker(point: Readonly<Vec3>, normal: Readonly<Vec3>): void {
     const i = this.nextMarker;
     this.nextMarker = (i + 1) % MAX_MARKERS;
     this.normal.set(normal.x, normal.y, normal.z);
@@ -85,8 +88,6 @@ export class Effects {
       .set(point.x, point.y, point.z)
       .addScaledVector(this.normal, 0.01);
     (this.markerRot[i] as Quaternion).setFromUnitVectors(FORWARD, this.normal);
-    this.markers.setColorAt(i, onEntity ? ENTITY_HIT : LEVEL_HIT);
-    if (this.markers.instanceColor) this.markers.instanceColor.needsUpdate = true;
     this.markerAge[i] = 0;
   }
 

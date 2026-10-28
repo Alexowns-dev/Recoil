@@ -151,3 +151,31 @@ test('shoots a dummy and rides the recoil upward', async ({ page }) => {
 
   expect(errors).toEqual([]);
 });
+
+test('a dummy shot off the arena edge counts as a ring-out', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await expect(page.locator('.hud-ringouts')).toBeVisible();
+
+  // Dummy 1 stands at (-20, 0, 9.5), 1.5 m from the north edge of the south floor.
+  const result = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setManual(true);
+    hook.restart();
+    hook.setPlayer({ pos: { x: -20, y: 0, z: 11 }, vel: { x: 0, y: 0, z: 0 } }); // in front of the slide beam
+    hook.step({ yaw: 0, pitch: 0 }, 2);
+    hook.step({ yaw: 0, pitch: 0, buttons: 4 }, 1);
+    let ticks = 0;
+    while (hook.getRingOuts() === 0 && ticks < 300) {
+      hook.step({ yaw: 0, pitch: 0 }, 1);
+      ticks++;
+    }
+    return { ringOuts: hook.getRingOuts(), ticks };
+  });
+  expect(result.ringOuts).toBe(1);
+  await expect(page.locator('.hud-ringouts-value')).toHaveText('1');
+  await page.screenshot({ path: 'artifacts/m4-ringout.png' });
+  expect(errors).toEqual([]);
+});

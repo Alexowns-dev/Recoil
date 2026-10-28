@@ -1,9 +1,9 @@
 /**
- * `npm run bench`: one world tick with a player and 6 dummies in the test room.
+ * `npm run bench`: one world tick with a player and the 6 dummies of the playground arena.
  * The player runs, jumps and keeps firing. Budget (SPEC section 4, rule 9): < 0.5 ms per tick.
  */
 import { performance } from 'node:perf_hooks';
-import { testRoom } from '../src/levels/testRoom';
+import { playground } from '../src/levels/playground';
 import { cloneConfig, defaultConfig } from '../src/sim/config';
 import { createInputCmd, quantizeYaw } from '../src/sim/input';
 import { stepWorld } from '../src/sim/step';
@@ -14,13 +14,13 @@ const BUDGET_MS = 0.5;
 const WARMUP = 30000;
 const TICKS = 20000;
 
-const world = createWorld(testRoom, cloneConfig(defaultConfig));
-addEntity(world, testRoom.spawn, testRoom.spawnYaw);
-for (let i = 0; i < 6; i++) {
-  const d = addEntity(world, { x: -12 + i * 4, y: 4, z: 2 });
-  d.vel.x = (i - 3) * 3; // keep dummies sliding and falling into walls
+const world = createWorld(playground, cloneConfig(defaultConfig));
+addEntity(world, playground.spawn, playground.spawnYaw);
+playground.dummies.forEach((spot, i) => {
+  const d = addEntity(world, spot);
+  d.vel.x = (i - 3) * 3; // keep dummies sliding, colliding and falling
   d.vel.z = 5;
-}
+});
 
 const cmd = createInputCmd();
 const cmds: InputCmd[] = [cmd];

@@ -57,7 +57,9 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     const own = shot.shooter === 0;
     // The ray starts at the eye; the player's tracer starts visibly at the muzzle.
     effects.spawnTracer(own ? weaponView.muzzleWorld(camera, muzzle) : shot.origin, shot.end);
-    if (shot.hitSomething) effects.spawnMarker(shot.end, shot.normal, shot.hitEntity >= 0);
+    // World markers only on level surfaces: on a dummy they would hang in the air once
+    // it flies off. Entity hits show the HUD hit marker instead.
+    if (shot.hitSomething && shot.hitEntity < 0) effects.spawnMarker(shot.end, shot.normal);
     if (own) {
       weaponView.onFire();
       if (shot.hitEntity >= 0) hud.flashHit();
