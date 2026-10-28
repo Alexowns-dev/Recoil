@@ -1,37 +1,42 @@
-import { Vector3 } from 'three';
+import { Vector3, type Camera } from 'three';
 import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
 import type { LevelDef } from '../sim/types';
-import { createRenderContext } from '../render/scene';
-import { PointerLock } from '../input/pointerLock';
-import { MouseLook } from '../input/mouseLook';
-import { Keyboard } from '../input/keyboard';
-import { InputSampler } from '../input/inputSampler';
-import { PauseOverlay } from '../ui/pauseOverlay';
-import { Hud } from '../ui/hud';
-import { DebugOverlay } from '../ui/debugOverlay';
-import { VelocityArrow } from '../render/velocityArrow';
-import { TuningPanel } from '../ui/tuningPanel';
-import { EyeHeight } from '../render/eyeHeight';
-import { EntityView } from '../render/entities';
-import { Effects } from '../render/effects';
-import { WeaponView } from '../render/weaponView';
-import { createDebugCamera } from '../render/debugView';
-import type { Camera } from 'three';
+import type { BodyExtents } from '../sim/collision';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
-import type { BodyExtents } from '../sim/collision';
-import { FixedLoop } from './loop';
-import { Session } from './session';
-import { PlaygroundMode } from './modes/playground';
-import { TimeTrialMode } from './modes/timeTrial';
-import { TimeTrialController } from './timeTrialController';
-import { downloadJson } from '../ui/download';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
 import { playSound } from '../audio/synth';
+import { boundCodes } from '../input/bindings';
+import { InputSampler } from '../input/inputSampler';
+import { Keyboard } from '../input/keyboard';
+import { MouseLook } from '../input/mouseLook';
+import { PointerLock } from '../input/pointerLock';
+import { createDebugCamera } from '../render/debugView';
+import { Effects } from '../render/effects';
+import { EntityView } from '../render/entities';
+import { EyeHeight } from '../render/eyeHeight';
+import { speedFovDeg } from '../render/fov';
 import { HitBurst } from '../render/hitBurst';
+import { createRenderContext } from '../render/scene';
+import { SpeedLines } from '../render/speedLines';
+import { VelocityArrow } from '../render/velocityArrow';
+import { WeaponView } from '../render/weaponView';
+import { DebugOverlay } from '../ui/debugOverlay';
+import { downloadJson } from '../ui/download';
+import { Hud } from '../ui/hud';
+import { levelName } from '../ui/mainMenu';
+import { PauseMenu } from '../ui/pauseMenu';
+import { SettingsMenu } from '../ui/settingsMenu';
+import { TuningPanel } from '../ui/tuningPanel';
 import { FeedbackController } from './feedback';
+import { FixedLoop } from './loop';
+import { PlaygroundMode } from './modes/playground';
+import { TimeTrialMode } from './modes/timeTrial';
+import { Session } from './session';
+import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
+import { TimeTrialController } from './timeTrialController';
 
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
@@ -52,6 +57,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const look = new MouseLook(document);
   const sampler = new InputSampler(keyboard, look, document);
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
+
   const hud = new Hud(root);
   const audioEngine = new AudioEngine();
   const audio = new GameAudio({
@@ -77,6 +83,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const weaponView = new WeaponView();
   weaponView.setAspect(camera.aspect);
   const sparks = new HitBurst(scene);
+  const speedLines = new SpeedLines();
   new FeedbackController({
     session,
     camera,
@@ -89,6 +96,19 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   });
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const debugExtents: BodyExtents = { halfWidth: 0, height: 0 };
+
+  let settings: Settings = loadSettings();
+  let fovNow = settings.fovDeg;
+  const applySettings = (s: Settings): void => {
+    settings = s;
+    look.sensitivity = s.sensitivity;
+    config.movement.autoHop = s.autoHop;
+    sampler.setBindings(s.bindings);
+    keyboard.setGameKeys(boundCodes(s.bindings));
+    audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
+    saveSettings(s);
+  };
+  applySettings(settings);
 
   const testMode = isTestMode();
   let paused = !testMode;
@@ -111,21 +131,8 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     };
   }
 
-  const lock = new PointerLock(canvas, (locked) => {
-    if (testMode) return;
-    paused = !locked;
-    look.enabled = locked;
-    showPauseMenu(paused);
-    if (locked) {
-      loop.reset();
-      sampler.clearLatched();
-    }
-  });
-  const overlay = new PauseOverlay(root, () => {
-    audioEngine.unlock(); // browsers only allow audio after a user gesture
-    void lock.request().then((error) => overlay.setError(error));
-  });
   const tuning = new TuningPanel(config);
+  tuning.setVisible(false);
   if (trial) {
     tuning.addActions('Run', {
       'Export last run (replay)': () => {
@@ -135,16 +142,44 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       'Clear best time': () => trial.clearRecord(),
     });
   }
-  const showPauseMenu = (on: boolean): void => {
-    overlay.setVisible(on);
-    tuning.setVisible(on);
-  };
-  showPauseMenu(paused);
+  const lock = new PointerLock(canvas, (locked) => {
+    if (testMode) return;
+    paused = !locked;
+    look.enabled = locked;
+    pauseMenu.setVisible(paused);
+    if (!paused) {
+      settingsMenu.setVisible(false);
+      tuning.setVisible(false);
+      pauseMenu.setPanelVisible(true);
+      loop.reset();
+      sampler.clearLatched();
+    }
+  });
+  const pauseMenu = new PauseMenu(root, levelName(level), {
+    resume: () => {
+      audioEngine.unlock(); // browsers only allow audio after a user gesture
+      void lock.request().then((error) => pauseMenu.setError(error));
+    },
+    restart: () => restart(),
+    settings: () => {
+      pauseMenu.setPanelVisible(false);
+      settingsMenu.setVisible(true);
+    },
+    tuning: () => tuning.setVisible(true),
+    mainMenu: () => {
+      window.location.href = window.location.pathname;
+    },
+  });
+  const settingsMenu = new SettingsMenu(root, settings, applySettings, () => {
+    settingsMenu.setVisible(false);
+    pauseMenu.setPanelVisible(true);
+  });
+  pauseMenu.setVisible(paused);
 
   window.addEventListener('keydown', (e) => {
     if (paused || e.repeat) return;
-    if (e.code === 'KeyR') restart();
-    if (e.code === 'KeyH') debug.setVisible(!debug.isVisible);
+    if (settings.bindings.restart.includes(e.code)) restart();
+    if (settings.bindings.debug.includes(e.code)) debug.setVisible(!debug.isVisible);
   });
   window.addEventListener('resize', () => {
     ctx.resize();
@@ -170,6 +205,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     }
     renderer.render(scene, camera);
     weaponView.render(renderer);
+    speedLines.render(renderer);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -218,15 +254,20 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       for (let i = 0; i < ticks; i++) session.tick(sampler.sample());
     }
     const p = session.player;
+    const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
     const targetEye = p.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight;
     // Manual test mode snaps, so screenshots do not depend on frame timing.
     if (manual) eyeHeight.snap(targetEye);
     else eyeHeight.update(targetEye, dt);
+    const targetFov = settings.speedFov ? speedFovDeg(settings.fovDeg, speed) : settings.fovDeg;
+    fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
+    if (Math.abs(fovNow - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(fovNow);
+    speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
     renderFrame(manual ? 1 : loop.alpha);
     effects.update(dt);
     sparks.update(dt);
     weaponView.update(dt, p.charges, config.weapon.maxCharges);
-    hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
+    hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     if (playMode) hud.setRingOuts(playMode.ringOuts, false);
     if (debug.isVisible) {

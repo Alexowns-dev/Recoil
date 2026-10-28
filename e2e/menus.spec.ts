@@ -1,0 +1,71 @@
+import { expect, test } from '@playwright/test';
+import { levels } from '../src/levels';
+
+test('main menu lists the modes and starts the playground', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Playground' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Time trial: Course 1/ })).toBeVisible();
+  await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
+  await page.getByRole('button', { name: 'Playground' }).click();
+  await expect(page).toHaveURL(/\?level=playground/);
+  await expect(page.locator('.pause-overlay')).toBeVisible();
+  await expect(page.locator('.pause-level')).toHaveText('Playground');
+  await page.screenshot({ path: 'artifacts/m6-pause-menu.png' });
+});
+
+test('settings persist across a reload', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const fov = page.locator('input[data-setting="fovDeg"]');
+  await fov.fill('115');
+  await page.locator('input[data-setting="speedFov"]').check();
+  await page
+    .getByRole('button', { name: /press a key|—|Space/ })
+    .first()
+    .click();
+  await page.screenshot({ path: 'artifacts/m6-settings.png' });
+  await page.keyboard.press('Escape'); // cancel the key capture
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('input[data-setting="fovDeg"]')).toHaveValue('115');
+  await expect(page.locator('input[data-setting="speedFov"]')).toBeChecked();
+  await expect(page.locator('output[data-value="fovDeg"]')).toHaveText('115°');
+});
+
+test('speed lines show at high speed', async ({ page }) => {
+  await page.goto('/?test=1&level=playground');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setManual(true);
+    hook.setPlayer({ pos: { x: 0, y: 30, z: 24 }, vel: { x: 0, y: 0, z: -24 } });
+    hook.step({ yaw: 0 }, 1);
+  });
+  // Speed lines ease in over a few real frames.
+  const frame = await page.evaluate(() => window.__kickflip!.frame);
+  await page.waitForFunction((f) => window.__kickflip!.frame > f + 40, frame);
+  await page.screenshot({ path: 'artifacts/m6-speed-lines.png' });
+});
+
+// SPEC M6 acceptance: draw-call budget (< 100) with every effect active, in every level.
+for (const id of Object.keys(levels)) {
+  test(`draw calls stay under budget: ${id}`, async ({ page }) => {
+    await page.goto(`/?test=1&level=${id}`);
+    await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+    await page.evaluate(() => {
+      const hook = window.__kickflip!;
+      hook.setManual(true);
+      hook.setDebugVisible(true);
+      // Shoot at whatever is ahead, then fly fast so speed lines and the arrow show.
+      hook.step({ yaw: 0, pitch: -0.05, buttons: 4 }, 1);
+      hook.setPlayer({ pos: { x: 0, y: 30, z: 0 }, vel: { x: 0, y: 0, z: -24 } });
+      hook.step({ yaw: 0 }, 1);
+    });
+    const frame = await page.evaluate(() => window.__kickflip!.frame);
+    await page.waitForFunction((f) => window.__kickflip!.frame > f + 30, frame);
+    const drawCalls = await page.evaluate(() => window.__kickflip!.drawCalls);
+    test.info().annotations.push({ type: 'draw calls', description: String(drawCalls) });
+    console.log(`draw calls ${id}: ${drawCalls}`);
+    expect(drawCalls).toBeLessThan(100);
+  });
+}

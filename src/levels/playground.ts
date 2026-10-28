@@ -20,7 +20,7 @@ function box(
  */
 export const playground: LevelDef = {
   id: 'playground',
-  version: 1,
+  version: 2, // v2: kick walls end 2 m before the spawn
   boxes: [
     // South floor with the spawn; 4 m gap to the north half (bridge on the east side).
     box(-30, -1, 8, 30, 0, 30, 'floor'),
@@ -30,11 +30,13 @@ export const playground: LevelDef = {
     // Walkable bridge over the gap.
     box(10, -1, 4, 14, 0, 8, 'floor'),
 
-    // South: low cover (1 m, jumpable), slide beam (underside 1.2 m), two kick walls.
+    // South: low cover (1 m, jumpable), slide beam (underside 1.2 m), two kick walls. The
+    // walls end 2 m before the spawn: a face edge exactly in the camera plane rendered
+    // half black (near-plane clipping) in the headless renderer.
     box(-3, 0, 14, 3, 1, 15.5, 'platform'),
     box(-20, 1.2, 12, -12, 2.4, 16, 'platform'),
-    box(-8, 0, 12, -7.5, 6, 24, 'wall'),
-    box(7.5, 0, 12, 8, 6, 24, 'wall'),
+    box(-8, 0, 12, -7.5, 6, 22, 'wall'),
+    box(7.5, 0, 12, 8, 6, 22, 'wall'),
     // Low corner platforms: 2.5 m and 3 m (jump + shot at the apex).
     box(-28, 0, 18, -20, 2.5, 28, 'platform'),
     box(20, 0, 18, 28, 3, 28, 'platform'),

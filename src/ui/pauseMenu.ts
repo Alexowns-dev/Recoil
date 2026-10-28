@@ -1,0 +1,59 @@
+export interface PauseMenuActions {
+  resume(): void;
+  restart(): void;
+  settings(): void;
+  tuning(): void;
+  mainMenu(): void;
+}
+
+/**
+ * Pause screen (Esc / lost pointer lock). Clicking the backdrop or "Resume" captures the
+ * mouse again; a refused capture is explained in the error line.
+ */
+export class PauseMenu {
+  private readonly root: HTMLDivElement;
+  private readonly error: HTMLParagraphElement;
+  private readonly panel: HTMLDivElement;
+
+  constructor(parent: HTMLElement, levelName: string, actions: PauseMenuActions) {
+    this.root = document.createElement('div');
+    this.root.className = 'pause-overlay';
+    this.root.innerHTML = `
+      <div class="menu-panel pause-panel">
+        <h1>KICKFLIP</h1>
+        <p class="pause-level">${levelName}</p>
+        <div class="menu-list">
+          <button class="menu-button primary" data-click="resume">Click to play</button>
+          <button class="menu-button" data-click="restart">Restart run</button>
+          <button class="menu-button" data-click="settings">Settings</button>
+          <button class="menu-button subtle" data-click="tuning">Tuning (developer)</button>
+          <button class="menu-button subtle" data-click="mainMenu">Main menu</button>
+        </div>
+        <p class="pause-error" hidden></p>
+      </div>`;
+    this.error = this.root.querySelector('.pause-error') as HTMLParagraphElement;
+    this.panel = this.root.querySelector('.pause-panel') as HTMLDivElement;
+    this.root.addEventListener('click', (e) => {
+      const what = (e.target as HTMLElement).closest<HTMLElement>('[data-click]')?.dataset.click;
+      if (what && what in actions) actions[what as keyof PauseMenuActions]();
+      else if (e.target === this.root) actions.resume(); // backdrop
+    });
+    parent.appendChild(this.root);
+  }
+
+  setVisible(visible: boolean): void {
+    this.root.hidden = !visible;
+    if (!visible) this.setError(null);
+  }
+
+  /** Hides the panel while a sub-screen (settings) is open, keeping the dim backdrop. */
+  setPanelVisible(visible: boolean): void {
+    this.panel.hidden = !visible;
+  }
+
+  /** Shows why resuming failed (or hides the message with null). */
+  setError(message: string | null): void {
+    this.error.textContent = message ?? '';
+    this.error.hidden = message === null;
+  }
+}

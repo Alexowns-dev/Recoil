@@ -58,6 +58,8 @@ test('walks forward and jumps through the real browser build', async ({ page }) 
 test('pause menu shows the tuning panel', async ({ page }) => {
   await page.goto('/?level=test-room');
   await expect(page.locator('.pause-overlay')).toBeVisible();
+  await expect(page.locator('.lil-gui.lil-root')).toBeHidden();
+  await page.getByRole('button', { name: 'Tuning (developer)' }).click();
   await expect(page.locator('.lil-gui.lil-root')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m1-pause-tuning.png' });
 });

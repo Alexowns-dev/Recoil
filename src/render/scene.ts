@@ -12,6 +12,8 @@ export interface RenderContext {
   resize(): void;
   /** Distance fog of the level shader; level screenshots switch it off. */
   setFog(near: number, far: number): void;
+  /** Sets the horizontal FOV (degrees) and updates the projection. */
+  setFov(horizontalDeg: number): void;
 }
 
 export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef): RenderContext {
@@ -46,6 +48,11 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
+      camera.updateProjectionMatrix();
+    },
+    setFov(horizontalDeg) {
+      ctx.fovHorizontalDeg = horizontalDeg;
+      camera.fov = horizontalToVerticalFovDeg(horizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
     },
     setFog(near, far) {
