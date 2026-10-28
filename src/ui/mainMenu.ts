@@ -25,6 +25,17 @@ function goTo(levelId: string, bot?: string): void {
   window.location.href = `?level=${encodeURIComponent(levelId)}${botPart}`;
 }
 
+/** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
+function goOnline(room: string): void {
+  const params = new URLSearchParams({ online: room });
+  const current = new URLSearchParams(window.location.search);
+  for (const key of ['server', 'lag', 'jitter']) {
+    const value = current.get(key);
+    if (value !== null) params.set(key, value);
+  }
+  window.location.href = `?${params.toString()}`;
+}
+
 function courseLine(level: LevelDef, records: RecordStore): string {
   const best = records.load(level);
   if (!best || !level.course) return '<span class="menu-meta">no time yet</span>';
@@ -99,11 +110,11 @@ export function startMainMenu(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
     if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
-    else if (el.dataset.online) window.location.href = `?online=${el.dataset.online}`;
+    else if (el.dataset.online) goOnline(el.dataset.online);
     else if (el.dataset.click === 'create') window.location.href = '?online=create';
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
-      if (/^\d{6}$/.test(code)) window.location.href = `?online=${code}`;
+      if (/^\d{6}$/.test(code)) goOnline(code);
     } else if (el.dataset.click === 'settings') {
       menu.hidden = true;
       settingsMenu.setVisible(true);

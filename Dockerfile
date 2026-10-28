@@ -5,6 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# Online play is on for this build; the client talks to the host it was loaded from.
+ENV VITE_KICKFLIP_SERVER=same-host
 RUN npm run build
 ENV PORT=8787
 EXPOSE 8787

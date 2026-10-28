@@ -114,4 +114,27 @@ describe('game server (integration over real WebSockets)', () => {
     ]);
     ws.close();
   });
+
+  it('only lets allowed websites connect and answers /health', async () => {
+    server = await startServer({
+      port: 0,
+      staticDir: null,
+      allowedOrigins: ['https://kickflip.example'],
+    });
+    const url = `ws://127.0.0.1:${server.port}`;
+    const outcome = (origin: string): Promise<string> =>
+      new Promise((resolve) => {
+        const ws = new WebSocket(url, { origin });
+        ws.on('open', () => {
+          ws.close();
+          resolve('open');
+        });
+        ws.on('error', () => resolve('refused'));
+      });
+    expect(await outcome('https://kickflip.example')).toBe('open');
+    expect(await outcome('https://other.example')).toBe('refused');
+
+    const health = await fetch(`http://127.0.0.1:${server.port}/health`);
+    expect(await health.json()).toEqual({ ok: true, rooms: 0 });
+  });
 });
