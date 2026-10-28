@@ -166,6 +166,29 @@
   direct ("ganz gut"), hits feel fair, room code / waiting / rematch all worked. Knockback when
   being hit (smoothed correction) could not be judged: hard to play against oneself on one PC.
   Needs a test with a real opponent or artificial latency.
+- **User plans (2026-10-28):** the website (built by Claude in another project) is not online
+  yet; first the site and the games get perfect, then publishing. Online play is built now but
+  switched on later; server costs only once the game is really good. Roadmap agreed up to M13
+  (see Next step). New wish: an own design concept (world, characters, look); clean like
+  modern competitive shooters, not photorealistic.
+- **M9 (online vs bot, lag simulation, hosting prep) done.** `check` (203 tests), `build` and
+  `test:e2e` (24 tests) green.
+  - Practice rooms: protocol v2, `create` takes a bot difficulty; the server bot sits on the
+    second seat and plays with InputCmds from the server world (same `Bot` as offline). Menu
+    "Online practice vs bot" (Easy/Medium/Hard), `?online=bot-easy|bot-medium|bot-hard`.
+  - `?lag=80&jitter=20`: `LaggedPipe` delays both directions with the netsim's `LatencyLink`
+    (moved to `src/net/latencyLink.ts`), ping shows "(simulated +80±20 each way)". Menu links
+    keep `server`, `lag` and `jitter`.
+  - Hosting prep: `ALLOWED_ORIGINS` (WebSocket origin allowlist), `GET /health`, online menu
+    entries only in dev or when `VITE_KICKFLIP_SERVER` is set (`same-host` for builds the
+    server serves itself; set in the Dockerfile). `docs/DEPLOY.md`: free step 1 (static,
+    offline modes) and step 2 (online, costs).
+  - Fix found by a stress run of the two-browser e2e: inputs that reach the server too late
+    (stalled tab) caused an unexplained correction. Snapshots now carry the client's late
+    input count; the harness can simulate a stall (test).
+  - `npm run netsim` new row, client vs server bot (medium) at 80 +- 20 ms: late inputs 0,
+    unexplained 0; knockback corrections mean 1.70 / p90 2.79 / max 3.04 m (0.39 m per frame
+    at most). The other rows are unchanged from M8.
 
 ## Decisions
 
@@ -249,7 +272,13 @@
   and the tuning panel do not apply there (the tuning button is hidden online).
 - After a respawn the client faces the nearest spawn point's direction: the snapshot's yaw is
   already overwritten by the last input on the server.
-- Online rooms are 1v1 only, in memory, with no accounts, matchmaking or origin check.
+- Online rooms are 1v1 only, in memory, with no accounts or matchmaking.
+- **M9:** the server bot reads the server world directly (no network delay for it), exactly
+  like offline: its aim and reaction are the offline ones. Only the player sees it 100 ms in
+  the past (lag compensation covers shots). Bot rooms are private (nobody can join by code).
+- `?lag=` is one-way latency, like the netsim links: ping is about twice the value.
+- Playwright runs 4 workers: with 7, software-rendered pages got slow enough to break
+  timing-based tests (page load > 5 s, too few frames for a kill in the two-browser test).
 
 ## Known issues
 
@@ -275,11 +304,22 @@
 - Online play is tested over simulated links and on localhost only; no real internet test yet.
 - The online opponent looks like the bot (violet with a visor); no own player look yet.
 - The two-browser e2e takes ~20 s under load (two SwiftShader pages); its timeout is 60 s.
+- Bots sometimes knock themselves off the arena with recoil (ring-out point for the opponent),
+  online and offline. Bots do not avoid edges yet.
+- After a long stall (hidden tab) the client catches up 5 ticks per frame and its inputs reach
+  the server too late for a while: visible as "late" corrections. A jump-ahead like at the
+  round start would be cleaner.
 
 ## Next step
 
-- User tests M8: two browser windows locally (`npm run server` + `npm run dev`), then with a
-  friend over the internet (needs the server reachable, see `docs/DEPLOY.md`).
-- Weapon tuning for exchange length after the first real online duels.
-- Still open: real course-1 times / exported runs to set medals and add replays.
-- Backlog (needs the user's go): online vs bots / bot fill-in, aim training, more maps.
+Roadmap (user OK 2026-10-28 for the order up to M13; each milestone still starts with a plan):
+
+- **M10 design concept:** world, characters, colors, weapon, HUD and menu style as a short
+  concept with 2-3 directions shown as in-game screenshots; the user picks one.
+- **M11 apply the style:** levels, characters (players and bots), weapon, effects, menus.
+- **M12 aim training.**
+- **M13 more parkour:** course 2, course selection, real medal times.
+- **Later:** polish (edge-aware bots, more duel maps, positional sounds), putting the game on
+  the user's website (static, free; see `docs/DEPLOY.md` step 1) once the site is ready, and
+  online play with a paid or free game server when the user decides.
+- Still open: weapon tuning after real online duels; course-1 medal times from real runs.
