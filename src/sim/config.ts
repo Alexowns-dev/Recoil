@@ -157,3 +157,62 @@ export function cloneConfig(config: GameConfig): GameConfig {
     rules: { ...config.rules },
   };
 }
+
+/** Bot skill (SPEC M7). Bots obey the same sim; these only limit how well they play. */
+export interface BotDifficulty {
+  /** s from first sight until the bot reacts (aims and shoots). */
+  reaction: number;
+  /** deg, spread of the aim error (re-rolled a few times per second). */
+  aimError: number;
+  /** deg/s the bot can turn its view. */
+  turnRate: number;
+  /** deg: fires when its aim is this close to where it wants to aim. */
+  fireCone: number;
+  /** m above the target's feet it aims at (head zone starts at 1.45 m). */
+  aimHeight: number;
+  /** Side-steps while fighting. */
+  strafe: boolean;
+  /** Chance per tick to hop while fighting (0..1); with auto-hop held it bunny-hops. */
+  hopChance: number;
+  /** m: the distance band it tries to keep while fighting. */
+  rangeMin: number;
+  rangeMax: number;
+}
+
+export type BotLevel = 'easy' | 'medium' | 'hard';
+
+export const botDifficulties: Record<BotLevel, BotDifficulty> = {
+  easy: {
+    reaction: 0.45,
+    aimError: 6,
+    turnRate: 180,
+    fireCone: 4,
+    aimHeight: 1.0,
+    strafe: false,
+    hopChance: 0,
+    rangeMin: 6,
+    rangeMax: 16,
+  },
+  medium: {
+    reaction: 0.3,
+    aimError: 3,
+    turnRate: 360,
+    fireCone: 3,
+    aimHeight: 1.2,
+    strafe: true,
+    hopChance: 0.01,
+    rangeMin: 7,
+    rangeMax: 14,
+  },
+  hard: {
+    reaction: 0.18,
+    aimError: 1.2,
+    turnRate: 720,
+    fireCone: 2,
+    aimHeight: 1.45,
+    strafe: true,
+    hopChance: 0.04,
+    rangeMin: 8,
+    rangeMax: 13,
+  },
+};

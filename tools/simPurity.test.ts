@@ -34,6 +34,16 @@ describe('src/sim purity rules', () => {
     ).toEqual([]);
   });
 
+  it('applies to src/bot too, which may import from src/sim only', async () => {
+    expect(await ruleIds('export const x = Math.random();', 'src/bot/probe.ts')).toContain(
+      'no-restricted-properties',
+    );
+    const fromSim = "import { TICK_RATE } from '../sim/config';\nexport const x = TICK_RATE;";
+    expect(await ruleIds(fromSim, 'src/bot/probe.ts')).toEqual([]);
+    const fromGame = "import { levels } from '../levels';\nexport const x = levels;";
+    expect(await ruleIds(fromGame, 'src/bot/probe.ts')).toContain('no-restricted-imports');
+  });
+
   it('does not restrict code outside src/sim', async () => {
     expect(await ruleIds('export const x = Math.random();', 'src/game/probe.ts')).toEqual([]);
   });

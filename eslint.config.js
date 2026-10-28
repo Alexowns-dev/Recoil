@@ -18,8 +18,9 @@ export default tseslint.config(
     rules: { '@typescript-eslint/no-non-null-assertion': 'off' },
   },
   {
-    // The simulation must stay pure and deterministic (SPEC section 4, rule 1).
-    files: ['src/sim/**/*.ts'],
+    // The simulation must stay pure and deterministic (SPEC section 4, rule 1). Bots run on
+    // the server too (M8), so they follow the same rules and may import only from src/sim.
+    files: ['src/sim/**/*.ts', 'src/bot/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -27,8 +28,8 @@ export default tseslint.config(
           patterns: [
             { group: ['three', 'three/*'], message: 'src/sim must not depend on three.' },
             {
-              regex: '^\\.\\./',
-              message: 'src/sim must not import from outside src/sim.',
+              regex: '^\\.\\./(?!sim/)',
+              message: 'src/sim and src/bot must not import from outside src/sim.',
             },
           ],
         },

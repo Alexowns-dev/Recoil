@@ -41,6 +41,11 @@ export class Session {
     mode?.reset(this);
   }
 
+  /** Input for a non-player entity (bots) for the following ticks; set before `tick`. */
+  setCommand(index: number, cmd: InputCmd): void {
+    this.cmds[index] = cmd;
+  }
+
   /** Runs one tick with the player's command (stamped with the current tick). */
   tick(cmd: InputCmd): void {
     this.syncPrev();
