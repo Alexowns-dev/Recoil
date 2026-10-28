@@ -22,9 +22,11 @@ describe('online client over a simulated network', () => {
     const { clients, room } = runNetDuel({ seconds: 20, latencyMs: 80, jitterMs: 20, seed: 2 });
     // The last snapshot is at most one round trip old.
     for (const c of clients) {
+      const own = room.mode.scores[c.you as 0 | 1];
+      const theirs = room.mode.scores[(1 - c.you) as 0 | 1];
       expect(c.scores[0] + c.scores[1]).toBeGreaterThan(0);
-      expect(Math.abs(c.scores[0] - room.mode.scores[0])).toBeLessThanOrEqual(1);
-      expect(Math.abs(c.scores[1] - room.mode.scores[1])).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.scores[0] - own)).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.scores[1] - theirs)).toBeLessThanOrEqual(1);
     }
   });
 

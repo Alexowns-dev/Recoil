@@ -1,5 +1,5 @@
 import { levels } from '../../levels';
-import { cloneConfig, TICK_RATE, type GameConfig } from '../../sim/config';
+import { cloneConfig, defaultConfig, TICK_RATE, type GameConfig } from '../../sim/config';
 import { EMPTY_CMD } from '../../sim/input';
 import { ENTITY_FIELDS, readEntity } from '../../sim/serialize';
 import { stepWorld } from '../../sim/step';
@@ -23,6 +23,9 @@ import {
 import { OpponentBuffer } from './opponentBuffer';
 import { ServerClock } from './serverClock';
 
+/** Local entity indices: the client always sees itself as 0 and the opponent as 1. */
+export const ME = 0;
+export const OPP = 1;
 /** The opponent is shown this many ticks in the past (100 ms, SPEC M8). */
 const INTERP_TICKS = 6;
 /** Extra lead so inputs arrive before their tick despite jitter: base + k x jitter (ms). */
@@ -56,15 +59,19 @@ export interface Correction {
 /**
  * Online client (SPEC M8): predicts its own player with the same sim, reconciles with
  * every server snapshot (adopt the server state, replay unacknowledged inputs), shows the
- * opponent interpolated in the past and smooths visible corrections.
+ * opponent interpolated in the past and smooths visible corrections. Locally the player is
+ * always entity 0 and the opponent entity 1, whatever seat the server assigned (`you`), so
+ * the offline rendering, HUD and feedback code works unchanged.
  */
 export class NetClient {
   code = '';
+  /** Seat (entity index) on the server. */
   you = -1;
-  level: LevelDef | null = null;
-  config: GameConfig | null = null;
-  world: World | null = null;
+  readonly level: LevelDef;
+  readonly config: GameConfig;
+  readonly world: World;
   started = false;
+  /** [own score, opponent score]. */
   scores: [number, number] = [0, 0];
   ticksLeft = 0;
   finished = false;
@@ -108,10 +115,19 @@ export class NetClient {
   constructor(
     private readonly send: (msg: ClientMsg) => void,
     private readonly now: () => number,
-  ) {}
+    level: LevelDef = levels['duel-1'] as LevelDef,
+  ) {
+    this.level = level;
+    this.config = cloneConfig(defaultConfig);
+    this.world = createWorld(level, this.config);
+    addEntity(this.world, level.spawn, level.spawnYaw);
+    addEntity(this.world, level.spawn, level.spawnYaw);
+  }
 
-  get opponent(): number {
-    return this.you === 0 ? 1 : 0;
+  /** Server seat -> local index (ME / OPP), -1 stays -1. */
+  private local(serverIndex: number): number {
+    if (serverIndex < 0) return serverIndex;
+    return serverIndex === this.you ? ME : OPP;
   }
 
   create(): void {
@@ -189,7 +205,7 @@ export class NetClient {
     const world = this.world;
     if (!world || this.nextTick < 0) return;
     const tick = this.nextTick++;
-    const me = world.entities[this.you] as EntityState;
+    const me = world.entities[ME] as EntityState;
     this.prevPos.x = me.pos.x;
     this.prevPos.y = me.pos.y;
     this.prevPos.z = me.pos.z;
@@ -200,7 +216,7 @@ export class NetClient {
     this.step(copy);
     for (let i = 0; i < world.shotCount; i++) {
       const s = world.shots[i] as ShotEvent;
-      if (s.shooter !== this.you) continue;
+      if (s.shooter !== ME) continue;
       // Hits only count once the server confirms them: no false hit markers.
       this.onShot?.({
         ...s,
@@ -210,7 +226,7 @@ export class NetClient {
     }
     for (let i = 0; i < world.eventCount; i++) {
       const e = world.events[i] as SimEvent;
-      if (e.entity === this.you && PREDICTED_EVENTS.has(e.kind)) this.onEvent?.(e);
+      if (e.entity === ME && PREDICTED_EVENTS.has(e.kind)) this.onEvent?.(e);
     }
   }
 
@@ -223,10 +239,8 @@ export class NetClient {
 
   /** Per frame: opponent interpolation and decay of the correction offset. */
   update(dtSeconds: number): void {
-    const world = this.world;
-    if (!world) return;
     const renderTick = this.clock.tickAt(this.now()) - INTERP_TICKS;
-    this.opponentBuffer.sample(renderTick, world.entities[this.opponent] as EntityState);
+    this.opponentBuffer.sample(renderTick, this.world.entities[OPP] as EntityState);
     const k = Math.exp(-dtSeconds / SMOOTH_TAU);
     this.renderOffset.x *= k;
     this.renderOffset.y *= k;
@@ -235,47 +249,47 @@ export class NetClient {
 
   /** Own position blended between the last two predicted ticks, plus the smoothing offset. */
   ownPosition(alpha: number, out: { x: number; y: number; z: number }): void {
-    const me = (this.world as World).entities[this.you] as EntityState;
+    const me = this.world.entities[ME] as EntityState;
     out.x = this.prevPos.x + (me.pos.x - this.prevPos.x) * alpha + this.renderOffset.x;
     out.y = this.prevPos.y + (me.pos.y - this.prevPos.y) * alpha + this.renderOffset.y;
     out.z = this.prevPos.z + (me.pos.z - this.prevPos.z) * alpha + this.renderOffset.z;
   }
 
   private welcome(code: string, you: number, levelId: string, config: GameConfig): void {
-    const level = levels[levelId];
-    if (!level) throw new Error(`unknown level ${levelId}`);
+    if (levelId !== this.level.id) {
+      this.onError?.(`server plays ${levelId}, this client ${this.level.id}`);
+      return;
+    }
     this.code = code;
     this.you = you;
-    this.level = level;
-    this.config = cloneConfig(config);
-    const world = createWorld(level, this.config);
-    addEntity(world, level.spawn, level.spawnYaw);
-    addEntity(world, level.spawn, level.spawnYaw);
-    this.world = world;
+    // The server's values are the truth (same object the world reads).
+    Object.assign(this.config.body, config.body);
+    Object.assign(this.config.movement, config.movement);
+    Object.assign(this.config.weapon, config.weapon);
+    Object.assign(this.config.rules, config.rules);
   }
 
   private step(cmd: InputCmd): void {
-    const world = this.world as World;
-    this.cmds[this.you] = cmd;
-    this.cmds[this.opponent] = EMPTY_CMD; // the opponent is not predicted
-    stepWorld(world, this.cmds);
+    this.cmds[ME] = cmd;
+    this.cmds[OPP] = EMPTY_CMD; // the opponent is not predicted
+    stepWorld(this.world, this.cmds);
   }
 
   private snapshot(msg: SnapshotMsg, now: number): void {
-    const world = this.world;
-    if (!world) return;
-    this.scores = msg.scores;
+    const [s0, s1] = msg.scores;
+    this.scores = this.you === 0 ? [s0, s1] : [s1, s0];
     this.ticksLeft = msg.ticksLeft;
     this.finished = msg.finished;
-    this.opponentBuffer.push(msg.tick, msg.entities, this.opponent);
-    const me = world.entities[this.you] as EntityState;
-    for (const [kind, entity, value, other] of msg.events) {
-      if (entity === this.you && kind === SimEventKind.damage) this.lastHitMs = now;
-      if (entity === this.you && PREDICTED_EVENTS.has(kind)) continue;
+    this.opponentBuffer.push(msg.tick, msg.entities, this.you === 0 ? 1 : 0);
+    const me = this.world.entities[ME] as EntityState;
+    for (const [kind, serverEntity, value, other] of msg.events) {
+      const entity = this.local(serverEntity);
+      if (entity === ME && kind === SimEventKind.damage) this.lastHitMs = now;
+      if (entity === ME && PREDICTED_EVENTS.has(kind)) continue;
       this.event.kind = kind;
       this.event.entity = entity;
       this.event.value = value;
-      this.event.other = other;
+      this.event.other = this.local(other);
       this.onEvent?.(this.event);
     }
     for (const w of msg.shots) this.emitServerShot(w);
@@ -333,7 +347,7 @@ export class NetClient {
 
   private emitServerShot(w: readonly number[]): void {
     const s = this.shot;
-    s.shooter = w[0] ?? -1;
+    s.shooter = this.local(w[0] ?? -1);
     s.origin.x = w[1] ?? 0;
     s.origin.y = w[2] ?? 0;
     s.origin.z = w[3] ?? 0;
@@ -343,11 +357,11 @@ export class NetClient {
     s.normal.x = w[7] ?? 0;
     s.normal.y = w[8] ?? 0;
     s.normal.z = w[9] ?? 0;
-    s.hitEntity = w[10] ?? -1;
+    s.hitEntity = this.local(w[10] ?? -1);
     s.headshot = w[11] === 1;
     s.recoil = w[12] === 1;
     s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
-    if (s.shooter === this.you) {
+    if (s.shooter === ME) {
       if (s.hitEntity >= 0) this.onConfirmedHit?.(s);
     } else this.onShot?.(s);
   }

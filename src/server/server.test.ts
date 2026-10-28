@@ -82,12 +82,12 @@ describe('game server (integration over real WebSockets)', () => {
     expect(room.tick).toBeGreaterThan(150);
     for (const [i, c] of clients.entries()) {
       // Same score as the server (the last snapshot is at most a few ms old here).
-      expect(Math.abs(c.scores[0] - room.mode.scores[0])).toBeLessThanOrEqual(1);
-      expect(Math.abs(c.scores[1] - room.mode.scores[1])).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.scores[0] - room.mode.scores[c.you as 0 | 1])).toBeLessThanOrEqual(1);
+      expect(Math.abs(c.scores[1] - room.mode.scores[(1 - c.you) as 0 | 1])).toBeLessThanOrEqual(1);
       // Every correction has a known cause.
       expect(c.corrections.filter((x) => x.cause === 'other')).toEqual([]);
       // The predicted own position is close to the server's (it runs a little ahead).
-      const own = c.world!.entities[i]!;
+      const own = c.world.entities[0]!; // locally the player is always entity 0
       const truth = room.session.world.entities[i]!;
       if (own.alive && truth.alive) {
         expect(Math.hypot(own.pos.x - truth.pos.x, own.pos.z - truth.pos.z)).toBeLessThan(3);
