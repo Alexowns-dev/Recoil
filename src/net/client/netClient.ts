@@ -109,6 +109,8 @@ export class NetClient {
   private pingId = 0;
   private lastHitMs = -Infinity;
   private lastLifeMs = -Infinity;
+  private serverLate = 0;
+  private lastLateMs = -Infinity;
   private readonly shot: ShotEvent = {
     shooter: 0,
     origin: vec3(),
@@ -352,8 +354,13 @@ export class NetClient {
     // carries it, the damage event only comes with the next one.
     const p = me.pendingImpulse;
     if (me.pendingDamage > 0 || p.x !== 0 || p.y !== 0 || p.z !== 0) this.lastHitMs = now;
-    // The server applied a stand-in for any of our inputs between ack and its tick.
-    const late = msg.ack < msg.tick - 1;
+    // The server applied a stand-in for any of our inputs between ack and its tick, or for
+    // inputs it got too late (a stalled tab sends a burst of old ticks).
+    if (msg.late > this.serverLate) {
+      this.serverLate = msg.late;
+      this.lastLateMs = now;
+    }
+    const late = msg.ack < msg.tick - 1 || now - this.lastLateMs < 500;
     for (const t of this.pending.keys()) if (t <= msg.ack || t < msg.tick) this.pending.delete(t);
     for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD);
     const dx = me.pos.x - oldX;

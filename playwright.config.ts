@@ -4,6 +4,8 @@ export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
   fullyParallel: false,
+  // Software WebGL is CPU-heavy; more parallel pages made timing-based tests flaky (M9).
+  workers: 4,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:5173',

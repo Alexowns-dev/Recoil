@@ -26,6 +26,8 @@ export interface SnapshotMsg {
   tick: number;
   /** Last input tick of yours the server has applied (-1 if none yet). */
   ack: number;
+  /** Your inputs that arrived too late so far (the server used a stand-in for them). */
+  late: number;
   /** All entities, ENTITY_FIELDS numbers each (see sim/serialize.ts). */
   entities: number[];
   scores: [number, number];

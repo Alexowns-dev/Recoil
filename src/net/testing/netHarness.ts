@@ -24,6 +24,8 @@ export interface NetDuelOptions {
   botLevel?: BotLevel;
   /** When false the bots never shoot (pure movement: prediction must be exact). */
   shooting?: boolean;
+  /** Client 0 renders no frames in this window (a stalled or hidden browser tab). */
+  stall?: { atMs: number; ms: number };
   /** Practice room: one client against a bot on the server (M9). */
   serverBot?: BotLevel | undefined;
 }
@@ -89,6 +91,10 @@ export function runNetDuel(o: NetDuelOptions): NetDuelResult {
       nextPing += 500;
     }
     for (let i = 0; i < people; i++) {
+      if (i === 0 && o.stall && now >= o.stall.atMs && now < o.stall.atMs + o.stall.ms) {
+        nextFrame[i] = now + 1;
+        continue;
+      }
       if (now < nextFrame[i]!) continue;
       nextFrame[i]! += tickMs;
       const c = clients[i]!;

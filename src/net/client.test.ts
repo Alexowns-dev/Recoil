@@ -51,4 +51,19 @@ describe('online client over a simulated network', () => {
     expect(room.mode.scores[0] + room.mode.scores[1]).toBeGreaterThan(0);
     expect(c!.corrections.filter((x) => x.cause === 'other')).toEqual([]);
   });
+
+  it('explains corrections after a stalled tab (inputs arrive too late)', () => {
+    const { clients, lateInputs } = runNetDuel({
+      seconds: 12,
+      latencyMs: 80,
+      jitterMs: 20,
+      seed: 6,
+      shooting: false,
+      stall: { atMs: 6000, ms: 400 },
+    });
+    const own = clients[0]!.corrections;
+    expect(lateInputs).toBeGreaterThan(0);
+    expect(own.some((c) => c.cause === 'late')).toBe(true);
+    expect(own.filter((c) => c.cause === 'other')).toEqual([]);
+  });
 });

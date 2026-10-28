@@ -47,7 +47,7 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
 
 test('main menu offers duels with three difficulties', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Hard' }).click();
+  await page.locator('button[data-level="duel-1"][data-bot="hard"]').click();
   await expect(page).toHaveURL(/level=duel-1&bot=hard/);
   await expect(page.locator('.duel-score')).toContainText('hard');
 });

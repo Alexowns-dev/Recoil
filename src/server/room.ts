@@ -266,7 +266,7 @@ export class Room {
       shots: this.shots,
       events: this.events,
     };
-    for (const slot of this.slots) slot?.peer.send({ ...base, ack: slot.ack });
+    for (const slot of this.slots) slot?.peer.send({ ...base, ack: slot.ack, late: slot.late });
     this.shots = [];
     this.events = [];
   }
