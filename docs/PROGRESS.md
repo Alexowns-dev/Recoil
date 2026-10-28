@@ -112,5 +112,8 @@
 
 ## Next step
 
-- Playtest questions after M3 (SPEC 9) are with the user; derive tuning proposals from the answers.
+- **M3 playtest (user, 2026-10-28):** "gefällt mir sehr gut". No tuning changes requested.
+  Wish for later: a very rewarding hit feeling (strong hit marker, distinct head hits, sound,
+  visuals). Not in SPEC yet; head hit zones need the user's OK (damage only matters from M7).
+  Own style only (SPEC 11), no look or sound copied from other games.
 - Then M4 (playground arena): propose plan, wait for approval.
