@@ -131,6 +131,8 @@ test('shoots a dummy and rides the recoil upward', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m3-shot.png' });
 
   const drawCalls = await page.evaluate(() => window.__kickflip!.drawCalls);
+  test.info().annotations.push({ type: 'draw calls after a shot', description: String(drawCalls) });
+  console.log(`draw calls after a shot: ${drawCalls}`);
   expect(drawCalls).toBeLessThan(100);
 
   const height = await page.evaluate(

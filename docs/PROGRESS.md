@@ -30,6 +30,17 @@
   - Test room: low bar (underside 1.2 m) and a 2.5 m wall-kick shaft (8 m) with a ledge on top.
   - Test hook: `setPlayer({ pos, vel })`; snapshots include crouch/slide/charges/last face.
   - Metrics: slide distances, wall-kick apex height, shaft climb gain per kick.
+- **M3 (impulse weapon) done.** `check` (93 tests), `build` and `test:e2e` (6 tests) green.
+  - `src/sim/raycast.ts` (slab ray vs level and entity boxes), `src/sim/weapon.ts` (fire rate,
+    charges, recoil, impact collection, `applyPendingImpulse` in step 1, `tryFire` in step 3).
+  - Config section `weapon` (range, fireInterval, recoil, impact, impactUp, maxCharges). Config
+    files are version 2 (movement + weapon); version 1 files and old presets still load.
+  - Level format has `dummies`; the test room has 3. `Session` spawns and restarts them and
+    forwards `ShotEvent`s. Validation checks dummies against geometry.
+  - Render: dummies (signal orange), blob shadows under all entities (player included), weapon
+    viewmodel in a second pass (core glow shows charges), pooled tracers (1 LineSegments) and
+    impact markers (1 InstancedMesh). HUD: 2 charge pips, hit marker. Debug: last impulse, fire cd.
+  - 13 draw calls after a shot with 3 dummies (budget 100). Bench player now keeps firing.
 
 ## Decisions
 
@@ -65,7 +76,16 @@
   a vertical box face within `wallKickRange` of the body side that overlaps it vertically and along
   the face. Ground/coyote jump is checked first and wins. Face identity = box index + side, so two
   boxes forming one visual wall count as two faces: build kick walls as single boxes.
-- `maxCharges` lives in `MovementConfig` until the weapon gets its own config section in M3.
+- **M3 weapon:** hitscan from the eye (tracer drawn from the muzzle), against tick-start positions,
+  shooter excluded, hitbox = collision box (crouch-aware). Held trigger auto-fires every 21 ticks;
+  no click buffer. Recoil applies at once in step 3; if it leaves vel.y > 0 on the ground, the body
+  leaves the ground immediately (no friction that tick, coyote blocked). Impacts accumulate in
+  `pendingImpulse` and apply in step 1 of the next tick (same ungrounding rule).
+- Charges refill at the end of any tick on the ground (SPEC 5.7 literally): horizontal shots while
+  standing therefore always have recoil. Alternative if too strong: refill after 0.1 s grounded.
+- "Straight down" is the pitch limit -89 deg (recoil up = 9 * sin 89 = 8.9986 m/s).
+- `maxCharges` moved to `WeaponConfig`.
+- Renderer clears manually (`autoClear = false`, `info.autoReset = false`) for the weapon pass.
 - Collision keeps a 1 mm skin gap; ground probe accepts feet up to 1 cm above a box top.
 - Restart (R) resets world tick to 0 and clears the input recording.
 - Typing in text fields (tuning panel) does not trigger game keys.
@@ -75,17 +95,22 @@
 
 ## Known issues
 
-- **Residual per-tick garbage:** with a moving player the sim produces ~16-80 bytes of short-lived
-  garbage per tick (~1-5 KB/s, varies with V8 heuristics); idle player and dummies produce none, and
-  nothing is retained after GC. Cut by ~80 % already (module-level `let` doubles moved into objects,
-  `Math.hypot` -> `Math.sqrt`). Source not pinned down; impact on GC pauses expected to be nil.
-  Revisit if a browser profile ever shows GC pauses.
+- **Residual per-tick garbage:** a moving, firing player still causes ~25-50 bytes of short-lived
+  garbage per tick (~1.5-3 KB/s); idle entities none; nothing retained after GC. Fixed so far:
+  module-level `let` doubles, `Math.hypot`, doubles passed as loose call arguments (ray bounds,
+  ~1.2 KB per shot before), and doubles returned from helper calls (`getAxis`, eye height). The
+  V8 sampling profiler (with collected objects) attributes the rest to `integrate` and the raycast
+  functions themselves. Expected GC impact nil; revisit if a browser profile shows GC pauses.
+  Lesson: in sim hot paths pass bounds as objects and avoid helpers that return doubles.
 - Bench max tick time occasionally 0.3-2 ms (single outliers from JIT/GC in Node); p99 is ~0.003 ms.
 - Floor and wall colors are close; revisit contrast with the arena in M4.
+- Tracers are 1 px lines (WebGL line width is fixed); may be hard to see. Option: camera-facing quads.
+- The viewmodel FOV (60 deg) differs from the main camera, so the tracer start is approximate.
 - E2E runs only Chromium; Firefox pointer lock fallback is untested automatically.
 - Real-hardware FPS and input feel are not measured by me (user tests).
 - On this machine PowerShell blocks `npm.ps1` (execution policy); use `npm.cmd run dev` or cmd.exe.
 
 ## Next step
 
-- M3 (impulse weapon): propose plan, wait for approval. After M3: playtest questions (SPEC 9).
+- Playtest questions after M3 (SPEC 9) are with the user; derive tuning proposals from the answers.
+- Then M4 (playground arena): propose plan, wait for approval.
