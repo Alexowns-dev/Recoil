@@ -22,6 +22,8 @@ export interface LevelDef {
   /** Radians, 0 looks along -Z. */
   spawnYaw: number;
   killY: number;
+  /** Feet positions of impact dummies (entities without input). */
+  dummies: readonly Vec3[];
 }
 
 /** Bitmask values for `InputCmd.buttons`. */
@@ -71,4 +73,26 @@ export interface EntityState {
   charges: number;
   /** Wall face of the last wall-kick (`wallFaceId`), -1 if none since landing. */
   lastWallFace: number;
+  /** Ticks until the weapon may fire again. */
+  fireCooldownTicks: number;
+  /** Impact impulses collected this tick, applied at the start of the next (SPEC 5.1). */
+  pendingImpulse: Vec3;
+  /** Last impulse applied to this entity (debug), and its kind (`ImpulseKind`). */
+  lastImpulse: Vec3;
+  lastImpulseKind: number;
+}
+
+export const ImpulseKind = { none: 0, recoil: 1, impact: 2 } as const;
+
+/** One shot, for effects. Reused objects; valid until the next tick. */
+export interface ShotEvent {
+  shooter: number;
+  origin: Vec3;
+  end: Vec3;
+  /** Surface normal at `end` (zero if nothing was hit). */
+  normal: Vec3;
+  /** Index of the hit entity, -1 for level geometry or nothing. */
+  hitEntity: number;
+  hitSomething: boolean;
+  recoil: boolean;
 }

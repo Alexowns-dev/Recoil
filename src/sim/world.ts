@@ -1,5 +1,5 @@
 import type { GameConfig } from './config';
-import type { EntityState, LevelDef, Vec3 } from './types';
+import type { EntityState, LevelDef, ShotEvent, Vec3 } from './types';
 import { vec3 } from './vec';
 
 export interface World {
@@ -9,10 +9,28 @@ export interface World {
   config: GameConfig;
   /** Stepped in array order; index = id. */
   entities: EntityState[];
+  /** Shots of the last tick: the first `shotCount` entries are valid. */
+  shots: ShotEvent[];
+  shotCount: number;
+}
+
+const MAX_SHOTS_PER_TICK = 64;
+
+function createShotEvent(): ShotEvent {
+  return {
+    shooter: -1,
+    origin: vec3(),
+    end: vec3(),
+    normal: vec3(),
+    hitEntity: -1,
+    hitSomething: false,
+    recoil: false,
+  };
 }
 
 export function createWorld(level: LevelDef, config: GameConfig): World {
-  return { tick: 0, level, config, entities: [] };
+  const shots = Array.from({ length: MAX_SHOTS_PER_TICK }, createShotEvent);
+  return { tick: 0, level, config, entities: [], shots, shotCount: 0 };
 }
 
 export function createEntity(
@@ -37,11 +55,15 @@ export function createEntity(
     slideCooldownTicks: 0,
     charges,
     lastWallFace: -1,
+    fireCooldownTicks: 0,
+    pendingImpulse: vec3(),
+    lastImpulse: vec3(),
+    lastImpulseKind: 0,
   };
 }
 
 export function addEntity(world: World, pos: Readonly<Vec3>, yaw = 0): EntityState {
-  const e = createEntity(world.entities.length, pos, yaw, world.config.movement.maxCharges);
+  const e = createEntity(world.entities.length, pos, yaw, world.config.weapon.maxCharges);
   world.entities.push(e);
   return e;
 }
@@ -71,4 +93,12 @@ export function resetEntity(
   e.slideCooldownTicks = 0;
   e.charges = charges;
   e.lastWallFace = -1;
+  e.fireCooldownTicks = 0;
+  e.pendingImpulse.x = 0;
+  e.pendingImpulse.y = 0;
+  e.pendingImpulse.z = 0;
+  e.lastImpulse.x = 0;
+  e.lastImpulse.y = 0;
+  e.lastImpulse.z = 0;
+  e.lastImpulseKind = 0;
 }

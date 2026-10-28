@@ -40,7 +40,7 @@ export class Session {
       this.player,
       this.level.spawn,
       this.level.spawnYaw,
-      this.world.config.movement.maxCharges,
+      this.world.config.weapon.maxCharges,
     );
     this.world.tick = 0;
     this.recorder.clear();

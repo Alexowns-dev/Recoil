@@ -34,5 +34,13 @@ export function validateLevel(level: LevelDef, body: BodyConfig): string[] {
 
   if (s.y <= level.killY) errors.push('spawn is below killY');
 
+  level.dummies.forEach((d, di) => {
+    const min = { x: d.x - half, y: d.y, z: d.z - half };
+    const max = { x: d.x + half, y: d.y + body.height, z: d.z + half };
+    level.boxes.forEach((b, i) => {
+      if (overlaps(b, min, max)) errors.push(`dummy ${di} intersects box ${i}`);
+    });
+  });
+
   return errors;
 }

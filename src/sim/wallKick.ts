@@ -1,5 +1,5 @@
 import { findWall, wallHit, type BodyExtents } from './collision';
-import type { MovementConfig } from './config';
+import type { GameConfig, MovementConfig } from './config';
 import type { Box, EntityState } from './types';
 
 /**
@@ -23,10 +23,11 @@ export function canWallKick(
  */
 export function tryWallKick(
   e: EntityState,
-  m: MovementConfig,
+  config: GameConfig,
   boxes: readonly Box[],
   extents: BodyExtents,
 ): boolean {
+  const m = config.movement;
   if (e.jumpBufferTicks === 0 || !canWallKick(e, m, boxes, extents)) return false;
 
   const nx = wallHit.nx;
@@ -44,6 +45,6 @@ export function tryWallKick(
   e.lastWallFace = wallHit.face;
   e.jumpBufferTicks = 0;
   e.jumpedSinceGrounded = true;
-  e.charges = Math.min(m.maxCharges, e.charges + 1);
+  e.charges = Math.min(config.weapon.maxCharges, e.charges + 1);
   return true;
 }

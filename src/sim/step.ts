@@ -39,7 +39,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     e.pitch = dequantizeAngle(cmd.pitch);
     updateCrouch(e, cmd, config, boxes);
     bodyExtents(e, config, extents);
-    const jumped = tryJump(e, cmd, m) || tryWallKick(e, m, boxes, extents);
+    const jumped = tryJump(e, cmd, m) || tryWallKick(e, config, boxes, extents);
     if (jumped && e.slideTicks > 0) endSlide(e, m);
   }
 
@@ -81,7 +81,7 @@ function integrate(world: World, e: EntityState, cmd: Readonly<InputCmd>): void 
     e.onGround = true;
     e.ticksSinceGrounded = 0;
     e.jumpedSinceGrounded = false;
-    e.charges = m.maxCharges;
+    e.charges = world.config.weapon.maxCharges;
     e.lastWallFace = -1;
   }
   tickSlide(e, m);

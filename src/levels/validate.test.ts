@@ -19,6 +19,13 @@ describe('validateLevel', () => {
     );
   });
 
+  it('rejects a dummy inside geometry', () => {
+    const level: LevelDef = { ...testRoom, dummies: [{ x: 5, y: 0, z: -7 }] };
+    expect(validateLevel(level, defaultConfig.body).some((e) => e.startsWith('dummy 0'))).toBe(
+      true,
+    );
+  });
+
   it('rejects a spawn inside geometry', () => {
     const level: LevelDef = { ...testRoom, spawn: { x: 5, y: 0, z: -7 } };
     expect(

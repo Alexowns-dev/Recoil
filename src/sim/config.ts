@@ -58,13 +58,27 @@ export interface MovementConfig {
   wallKickImpulse: number;
   /** m/s; vertical speed is raised to at least this. */
   wallKickMinUpSpeed: number;
-  /** Kick charge capacity (SPEC 5.7). Lives here until the weapon gets its own section in M3. */
+}
+
+export interface WeaponConfig {
+  /** m; hitscan reach. */
+  range: number;
+  /** s between shots. */
+  fireInterval: number;
+  /** m/s; pushes the shooter opposite to the view direction (costs 1 charge). */
+  recoilImpulse: number;
+  /** m/s; pushes a hit entity along the shot direction. */
+  impactImpulse: number;
+  /** m/s; extra upward push on a hit entity. */
+  impactUp: number;
+  /** Kick charge capacity (SPEC 5.7). */
   maxCharges: number;
 }
 
 export interface GameConfig {
   body: BodyConfig;
   movement: MovementConfig;
+  weapon: WeaponConfig;
 }
 
 export const defaultConfig: GameConfig = {
@@ -97,10 +111,21 @@ export const defaultConfig: GameConfig = {
     wallKickRange: 0.35,
     wallKickImpulse: 5,
     wallKickMinUpSpeed: 5.5,
+  },
+  weapon: {
+    range: 150,
+    fireInterval: 0.35,
+    recoilImpulse: 9,
+    impactImpulse: 7,
+    impactUp: 2.5,
     maxCharges: 2,
   },
 };
 
 export function cloneConfig(config: GameConfig): GameConfig {
-  return { body: { ...config.body }, movement: { ...config.movement } };
+  return {
+    body: { ...config.body },
+    movement: { ...config.movement },
+    weapon: { ...config.weapon },
+  };
 }

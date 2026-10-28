@@ -7,9 +7,11 @@ describe('config import/export', () => {
     const source = cloneConfig(defaultConfig);
     source.movement.friction = 3.25;
     source.movement.autoHop = false;
+    source.weapon.recoilImpulse = 11;
     const target = cloneConfig(defaultConfig);
     expect(importConfig(target, serializeConfig(source))).toEqual([]);
     expect(target.movement).toEqual(source.movement);
+    expect(target.weapon).toEqual(source.weapon);
   });
 
   it('skips unknown keys and wrong types but applies the rest', () => {
@@ -21,9 +23,9 @@ describe('config import/export', () => {
     });
     const problems = importConfig(target, json);
     expect(problems).toEqual([
-      '"friction" must be a number',
-      'unknown key "bogus"',
-      '"autoHop" must be a boolean',
+      'movement: "friction" must be a number',
+      'movement: unknown key "bogus"',
+      'movement: "autoHop" must be a boolean',
     ]);
     expect(target.movement.gravity).toBe(25);
     expect(target.movement.friction).toBe(defaultConfig.movement.friction);
@@ -34,10 +36,22 @@ describe('config import/export', () => {
     const json =
       '{"format":"kickflip-config","version":1,"movement":{"__proto__":{"evil":true},"constructor":1}}';
     expect(importConfig(target, json)).toEqual([
-      'unknown key "__proto__"',
-      'unknown key "constructor"',
+      'movement: unknown key "__proto__"',
+      'movement: unknown key "constructor"',
     ]);
     expect(Object.getPrototypeOf(target.movement)).toBe(Object.prototype);
+  });
+
+  it('still imports version 1 files (movement only)', () => {
+    const target = cloneConfig(defaultConfig);
+    const json = JSON.stringify({
+      format: 'kickflip-config',
+      version: 1,
+      movement: { gravity: 18 },
+    });
+    expect(importConfig(target, json)).toEqual([]);
+    expect(target.movement.gravity).toBe(18);
+    expect(target.weapon).toEqual(defaultConfig.weapon);
   });
 
   it('rejects files that are not kickflip configs', () => {

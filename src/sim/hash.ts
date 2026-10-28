@@ -33,6 +33,14 @@ export function hashWorld(world: World): number {
     mix(e.slideCooldownTicks);
     mix(e.charges);
     mix(e.lastWallFace);
+    mix(e.fireCooldownTicks);
+    mix(e.pendingImpulse.x);
+    mix(e.pendingImpulse.y);
+    mix(e.pendingImpulse.z);
+    mix(e.lastImpulse.x);
+    mix(e.lastImpulse.y);
+    mix(e.lastImpulse.z);
+    mix(e.lastImpulseKind);
   }
   return h;
 }

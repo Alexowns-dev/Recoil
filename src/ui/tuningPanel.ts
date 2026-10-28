@@ -1,11 +1,25 @@
 import GUI, { type Controller } from 'lil-gui';
-import { defaultConfig, type GameConfig, type MovementConfig } from '../sim/config';
-import { applyMovement, importConfig, serializeConfig } from './configIO';
+import {
+  defaultConfig,
+  type GameConfig,
+  type MovementConfig,
+  type WeaponConfig,
+} from '../sim/config';
+import { applyTunable, importConfig, serializeConfig, type TunableConfig } from './configIO';
 import { PresetStore } from './presetStore';
 
 type NumericKey = {
   [K in keyof MovementConfig]: MovementConfig[K] extends number ? K : never;
 }[keyof MovementConfig];
+
+const WEAPON_SLIDERS: [keyof WeaponConfig, number, number, number][] = [
+  ['range', 10, 300, 1],
+  ['fireInterval', 0.05, 2, 0.01],
+  ['recoilImpulse', 0, 30, 0.1],
+  ['impactImpulse', 0, 30, 0.1],
+  ['impactUp', 0, 15, 0.1],
+  ['maxCharges', 0, 5, 1],
+];
 
 /** [key, min, max, step] per slider, grouped by folder. */
 const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
@@ -38,7 +52,6 @@ const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
     ['wallKickRange', 0, 1.5, 0.01],
     ['wallKickImpulse', 0, 20, 0.1],
     ['wallKickMinUpSpeed', 0, 15, 0.1],
-    ['maxCharges', 0, 5, 1],
   ],
 };
 
@@ -59,6 +72,10 @@ export class TuningPanel {
       for (const [key, min, max, step] of sliders) folder.add(m, key, min, max, step);
     }
     this.gui.folders[2]?.add(m, 'autoHop');
+    const weaponFolder = this.gui.addFolder('Weapon');
+    for (const [key, min, max, step] of WEAPON_SLIDERS) {
+      weaponFolder.add(config.weapon, key, min, max, step);
+    }
 
     const presetFolder = this.gui.addFolder('Presets');
     presetFolder.add(this.state, 'presetName').name('name');
@@ -72,17 +89,16 @@ export class TuningPanel {
     const fileFolder = this.gui.addFolder('Config');
     fileFolder.add({ exportJson: () => this.exportJson() }, 'exportJson').name('Export JSON');
     fileFolder.add({ importJson: () => this.pickFile() }, 'importJson').name('Import JSON');
-    fileFolder
-      .add({ reset: () => this.apply(defaultConfig.movement) }, 'reset')
-      .name('Reset to defaults');
+    fileFolder.add({ reset: () => this.apply(defaultConfig) }, 'reset').name('Reset to defaults');
   }
 
   setVisible(on: boolean): void {
     this.gui.show(on);
   }
 
-  private apply(movement: MovementConfig): void {
-    applyMovement(this.config.movement, movement);
+  private apply(values: TunableConfig): void {
+    // Presets from before M3 may carry keys that moved; those are skipped.
+    applyTunable(this.config, values);
     this.refresh();
   }
 
@@ -93,7 +109,7 @@ export class TuningPanel {
   private savePreset(): void {
     const name = this.state.presetName.trim();
     if (!name) return;
-    this.presets.save(name, this.config.movement);
+    this.presets.save(name, this.config);
     this.state.selected = name;
     this.rebuildPresetSelect();
   }

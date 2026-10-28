@@ -21,6 +21,7 @@ export function flatLevel(extra: Box[] = []): LevelDef {
     spawn: { x: 0, y: 0, z: 0 },
     spawnYaw: 0,
     killY: -20,
+    dummies: [],
   };
 }
 

@@ -4,6 +4,7 @@ import { createScenario, flatLevel, placeInAir, run, runUntil, type Scenario } f
 import { Buttons, type Box } from './types';
 
 const m = defaultConfig.movement;
+const MAX_CHARGES = defaultConfig.weapon.maxCharges;
 const HALF = defaultConfig.body.width / 2;
 
 /** Wall whose -X face sits at x = 1. */
@@ -119,16 +120,16 @@ describe('wall-kick', () => {
     expect(s.player.charges).toBe(1);
 
     const full = nextToWall(0.1);
-    full.player.charges = m.maxCharges;
+    full.player.charges = MAX_CHARGES;
     pressJump(full);
-    expect(full.player.charges).toBe(m.maxCharges);
+    expect(full.player.charges).toBe(MAX_CHARGES);
   });
 
   it('refills charges on landing', () => {
     const s = createScenario();
     s.player.charges = 0;
     run(s, 1);
-    expect(s.player.charges).toBe(m.maxCharges);
+    expect(s.player.charges).toBe(MAX_CHARGES);
   });
 
   it('lets a coyote jump win over a wall-kick', () => {

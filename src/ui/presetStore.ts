@@ -1,8 +1,17 @@
-import type { MovementConfig } from '../sim/config';
+import type { GameConfig } from '../sim/config';
+import type { TunableConfig } from './configIO';
 
 const STORAGE_KEY = 'kickflip.presets.v1';
 
-export type PresetMap = Record<string, MovementConfig>;
+type PresetMap = Record<string, TunableConfig>;
+
+/** Presets saved before M3 held only the movement values at the top level. */
+function normalize(entry: unknown): TunableConfig {
+  if (typeof entry === 'object' && entry !== null && 'movement' in entry) {
+    return entry as TunableConfig;
+  }
+  return { movement: (entry ?? {}) as TunableConfig['movement'] };
+}
 
 /** Named tuning presets in localStorage. Storage may be unavailable; then presets live only in memory. */
 export class PresetStore {
@@ -11,7 +20,10 @@ export class PresetStore {
   constructor() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) this.presets = JSON.parse(raw) as PresetMap;
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        for (const [name, entry] of Object.entries(parsed)) this.presets[name] = normalize(entry);
+      }
     } catch {
       this.presets = {};
     }
@@ -21,12 +33,12 @@ export class PresetStore {
     return Object.keys(this.presets).sort();
   }
 
-  get(name: string): MovementConfig | undefined {
+  get(name: string): TunableConfig | undefined {
     return this.presets[name];
   }
 
-  save(name: string, movement: MovementConfig): void {
-    this.presets[name] = { ...movement };
+  save(name: string, config: GameConfig): void {
+    this.presets[name] = { movement: { ...config.movement }, weapon: { ...config.weapon } };
     this.persist();
   }
 

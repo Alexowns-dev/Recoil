@@ -43,4 +43,9 @@ export const testRoom: LevelDef = {
   spawn: { x: 0, y: 0, z: 8 },
   spawnYaw: 0,
   killY: -20,
+  dummies: [
+    { x: 0, y: 0, z: -5 },
+    { x: -4.5, y: 0, z: 3 },
+    { x: 3, y: 0, z: -3 },
+  ],
 };

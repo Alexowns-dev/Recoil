@@ -1,11 +1,19 @@
-import type { GameConfig, MovementConfig } from '../sim/config';
+import type { GameConfig, MovementConfig, WeaponConfig } from '../sim/config';
 
-export const CONFIG_FORMAT_VERSION = 1;
+/** Version 1 held only `movement`; version 2 adds `weapon`. Both import. */
+export const CONFIG_FORMAT_VERSION = 2;
 
 export interface ConfigFile {
   format: 'kickflip-config';
   version: number;
   movement: MovementConfig;
+  weapon: WeaponConfig;
+}
+
+/** The tunable parts of the config (body sizes are fixed). */
+export interface TunableConfig {
+  movement: Partial<MovementConfig>;
+  weapon?: Partial<WeaponConfig> | undefined;
 }
 
 export function serializeConfig(config: GameConfig): string {
@@ -13,23 +21,23 @@ export function serializeConfig(config: GameConfig): string {
     format: 'kickflip-config',
     version: CONFIG_FORMAT_VERSION,
     movement: { ...config.movement },
+    weapon: { ...config.weapon },
   };
   return JSON.stringify(file, null, 2);
 }
 
 /**
- * Copies valid movement values from `source` into `target`. Unknown keys and values
- * of the wrong type are skipped and reported; missing keys keep their current value.
+ * Copies valid values from `source` into the config section `target`. Unknown keys and
+ * values of the wrong type are skipped and reported; missing keys keep their value.
  */
-export function applyMovement(target: MovementConfig, source: unknown): string[] {
+function applySection(section: string, target: object, source: unknown): string[] {
   const problems: string[] = [];
-  if (typeof source !== 'object' || source === null) return ['movement is not an object'];
-  const record = source as Record<string, unknown>;
-  const writable = target as unknown as Record<string, unknown>;
-  for (const [key, value] of Object.entries(record)) {
+  if (typeof source !== 'object' || source === null) return [`${section}: not an object`];
+  const writable = target as Record<string, unknown>;
+  for (const [key, value] of Object.entries(source as Record<string, unknown>)) {
     // Own keys only: inherited ones like "__proto__" must never be assignable.
     if (!Object.hasOwn(target, key)) {
-      problems.push(`unknown key "${key}"`);
+      problems.push(`${section}: unknown key "${key}"`);
       continue;
     }
     const expected = typeof writable[key];
@@ -38,10 +46,19 @@ export function applyMovement(target: MovementConfig, source: unknown): string[]
         ? typeof value === 'number' && Number.isFinite(value)
         : typeof value === expected;
     if (!ok) {
-      problems.push(`"${key}" must be a ${expected}`);
+      problems.push(`${section}: "${key}" must be a ${expected}`);
       continue;
     }
     writable[key] = value;
+  }
+  return problems;
+}
+
+/** Applies movement and (if present) weapon values. Returns problems; empty means success. */
+export function applyTunable(target: GameConfig, source: TunableConfig): string[] {
+  const problems = applySection('movement', target.movement, source.movement);
+  if (source.weapon !== undefined) {
+    problems.push(...applySection('weapon', target.weapon, source.weapon));
   }
   return problems;
 }
@@ -57,5 +74,5 @@ export function importConfig(target: GameConfig, json: string): string[] {
   if (typeof parsed !== 'object' || parsed === null) return ['not a config file'];
   const file = parsed as Partial<ConfigFile>;
   if (file.format !== 'kickflip-config') return ['not a kickflip config file'];
-  return applyMovement(target.movement, file.movement);
+  return applyTunable(target, { movement: file.movement ?? {}, weapon: file.weapon });
 }
