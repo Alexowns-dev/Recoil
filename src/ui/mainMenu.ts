@@ -6,6 +6,7 @@ import { playground } from '../levels/playground';
 import { medalFor, RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { formatTicks } from './raceHud';
+import { onlineEnabled } from '../net/client/serverUrl';
 import { SettingsMenu } from './settingsMenu';
 
 const NAMES: Record<string, string> = {
@@ -32,7 +33,22 @@ function courseLine(level: LevelDef, records: RecordStore): string {
   return `<span class="menu-meta">best ${formatTicks(best.ticks)}</span>${badge}`;
 }
 
-/** Main menu (SPEC M6): playground, time trials with best times, settings. */
+const ONLINE_MENU = `
+  <div class="menu-duel online-menu"><span>Online duel vs a friend</span>
+    <div class="menu-online-row">
+      <button class="menu-button" data-click="create">Create room</button>
+      <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
+      <button class="menu-button" data-click="join">Join</button>
+    </div>
+    <span class="menu-sub">Online practice vs bot</span>
+    <div class="menu-duel-levels">
+      <button class="menu-button" data-online="bot-easy">Easy</button>
+      <button class="menu-button" data-online="bot-medium">Medium</button>
+      <button class="menu-button" data-online="bot-hard">Hard</button>
+    </div>
+  </div>`;
+
+/** Main menu (SPEC M6): playground, time trials with best times, duels, online, settings. */
 export function startMainMenu(root: HTMLElement): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
@@ -68,13 +84,7 @@ export function startMainMenu(root: HTMLElement): void {
               </div></div>`,
           )
           .join('')}
-        <div class="menu-duel online-menu"><span>Online duel vs a friend</span>
-          <div class="menu-online-row">
-            <button class="menu-button" data-click="create">Create room</button>
-            <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
-            <button class="menu-button" data-click="join">Join</button>
-          </div>
-        </div>
+        ${onlineEnabled() ? ONLINE_MENU : ''}
         <button class="menu-button" data-click="settings">Settings</button>
       </div>
       <p class="menu-footer">Mouse and keyboard. Click into the game to capture the mouse, Esc to pause.</p>
@@ -89,6 +99,7 @@ export function startMainMenu(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
     if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
+    else if (el.dataset.online) window.location.href = `?online=${el.dataset.online}`;
     else if (el.dataset.click === 'create') window.location.href = '?online=create';
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();

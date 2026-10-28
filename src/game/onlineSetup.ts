@@ -1,8 +1,10 @@
 import type { Scene } from 'three';
 import type { GameAudio } from '../audio/gameAudio';
+import { LaggedPipe, lagFromUrl } from '../net/client/laggedPipe';
 import { NetClient, OPP } from '../net/client/netClient';
 import { gameServerUrl } from '../net/client/serverUrl';
-import type { ServerMsg } from '../net/protocol';
+import type { ClientMsg, ServerMsg } from '../net/protocol';
+import type { BotLevel } from '../sim/config';
 import { HpBar } from '../render/hpBar';
 import type { EntityState, InputCmd } from '../sim/types';
 import { vec3 } from '../sim/vec';
@@ -12,10 +14,17 @@ import { OnlineHud } from '../ui/onlineHud';
 import type { ModeSetup } from './modeSetup';
 
 const PING_EVERY_MS = 500;
+const BOT_ROOMS: Record<string, BotLevel> = {
+  'bot-easy': 'easy',
+  'bot-medium': 'medium',
+  'bot-hard': 'hard',
+};
 
 /**
  * Online 1v1 (SPEC M8): connects to the game server, creates or joins a room and lets the
- * NetClient predict the player in step with the server clock.
+ * NetClient predict the player in step with the server clock. `room`: 'create', a 6-digit
+ * code, or 'bot-easy' / 'bot-medium' / 'bot-hard' for a practice room against a server bot.
+ * With `?lag=` all traffic is delayed on purpose (testing on one PC).
  */
 export function createOnlineSetup(
   room: string,
@@ -24,14 +33,27 @@ export function createOnlineSetup(
   hud: Hud,
   _audio: GameAudio,
 ): ModeSetup {
-  const net = new NetClient(
-    (msg) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
-    },
-    () => performance.now(),
-  );
+  const botLevel = BOT_ROOMS[room] ?? null;
+  const now = (): number => performance.now();
+  const sendNow = (msg: ClientMsg): void => {
+    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
+  };
+  const lag = lagFromUrl(window.location.search);
+  const pipe = lag
+    ? new LaggedPipe(
+        lag.lagMs,
+        lag.jitterMs,
+        Math.floor(Math.random() * 2 ** 31),
+        sendNow,
+        (m) => net.receive(m),
+        now,
+      )
+    : null;
+  if (pipe) window.setInterval(() => pipe.pump(), 2);
+  const net = new NetClient((msg) => (pipe ? pipe.send(msg) : sendNow(msg)), now);
   const onlineHud = new OnlineHud(root);
-  const duelHud = new DuelHud(root, 'OPPONENT');
+  if (lag) onlineHud.pingNote = ` (simulated +${lag.lagMs}±${lag.jitterMs} each way)`;
+  const duelHud = new DuelHud(root, botLevel ? `BOT · ${botLevel.toUpperCase()}` : 'OPPONENT');
   const bar = new HpBar(scene);
   const oppPos = vec3();
   const idle: InputCmd = { tick: 0, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons: 0 };
@@ -42,16 +64,23 @@ export function createOnlineSetup(
 
   const socket = new WebSocket(gameServerUrl());
   socket.addEventListener('open', () => {
-    if (room === 'create') net.create();
+    if (botLevel) net.create(botLevel);
+    else if (room === 'create') net.create();
     else net.join(room);
     net.ping();
   });
-  socket.addEventListener('message', (e) => net.receive(JSON.parse(String(e.data)) as ServerMsg));
+  socket.addEventListener('message', (e) => {
+    const msg = JSON.parse(String(e.data)) as ServerMsg;
+    if (pipe) pipe.receive(msg);
+    else net.receive(msg);
+  });
   socket.addEventListener('close', () => onlineHud.setStatus('Connection lost.'));
   socket.addEventListener('error', () =>
     onlineHud.setStatus(`Cannot reach the game server (${gameServerUrl()}).`),
   );
-  net.onWelcome = () => onlineHud.setStatus('Waiting for an opponent…', net.code);
+  net.onWelcome = () => {
+    if (!botLevel) onlineHud.setStatus('Waiting for an opponent…', net.code);
+  };
   net.onError = (message) => onlineHud.setStatus(`Server: ${message}`);
   net.onOpponentLeft = () =>
     onlineHud.setStatus('Your opponent left. Waiting for someone new…', net.code);

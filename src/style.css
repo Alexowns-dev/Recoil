@@ -961,3 +961,9 @@ body {
 #app:has(.pause-overlay:not([hidden])) .online-panel {
   display: none;
 }
+
+.online-menu .menu-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  opacity: 0.75;
+}

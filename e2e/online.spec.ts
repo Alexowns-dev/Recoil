@@ -73,3 +73,32 @@ test('online: an unknown room code is explained', async ({ page }) => {
   await page.goto('/?test=1&online=000000');
   await expect(page.locator('.online-panel')).toContainText('no room with that code');
 });
+
+test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1&online=bot-hard&lag=80&jitter=20');
+  await page.waitForFunction(() => window.__kickflip?.getOnline()?.started === true);
+  await expect(page.locator('.online-panel')).toBeHidden();
+  await expect(page.locator('.duel-score')).toContainText('BOT · HARD');
+  await expect(page.locator('.online-ping')).toContainText('simulated +80±20');
+
+  // Standing still: the hard bot on the server finds and hits the player.
+  await page.waitForFunction(
+    () => {
+      const h = window.__kickflip!;
+      return h.getPlayer().hp < 100 || h.getOnline()!.scores[1]! > 0;
+    },
+    undefined,
+    { timeout: 40_000 },
+  );
+  const online = await page.evaluate(() => window.__kickflip!.getOnline()!);
+  expect(online.rttMs).toBeGreaterThan(110); // ~160 ms round trip from the simulated lag
+  expect(online.unexplained).toBe(0);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'artifacts/m9-online-bot.png' });
+  expect(errors).toEqual([]);
+});

@@ -3,6 +3,8 @@ export class OnlineHud {
   private readonly panel: HTMLDivElement;
   private readonly pingEl: HTMLDivElement;
   private shownPing = -1;
+  /** Shown after the ping, e.g. the simulated lag. */
+  pingNote = '';
   private note: HTMLElement | null = null;
 
   constructor(parent: HTMLElement) {
@@ -36,6 +38,6 @@ export class OnlineHud {
     const rounded = Math.round(ms);
     if (rounded === this.shownPing) return;
     this.shownPing = rounded;
-    this.pingEl.textContent = `ping ${rounded} ms`;
+    this.pingEl.textContent = `ping ${rounded} ms${this.pingNote}`;
   }
 }
