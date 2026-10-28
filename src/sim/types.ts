@@ -31,6 +31,23 @@ export interface CourseDef {
   medalsProvisional: boolean;
 }
 
+export interface SpawnPoint {
+  pos: Vec3;
+  yaw: number;
+}
+
+/** Node of the bot navigation graph; links are indices of neighbor waypoints. */
+export interface Waypoint {
+  pos: Vec3;
+  links: readonly number[];
+}
+
+export interface DuelDef {
+  /** Player and bot spawn here; after a death, at the spawn farthest from the opponent. */
+  spawns: readonly SpawnPoint[];
+  waypoints: readonly Waypoint[];
+}
+
 export interface LevelDef {
   id: string;
   version: number;
@@ -44,6 +61,8 @@ export interface LevelDef {
   dummies: readonly Vec3[];
   /** Present for time-trial levels. */
   course?: CourseDef;
+  /** Present for duel levels. */
+  duel?: DuelDef;
 }
 
 /** Bitmask values for `InputCmd.buttons`. */

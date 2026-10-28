@@ -86,6 +86,10 @@ export interface WeaponConfig {
 export interface RulesConfig {
   /** s after a dummy falls below killY until it reappears at its spawn. */
   dummyRespawnDelay: number;
+  /** s per duel (SPEC M7). */
+  duelDuration: number;
+  /** s from a kill or ring-out until the respawn. */
+  duelRespawnDelay: number;
 }
 
 export interface GameConfig {
@@ -140,6 +144,8 @@ export const defaultConfig: GameConfig = {
   },
   rules: {
     dummyRespawnDelay: 3,
+    duelDuration: 60,
+    duelRespawnDelay: 1,
   },
 };
 
