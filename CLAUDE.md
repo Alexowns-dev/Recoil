@@ -20,6 +20,10 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - `npm run metrics`: movement metrics table for the current config
 - `npm run bench`: sim tick benchmark
 - `npm run duels`: 240 headless bot duels, exchange-length statistics (M7)
+- `npm run server` / `dev:server`: online game server on :8787 (`-- --static dist` also serves
+  the client); `test:e2e` starts it too
+- `npm run netsim`: online duels over simulated links, correction statistics (M8)
+- Deployment: `docs/DEPLOY.md`, `Dockerfile`
 
 ## Architecture rules
 

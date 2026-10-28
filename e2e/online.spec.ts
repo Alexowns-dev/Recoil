@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Online 1v1 (M8): two browsers, one game server (`npm run server`, started by Playwright). */
 test('online: two browsers play a duel through the game server', async ({ browser }) => {
+  test.setTimeout(60_000); // two software-rendered browsers
   const errors: string[] = [];
   const open = async (url: string): Promise<Page> => {
     // Separate contexts: both pages count as visible and keep rendering.

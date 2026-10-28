@@ -135,6 +135,33 @@
   aim training (not in SPEC yet: backlog, needs the user's go). Consequences from M8 on: relative
   asset paths (works in a subfolder), configurable game-server URL, deployment doc covering
   "static client on the website + small game server" and "all on one VPS".
+- **M8 (online 1v1) done.** `check` (196 tests), `build` and `test:e2e` (23 tests) green.
+  - `src/server/`: authoritative game server (`npm run server`, Node + `ws`, port `PORT` or
+    8787, `--static dist` also serves the client). Rooms with 6-digit codes, 60 Hz loop, the
+    same `Session` + `DuelMode` as offline. Input validation, rate limit (60/s, burst 120), tick
+    order (max 30 ticks ahead), kick after 240 rejected messages, 16 KB max message.
+  - `src/net/protocol.ts` (version 1, JSON): inputs in batches, full-state snapshots at 30 Hz
+    (33 numbers per entity), shots and sim events, scores, clock, pong with server tick.
+  - `src/net/client/`: `NetClient` predicts the own player with the shared sim, reconciles on
+    every snapshot (adopt server state at its tick, replay unacknowledged inputs), shows the
+    opponent 100 ms in the past (interpolated), smooths knockback corrections (tau 120 ms) and
+    snaps on death/respawn. Input lead = rtt/2 + 15 ms + 2 x jitter. Locally the player is always
+    entity 0 and the opponent entity 1, so rendering/HUD/feedback are shared with offline play
+    through `game/viewSession.ts`.
+  - Lag compensation: the server checks shots against where the shooter saw the opponent
+    (`world.hitPosition` hook, history of 32 ticks, at most 12 ticks = 200 ms rewind).
+  - In game: menu "Online duel vs a friend" (Create room / code + Join), `?online=create|<code>`,
+    room code and status panel (also in the pause menu), ping, opponent left / connection lost
+    messages, rematch after the round. Server URL: `?server=`, `VITE_KICKFLIP_SERVER` at build
+    time, else same host (dev/preview ports use `:8787`). `Dockerfile` and `docs/DEPLOY.md`.
+  - Tests: virtual-time network harness (`src/net/testing/netHarness.ts`, latency + jitter
+    links), client tests (no corrections without hits at 80 +- 20 ms, scores agree, every
+    correction has a cause), real WebSocket integration test, two-browser Playwright test
+    (`e2e/online.spec.ts`, Playwright starts the game server too).
+  - `npm run netsim` (5 x 60 s per link, medium bots on both clients): late inputs 0 and
+    unexplained corrections 0 on all links. Knockback corrections (mean / p90 / max, largest
+    part shown in one frame): 40 +- 10 ms 1.24 / 1.65 / 2.39 m (0.31 m); 80 +- 20 ms 1.95 /
+    2.76 / 3.53 m (0.46 m); 150 +- 30 ms 2.69 / 3.95 / 4.39 m (0.57 m).
 
 ## Decisions
 
@@ -211,6 +238,15 @@
 - Debug overlay text and HUD speed only touch the DOM at 10 Hz / on value change (no per-frame
   strings).
 
+- **M8:** the server is authoritative for everything; clients only predict their own movement
+  and shots (hits come from the server). Damage and impacts on the own player arrive one round
+  trip late, so knockback shows as a smoothed correction. The opponent is not predicted.
+- The game config (incl. `autoHop`) comes from the server online; the local auto-hop setting
+  and the tuning panel do not apply there (the tuning button is hidden online).
+- After a respawn the client faces the nearest spawn point's direction: the snapshot's yaw is
+  already overwritten by the last input on the server.
+- Online rooms are 1v1 only, in memory, with no accounts, matchmaking or origin check.
+
 ## Known issues
 
 - **Residual per-tick garbage:** a moving, firing player still causes ~25-50 bytes of short-lived
@@ -232,10 +268,14 @@
   checkpoint logic and replays are tested. The intended line may need tuning after playtests.
 - Real-hardware FPS and input feel are not measured by me (user tests).
 - On this machine PowerShell blocks `npm.ps1` (execution policy); use `npm.cmd run dev` or cmd.exe.
+- Online play is tested over simulated links and on localhost only; no real internet test yet.
+- The online opponent looks like the bot (violet with a visor); no own player look yet.
+- The two-browser e2e takes ~20 s under load (two SwiftShader pages); its timeout is 60 s.
 
 ## Next step
 
-- User re-tests medium/hard after variant C.
-- Weapon tuning for exchange length stays open until multiplayer tests (user: "muss man mit
-  mehreren testen"). M8 (online 1v1) only with the user's explicit OK.
+- User tests M8: two browser windows locally (`npm run server` + `npm run dev`), then with a
+  friend over the internet (needs the server reachable, see `docs/DEPLOY.md`).
+- Weapon tuning for exchange length after the first real online duels.
 - Still open: real course-1 times / exported runs to set medals and add replays.
+- Backlog (needs the user's go): online vs bots / bot fill-in, aim training, more maps.
