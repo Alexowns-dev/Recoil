@@ -17,6 +17,9 @@
     the pause menu (live edit, presets in localStorage, JSON export/import, reset).
   - Test hook: `setManual`, `step(input, ticks)`, `getPlayer`, `restart`, `setDebugVisible`.
   - `npm run metrics` (movement table) and `npm run bench` (player + 6 dummies).
+- **M1 playtest (user, 2026-10-28):** movement feel rated "very good". No tuning changes.
+- Fix after M1: pointer lock failures are shown in the pause overlay. Embedded views (e.g. the
+  Claude app preview pane) reject the lock with `WrongDocumentError`; play in a normal browser tab.
 
 ## Decisions
 
@@ -62,6 +65,7 @@
 - Floor and wall colors are close; revisit contrast with the arena in M4.
 - E2E runs only Chromium; Firefox pointer lock fallback is untested automatically.
 - Real-hardware FPS and input feel are not measured by me (user tests).
+- On this machine PowerShell blocks `npm.ps1` (execution policy); use `npm.cmd run dev` or cmd.exe.
 
 ## Next step
 
