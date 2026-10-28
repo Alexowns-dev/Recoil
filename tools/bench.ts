@@ -1,6 +1,6 @@
 /**
  * `npm run bench`: one world tick with a player and 6 dummies in the test room.
- * Budget (SPEC section 4, rule 9): < 0.5 ms per tick.
+ * The player runs, jumps and keeps firing. Budget (SPEC section 4, rule 9): < 0.5 ms per tick.
  */
 import { performance } from 'node:perf_hooks';
 import { testRoom } from '../src/levels/testRoom';
@@ -32,7 +32,7 @@ function driveTick(t: number): void {
   cmd.yaw = quantizeYaw(drive.yaw);
   cmd.moveZ = 1;
   cmd.moveX = t % 240 < 120 ? 1 : 0;
-  cmd.buttons = t % 90 < 45 ? Buttons.jump : 0;
+  cmd.buttons = (t % 90 < 45 ? Buttons.jump : 0) | Buttons.fire; // fires every 0.35 s
 }
 
 for (let t = 0; t < WARMUP; t++) {

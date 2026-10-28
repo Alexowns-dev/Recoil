@@ -1,5 +1,5 @@
 import type { BodyExtents } from './collision';
-import { secondsToTicks, type GameConfig } from './config';
+import { secondsToTicks } from './config';
 import { bodyExtents } from './crouch';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
 import { Buttons, ImpulseKind, type EntityState, type InputCmd, type ShotEvent } from './types';
@@ -18,10 +18,6 @@ export function viewDirection(yaw: number, pitch: number, out = dir): typeof dir
   out.y = Math.sin(pitch);
   out.z = -Math.cos(yaw) * cp;
   return out;
-}
-
-export function eyeHeightOf(e: EntityState, config: GameConfig): number {
-  return e.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight;
 }
 
 /** SPEC 5.1 step 1: apply impact impulses collected in the previous tick. */
@@ -63,7 +59,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   e.fireCooldownTicks = secondsToTicks(w.fireInterval);
 
   origin.x = e.pos.x;
-  origin.y = e.pos.y + eyeHeightOf(e, config);
+  origin.y = e.pos.y + (e.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight);
   origin.z = e.pos.z;
   viewDirection(e.yaw, e.pitch, dir);
 

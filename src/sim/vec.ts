@@ -31,13 +31,3 @@ export function setHorizontalSpeed(v: Vec3, speed: number): void {
   v.x *= k;
   v.z *= k;
 }
-
-export function getAxis(v: Readonly<Vec3>, axis: number): number {
-  return axis === 0 ? v.x : axis === 1 ? v.y : v.z;
-}
-
-export function setAxis(v: Vec3, axis: number, value: number): void {
-  if (axis === 0) v.x = value;
-  else if (axis === 1) v.y = value;
-  else v.z = value;
-}

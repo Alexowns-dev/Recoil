@@ -1,11 +1,17 @@
 import type { BodyExtents } from './collision';
 import type { Box, Vec3 } from './types';
+import { vec3 } from './vec';
 
 /** Result of the last `raycast*` call, reused (no allocations). Normal points out of the hit surface. */
 export const rayHit = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, entity: -1 };
 
 // Scratch for one slab test.
 const slab = { t: 0, axis: -1, sign: 0 };
+
+// Scratch box for entity tests. Bounds are passed as objects, not as loose number
+// arguments: V8 boxes fresh doubles passed to a call it does not inline.
+const entityMin = vec3();
+const entityMax = vec3();
 
 /**
  * Ray (origin `o`, unit direction `d`) against an AABB. On a hit with t in [0, maxT]
@@ -14,12 +20,8 @@ const slab = { t: 0, axis: -1, sign: 0 };
 function rayVsBox(
   o: Readonly<Vec3>,
   d: Readonly<Vec3>,
-  minX: number,
-  minY: number,
-  minZ: number,
-  maxX: number,
-  maxY: number,
-  maxZ: number,
+  min: Readonly<Vec3>,
+  max: Readonly<Vec3>,
   maxT: number,
 ): boolean {
   let tEnter = -Infinity;
@@ -29,8 +31,8 @@ function rayVsBox(
   for (let a = 0; a < 3; a++) {
     const oa = a === 0 ? o.x : a === 1 ? o.y : o.z;
     const da = a === 0 ? d.x : a === 1 ? d.y : d.z;
-    const lo = a === 0 ? minX : a === 1 ? minY : minZ;
-    const hi = a === 0 ? maxX : a === 1 ? maxY : maxZ;
+    const lo = a === 0 ? min.x : a === 1 ? min.y : min.z;
+    const hi = a === 0 ? max.x : a === 1 ? max.y : max.z;
     if (da === 0) {
       if (oa < lo || oa > hi) return false;
       continue;
@@ -81,8 +83,7 @@ export function raycastLevel(
   rayHit.entity = -1;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i] as Box;
-    const { min, max } = b;
-    if (rayVsBox(o, d, min.x, min.y, min.z, max.x, max.y, max.z, rayHit.t)) take(-1, d);
+    if (rayVsBox(o, d, b.min, b.max, rayHit.t)) take(-1, d);
   }
   return rayHit.hit;
 }
@@ -99,21 +100,13 @@ export function raycastEntity(
   entity: number,
 ): boolean {
   const hw = e.halfWidth;
-  if (
-    !rayVsBox(
-      o,
-      d,
-      pos.x - hw,
-      pos.y,
-      pos.z - hw,
-      pos.x + hw,
-      pos.y + e.height,
-      pos.z + hw,
-      rayHit.t,
-    )
-  ) {
-    return false;
-  }
+  entityMin.x = pos.x - hw;
+  entityMin.y = pos.y;
+  entityMin.z = pos.z - hw;
+  entityMax.x = pos.x + hw;
+  entityMax.y = pos.y + e.height;
+  entityMax.z = pos.z + hw;
+  if (!rayVsBox(o, d, entityMin, entityMax, rayHit.t)) return false;
   if (rayHit.hit && slab.t >= rayHit.t) return false;
   take(entity, d);
   return true;

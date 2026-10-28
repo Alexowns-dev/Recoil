@@ -1,5 +1,5 @@
 import type { Box, Vec3 } from './types';
-import { getAxis, setAxis, vec3 } from './vec';
+import { vec3 } from './vec';
 
 /** Gap kept between a body and the surface it touches, so the next sweep starts outside. */
 export const SKIN = 0.001;
@@ -48,10 +48,16 @@ function findEarliestHit(
     let enterFace = 0;
     let miss = false;
     for (let axis = 0; axis < 3; axis++) {
-      const lo = getAxis(b.min, axis) - (axis === 1 ? e.height : e.halfWidth);
-      const hi = getAxis(b.max, axis) + (axis === 1 ? 0 : e.halfWidth);
-      const pa = getAxis(p, axis);
-      const da = getAxis(d, axis);
+      // Direct field reads: V8 boxes doubles returned from helper calls it does not inline.
+      const lo =
+        axis === 0
+          ? b.min.x - e.halfWidth
+          : axis === 1
+            ? b.min.y - e.height
+            : b.min.z - e.halfWidth;
+      const hi = axis === 0 ? b.max.x + e.halfWidth : axis === 1 ? b.max.y : b.max.z + e.halfWidth;
+      const pa = axis === 0 ? p.x : axis === 1 ? p.y : p.z;
+      const da = axis === 0 ? d.x : axis === 1 ? d.y : d.z;
       if (da === 0) {
         if (pa <= lo || pa >= hi) {
           miss = true;
@@ -75,7 +81,7 @@ function findEarliestHit(
       hit.t = tEnter < 0 ? 0 : tEnter;
       hit.axis = enterAxis;
       hit.face = enterFace;
-      hit.sign = getAxis(d, enterAxis) > 0 ? -1 : 1;
+      hit.sign = (enterAxis === 0 ? d.x : enterAxis === 1 ? d.y : d.z) > 0 ? -1 : 1;
     }
   }
   return hit.axis >= 0;
@@ -111,15 +117,27 @@ export function moveAndSlide(
     pos.x += rem.x * hit.t;
     pos.y += rem.y * hit.t;
     pos.z += rem.z * hit.t;
-    // Sit exactly SKIN outside the face on the hit axis.
-    setAxis(pos, hit.axis, hit.face + hit.sign * SKIN);
+    // Sit exactly SKIN outside the face on the hit axis, and drop that axis from the
+    // remaining move and from the velocity (if moving into the face).
+    const contact = hit.face + hit.sign * SKIN;
 
     const left = 1 - hit.t;
     rem.x *= left;
     rem.y *= left;
     rem.z *= left;
-    setAxis(rem, hit.axis, 0);
-    if (getAxis(vel, hit.axis) * hit.sign < 0) setAxis(vel, hit.axis, 0);
+    if (hit.axis === 0) {
+      pos.x = contact;
+      rem.x = 0;
+      if (vel.x * hit.sign < 0) vel.x = 0;
+    } else if (hit.axis === 1) {
+      pos.y = contact;
+      rem.y = 0;
+      if (vel.y * hit.sign < 0) vel.y = 0;
+    } else {
+      pos.z = contact;
+      rem.z = 0;
+      if (vel.z * hit.sign < 0) vel.z = 0;
+    }
 
     if (hit.axis === 1) {
       if (hit.sign > 0) out.hitFloor = true;
