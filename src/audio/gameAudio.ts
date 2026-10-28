@@ -1,0 +1,51 @@
+import { SimEventKind, type ShotEvent, type SimEvent } from '../sim/types';
+import type { SoundName } from './synth';
+
+/** Anything that can play a named sound (the synth, or a fake in tests). */
+export interface SoundPlayer {
+  play(name: SoundName, intensity?: number): void;
+}
+
+/** Landings slower than this stay silent (stepping off a curb). */
+const QUIET_LANDING = 3;
+/** Landings at this speed or faster play at full intensity. */
+const HARD_LANDING = 18;
+
+/**
+ * Decides which sounds game events make (SPEC M6). Only the local player's own actions
+ * and hits are audible for now; positional sound for other players comes with bots (M7).
+ */
+export class GameAudio {
+  constructor(
+    private readonly player: SoundPlayer,
+    private readonly localEntity = 0,
+  ) {}
+
+  onSimEvent(e: Readonly<SimEvent>): void {
+    if (e.entity !== this.localEntity) return;
+    if (e.kind === SimEventKind.wallKick) this.player.play('wallKick');
+    else if (e.kind === SimEventKind.land && e.value >= QUIET_LANDING) {
+      const intensity = Math.min(1, (e.value - QUIET_LANDING) / (HARD_LANDING - QUIET_LANDING));
+      this.player.play('land', intensity);
+    }
+  }
+
+  onShot(shot: Readonly<ShotEvent>): void {
+    if (shot.shooter !== this.localEntity) return;
+    this.player.play(shot.recoil ? 'shot' : 'dryFire');
+    if (shot.recoil) this.player.play('recoil');
+    if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');
+  }
+
+  checkpoint(): void {
+    this.player.play('checkpoint');
+  }
+
+  newBest(): void {
+    this.player.play('newBest');
+  }
+
+  ringOut(): void {
+    this.player.play('ringOut');
+  }
+}

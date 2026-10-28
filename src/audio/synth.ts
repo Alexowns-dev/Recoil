@@ -1,0 +1,123 @@
+/**
+ * Sound recipes, all synthesized (no audio files, SPEC 3). Each builds a few short-lived
+ * nodes that stop themselves; nothing here runs per frame.
+ */
+export type SoundName =
+  | 'shot'
+  | 'recoil'
+  | 'dryFire'
+  | 'land'
+  | 'wallKick'
+  | 'hit'
+  | 'headshot'
+  | 'checkpoint'
+  | 'newBest'
+  | 'ringOut';
+
+type Out = { ctx: AudioContext; destination: AudioNode };
+
+let noise: AudioBuffer | null = null;
+
+function noiseBuffer(ctx: AudioContext): AudioBuffer {
+  if (!noise || noise.sampleRate !== ctx.sampleRate) {
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noise;
+}
+
+/** Gain node with an attack/exponential-decay envelope starting at `t`. */
+function envelope(o: Out, t: number, peak: number, decay: number, attack = 0.002): GainNode {
+  const g = o.ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(peak, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  g.connect(o.destination);
+  return g;
+}
+
+/** Oscillator gliding from `from` to `to` Hz. */
+function tone(
+  o: Out,
+  t: number,
+  type: OscillatorType,
+  from: number,
+  to: number,
+  peak: number,
+  decay: number,
+): void {
+  const osc = o.ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + decay);
+  osc.connect(envelope(o, t, peak, decay));
+  osc.start(t);
+  osc.stop(t + decay + 0.05);
+}
+
+/** Filtered noise burst; the filter sweeps from `from` to `to` Hz. */
+function hiss(
+  o: Out,
+  t: number,
+  filter: BiquadFilterType,
+  from: number,
+  to: number,
+  peak: number,
+  decay: number,
+): void {
+  const src = o.ctx.createBufferSource();
+  src.buffer = noiseBuffer(o.ctx);
+  const f = o.ctx.createBiquadFilter();
+  f.type = filter;
+  f.frequency.setValueAtTime(from, t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + decay);
+  src.connect(f);
+  f.connect(envelope(o, t, peak, decay));
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + decay + 0.05);
+}
+
+/** Plays `name`; `intensity` (0..1) scales loudness where it matters (landings). */
+export function playSound(o: Out, name: SoundName, intensity = 1): void {
+  const t = o.ctx.currentTime;
+  switch (name) {
+    case 'shot': // dry snap with a falling punch
+      hiss(o, t, 'bandpass', 2600, 900, 0.5, 0.07);
+      tone(o, t, 'sine', 170, 45, 0.6, 0.14);
+      break;
+    case 'recoil': // the air pushed away when a charge is spent
+      hiss(o, t + 0.01, 'lowpass', 1400, 180, 0.35, 0.28);
+      break;
+    case 'dryFire': // no charge left: thin click
+      tone(o, t, 'square', 2200, 1800, 0.08, 0.025);
+      break;
+    case 'land':
+      tone(o, t, 'sine', 95, 38, 0.25 + 0.6 * intensity, 0.12 + 0.1 * intensity);
+      hiss(o, t, 'lowpass', 600, 120, 0.12 + 0.25 * intensity, 0.1);
+      break;
+    case 'wallKick': // crisp mid knock plus a short scrape
+      tone(o, t, 'triangle', 340, 170, 0.45, 0.09);
+      hiss(o, t, 'highpass', 3000, 1500, 0.2, 0.05);
+      break;
+    case 'hit': // bright tick over a soft thump: clearly not the shot
+      tone(o, t, 'triangle', 1500, 1350, 0.42, 0.07);
+      tone(o, t, 'sine', 140, 70, 0.4, 0.09);
+      break;
+    case 'headshot': // two rising pings over the thump
+      tone(o, t, 'triangle', 1700, 1650, 0.4, 0.07);
+      tone(o, t + 0.055, 'triangle', 2550, 2500, 0.42, 0.11);
+      tone(o, t, 'sine', 150, 70, 0.45, 0.1);
+      break;
+    case 'checkpoint':
+      tone(o, t, 'sine', 660, 660, 0.3, 0.14);
+      tone(o, t + 0.09, 'sine', 990, 990, 0.3, 0.2);
+      break;
+    case 'newBest':
+      [523, 659, 784, 1047].forEach((f, i) => tone(o, t + i * 0.08, 'triangle', f, f, 0.3, 0.25));
+      break;
+    case 'ringOut':
+      tone(o, t, 'sine', 420, 110, 0.35, 0.45);
+      break;
+  }
+}
