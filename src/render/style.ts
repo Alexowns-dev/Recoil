@@ -53,7 +53,8 @@ export interface StyleDef {
   figureFrame: number;
   /** Glowing parts of figures (eyes, core). */
   figureGlow: number;
-  weapon: { dark: number; light: number; core: number };
+  /** First-person weapon: body, cap/grip, rings, core glow. */
+  weapon: { dark: number; light: number; metal: number; core: number };
   /** HUD and menu accent (CSS color). */
   accent: string;
   /** Opponent name and score in the HUD (CSS color, lighter than `opponent` for text). */
@@ -87,7 +88,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     dummy: 0x9aa1ab,
     figureFrame: 0x3a3532,
     figureGlow: 0xffd36b,
-    weapon: { dark: 0x2c2724, light: 0x6b5d50, core: 0xffc94a },
+    weapon: { dark: 0x2c2724, light: 0x5e5248, metal: 0xb48a4e, core: 0xffc94a },
     accent: '#ffc94a',
     opponentText: '#ff7b6b',
   },
@@ -107,7 +108,7 @@ export const STYLES: Record<StyleId, StyleDef> = {
     dummy: 0xff6a1a,
     figureFrame: 0x1a1d24,
     figureGlow: 0x1a1d24,
-    weapon: { dark: 0x2b3038, light: 0xc9ced6, core: 0x4de8ff },
+    weapon: { dark: 0x2b3038, light: 0xc9ced6, metal: 0x8d949e, core: 0x4de8ff },
     accent: '#4de8ff',
     opponentText: '#a38cff',
   },

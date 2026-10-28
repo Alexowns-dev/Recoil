@@ -1,6 +1,6 @@
 import { Vector3, type Camera } from 'three';
 import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
-import type { InputCmd, LevelDef } from '../sim/types';
+import { Buttons, type InputCmd, type LevelDef } from '../sim/types';
 import type { BodyExtents } from '../sim/collision';
 import { bodyExtents } from '../sim/crouch';
 import { canWallKick } from '../sim/wallKick';
@@ -23,7 +23,7 @@ import { HitBurst } from '../render/hitBurst';
 import { createRenderContext } from '../render/scene';
 import { SpeedLines } from '../render/speedLines';
 import { VelocityArrow } from '../render/velocityArrow';
-import { WeaponView } from '../render/weaponView';
+import { WeaponView, type WeaponMotion } from '../render/weaponView';
 import { DebugOverlay } from '../ui/debugOverlay';
 import { downloadJson } from '../ui/download';
 import { Hud } from '../ui/hud';
@@ -266,6 +266,17 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   }
 
   let last = performance.now();
+  const weaponMotion: WeaponMotion = {
+    charges: 0,
+    maxCharges: 0,
+    yaw: 0,
+    pitch: 0,
+    speed: 0,
+    onGround: true,
+    sprinting: false,
+    walkSpeed: 0,
+    sprintSpeed: 0,
+  };
   // Rendered positions for the effects (created once: no closure per frame).
   let frameAlpha = 1;
   const posOf = (i: number, out: Vector3): Vector3 => {
@@ -308,7 +319,17 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     effects.track(session.world.entities, posOf, dt);
     effects.update(dt, camera);
     sparks.update(dt);
-    weaponView.update(dt, p.charges, config.weapon.maxCharges);
+    weaponMotion.charges = p.charges;
+    weaponMotion.maxCharges = config.weapon.maxCharges;
+    // No sway in manual test mode (screenshots must not depend on how the view jumped).
+    weaponMotion.yaw = manual ? 0 : look.yaw;
+    weaponMotion.pitch = manual ? 0 : look.pitch;
+    weaponMotion.speed = speed;
+    weaponMotion.onGround = p.onGround;
+    weaponMotion.sprinting = !manual && (sampler.last.buttons & Buttons.sprint) !== 0;
+    weaponMotion.walkSpeed = mv.groundMaxSpeed;
+    weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
+    weaponView.update(dt, weaponMotion);
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     if (playMode) hud.setRingOuts(playMode.ringOuts, false);

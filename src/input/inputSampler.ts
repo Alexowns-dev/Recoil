@@ -60,6 +60,11 @@ export class InputSampler {
     return tapped || this.held(action);
   }
 
+  /** The command of the last sample (render-side poses, e.g. the sprinting weapon). */
+  get last(): Readonly<InputCmd> {
+    return this.cmd;
+  }
+
   sample(): InputCmd {
     const c = this.cmd;
     c.moveX = (this.held('right') ? 1 : 0) - (this.held('left') ? 1 : 0);
