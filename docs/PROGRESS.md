@@ -214,6 +214,11 @@
     (remembered per browser). A style sets sky, level palette, grid and edge lines, procedural
     figures (merged boxes, inside the hit box), weapon colors and HUD accent/opponent colors.
     Screenshots `artifacts/m10-style-*.png`; draw calls < 100 in every style.
+- **M10 playtest (user, 2026-10-28):** walk vs sprint is okay but should feel cleaner; slide
+  from sprint and slide jump work but could be better; double-tap W is liked (it is a
+  setting). **Style choice: Sky Isles world, but with robots** instead of robed figures and
+  no tower-like stacking. It must look much more catchy: clean graphics, animations and
+  effects are not there yet.
 
 ## Decisions
 
