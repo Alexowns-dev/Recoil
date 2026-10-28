@@ -27,6 +27,19 @@ const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
     ['coyoteTime', 0, 0.5, 0.01],
     ['jumpBuffer', 0, 0.5, 0.01],
   ],
+  Slide: [
+    ['crouchMaxSpeed', 0, 10, 0.1],
+    ['slideMinSpeed', 0, 20, 0.1],
+    ['slideFriction', 0, 6, 0.05],
+    ['slideDuration', 0, 3, 0.05],
+    ['slideCooldown', 0, 2, 0.05],
+  ],
+  'Wall-kick': [
+    ['wallKickRange', 0, 1.5, 0.01],
+    ['wallKickImpulse', 0, 20, 0.1],
+    ['wallKickMinUpSpeed', 0, 15, 0.1],
+    ['maxCharges', 0, 5, 1],
+  ],
 };
 
 /**

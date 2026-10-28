@@ -3,6 +3,21 @@ import type { MovementConfig } from './config';
 import type { Box, EntityState } from './types';
 
 /**
+ * True if a jump press now would wall-kick: in the air, a wall face within range, and
+ * not the face of the previous kick (reset by landing or a kick off another face).
+ * Leaves the chosen face in `wallHit`.
+ */
+export function canWallKick(
+  e: EntityState,
+  m: MovementConfig,
+  boxes: readonly Box[],
+  extents: BodyExtents,
+): boolean {
+  if (e.onGround || !findWall(e.pos, boxes, extents, m.wallKickRange)) return false;
+  return wallHit.face !== e.lastWallFace;
+}
+
+/**
  * Wall-kick (SPEC 5.6). Runs after the ground/coyote jump check, so a coyote jump
  * always wins. Needs a fresh or buffered jump press; a held auto-hop key does not kick.
  */
@@ -12,10 +27,7 @@ export function tryWallKick(
   boxes: readonly Box[],
   extents: BodyExtents,
 ): boolean {
-  if (e.onGround || e.jumpBufferTicks === 0) return false;
-  if (!findWall(e.pos, boxes, extents, m.wallKickRange)) return false;
-  // Not the same face twice in a row (reset by landing or a kick off another face).
-  if (wallHit.face === e.lastWallFace) return false;
+  if (e.jumpBufferTicks === 0 || !canWallKick(e, m, boxes, extents)) return false;
 
   const nx = wallHit.nx;
   const nz = wallHit.nz;

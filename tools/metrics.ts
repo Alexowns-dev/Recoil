@@ -7,12 +7,13 @@ import { quantizeYaw } from '../src/sim/input';
 import {
   aimAlongVelocity,
   createScenario,
+  flatLevel,
   placeInAir,
   run,
   runUntil,
   type Scenario,
 } from '../src/sim/scenario';
-import { Buttons } from '../src/sim/types';
+import { Buttons, type Box } from '../src/sim/types';
 import { horizontalSpeed } from '../src/sim/vec';
 
 const m = defaultConfig.movement;
@@ -124,11 +125,86 @@ function measureJump(
 add('Coyote window', `${secondsToTicks(m.coyoteTime)} ticks`, `${m.coyoteTime} s`);
 add('Jump buffer window', `${secondsToTicks(m.jumpBuffer)} ticks`, `${m.jumpBuffer} s`);
 
+// Slides: crouch held on the ground at a given entry speed, no other input.
+for (const entry of [m.slideMinSpeed, 8, 12, 20]) {
+  const s = createScenario();
+  s.player.vel.x = entry;
+  s.cmd.buttons = Buttons.crouch;
+  const x0 = s.player.pos.x;
+  run(s, 1);
+  runUntil(s, () => s.player.slideTicks === 0);
+  add(`Slide distance from ${entry} m/s (${m.slideDuration} s)`, s.player.pos.x - x0, 'm');
+  add(`  speed at slide end`, horizontalSpeed(s.player.vel), 'm/s');
+}
+
+/** Wall whose -X face is at x = 1 (single box, so one face id). */
+const kickWall: Box = {
+  min: { x: 1, y: 0, z: -50 },
+  max: { x: 1.5, y: 30, z: 50 },
+  material: 'wall',
+};
+
+// Jump straight up next to a wall, kick at the apex.
+{
+  const s = createScenario(flatLevel([kickWall]));
+  s.player.pos.x = 1 - defaultConfig.body.width / 2 - 0.05;
+  const y0 = s.player.pos.y;
+  const x0 = s.player.pos.x;
+  s.cmd.buttons = Buttons.jump;
+  run(s, 1);
+  s.cmd.buttons = 0;
+  runUntil(s, () => s.player.vel.y <= 0);
+  s.cmd.buttons = Buttons.jump;
+  run(s, 1);
+  s.cmd.buttons = 0;
+  let peak = s.player.pos.y - y0;
+  runUntil(s, () => {
+    peak = Math.max(peak, s.player.pos.y - y0);
+    return s.player.onGround;
+  });
+  add('Peak height: jump + wall-kick at apex', peak, 'm');
+  add('Wall-kick distance from wall (to landing)', x0 - s.player.pos.x, 'm');
+}
+
+// Shaft climb: two walls 2.5 m apart, kick on every contact.
+{
+  const left: Box = {
+    min: { x: -0.5, y: 0, z: -50 },
+    max: { x: 0, y: 60, z: 50 },
+    material: 'wall',
+  };
+  const right: Box = {
+    min: { x: 2.5, y: 0, z: -50 },
+    max: { x: 3, y: 60, z: 50 },
+    material: 'wall',
+  };
+  const level = flatLevel([left, right]);
+  level.spawn = { x: 1.25, y: 0, z: 0 };
+  const s = createScenario(level);
+  s.player.vel.x = 3; // drift toward the right wall
+  s.cmd.buttons = Buttons.jump;
+  run(s, 1);
+  let kicks = 0;
+  let lastFace = -1;
+  const heights: number[] = [];
+  for (let t = 0; t < 600 && kicks < 8; t++) {
+    s.cmd.buttons = t % 2 === 0 ? Buttons.jump : 0; // tap every other tick
+    run(s, 1);
+    if (s.player.lastWallFace !== -1 && s.player.lastWallFace !== lastFace) {
+      lastFace = s.player.lastWallFace;
+      kicks++;
+      heights.push(s.player.pos.y);
+    }
+  }
+  const first = heights[0] ?? 0;
+  const lastH = heights[heights.length - 1] ?? 0;
+  add(`Shaft 2.5 m: kicks done`, `${kicks}`, '');
+  add(`Shaft 2.5 m: height gain per kick`, (lastH - first) / Math.max(1, kicks - 1), 'm');
+}
+
 for (const pending of [
   'Height: jump + shot straight down (M3)',
   'Height gain per extra charge (M3)',
-  'Wall-kick height and distance (M2)',
-  'Slide distance (M2)',
 ]) {
   add(pending, 'pending');
 }

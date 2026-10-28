@@ -34,7 +34,13 @@ export class DebugOverlay {
     this.elapsed = REFRESH_SECONDS; // refresh on the next frame
   }
 
-  update(frameSeconds: number, tick: number, p: EntityState, drawCalls: number): void {
+  update(
+    frameSeconds: number,
+    tick: number,
+    p: EntityState,
+    drawCalls: number,
+    wallKickReady: boolean,
+  ): void {
     if (!this.visible) return;
     this.frames++;
     this.elapsed += frameSeconds;
@@ -52,10 +58,11 @@ export class DebugOverlay {
       `pos        ${v3(p.pos.x, p.pos.y, p.pos.z)}`,
       `vel        ${v3(p.vel.x, p.vel.y, p.vel.z)}`,
       `speed      ${hSpeed.toFixed(2)} horiz, ${speed.toFixed(2)} total`,
-      `state      ${p.onGround ? 'ground' : 'air'}${p.onGround ? '' : ` (${p.ticksSinceGrounded} ticks)`}`,
+      `state      ${p.onGround ? 'ground' : 'air'}${p.onGround ? '' : ` (${p.ticksSinceGrounded} ticks)`}${p.crouched ? ', crouched' : ''}`,
+      `slide      ${p.slideTicks > 0 ? `${p.slideTicks} ticks left` : 'no'}, cooldown ${p.slideCooldownTicks}`,
       `jump buf   ${p.jumpBufferTicks}`,
-      `wall-kick  - (M2)`,
-      `charges    - (M3)`,
+      `wall-kick  ${wallKickReady ? 'READY' : 'no'} (last face ${p.lastWallFace})`,
+      `charges    ${p.charges}`,
       `impulse    - (M3)`,
       `draw calls ${drawCalls}`,
     ].join('\n');

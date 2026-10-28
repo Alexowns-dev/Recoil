@@ -31,8 +31,14 @@ export const testRoom: LevelDef = {
     box(4, 0, -8, 6, 6, -6, 'wall'),
     // Floating platform.
     box(-12, 2.5, -12, -6, 3, -8, 'platform'),
-    // Thin wall for later wall-kick tests.
+    // Thin wall for wall-kicks.
     box(8, 0, 2, 8.5, 5, 10, 'wall'),
+    // Low bar, underside at 1.2 m: standing blocks, crouch or slide passes.
+    box(-14, 1.2, 2, -8, 2, 6, 'platform'),
+    // Wall-kick shaft: two walls 2.5 m apart, 8 m high, ledge on top at the back.
+    box(12, 0, -16, 12.5, 8, -8, 'wall'),
+    box(15, 0, -16, 15.5, 8, -8, 'wall'),
+    box(12, 7.5, -19, 15.5, 8, -16, 'platform'),
   ],
   spawn: { x: 0, y: 0, z: 8 },
   spawnYaw: 0,

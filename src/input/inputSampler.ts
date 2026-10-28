@@ -35,8 +35,10 @@ export class InputSampler {
     let buttons = 0;
     // Held or tapped since the last tick: a tap between two ticks must not be lost.
     if (k.consumePress('Space') || k.isDown('Space')) buttons |= Buttons.jump;
-    const crouchTap = k.consumePress('ShiftLeft') || k.consumePress('KeyC');
-    if (crouchTap || k.isDown('ShiftLeft') || k.isDown('KeyC')) buttons |= Buttons.crouch;
+    const crouchTap =
+      k.consumePress('ShiftLeft') || k.consumePress('ShiftRight') || k.consumePress('KeyC');
+    const crouchHeld = k.isDown('ShiftLeft') || k.isDown('ShiftRight') || k.isDown('KeyC');
+    if (crouchTap || crouchHeld) buttons |= Buttons.crouch;
     if (this.fireLatched || this.fireHeld) buttons |= Buttons.fire;
     this.fireLatched = false;
     c.buttons = buttons;
@@ -47,6 +49,7 @@ export class InputSampler {
   clearLatched(): void {
     this.keys.consumePress('Space');
     this.keys.consumePress('ShiftLeft');
+    this.keys.consumePress('ShiftRight');
     this.keys.consumePress('KeyC');
     this.fireLatched = false;
   }

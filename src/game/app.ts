@@ -11,6 +11,10 @@ import { Hud } from '../ui/hud';
 import { DebugOverlay } from '../ui/debugOverlay';
 import { VelocityArrow } from '../render/velocityArrow';
 import { TuningPanel } from '../ui/tuningPanel';
+import { EyeHeight } from '../render/eyeHeight';
+import { bodyExtents } from '../sim/crouch';
+import { canWallKick } from '../sim/wallKick';
+import type { BodyExtents } from '../sim/collision';
 import { FixedLoop } from './loop';
 import { Session } from './session';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
@@ -33,6 +37,8 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const hud = new Hud(root);
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
+  const eyeHeight = new EyeHeight(config.body.eyeHeight);
+  const debugExtents: BodyExtents = { halfWidth: 0, height: 0 };
 
   const testMode = isTestMode();
   let paused = !testMode;
@@ -43,6 +49,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
     look.yaw = level.spawnYaw;
     look.pitch = 0;
     loop.reset();
+    eyeHeight.snap(config.body.eyeHeight);
   };
   restart();
 
@@ -77,7 +84,7 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
     arrow.update(debug.isVisible, eye, session.player.vel);
-    camera.position.set(eye.x, eye.y + config.body.eyeHeight, eye.z);
+    camera.position.set(eye.x, eye.y + eyeHeight.value, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
     else camera.rotation.set(look.pitch, look.yaw, 0);
@@ -113,10 +120,18 @@ export function startApp(root: HTMLElement, level: LevelDef): void {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) session.tick(sampler.sample());
     }
-    renderFrame(manual ? 1 : loop.alpha);
     const p = session.player;
+    const targetEye = p.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight;
+    // Manual test mode snaps, so screenshots do not depend on frame timing.
+    if (manual) eyeHeight.snap(targetEye);
+    else eyeHeight.update(targetEye, dt);
+    renderFrame(manual ? 1 : loop.alpha);
     hud.setSpeed(Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z));
-    debug.update(dt, session.world.tick, p, renderer.info.render.calls);
+    if (debug.isVisible) {
+      bodyExtents(p, config, debugExtents);
+      const kickReady = canWallKick(p, config.movement, level.boxes, debugExtents);
+      debug.update(dt, session.world.tick, p, renderer.info.render.calls, kickReady);
+    }
     if (hook) {
       hook.frame++;
       hook.drawCalls = renderer.info.render.calls;
