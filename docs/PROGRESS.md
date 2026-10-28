@@ -123,6 +123,13 @@
   players; 2) beginners can move but need to get into it; 3) a good player should be clearly
   better through aim and movement; 4) spectacular moments happen. Bots: easy is fine, medium
   needs concentration, hard is barely doable (laptop, and probably on a gaming setup too): too hard.
+- **Bot tuning after M7 playtest (variant C, user OK 2026-10-28):** medium reaction 0.30 -> 0.35 s,
+  aim error 3.0 -> 4.5 deg, turn 360 -> 300 deg/s; hard reaction 0.18 -> 0.22 s, aim error
+  1.2 -> 1.8 deg, turn 720 -> 600 deg/s, aim height 1.45 -> 1.35 m (chest, head hits only by
+  error). Easy and the weapon unchanged (good aim must stay rewarding). `npm run duels` now:
+  medium vs medium exchange 3.83 s (was 2.66), hard vs medium 1.81 s and 28:6 wins (was 1.25 s,
+  39:1), hard vs easy 26:4; overall mean 2.81 s, 14 % within 5-15 s. Bot-vs-bot is only a proxy
+  for player-vs-bot; the next playtest decides.
 
 ## Decisions
 
@@ -223,6 +230,7 @@
 
 ## Next step
 
-- User playtests M7 (duels at all three levels) and answers the SPEC 9 playtest questions.
-- Decide tuning for exchange length (table above), then M8 only with the user's explicit OK.
+- User re-tests medium/hard after variant C.
+- Weapon tuning for exchange length stays open until multiplayer tests (user: "muss man mit
+  mehreren testen"). M8 (online 1v1) only with the user's explicit OK.
 - Still open: real course-1 times / exported runs to set medals and add replays.

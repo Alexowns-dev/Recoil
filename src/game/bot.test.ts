@@ -95,15 +95,21 @@ describe('bot', () => {
   });
 
   it('hard clearly beats easy over a set of duels', () => {
-    let hard = 0;
-    let easy = 0;
-    for (let seed = 1; seed <= 6; seed++) {
+    let hardWins = 0;
+    let easyWins = 0;
+    let hardPoints = 0;
+    let easyPoints = 0;
+    for (let seed = 1; seed <= 10; seed++) {
       const match = botDuel(seed, botDifficulties.hard, botDifficulties.easy);
       play(match, 3600);
-      hard += match.mode.scores[1];
-      easy += match.mode.scores[0];
+      const [easy, hard] = match.mode.scores;
+      hardPoints += hard;
+      easyPoints += easy;
+      if (hard > easy) hardWins++;
+      else if (easy > hard) easyWins++;
     }
-    expect(hard).toBeGreaterThan(easy * 2);
+    expect(hardWins).toBeGreaterThan(easyWins * 3);
+    expect(hardPoints).toBeGreaterThan(easyPoints * 1.5);
   });
 
   it('uses only player buttons', () => {
