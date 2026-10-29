@@ -286,6 +286,24 @@
   - Menu: online practice vs bot removed (`?online=bot-...` still works for tests).
   - Netcode: correction-cause windows in server ticks (30) instead of 500 ms local time.
     netsim at 80 +- 20 ms: knockback corrections mean 1.53 m (was 1.95; smaller knockback).
+- **M13 (aim training, cleaner menus, smoother figures) done.** `check` (241 tests), `build`
+  and `test:e2e` (31 tests, twice) green. User wishes: aim training lean (duels are the
+  focus), menus more professional, settings were cut off at the top and not nice, other
+  players' movement looked clunky.
+  - Menus: main menu in sections (Duel: versus bot with Easy/Medium/Hard, versus a friend
+    with a code; Practice: playground, time trial, aim training; settings as a link).
+    Settings in tabs (Controls with keys, Video, Audio), switches with hints; menu screens
+    center only while they fit and scroll from the top otherwise (e2e checks a 600 px window).
+  - Figures: hips and legs point where the figure runs, the upper body twists to the aim
+    (max 63 deg, vertex shader), smoothed aim; knee joints (back leg kicks up in the run,
+    bent knees in crouches and landings, legs out in slides); stride and swing by speed,
+    arms pump and the weapon lowers in a sprint, steps bounce the body, strafes lean it;
+    crouches and slides lower the hip instead of squashing. Robots hold a weapon.
+  - Aim training (`?level=aim-range&aim=flick|tracking`): small island, no recoil, 30 s
+    rounds. Flick: one target at a time, round starts with the first hit; tracking: time
+    with the crosshair on a target moving on a smooth path. Result: targets, accuracy,
+    center hits, reaction / time on target, best per mode (localStorage). Hits: ray vs
+    target sphere on each tick's shots, deterministic.
 
 ## Decisions
 
@@ -422,7 +440,9 @@
 
 ## Next step
 
-- User: playtest the tuning pass (bots, pace, hit sounds).
-- **M13 aim training** (plan presented 2026-10-29, waiting for OK), then M14 more parkour.
+- User: playtest M13 (menus, settings, how the bots move, aim training) and the M12
+  tuning pass (bots, pace, hit sounds).
+- **M14 more parkour** (course 2, course selection, real medal times) or, given the duel
+  focus, a second duel arena first: the user decides.
 - Later: online polish, website upload (static, free), game server.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.
