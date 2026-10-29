@@ -8,6 +8,8 @@ export type SoundName =
   | 'smgShot'
   | 'enemySniper'
   | 'enemySmg'
+  | 'knifeSwing'
+  | 'enemyKnife'
   | 'reloadStart'
   | 'reloadEnd'
   | 'switch'
@@ -205,6 +207,14 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
     case 'enemySmg':
       crunch(o, t, 1300, 0.28 * intensity, 0.045, 0.4);
       boom(o, t, 140, 50, 0.25 * intensity, 0.06);
+      break;
+    case 'knifeSwing': // a fast, sharp swish of air and a thin metallic ring
+      hiss(o, t, 'bandpass', 1800, 5200, 0.32, 0.13);
+      hiss(o, t + 0.04, 'highpass', 6000, 3000, 0.12, 0.08);
+      tone(o, t + 0.02, 'sine', 4200, 3900, 0.04, 0.18);
+      break;
+    case 'enemyKnife':
+      hiss(o, t, 'bandpass', 1500, 4200, 0.2 * intensity, 0.12);
       break;
     case 'reloadStart': // magazine out: a metal click and a slide
       tone(o, t, 'square', 1500, 1200, 0.07, 0.03);

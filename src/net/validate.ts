@@ -3,7 +3,7 @@ import type { WireCmd } from './protocol';
 
 /** Max ticks an input may be ahead of the server (0.5 s). */
 export const MAX_AHEAD_TICKS = 30;
-const ALL_BUTTONS = 255;
+const ALL_BUTTONS = 511;
 
 function isInt(v: unknown): v is number {
   return typeof v === 'number' && Number.isInteger(v);

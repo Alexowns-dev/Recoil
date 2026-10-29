@@ -4,9 +4,10 @@ import type { BotLevel, GameConfig } from '../sim/config';
  * Bump when messages change incompatibly or the shared sim changes (both sides must step
  * the same physics); client and server must match. v4: M11 movement; v5: M14 wall-kicks;
  * v6: M15 no wall-kicks, grounded movement; v7: M16 guns (aim, reload, weapon bits in the
- * buttons, longer entity state, weapon per shot); v8: M21 weapon pick before a round.
+ * buttons, longer entity state, weapon per shot); v8: M21 weapon pick before a round;
+ * v9: M22 knife (three weapon bits).
  */
-export const PROTOCOL_VERSION = 8;
+export const PROTOCOL_VERSION = 9;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];

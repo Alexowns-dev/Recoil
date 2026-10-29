@@ -1,7 +1,7 @@
 import { Bot } from '../bot/bot';
 import { DuelMode } from '../game/modes/duel';
 import { Session } from '../game/session';
-import { botDifficulties, WEAPON_COUNT, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, PICKABLE_GUNS, type BotLevel, type GameConfig } from '../sim/config';
 import { createInputCmd } from '../sim/input';
 import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
 import {
@@ -180,7 +180,7 @@ export class Room {
   /** A player picks the weapon for the next round; only between rounds. */
   setLoadout(index: number, weapon: number): void {
     const slot = this.slots[index];
-    if (!slot || !Number.isInteger(weapon) || weapon < -1 || weapon >= WEAPON_COUNT) return;
+    if (!slot || !Number.isInteger(weapon) || weapon < -1 || weapon >= PICKABLE_GUNS) return;
     if (this.started && !this.mode.finished) return;
     slot.loadout = weapon;
   }

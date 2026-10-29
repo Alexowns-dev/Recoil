@@ -1,4 +1,4 @@
-import { WEAPON_COUNT } from '../sim/config';
+import { PICKABLE_GUNS } from '../sim/config';
 import { GUN_NAMES } from './weaponHud';
 
 /** Stat bars of the weapon cards (0..1), and a one-line role. */
@@ -38,7 +38,7 @@ const PICK_KEY = 'kickflip.duelWeapon';
 export function loadPickedWeapon(): number {
   try {
     const saved = Number(localStorage.getItem(PICK_KEY));
-    if (Number.isInteger(saved) && saved >= 0 && saved < WEAPON_COUNT) return saved;
+    if (Number.isInteger(saved) && saved >= 0 && saved < PICKABLE_GUNS) return saved;
   } catch {
     // Storage blocked.
   }
@@ -165,7 +165,7 @@ export class DuelFlow {
   }
 
   private select(weapon: number): void {
-    if (weapon < 0 || weapon >= WEAPON_COUNT) return;
+    if (weapon < 0 || weapon >= PICKABLE_GUNS) return;
     this.weapon = weapon;
     savePickedWeapon(weapon);
     this.root.querySelectorAll<HTMLElement>('[data-gun]').forEach((card) => {
@@ -183,21 +183,23 @@ export class DuelFlow {
   }
 
   private render(scores?: readonly [number, number]): void {
-    const cards = GUN_NAMES.map((name, i) => {
-      const info = GUN_INFO[i] as (typeof GUN_INFO)[number];
-      const bars = info.stats
-        .map(
-          ([label, v]) =>
-            `<span class="flow-stat"><small>${label}</small><i><b style="transform:scaleX(${v})"></b></i></span>`,
-        )
-        .join('');
-      return `<button class="flow-gun${i === this.weapon ? ' active' : ''}" data-flow="gun" data-gun="${i}">
+    const cards = GUN_NAMES.slice(0, PICKABLE_GUNS)
+      .map((name, i) => {
+        const info = GUN_INFO[i] as (typeof GUN_INFO)[number];
+        const bars = info.stats
+          .map(
+            ([label, v]) =>
+              `<span class="flow-stat"><small>${label}</small><i><b style="transform:scaleX(${v})"></b></i></span>`,
+          )
+          .join('');
+        return `<button class="flow-gun${i === this.weapon ? ' active' : ''}" data-flow="gun" data-gun="${i}">
         <span class="flow-key">${i + 1}</span>
         <b class="flow-gun-name">${name}</b>
         <small class="flow-role">${info.role}</small>
         ${bars}
       </button>`;
-    }).join('');
+      })
+      .join('');
     let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Choose your weapon</h2>`;
     let actions = `<button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button>`;
     if (scores) {

@@ -9,6 +9,8 @@ import {
 } from '../input/bindings';
 import { MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
 import {
+  CROSSHAIR_GAP_RANGE,
+  CROSSHAIR_OPACITY_RANGE,
   CROSSHAIR_SIZE_RANGE,
   CROSSHAIR_THICKNESS_RANGE,
   defaultSettings,
@@ -28,7 +30,14 @@ import {
 const CREDITS = 'KICKFLIP v1.0 · Game by Alexandros Gaitanidis';
 
 type NumberKey =
-  'sensitivity' | 'fovDeg' | 'masterVolume' | 'sfxVolume' | 'crosshairSize' | 'crosshairThickness';
+  | 'sensitivity'
+  | 'fovDeg'
+  | 'masterVolume'
+  | 'sfxVolume'
+  | 'crosshairSize'
+  | 'crosshairThickness'
+  | 'crosshairGap'
+  | 'crosshairOpacity';
 type ToggleKey =
   | 'autoHop'
   | 'doubleTapSprint'
@@ -36,7 +45,9 @@ type ToggleKey =
   | 'speedFov'
   | 'sprintFov'
   | 'landingDip'
-  | 'viewBob';
+  | 'viewBob'
+  | 'crosshairOutline'
+  | 'crosshairDynamic';
 
 type Tab = 'controls' | 'crosshair' | 'video' | 'audio';
 const TABS: [Tab, string][] = [
@@ -60,6 +71,8 @@ const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
   ['sfxVolume', 'Effects volume', 0, 1, 0.01, 'audio'],
   ['crosshairSize', 'Line length', ...CROSSHAIR_SIZE_RANGE, 0.5, 'crosshair'],
   ['crosshairThickness', 'Thickness', ...CROSSHAIR_THICKNESS_RANGE, 0.5, 'crosshair'],
+  ['crosshairGap', 'Gap', ...CROSSHAIR_GAP_RANGE, 0.5, 'crosshair'],
+  ['crosshairOpacity', 'Opacity', ...CROSSHAIR_OPACITY_RANGE, 0.05, 'crosshair'],
 ];
 const TOGGLES: [ToggleKey, string, string, Tab][] = [
   ['doubleTapSprint', 'Double-tap to sprint', 'Tap forward twice to sprint', 'controls'],
@@ -69,12 +82,16 @@ const TOGGLES: [ToggleKey, string, string, Tab][] = [
   ['speedFov', 'Speed view', 'The view widens at very high speed', 'video'],
   ['landingDip', 'Landing dip', 'The camera dips on hard landings', 'video'],
   ['viewBob', 'View bob', 'The camera bobs while walking', 'video'],
+  ['crosshairOutline', 'Outline', 'A dark edge keeps it visible on bright ground', 'crosshair'],
+  ['crosshairDynamic', 'Dynamic', 'The lines open while the gun spreads', 'crosshair'],
 ];
 
 function format(key: NumberKey, v: number): string {
   if (key === 'fovDeg') return `${v.toFixed(0)}°`;
   if (key === 'sensitivity') return v.toFixed(2);
-  if (key === 'crosshairSize' || key === 'crosshairThickness') return `${v} px`;
+  if (key === 'crosshairSize' || key === 'crosshairThickness' || key === 'crosshairGap') {
+    return `${v} px`;
+  }
   return `${Math.round(v * 100)}%`;
 }
 

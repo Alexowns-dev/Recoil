@@ -42,6 +42,11 @@ describe('skins (M17)', () => {
     expect(isUnlocked(skin('inferno'), p)).toBe(false);
     p.profile.wins.insane = 1;
     expect(isUnlocked(skin('inferno'), p)).toBe(true);
+    expect(isUnlocked(skin('ascendant'), p)).toBe(false); // Insane on every arena
+    p.profile.insaneArenas = ['duel-1', 'duel-2'];
+    expect(isUnlocked(skin('ascendant'), p)).toBe(false);
+    p.profile.insaneArenas.push('duel-3');
+    expect(isUnlocked(skin('ascendant'), p)).toBe(true);
     expect(isUnlocked(skin('prism'), progress({ goldMedal: true }))).toBe(true);
     expect(isUnlocked(skin('frost'), progress({ flickBest: 30 }))).toBe(true);
   });

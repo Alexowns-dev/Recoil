@@ -29,7 +29,7 @@ describe('figures', () => {
     expect(f.body.getAttribute('aPivot').count).toBe(part.count);
     const used = new Set<number>();
     for (let i = 0; i < part.count; i++) used.add(part.getX(i));
-    expect([...used].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]); // knees, guns
+    expect([...used].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); // knees, guns
     expect(f.pieces.length).toBeGreaterThan(10); // blocks for the break-apart effect
   });
 

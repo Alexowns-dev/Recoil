@@ -18,14 +18,14 @@ type WeaponNumber = {
   [K in keyof WeaponConfig]: WeaponConfig[K] extends number ? K : never;
 }[keyof WeaponConfig];
 type GunNumber = {
-  [K in keyof GunConfig]: GunConfig[K] extends number ? K : never;
+  [K in keyof GunConfig]-?: GunConfig[K] extends number ? K : never;
 }[keyof GunConfig];
 
 const WEAPON_SLIDERS: [WeaponNumber, number, number, number][] = [
   ['range', 10, 300, 1],
   ['maxCharges', 0, 5, 1],
 ];
-const GUN_NAMES = ['Pistol', 'Sniper', 'SMG'];
+const GUN_NAMES = ['Pistol', 'Sniper', 'SMG', 'Knife'];
 const GUN_SLIDERS: [GunNumber, number, number, number][] = [
   ['fireInterval', 0.05, 2, 0.001],
   ['damage', 1, 150, 1],

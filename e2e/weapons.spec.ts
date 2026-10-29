@@ -74,5 +74,17 @@ test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', a
   await expect(page.locator('.scope')).not.toHaveClass(/\bon\b/);
   await page.waitForTimeout(150);
   await page.screenshot({ path: 'artifacts/m16-pistol-ads.png' });
+
+  // The knife (M22): no rounds, a slash.
+  const knife = await page.evaluate(() => {
+    const h = window.__kickflip!;
+    h.step({ buttons: 4 << 6 }, 20);
+    return h.step({ buttons: (4 << 6) | 4 }, 4);
+  });
+  expect(knife.weapon).toBe(3);
+  await expect(page.locator('.hud-gun-name')).toHaveText('Knife');
+  await expect(page.locator('.hud-ammo b')).toHaveText('—');
+  await page.waitForTimeout(120);
+  await page.screenshot({ path: 'artifacts/m22-knife.png' });
   expect(errors).toEqual([]);
 });

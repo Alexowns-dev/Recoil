@@ -16,7 +16,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { WeaponId } from '../sim/config';
-import { createGunModels, type GunColors, type GunModel } from './gunModels';
+import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
 
 /** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
@@ -39,6 +39,8 @@ const SWAY_TAU = 0.09;
 const LOWER_TAU = 0.12;
 /** s for the SMG's heat core to cool down. */
 const HEAT_TAU = 0.5;
+/** s of a knife slash. */
+const SLASH_TIME = 0.3;
 
 const flashVertex = /* glsl */ `
   varying vec2 vUv;
@@ -102,6 +104,9 @@ export class WeaponView {
   private readonly flash: Mesh<PlaneGeometry, ShaderMaterial>;
   private kick = 0;
   private heat = 0;
+  /** s since the last knife slash (M22). */
+  private slashAge = Infinity;
+  private slashSide = 1;
   private flashAge = Infinity;
   private readonly popAge = [Infinity, Infinity];
   private lastCharges = -1;
@@ -116,7 +121,12 @@ export class WeaponView {
   private readonly ray = new Vector3();
   private readonly pos = new Vector3();
 
-  constructor(colors: GunColors = activeStyle().weapon) {
+  /** An animated skin (M22) recolors the gun every frame. */
+  private animated = false;
+  private time = 0;
+
+  constructor(colors: GunColors = activeStyle().weapon, animated = false) {
+    this.animated = animated;
     this.coreFull = new Color(colors.core);
     this.models = createGunModels(colors);
     this.model = this.models[WeaponId.pistol] as GunModel;
@@ -143,7 +153,8 @@ export class WeaponView {
   }
 
   /** Swaps every gun to new colors (a skin, M17). */
-  setColors(colors: GunColors): void {
+  setColors(colors: GunColors, animated = false): void {
+    this.animated = animated;
     const held = this.models.indexOf(this.model);
     this.root.remove(this.model.group);
     this.coreFull = new Color(colors.core);
@@ -168,6 +179,11 @@ export class WeaponView {
   }
 
   onFire(): void {
+    if (this.model.slash) {
+      this.slashAge = 0;
+      this.slashSide = -this.slashSide; // alternate forehand and backhand
+      return;
+    }
     this.kick = Math.min(2, this.kick + this.model.kick);
     this.heat = Math.min(1, this.heat + 0.06);
     this.flashAge = 0;
@@ -178,7 +194,18 @@ export class WeaponView {
     const next = this.models[m.weapon];
     if (next && next !== this.model) this.show(next);
     const model = this.model;
+    this.time += dt;
+    if (this.animated) {
+      this.coreFull.copy(animateSkin(model, this.time));
+      const uColor = this.flash.material.uniforms.uColor;
+      if (uColor) (uColor.value as Color).copy(this.coreFull);
+    }
     this.kick *= Math.exp(-dt / KICK_TAU);
+    this.slashAge += dt;
+    // Knife slash: a fast sweep across the view and back (0.3 s).
+    const st = Math.min(1, this.slashAge / SLASH_TIME);
+    const slash = st < 1 ? Math.sin(st * Math.PI) : 0;
+    const sweep = st < 1 ? Math.cos(st * Math.PI) * this.slashSide : 0;
     this.heat *= Math.exp(-dt / HEAT_TAU);
 
     // Sway: the weapon trails the view a little when turning (less while aiming).
@@ -229,10 +256,16 @@ export class WeaponView {
       a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
     );
     this.root.rotation.set(
-      this.kick * 0.2 * (0.35 + 0.65 * hip) - this.lower * 0.35 - raise * 0.9 - reload * 0.35,
-      this.lower * 0.25 + HIP_YAW * hip,
-      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55,
+      this.kick * 0.2 * (0.35 + 0.65 * hip) -
+        this.lower * 0.35 -
+        raise * 0.9 -
+        reload * 0.35 -
+        slash * 0.5,
+      this.lower * 0.25 + HIP_YAW * hip + sweep * slash * 0.9,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * slash * 1.1,
     );
+    this.root.position.x -= sweep * slash * 0.14;
+    this.root.position.z -= slash * 0.12;
     // A fully scoped sniper is the scope overlay, not a model.
     this.root.visible = !m.scoped;
 

@@ -96,16 +96,19 @@ export const Buttons = {
   reload: 32,
 } as const;
 
-/** Bits 6-7 of `buttons`: the requested weapon slot + 1 (0 keeps the current one), M16. */
-export const WEAPON_SELECT_MASK = 3 << 6;
+/**
+ * Bits 6-8 of `buttons`: the requested weapon slot + 1 (0 keeps the current one), M16;
+ * three bits since the knife (M22).
+ */
+export const WEAPON_SELECT_MASK = 7 << 6;
 
 export function selectWeaponBits(slot: number): number {
-  return ((slot + 1) & 3) << 6;
+  return ((slot + 1) & 7) << 6;
 }
 
 /** The weapon slot a command asks for, or -1 for "keep the current one". */
 export function requestedWeapon(buttons: number): number {
-  return ((buttons >> 6) & 3) - 1;
+  return ((buttons >> 6) & 7) - 1;
 }
 
 /**

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('main menu: how to play and the locker (M17)', async ({ page }) => {
+  test.setTimeout(90_000); // two live 3D previews under software WebGL
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/');
@@ -16,7 +17,7 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Locker' }).click();
   const cards = page.locator('.skin-card');
-  await expect(cards).toHaveCount(9);
+  await expect(cards).toHaveCount(10);
   await expect(page.locator('.skin-card.equipped')).toHaveText(/Sandstone/);
   // A free skin equips at once; a locked one only shows in the preview.
   await page.locator('[data-skin="obsidian"]').click();
@@ -26,6 +27,12 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
   await page.locator('[data-gun="1"]').click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'artifacts/m17-locker.png' });
+  // The legendary animated skin can be previewed while locked (M22).
+  await page.locator('[data-skin="ascendant"]').click();
+  await expect(page.locator('.skin-card.equipped')).toHaveText(/Obsidian/);
+  await page.locator('[data-gun="3"]').click();
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'artifacts/m22-locker-ascendant.png' });
   expect(errors).toEqual([]);
 });
 
@@ -36,6 +43,12 @@ test('settings: crosshair shapes and colors with a preview, credits (M18)', asyn
   await page.getByRole('button', { name: 'Crosshair' }).click();
   const preview = page.locator('.ch-preview');
   await expect(preview).toHaveAttribute('data-crosshair', 'cross-dot');
+  await page.locator('[data-click="chstyle"][data-value="x-dot"]').click();
+  await expect(preview).toHaveAttribute('data-crosshair', 'x-dot');
+  await page.screenshot({
+    path: 'artifacts/m22-crosshair-x.png',
+    clip: { x: 300, y: 150, width: 680, height: 260 },
+  });
   await page.locator('[data-click="chstyle"][data-value="circle"]').click();
   await page.locator('[data-click="chcolor"][data-value="cyan"]').click();
   await expect(preview).toHaveAttribute('data-crosshair', 'circle');

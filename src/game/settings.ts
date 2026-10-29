@@ -32,12 +32,18 @@ export interface Settings {
   crosshairColor: CrosshairColor;
   crosshairSize: number;
   crosshairThickness: number;
+  crosshairGap: number;
+  crosshairOpacity: number;
+  crosshairOutline: boolean;
+  crosshairDynamic: boolean;
   bindings: Bindings;
 }
 
 export const SENSITIVITY_RANGE = [0.1, 10] as const;
 export const CROSSHAIR_SIZE_RANGE = [2, 14] as const;
 export const CROSSHAIR_THICKNESS_RANGE = [1, 4] as const;
+export const CROSSHAIR_GAP_RANGE = [0, 12] as const;
+export const CROSSHAIR_OPACITY_RANGE = [0.3, 1] as const;
 
 const SETTINGS_VERSION = 2;
 
@@ -58,6 +64,10 @@ export const defaultSettings: Settings = {
   crosshairColor: 'gold',
   crosshairSize: 5,
   crosshairThickness: 1.5,
+  crosshairGap: 3,
+  crosshairOpacity: 1,
+  crosshairOutline: true,
+  crosshairDynamic: true,
   bindings: defaultBindings,
 };
 
@@ -99,6 +109,10 @@ export function sanitizeSettings(raw: unknown): Settings {
       d.crosshairThickness,
       ...CROSSHAIR_THICKNESS_RANGE,
     ),
+    crosshairGap: num(r.crosshairGap, d.crosshairGap, ...CROSSHAIR_GAP_RANGE),
+    crosshairOpacity: num(r.crosshairOpacity, d.crosshairOpacity, ...CROSSHAIR_OPACITY_RANGE),
+    crosshairOutline: bool(r.crosshairOutline, d.crosshairOutline),
+    crosshairDynamic: bool(r.crosshairDynamic, d.crosshairDynamic),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

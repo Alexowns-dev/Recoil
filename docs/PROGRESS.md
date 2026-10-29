@@ -460,6 +460,19 @@
     fly-in on a change), its name, size, mood and a line about it large on the right;
     arena cards, difficulty (Easy-Insane, remembered) and a pulsing Play button; the
     panel and sections slide in, the title shimmers.
+- **M22 (knife, crosshairs, legendary skin) done.** `check` (250 tests), `build` and
+  `test:e2e` (39 tests) green. User: a mega animated skin for beating Insane on every map,
+  more crosshairs and options, a knife to switch to in a one-gun round; asked for a name.
+  - Knife (`WeaponId.knife`, slot 4): melee, 2.6 m reach, 55 / 80, 0.45 s, a 7 m/s shove,
+    no rounds, 8 % faster running; a slash animation (alternating sweeps), no tracer, own
+    swish sound, a blade in the robots' hand. In a one-gun round the gun and the knife are
+    allowed (wheel and Q flip between them, 4 takes the knife). Weapon bits are three bits
+    now (buttons up to 511), protocol v9.
+  - Crosshair: nine shapes (cross + dot, cross, T, X, X + dot, circle, circle + dot,
+    square, dot), eight colors, gap, opacity, outline on/off, dynamic spread on/off.
+  - Legendary skin "Ascendant" (animated): core runs through the spectrum and pulses, the
+    brass follows and glows, the stone shimmers violet; unlocked by beating Insane on all
+    three arenas (profile keeps the arenas). Locker card with a flowing spectrum frame.
 
 ## Decisions
 

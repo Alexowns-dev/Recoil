@@ -2321,6 +2321,7 @@ body {
   --ch-len: 5px;
   --ch-thick: 1.5px;
   --ch-dot: 3px;
+  --ch-gap: 3px;
   --ch-outline: rgba(20, 14, 8, 0.7);
 }
 
@@ -2370,22 +2371,22 @@ body {
 
 .spread .t {
   top: calc(-1 * var(--ch-len));
-  transform: translateY(calc(-1 * var(--gap)));
+  transform: translateY(calc(-1 * (var(--gap) + var(--ch-gap))));
 }
 
 .spread .b {
   top: 0;
-  transform: translateY(var(--gap));
+  transform: translateY(calc(var(--gap) + var(--ch-gap)));
 }
 
 .spread .l {
   left: calc(-1 * var(--ch-len));
-  transform: translateX(calc(-1 * var(--gap)));
+  transform: translateX(calc(-1 * (var(--gap) + var(--ch-gap))));
 }
 
 .spread .r {
   left: 0;
-  transform: translateX(var(--gap));
+  transform: translateX(calc(var(--gap) + var(--ch-gap)));
 }
 
 /* A ring at the spread's edge. */
@@ -2395,8 +2396,8 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  width: calc(2 * var(--gap) + var(--ch-len));
-  height: calc(2 * var(--gap) + var(--ch-len));
+  width: calc(2 * (var(--gap) + var(--ch-gap)) + var(--ch-len));
+  height: calc(2 * (var(--gap) + var(--ch-gap)) + var(--ch-len));
   transform: translate(-50%, -50%);
   border: var(--ch-thick) solid var(--ch-color);
   border-radius: 50%;
@@ -2409,14 +2410,42 @@ body {
 }
 
 [data-crosshair='cross'] .crosshair,
+[data-crosshair='x'] .crosshair,
+[data-crosshair='circle'] .crosshair,
+[data-crosshair='square'] .crosshair,
 [data-crosshair='circle'] .spread i,
+[data-crosshair='circle-dot'] .spread i,
+[data-crosshair='square'] .spread i,
 [data-crosshair='dot'] .spread,
 [data-crosshair='t'] .spread .t {
   display: none;
 }
 
-[data-crosshair='circle'] .spread::before {
+[data-crosshair='circle'] .spread::before,
+[data-crosshair='circle-dot'] .spread::before,
+[data-crosshair='square'] .spread::before {
   display: block;
+}
+
+[data-crosshair='square'] .spread::before {
+  border-radius: 2px;
+}
+
+/* X: the cross turned by 45 degrees. */
+[data-crosshair='x'] .spread,
+[data-crosshair='x-dot'] .spread {
+  transform: rotate(45deg);
+}
+
+.crosshair,
+.spread {
+  opacity: var(--ch-opacity, 1);
+}
+
+[data-ch-outline='off'] .crosshair,
+[data-ch-outline='off'] .spread i,
+[data-ch-outline='off'] .spread::before {
+  box-shadow: none;
 }
 
 .ch-preview {
@@ -2749,8 +2778,8 @@ body {
 }
 
 /* A round with one weapon (M21): the other slots fade out. */
-.hud-weapon.locked .hud-slots span:not(.on) {
-  opacity: 0.15;
+.hud-weapon.locked .hud-slots span:not(.allowed) {
+  display: none;
 }
 
 /* Main menu M21: arena picker, difficulty + play, arena facts over the live preview. */
@@ -2968,5 +2997,60 @@ body {
 @media (max-width: 900px) {
   .arena-info {
     display: none;
+  }
+}
+
+/* The animated skin (M22): a flowing spectrum and a glowing frame. */
+.skin-card.animated {
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background:
+    linear-gradient(rgba(24, 16, 36, 0.92), rgba(24, 16, 36, 0.92)) padding-box,
+    linear-gradient(90deg, #40f0ff, #ff4fd8, #ffd86b, #40f0ff) border-box;
+  background-size:
+    100% 100%,
+    300% 100%;
+  animation: skin-flow 4s linear infinite;
+}
+
+.skin-card.animated .skin-swatch {
+  background: linear-gradient(90deg, #40f0ff, #ff4fd8, #ffd86b, #40f0ff);
+  background-size: 300% 100%;
+  animation: skin-flow 3s linear infinite;
+}
+
+.skin-card.animated .skin-swatch i {
+  display: none;
+}
+
+.legendary {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #40f0ff, #ff4fd8);
+  color: #12081c;
+  font-size: 9.5px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  vertical-align: 2px;
+}
+
+@keyframes skin-flow {
+  to {
+    background-position:
+      0 0,
+      300% 0;
+  }
+}
+
+.skin-card.animated .skin-swatch {
+  animation-name: swatch-flow;
+}
+
+@keyframes swatch-flow {
+  to {
+    background-position: 300% 0;
   }
 }

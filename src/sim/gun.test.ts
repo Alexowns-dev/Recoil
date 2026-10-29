@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cloneConfig, defaultConfig, secondsToTicks, WeaponId, type GameConfig } from './config';
 import { adsFraction, gunSpread, hash01 } from './gun';
 import { createScenario, run, type Scenario } from './scenario';
+import { addEntity } from './world';
 import { Buttons, requestedWeapon, selectWeaponBits } from './types';
 import { falloffDamage } from './weapon';
 
@@ -126,5 +127,35 @@ describe('guns (M16)', () => {
     expect(mean).toBeLessThan(0.55);
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...values)).toBeLessThan(1);
+  });
+
+  it('one-gun round: the picked gun and the knife only (M22)', () => {
+    const s = createScenario();
+    s.player.loadout = WeaponId.sniper;
+    s.player.weapon = WeaponId.sniper;
+    s.cmd.buttons = selectWeaponBits(WeaponId.smg);
+    run(s, 2);
+    expect(s.player.weapon).toBe(WeaponId.sniper); // another gun: ignored
+    s.cmd.buttons = selectWeaponBits(WeaponId.knife);
+    run(s, 2);
+    expect(s.player.weapon).toBe(WeaponId.knife);
+    s.cmd.buttons = selectWeaponBits(WeaponId.sniper);
+    run(s, 2);
+    expect(s.player.weapon).toBe(WeaponId.sniper);
+  });
+
+  it('knife: hits within reach, never further, two hits kill (M22)', () => {
+    const knife = defaultConfig.guns[WeaponId.knife]!;
+    const s = duelScenario();
+    const target = addEntity(s.world, { x: 0, y: 0, z: -2 });
+    take(s, WeaponId.knife);
+    s.cmd.buttons = selectWeaponBits(WeaponId.knife) | Buttons.fire;
+    run(s, 2);
+    expect(target.hp).toBe(defaultConfig.weapon.maxHp - knife.headDamage); // level view = head height
+    target.pos.z = -4; // out of reach
+    const hp = target.hp;
+    run(s, secondsToTicks(knife.fireInterval) + 2);
+    expect(target.hp).toBe(hp);
+    expect(2 * knife.damage).toBeGreaterThanOrEqual(defaultConfig.weapon.maxHp);
   });
 });

@@ -154,6 +154,9 @@ export function createModeSetup(
       if (scores[0] > scores[1]) {
         updateProfile((p) => {
           p.wins[botLevel]++;
+          if (botLevel === 'insane' && !p.insaneArenas.includes(level.id)) {
+            p.insaneArenas.push(level.id);
+          }
         });
       }
     };

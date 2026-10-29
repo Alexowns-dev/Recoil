@@ -4,6 +4,7 @@ import type { GunColors } from '../render/gunModels';
 import { loadAimBest } from './modes/aimTraining';
 import { loadProfile, type Profile } from './profile';
 import { medalFor, RecordStore } from './records';
+import { ARENAS } from '../levels/arenas';
 
 /** Everything unlocks are checked against (M17). */
 export interface Progress {
@@ -19,6 +20,8 @@ export interface Skin {
   name: string;
   /** Null: the active style's own weapon colors. */
   colors: GunColors | null;
+  /** Colors run through the spectrum and the core pulses (M22). */
+  animated?: boolean;
   /** How to unlock it (null: always available). */
   unlock: {
     label: string;
@@ -93,7 +96,22 @@ export const SKINS: readonly Skin[] = [
       progress: (p) => [Math.min(1, p.profile.wins.insane), 1],
     },
   },
+  {
+    id: 'ascendant',
+    name: 'Ascendant',
+    colors: { light: 0x1c1330, dark: 0x0b0716, metal: 0xff4fd8, core: 0x40f0ff },
+    animated: true,
+    unlock: {
+      label: 'Beat Insane on every arena',
+      progress: (p) => [insaneArenas(p), ARENAS.length],
+    },
+  },
 ];
+
+/** Arenas where Insane was beaten (only current arenas count). */
+function insaneArenas(p: Progress): number {
+  return ARENAS.filter((a) => p.profile.insaneArenas.includes(a.level.id)).length;
+}
 
 export function isUnlocked(skin: Skin, p: Progress): boolean {
   if (!skin.unlock) return true;

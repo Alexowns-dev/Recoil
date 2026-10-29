@@ -74,9 +74,15 @@ function arm(pose: ArmPose, plate: Material, frame: Material, glow: Material): G
  * the fore-end or under the pistol grip. They are part of the model, so they follow every
  * pose (aim, switch, reload, kick).
  */
-export function addViewArms(gun: Group, right: ArmPose, left: ArmPose, glowColor: number): void {
+export function addViewArms(
+  gun: Group,
+  right: ArmPose,
+  left: ArmPose | null,
+  glowColor: number,
+): void {
   const plate = new MeshLambertMaterial({ color: PLATE });
   const frame = new MeshLambertMaterial({ color: FRAME });
   const glow = new MeshBasicMaterial({ color: glowColor });
-  gun.add(arm(right, plate, frame, glow), arm(left, plate, frame, glow));
+  gun.add(arm(right, plate, frame, glow));
+  if (left) gun.add(arm(left, plate, frame, glow));
 }

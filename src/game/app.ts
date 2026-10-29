@@ -55,6 +55,12 @@ const PUNCH_TAU = 0.025;
 const DEG = Math.PI / 180;
 
 /** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
+const roundSlotCache: number[][] = [];
+/** The weapons of a one-gun round: the gun and the knife (cached, no garbage per frame). */
+function roundSlots(gun: number): number[] {
+  return (roundSlotCache[gun] ??= [gun, WeaponId.knife]);
+}
+
 function botLabel(level: string): string {
   return level.charAt(0).toUpperCase() + level.slice(1);
 }
@@ -106,7 +112,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const entityView = new EntityView(scene, session, config);
   const effects = new Effects(scene, level);
   // The equipped skin (M17); the default skin keeps the style's own colors.
-  const weaponView = new WeaponView(activeSkin(loadProgress()).colors ?? undefined);
+  const skin = activeSkin(loadProgress());
+  const weaponView = new WeaponView(skin.colors ?? undefined, skin.animated ?? false);
   weaponView.setAspect(camera.aspect);
   const sparks = new HitBurst(scene);
   const speedLines = new SpeedLines();
@@ -472,6 +479,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponMotion.walkSpeed = mv.groundMaxSpeed;
     weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
     weaponMotion.weapon = p.weapon;
+    // A one-gun round (M22): the wheel and Q switch between that gun and the knife.
+    const allowed = p.loadout >= 0 ? roundSlots(p.loadout) : null;
+    sampler.allowed = allowed;
+    if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.loadout);
     weaponMotion.ads = adsView;
     // The scope shows exactly when the sniper is precise: what you see is what you hit.
     const scoped = p.weapon === WeaponId.sniper && adsTarget >= 1;
@@ -486,15 +497,15 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     hud.setCharges(p.charges, config.weapon.maxCharges);
     weaponHud.update(
       p.weapon,
-      simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),
+      gun.melee ? -2 : simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),
       gun.magazine,
       p.reloadTicks > 0 ? 1 - weaponMotion.reloading : -1,
-      p.loadout >= 0,
+      allowed,
     );
     // Spread ticks: the cone's edge in screen pixels (vertical FOV against the window height).
     const vHalf = (camera.fov * DEG) / 2;
     const gapPx = (Math.tan(gunSpread(p, simConfig)) / Math.tan(vHalf)) * (window.innerHeight / 2);
-    weaponHud.setSpread(gapPx + 3, !scoped && !level.aim);
+    weaponHud.setSpread(settings.crosshairDynamic ? gapPx : 0, !scoped && !level.aim);
     weaponHud.setScope(scoped);
     // Reload, switch and scope sounds come from state changes (render side).
     if (p.reloadTicks > 0 && lastReloadTicks === 0) audio.reloadStart();

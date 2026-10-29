@@ -82,7 +82,8 @@ const KEYS: [string, string][] = [
   ['Space', 'Jump'],
   ['Shift / W W', 'Sprint'],
   ['C', 'Crouch · slide while sprinting'],
-  ['1 2 3 · wheel · Q', 'Pistol · Sniper · SMG · last gun'],
+  ['1 2 3 4', 'Pistol · Sniper · SMG · Knife'],
+  ['Wheel · Q', 'Swap gun and knife (in a duel round)'],
   ['R', 'Reload (duel) · restart (practice)'],
   ['Esc', 'Pause'],
 ];

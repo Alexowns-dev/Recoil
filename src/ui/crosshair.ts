@@ -3,7 +3,11 @@ export const CROSSHAIR_STYLES = [
   ['cross-dot', 'Cross + dot'],
   ['cross', 'Cross'],
   ['t', 'T'],
+  ['x', 'X'],
+  ['x-dot', 'X + dot'],
   ['circle', 'Circle'],
+  ['circle-dot', 'Circle + dot'],
+  ['square', 'Square'],
   ['dot', 'Dot'],
 ] as const;
 export type CrosshairStyle = (typeof CROSSHAIR_STYLES)[number][0];
@@ -15,6 +19,8 @@ export const CROSSHAIR_COLORS = [
   ['cyan', '#4de8ff'],
   ['pink', '#ff4fd8'],
   ['red', '#ff4a4a'],
+  ['orange', '#ff9a3c'],
+  ['purple', '#b36bff'],
 ] as const;
 export type CrosshairColor = (typeof CROSSHAIR_COLORS)[number][0];
 
@@ -25,6 +31,14 @@ export interface CrosshairLook {
   crosshairSize: number;
   /** px: line thickness. */
   crosshairThickness: number;
+  /** px: gap between the center and the lines when the gun is precise (M22). */
+  crosshairGap: number;
+  /** 0.3..1 */
+  crosshairOpacity: number;
+  /** A dark outline around every part. */
+  crosshairOutline: boolean;
+  /** The lines open with the gun's spread (off: fixed). */
+  crosshairDynamic: boolean;
 }
 
 export function isCrosshairStyle(v: unknown): v is CrosshairStyle {
@@ -43,6 +57,9 @@ export function applyCrosshair(el: HTMLElement, look: CrosshairLook): void {
   el.style.setProperty('--ch-len', `${look.crosshairSize}px`);
   el.style.setProperty('--ch-thick', `${look.crosshairThickness}px`);
   el.style.setProperty('--ch-dot', `${Math.max(2, look.crosshairThickness + 1.5)}px`);
+  el.style.setProperty('--ch-gap', `${look.crosshairGap}px`);
+  el.style.setProperty('--ch-opacity', String(look.crosshairOpacity));
+  el.dataset.chOutline = look.crosshairOutline ? 'on' : 'off';
 }
 
 /** Markup of a crosshair (dot + four spread lines), for previews. */

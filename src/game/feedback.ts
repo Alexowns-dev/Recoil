@@ -11,7 +11,7 @@ import type { LandingDip } from '../render/landingDip';
 import { updateProfile } from './profile';
 
 /** Tracer size by `WeaponId`: the SMG's many shots stay thin, the sniper's one is fat. */
-const TRACER_WEIGHT = [1, 1.6, 0.4];
+const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
 import type { ViewSession } from './viewSession';
 
 export interface FeedbackDeps {
@@ -75,7 +75,9 @@ export class FeedbackController {
     const own = shot.shooter === 0;
     // The ray starts at the eye; the player's beam starts visibly at the muzzle.
     const from = own ? d.weapon.muzzleWorld(d.camera, this.muzzle) : shot.origin;
-    d.effects.shot(from, shot.end, own, TRACER_WEIGHT[shot.weapon] ?? 1);
+    // The knife leaves no tracer.
+    const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
+    if (weight > 0) d.effects.shot(from, shot.end, own, weight);
     this.dir.set(
       shot.end.x - shot.origin.x,
       shot.end.y - shot.origin.y,

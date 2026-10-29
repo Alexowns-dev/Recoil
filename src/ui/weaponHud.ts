@@ -1,5 +1,5 @@
 /** Display names by `WeaponId`. */
-export const GUN_NAMES = ['Pistol', 'Sniper', 'SMG'] as const;
+export const GUN_NAMES = ['Pistol', 'Sniper', 'SMG', 'Knife'] as const;
 
 /**
  * Weapon HUD (M16): slots 1-3, name, rounds and a reload bar at the bottom right; four
@@ -22,6 +22,7 @@ export class WeaponHud {
   private shownGap = -1;
   private shownSpread = true;
   private shownScope = false;
+  private shownLock = '-';
 
   constructor(parent: HTMLElement) {
     this.scopeEl = document.createElement('div');
@@ -49,15 +50,29 @@ export class WeaponHud {
     this.reloadFill = this.panel.querySelector('.hud-reload-fill') as HTMLElement;
   }
 
-  /** `reload`: 0..1 progress of a running reload, or -1. `ammo` -1 = infinite. */
-  update(weapon: number, ammo: number, magazine: number, reload: number, locked = false): void {
-    this.panel.classList.toggle('locked', locked);
+  /**
+   * `reload`: 0..1 progress of a running reload, or -1. `ammo` -1 = infinite, -2 = no
+   * rounds at all (the knife). `allowed`: the slots of a one-gun round (gun and knife).
+   */
+  update(
+    weapon: number,
+    ammo: number,
+    magazine: number,
+    reload: number,
+    allowed: readonly number[] | null = null,
+  ): void {
+    const lockKey = allowed ? allowed.join(',') : '';
+    if (lockKey !== this.shownLock) {
+      this.shownLock = lockKey;
+      this.panel.classList.toggle('locked', allowed !== null);
+      this.slots.forEach((s, i) => s.classList.toggle('allowed', allowed?.includes(i) ?? true));
+    }
     if (weapon !== this.shownWeapon) {
       this.shownWeapon = weapon;
       this.slots.forEach((s, i) => s.classList.toggle('on', i === weapon));
       this.nameEl.textContent = GUN_NAMES[weapon] ?? '';
     }
-    const text = ammo < 0 ? '∞' : String(ammo);
+    const text = ammo === -2 ? '—' : ammo < 0 ? '∞' : String(ammo);
     const key = `${text}/${magazine}`;
     if (key !== this.shownAmmo) {
       this.shownAmmo = key;

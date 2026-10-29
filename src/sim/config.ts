@@ -89,9 +89,11 @@ export interface WeaponConfig {
 }
 
 /** Weapon slots (M16). The InputCmd asks for one with `selectWeaponBits`. */
-export const WeaponId = { pistol: 0, sniper: 1, smg: 2 } as const;
+export const WeaponId = { pistol: 0, sniper: 1, smg: 2, knife: 3 } as const;
 export type WeaponId = (typeof WeaponId)[keyof typeof WeaponId];
-export const WEAPON_COUNT = 3;
+export const WEAPON_COUNT = 4;
+/** The guns a round can be played with (the knife comes along with every pick, M22). */
+export const PICKABLE_GUNS = 3;
 
 /** One gun (M16). Angles in degrees, times in seconds, distances in meters. */
 export interface GunConfig {
@@ -133,6 +135,12 @@ export interface GunConfig {
   /** deg/s the view kick returns after `recoveryDelay` s without a shot. */
   punchRecovery: number;
   recoveryDelay: number;
+  /** Melee (the knife, M22): no rounds, no spread, reach `range` m. */
+  melee?: boolean;
+  /** m; hitscan reach of this weapon (default `weapon.range`). */
+  range?: number;
+  /** Ground speed factor while held (the knife runs a little faster). */
+  moveFactor?: number;
 }
 
 /** Game mode rules (applied by `src/game/modes`, not by the world step). */
@@ -243,6 +251,38 @@ export const defaultGuns: GunConfig[] = [
     punchLate: 0.35,
     punchRecovery: 10,
     recoveryDelay: 0.12,
+  },
+  // M22: the knife, the second weapon of every round. Two hits kill, 2.6 m reach, a hit
+  // shoves; you run 8 % faster with it out.
+  {
+    fireInterval: 0.45,
+    damage: 55,
+    headDamage: 80,
+    falloffStart: 1000,
+    falloffEnd: 1001,
+    falloffMin: 1,
+    recoilImpulse: 0,
+    usesCharge: false,
+    impactImpulse: 7,
+    impactUp: 2,
+    magazine: 0,
+    reloadTime: 0,
+    switchTime: 0.2,
+    adsTime: 0,
+    hipSpread: 0,
+    adsSpread: 0,
+    moveSpread: 0,
+    airSpread: 0,
+    adsMoveFactor: 1,
+    punchPitch: 0.8,
+    punchYaw: 0.6,
+    punchShots: 1,
+    punchLate: 1,
+    punchRecovery: 20,
+    recoveryDelay: 0.05,
+    melee: true,
+    range: 2.6,
+    moveFactor: 1.08,
   },
 ];
 

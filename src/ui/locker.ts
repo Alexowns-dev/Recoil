@@ -15,7 +15,7 @@ import {
   type Progress,
   type Skin,
 } from '../game/skins';
-import { createGunModels, type GunColors } from '../render/gunModels';
+import { animateSkin, createGunModels, type GunColors, type GunModel } from '../render/gunModels';
 import { activeStyle } from '../render/style';
 import { GUN_NAMES } from './weaponHud';
 
@@ -38,6 +38,7 @@ export class Locker {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1.6, 0.05, 20);
   private model: Group | null = null;
+  private gunModel: GunModel | null = null;
   private progress: Progress = loadProgress();
   /** Skin shown in the preview (may be locked), and the gun it is shown on. */
   private previewSkin: Skin;
@@ -127,10 +128,10 @@ export class Locker {
       }
     }
     if (this.model) this.scene.remove(this.model);
-    const model = (createGunModels(colorsOf(this.previewSkin), false)[this.gun] as { group: Group })
-      .group;
+    this.gunModel = createGunModels(colorsOf(this.previewSkin), false)[this.gun] as GunModel;
+    const model = this.gunModel.group;
     // Long guns are shown a little smaller, all centered.
-    model.scale.setScalar(this.gun === 1 ? 1.05 : 1.9);
+    model.scale.setScalar(this.gun === 1 ? 1.05 : this.gun === 3 ? 2.8 : 1.9);
     model.position.z = this.gun === 1 ? 0.14 : 0.12;
     this.model = model;
     this.scene.add(model);
@@ -149,6 +150,7 @@ export class Locker {
       this.camera.aspect = w / Math.max(1, h);
       this.camera.updateProjectionMatrix();
     }
+    if (this.gunModel && this.previewSkin.animated) animateSkin(this.gunModel, now / 1000);
     if (this.model) {
       this.model.rotation.y = Math.PI / 2 + Math.sin(now / 1400) * 0.9;
       this.model.rotation.x = Math.sin(now / 2100) * 0.12;
@@ -176,11 +178,11 @@ export class Locker {
       const bar = unlocked
         ? ''
         : `<span class="skin-bar"><span style="transform: scaleX(${Math.min(1, current / goal)})"></span></span>`;
-      return `<button class="skin-card${unlocked ? '' : ' locked'}${skin.id === equipped ? ' equipped' : ''}${skin.id === this.previewSkin.id ? ' previewed' : ''}" data-skin="${skin.id}">
+      return `<button class="skin-card${skin.animated ? ' animated' : ''}${unlocked ? '' : ' locked'}${skin.id === equipped ? ' equipped' : ''}${skin.id === this.previewSkin.id ? ' previewed' : ''}" data-skin="${skin.id}">
         <span class="skin-swatch">${[c.light, c.dark, c.metal, c.core]
           .map((col) => `<i style="background:${hex(col)}"></i>`)
           .join('')}</span>
-        <b>${skin.name}</b>
+        <b>${skin.name}${skin.animated ? ' <em class="legendary">Legendary</em>' : ''}</b>
         <small>${state ?? ''}</small>${bar}
       </button>`;
     }).join('');

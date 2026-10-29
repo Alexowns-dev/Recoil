@@ -11,6 +11,7 @@ export const ACTIONS = [
   'weapon1',
   'weapon2',
   'weapon3',
+  'weapon4',
   'lastWeapon',
   'debug',
 ] as const;
@@ -33,6 +34,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   weapon1: 'Pistol',
   weapon2: 'Sniper',
   weapon3: 'SMG',
+  weapon4: 'Knife',
   lastWeapon: 'Last weapon',
   debug: 'Debug overlay',
 };
@@ -50,6 +52,7 @@ export const defaultBindings: Bindings = {
   weapon1: ['Digit1'],
   weapon2: ['Digit2'],
   weapon3: ['Digit3'],
+  weapon4: ['Digit4'],
   lastWeapon: ['KeyQ'],
   debug: ['KeyH'],
 };

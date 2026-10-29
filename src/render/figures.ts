@@ -33,8 +33,10 @@ export const Part = {
   gunPistol: 9,
   gunSniper: 10,
   gunSmg: 11,
+  /** The knife (M22). */
+  gunKnife: 12,
 } as const;
-export const PART_COUNT = 12;
+export const PART_COUNT = 13;
 /** First gun part; gun `WeaponId` w is part `FIRST_GUN + w`. */
 export const FIRST_GUN = Part.gunPistol;
 /** The right hand, where guns are held and scale from. */
@@ -62,6 +64,7 @@ const PIVOTS: readonly [number, number, number][] = [
   [0, 0, 0],
   [-0.15, 0.45, 0],
   [0.15, 0.45, 0],
+  HAND,
   HAND,
   HAND,
   HAND,
@@ -116,6 +119,8 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
       [Part.gunSniper, 0.06, 0.26, 0.07, 0.36, 0.62, -0.13, FRAME],
       [Part.gunSmg, 0.09, 0.42, 0.12, 0.36, 0.61, -0.04, FRAME],
       [Part.gunSmg, 0.06, 0.09, 0.17, 0.36, 0.7, 0.1, 1],
+      [Part.gunKnife, 0.03, 0.1, 0.05, 0.36, 0.8, -0.02, 1],
+      [Part.gunKnife, 0.014, 0.3, 0.06, 0.36, 0.6, -0.03, FRAME],
     ],
     glow: [
       [Part.head, 0.26, 0.05, 0.02, 0, 1.7, -0.19, 1],
@@ -124,6 +129,7 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
       [Part.gunSniper, 0.04, 0.02, 0.05, 0.36, 0.5, -0.13, 1],
       [Part.gunSniper, 0.025, 0.5, 0.012, 0.36, 0.4, -0.085, 1],
       [Part.gunSmg, 0.03, 0.3, 0.012, 0.36, 0.6, -0.105, 1],
+      [Part.gunKnife, 0.016, 0.26, 0.008, 0.36, 0.6, 0.0, 1],
     ],
   },
 };

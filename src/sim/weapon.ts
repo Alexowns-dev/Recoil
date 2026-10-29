@@ -100,7 +100,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   if (e.fireCooldownTicks > 0) e.fireCooldownTicks--;
   if ((cmd.buttons & Buttons.fire) === 0 || e.fireCooldownTicks > 0) return;
   if (e.switchTicks > 0 || e.reloadTicks > 0) return;
-  if (!w.infiniteAmmo) {
+  if (!w.infiniteAmmo && !gun.melee) {
     if ((e.ammo[e.weapon] as number) <= 0) return;
     e.ammo[e.weapon] = (e.ammo[e.weapon] as number) - 1;
   }
@@ -124,7 +124,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
   viewDirection(yaw, pitch, dir);
 
-  raycastLevel(origin, dir, world.level.boxes, w.range);
+  raycastLevel(origin, dir, world.level.boxes, gun.range ?? w.range);
   const { entities } = world;
   for (let i = 0; i < entities.length; i++) {
     if (i === index) continue;

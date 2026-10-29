@@ -8,8 +8,8 @@ export interface SoundPlayer {
 }
 
 /** Own and enemy shot sounds by `WeaponId` (M16). */
-const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot'];
-const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg'];
+const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot', 'knifeSwing'];
+const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg', 'enemyKnife'];
 
 /** Landings slower than this stay silent (stepping off a curb). */
 const QUIET_LANDING = 3;

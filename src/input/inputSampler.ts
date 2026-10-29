@@ -17,6 +17,8 @@ export class InputSampler {
   /** Selected weapon slot (M16) and the one before, for the quick swap. */
   weapon = 0;
   private previousWeapon = 1;
+  /** Slots that can be chosen (a one-gun round: the gun and the knife), null = all. */
+  allowed: readonly number[] | null = null;
   private bindings: Bindings = defaultBindings;
   /** Double-tap forward starts a sprint that lasts until forward is released. */
   doubleTapSprint = true;
@@ -44,6 +46,13 @@ export class InputSampler {
       'wheel',
       (e) => {
         if (!this.look.enabled || e.deltaY === 0) return;
+        const slots = this.allowed;
+        if (slots) {
+          // Two weapons in a round: the wheel flips between them.
+          const i = slots.indexOf(this.weapon);
+          this.select(slots[(i + 1) % slots.length] as number);
+          return;
+        }
         const step = e.deltaY > 0 ? 1 : WEAPON_COUNT - 1;
         this.select((this.weapon + step) % WEAPON_COUNT);
       },
@@ -55,6 +64,7 @@ export class InputSampler {
       if (b.weapon1.includes(e.code)) this.select(0);
       else if (b.weapon2.includes(e.code)) this.select(1);
       else if (b.weapon3.includes(e.code)) this.select(2);
+      else if (b.weapon4.includes(e.code)) this.select(3);
       else if (b.lastWeapon.includes(e.code)) this.select(this.previousWeapon);
       if (!b.forward.includes(e.code)) return;
       if (this.doubleTapSprint && e.timeStamp - this.lastForwardPress < DOUBLE_TAP_MS) {
@@ -67,6 +77,7 @@ export class InputSampler {
   /** Selects weapon slot `slot` (the sim switches on the next tick). */
   select(slot: number): void {
     if (slot === this.weapon || slot < 0 || slot >= WEAPON_COUNT) return;
+    if (this.allowed && !this.allowed.includes(slot)) return;
     this.previousWeapon = this.weapon;
     this.weapon = slot;
   }

@@ -65,6 +65,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
 test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)', async ({
   page,
 }) => {
+  test.setTimeout(90_000); // plays a whole 60 s round under software WebGL
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&flow=1&level=duel-2&bot=easy');

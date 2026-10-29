@@ -1,4 +1,4 @@
-import { secondsToTicks, TICK_DT, type GameConfig, type GunConfig } from './config';
+import { secondsToTicks, TICK_DT, WeaponId, type GameConfig, type GunConfig } from './config';
 import { Buttons, requestedWeapon, type EntityState, type InputCmd } from './types';
 
 const DEG = Math.PI / 180;
@@ -32,10 +32,10 @@ export function adsFraction(e: EntityState, gun: GunConfig): number {
   return Math.min(1, e.adsTicks / Math.max(1, secondsToTicks(gun.adsTime)));
 }
 
-/** Ground speed factor of the held gun's aim (1 from the hip). */
+/** Ground speed factor of the held weapon and its aim (1 for a gun from the hip). */
 export function adsSpeedFactor(e: EntityState, config: GameConfig): number {
   const gun = gunOf(e, config);
-  return 1 + (gun.adsMoveFactor - 1) * adsFraction(e, gun);
+  return (gun.moveFactor ?? 1) * (1 + (gun.adsMoveFactor - 1) * adsFraction(e, gun));
 }
 
 /**
@@ -71,8 +71,12 @@ export function sprayYaw(n: number, noise: number): number {
  */
 export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameConfig): void {
   const guns = config.guns;
-  // A fixed loadout ignores the weapon keys (and switches to it if needed).
-  const want = e.loadout >= 0 ? e.loadout : requestedWeapon(cmd.buttons);
+  // A fixed loadout allows its gun and the knife; any other request keeps what is held
+  // (and a weapon outside the loadout goes back to its gun).
+  let want = requestedWeapon(cmd.buttons);
+  if (e.loadout >= 0 && want !== e.loadout && want !== WeaponId.knife) {
+    want = e.weapon === e.loadout || e.weapon === WeaponId.knife ? -1 : e.loadout;
+  }
   if (want >= 0 && want < guns.length && want !== e.weapon) {
     e.weapon = want;
     e.switchTicks = secondsToTicks((guns[want] as GunConfig).switchTime);
@@ -89,6 +93,7 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   if (e.reloadTicks > 0) {
     if (--e.reloadTicks === 0) e.ammo[e.weapon] = gun.magazine;
   } else if (
+    !gun.melee &&
     !config.weapon.infiniteAmmo &&
     e.switchTicks === 0 &&
     (ammo <= 0 || (reloadPressed && ammo < gun.magazine))
@@ -99,6 +104,7 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   const adsMax = secondsToTicks(gun.adsTime);
   const aiming =
     (cmd.buttons & Buttons.aim) !== 0 &&
+    gun.adsTime > 0 &&
     e.switchTicks === 0 &&
     e.reloadTicks === 0 &&
     e.slideTicks === 0;
