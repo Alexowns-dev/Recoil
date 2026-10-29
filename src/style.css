@@ -1118,3 +1118,34 @@ body {
   border-color: rgba(255, 214, 140, 0.25);
   background: rgba(255, 236, 200, 0.06);
 }
+
+/* Head hit reward: a ring bursting out of the crosshair (M12 playtest). */
+.hud-head-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  opacity: 0;
+  box-shadow:
+    0 0 0 3px #ff5a36,
+    0 0 18px 4px rgba(255, 201, 74, 0.7),
+    inset 0 0 12px 2px rgba(255, 90, 54, 0.6);
+}
+
+.hud-head-burst.pop {
+  animation: head-burst 0.35s ease-out;
+}
+
+@keyframes head-burst {
+  0% {
+    opacity: 1;
+    transform: scale(0.35);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}

@@ -3,6 +3,7 @@ export class Hud {
   private readonly speedEl: HTMLDivElement;
   private readonly chargesEl: HTMLDivElement;
   private readonly hitEl: HTMLDivElement;
+  private readonly headBurstEl: HTMLDivElement;
   private readonly ringOutEl: HTMLDivElement;
   private readonly hpEl: HTMLDivElement;
   private readonly damageEl: HTMLDivElement;
@@ -18,6 +19,7 @@ export class Hud {
     hud.innerHTML = `
       <div class="crosshair"></div>
       <div class="hit-marker"></div>
+      <div class="hud-head-burst"></div>
       <div class="hud-charges"></div>
       <div class="hud-damage"></div>
       <div class="hud-hp" hidden><span class="hud-hp-label">HP</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
@@ -27,6 +29,7 @@ export class Hud {
     this.speedEl = hud.querySelector('.hud-speed-value') as HTMLDivElement;
     this.chargesEl = hud.querySelector('.hud-charges') as HTMLDivElement;
     this.hitEl = hud.querySelector('.hit-marker') as HTMLDivElement;
+    this.headBurstEl = hud.querySelector('.hud-head-burst') as HTMLDivElement;
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
     this.hpEl = hud.querySelector('.hud-hp') as HTMLDivElement;
     this.damageEl = hud.querySelector('.hud-damage') as HTMLDivElement;
@@ -102,6 +105,8 @@ export class Hud {
     this.hitEl.classList.remove('kill');
     this.hitEl.classList.toggle('head', head);
     restartAnimation(this.hitEl, 'flash');
+    // Head hits get an extra ring bursting out of the crosshair.
+    if (head) restartAnimation(this.headBurstEl, 'pop');
   }
 }
 

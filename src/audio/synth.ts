@@ -33,6 +33,50 @@ function noiseBuffer(ctx: AudioContext): AudioBuffer {
   return noise;
 }
 
+let curve: Float32Array<ArrayBuffer> | null = null;
+
+/** Hard-clipping curve for crunch and boom (shared, built once). */
+function drive(ctx: AudioContext): WaveShaperNode {
+  if (!curve) {
+    curve = new Float32Array(1024);
+    for (let i = 0; i < curve.length; i++) {
+      const x = (i / (curve.length - 1)) * 2 - 1;
+      curve[i] = Math.tanh(x * 6);
+    }
+  }
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = curve;
+  return shaper;
+}
+
+/** Distorted noise burst: the crack in hits and head hits. */
+function crunch(o: Out, t: number, cutoff: number, peak: number, decay: number): void {
+  const src = o.ctx.createBufferSource();
+  src.buffer = noiseBuffer(o.ctx);
+  const f = o.ctx.createBiquadFilter();
+  f.type = 'lowpass';
+  f.frequency.value = cutoff;
+  const shaper = drive(o.ctx);
+  src.connect(f);
+  f.connect(shaper);
+  shaper.connect(envelope(o, t, peak, decay, 0.001));
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + decay + 0.05);
+}
+
+/** A falling sine pushed through the clipper: a heavy, brutal low impact. */
+function boom(o: Out, t: number, from: number, to: number, peak: number, decay: number): void {
+  const osc = o.ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + decay);
+  const shaper = drive(o.ctx);
+  osc.connect(shaper);
+  shaper.connect(envelope(o, t, peak, decay, 0.001));
+  osc.start(t);
+  osc.stop(t + decay + 0.05);
+}
+
 /** Gain node with an attack/exponential-decay envelope starting at `t`. */
 function envelope(o: Out, t: number, peak: number, decay: number, attack = 0.002): GainNode {
   const g = o.ctx.createGain();
@@ -120,14 +164,18 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t, 'triangle', 340, 170, 0.45, 0.09);
       hiss(o, t, 'highpass', 3000, 1500, 0.2, 0.05);
       break;
-    case 'hit': // bright tick over a soft thump: clearly not the shot
-      tone(o, t, 'triangle', 1500, 1350, 0.42, 0.07);
-      tone(o, t, 'sine', 140, 70, 0.4, 0.09);
+    case 'hit': // hit marker: a hard, dry tick with a crack and a punch (not the shot)
+      hiss(o, t, 'highpass', 6500, 4200, 0.55, 0.03);
+      tone(o, t, 'triangle', 2300, 2150, 0.34, 0.045);
+      crunch(o, t, 2600, 0.28, 0.06);
+      tone(o, t, 'sine', 190, 70, 0.6, 0.09);
       break;
-    case 'headshot': // two rising pings over the thump
-      tone(o, t, 'triangle', 1700, 1650, 0.4, 0.07);
-      tone(o, t + 0.055, 'triangle', 2550, 2500, 0.42, 0.11);
-      tone(o, t, 'sine', 150, 70, 0.45, 0.1);
+    case 'headshot': // the reward: a sharp crack, a metallic ding that rings, a heavy punch
+      hiss(o, t, 'highpass', 7500, 5000, 0.6, 0.035);
+      crunch(o, t, 3800, 0.5, 0.09);
+      tone(o, t + 0.005, 'sine', 2960, 2950, 0.38, 0.5);
+      tone(o, t + 0.012, 'sine', 4440, 4430, 0.17, 0.32);
+      boom(o, t, 150, 42, 0.55, 0.17);
       break;
     case 'checkpoint': // a singing bowl: inharmonic partials with a long ring
       tone(o, t, 'sine', 528, 526, 0.28, 1.3);
@@ -149,11 +197,12 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       hiss(o, t, 'lowpass', 900, 200, 0.45, 0.12);
       tone(o, t, 'square', 110, 60, 0.18, 0.12);
       break;
-    case 'kill': // your shot finished the opponent: bright rising chord
+    case 'kill': // your shot finished the opponent: a brutal low impact, then a bright chord
+      boom(o, t, 110, 28, 0.8, 0.45);
+      crunch(o, t, 1800, 0.35, 0.14);
       [880, 1320, 1760].forEach((f, i) =>
-        tone(o, t + i * 0.045, 'triangle', f, f * 1.02, 0.32, 0.22),
+        tone(o, t + 0.04 + i * 0.045, 'triangle', f, f * 1.02, 0.26, 0.26),
       );
-      tone(o, t, 'sine', 160, 60, 0.5, 0.16);
       break;
     case 'shatter': // a robot breaks apart: stone cracks and rattling pieces
       hiss(o, t, 'highpass', 3500, 1200, 0.35, 0.12);

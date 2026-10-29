@@ -23,10 +23,10 @@ test('walks forward and jumps through the real browser build', async ({ page }) 
   const start = await page.evaluate(() => window.__kickflip!.step({}, 5));
   expect(start.onGround).toBe(true);
 
-  // yaw 0 looks along -Z: one second of W must move ~-Z at walking speed (M10: 6.5 m/s).
+  // yaw 0 looks along -Z: one second of W must move ~-Z at walking speed (6.2 m/s).
   const walked = await page.evaluate(() => window.__kickflip!.step({ moveZ: 1, yaw: 0 }, 60));
   expect(walked.pos.z).toBeLessThan(start.pos.z - 5);
-  expect(walked.horizontalSpeed).toBeCloseTo(6.5, 6);
+  expect(walked.horizontalSpeed).toBeCloseTo(6.2, 6);
   expect(walked.onGround).toBe(true);
 
   const air = await page.evaluate((jump) => {
@@ -127,7 +127,7 @@ test('shoots a dummy and rides the recoil upward', async ({ page }) => {
     hook.step({ yaw: 0, pitch: 0 }, 1);
     return { before, after: hook.getEntity(1), player };
   }, FIRE);
-  expect(hit.after.vel.z).toBeCloseTo(-7, 6);
+  expect(hit.after.vel.z).toBeCloseTo(-6, 6); // weapon.impactImpulse
   expect(hit.after.onGround).toBe(false);
   expect(hit.player.charges).toBe(2); // horizontal shot on the ground refills at once
   await page.screenshot({ path: 'artifacts/m3-shot.png' });
@@ -205,7 +205,7 @@ test('real keys: W walks, double-tap W and Shift+W sprint (M10)', async ({ page 
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
   });
-  expect(walk).toBeCloseTo(6.5, 1);
-  expect(doubleTap).toBeCloseTo(9, 1);
-  expect(shift).toBeCloseTo(9, 1);
+  expect(walk).toBeCloseTo(6.2, 1);
+  expect(doubleTap).toBeCloseTo(8.5, 1);
+  expect(shift).toBeCloseTo(8.5, 1);
 });

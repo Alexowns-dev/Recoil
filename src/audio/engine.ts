@@ -6,6 +6,7 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private sfx: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
   private masterVolume = 0.8;
   private sfxVolume = 1;
 
@@ -19,7 +20,15 @@ export class AudioEngine {
       }
       this.master = this.ctx.createGain();
       this.sfx = this.ctx.createGain();
-      this.sfx.connect(this.master);
+      // Hits are loud and layered on purpose: a compressor keeps them punchy without clipping.
+      this.limiter = this.ctx.createDynamicsCompressor();
+      this.limiter.threshold.value = -14;
+      this.limiter.knee.value = 10;
+      this.limiter.ratio.value = 6;
+      this.limiter.attack.value = 0.003;
+      this.limiter.release.value = 0.15;
+      this.sfx.connect(this.limiter);
+      this.limiter.connect(this.master);
       this.master.connect(this.ctx.destination);
       this.applyVolumes();
     }
