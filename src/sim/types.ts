@@ -48,9 +48,14 @@ export interface DuelDef {
   waypoints: readonly Waypoint[];
 }
 
+/** Time of day / palette of a level's look (render only, M21). */
+export type LevelTheme = 'noon' | 'sunset' | 'dusk';
+
 export interface LevelDef {
   id: string;
   version: number;
+  /** Look of the surroundings; default noon. */
+  theme?: LevelTheme;
   boxes: readonly Box[];
   /** Feet position of the player at spawn. */
   spawn: Vec3;
@@ -147,6 +152,8 @@ export interface EntityState {
   fireCooldownTicks: number;
   /** Held weapon (`WeaponId`, M16). */
   weapon: number;
+  /** A round's only weapon (`WeaponId`, M21: picked before a duel), -1 = free choice. */
+  loadout: number;
   /** Ticks until the newly selected weapon is ready. */
   switchTicks: number;
   /** Aim-down-sights progress in ticks (0 = hip, the gun's ADS ticks = fully aimed). */

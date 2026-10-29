@@ -71,7 +71,8 @@ export function sprayYaw(n: number, noise: number): number {
  */
 export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameConfig): void {
   const guns = config.guns;
-  const want = requestedWeapon(cmd.buttons);
+  // A fixed loadout ignores the weapon keys (and switches to it if needed).
+  const want = e.loadout >= 0 ? e.loadout : requestedWeapon(cmd.buttons);
   if (want >= 0 && want < guns.length && want !== e.weapon) {
     e.weapon = want;
     e.switchTicks = secondsToTicks((guns[want] as GunConfig).switchTime);

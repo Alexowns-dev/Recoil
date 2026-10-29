@@ -32,7 +32,11 @@ export interface ModeSetup {
   aim: AimTrainingMode | null;
   /** Steps the world once with the player's command (bots decide first in duels). */
   step(cmd: InputCmd): void;
-  restart(): void;
+  /** `weapon`: a duel round's only gun (M21); undefined keeps the free choice. */
+  restart(weapon?: number): void;
+  /** Duels with the round flow (M21): scores and the end go there instead of the HUD. */
+  onDuelScore?: ((side: 0 | 1, reason: 'kill' | 'ringOut') => void) | null;
+  onDuelFinish?: ((scores: readonly [number, number]) => void) | null;
   /** Per frame, after the world state for this frame is final. */
   update(alpha: number, camera: Camera): void;
   /** Called when the player respawns somewhere and should face `yaw`. */
@@ -82,8 +86,8 @@ export function createModeSetup(
     duel,
     aim,
     step: (cmd) => (duel ? duel.tick(cmd) : session.tick(cmd)),
-    restart: () => {
-      if (duel) duel.restart();
+    restart: (weapon) => {
+      if (duel) duel.restart(weapon);
       else session.restart();
       trial?.onRestart();
       duelHud?.hideEnd();
@@ -140,9 +144,13 @@ export function createModeSetup(
     duel.onRespawn = (side, yaw) => {
       if (side === 0) setup.onPlayerFacing?.(yaw);
     };
-    duel.mode.onScore = (side) => dh.flashScore(side);
+    duel.mode.onScore = (side, reason) => {
+      dh.flashScore(side);
+      setup.onDuelScore?.(side, reason);
+    };
     duel.mode.onFinish = (scores) => {
-      dh.showEnd(scores);
+      if (setup.onDuelFinish) setup.onDuelFinish(scores);
+      else dh.showEnd(scores);
       if (scores[0] > scores[1]) {
         updateProfile((p) => {
           p.wins[botLevel]++;

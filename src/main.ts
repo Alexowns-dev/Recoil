@@ -3,7 +3,7 @@ import { startApp } from './game/app';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
-import { activeStyle } from './render/style';
+import { activeStyle, useLevelTheme } from './render/style';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
@@ -16,6 +16,11 @@ const levelParam = params.get('level');
 const online = params.get('online');
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
-if (online) startApp(root, levelById('duel-1'), online);
-else if (levelParam === null && !isTestMode()) startMainMenu(root);
-else startApp(root, levelById(levelParam));
+if (online) {
+  useLevelTheme(levelById('duel-1'));
+  startApp(root, levelById('duel-1'), online);
+} else if (levelParam === null && !isTestMode()) startMainMenu(root);
+else {
+  useLevelTheme(levelById(levelParam));
+  startApp(root, levelById(levelParam));
+}

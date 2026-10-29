@@ -98,6 +98,7 @@ export function createEntity(
     charges,
     fireCooldownTicks: 0,
     weapon: 0,
+    loadout: -1,
     switchTicks: 0,
     adsTicks: 0,
     reloadTicks: 0,

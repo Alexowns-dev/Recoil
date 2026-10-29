@@ -1,4 +1,4 @@
-import type { Material } from '../sim/types';
+import type { LevelDef, LevelTheme, Material } from '../sim/types';
 
 /**
  * Visual styles (docs/DESIGN.md). Sky Isles with robots is the game's look since M11;
@@ -132,5 +132,61 @@ export function activeStyle(): StyleDef {
     // Storage blocked or no window (tests): the default.
   }
   active = STYLES[(id && id in STYLES ? id : 'isles') as StyleId];
+  return active;
+}
+
+/** Changes to the Sky Isles look per level theme (M21): each arena has its own mood. */
+const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorld> }> = {
+  noon: {},
+  sunset: {
+    sky: 0xf7b98c,
+    materials: { floor: 0xb08466, wall: 0xe3c2a2, platform: 0xc99c78 },
+    topColors: { floor: 0xcfa27a, platform: 0xa48d4c },
+    shade: [0.56, 0.48, 0.62],
+    world: {
+      skyTop: 0x5d4f9e,
+      sunDir: [0.75, 0.2, 0.25],
+      sunColor: 0xffa060,
+      cloudLight: 0xffd8b4,
+      cloudShadow: 0xa8727a,
+      rockLight: 0x8a5c48,
+      rockDark: 0x4c3030,
+      islandTop: 0xa88d4e,
+    },
+  },
+  dusk: {
+    sky: 0x9fb0d6,
+    materials: { floor: 0x8c90a0, wall: 0xc9cdd9, platform: 0x9ea6b8 },
+    topColors: { floor: 0xa8adbb, platform: 0x5e9a8c },
+    shade: [0.46, 0.5, 0.72],
+    gridColor: 0x1b2036,
+    edgeColor: 0xe6eeff,
+    world: {
+      skyTop: 0x1f2a5c,
+      sunDir: [-0.45, 0.5, -0.35],
+      sunColor: 0xc4d4ff,
+      cloudLight: 0xd6def5,
+      cloudShadow: 0x707aa0,
+      rockLight: 0x60667e,
+      rockDark: 0x343852,
+      islandTop: 0x5e8c82,
+    },
+  },
+};
+
+/** The active style with a level's theme applied (the look of everything built after it). */
+export function useLevelTheme(level: LevelDef): StyleDef {
+  const base = STYLES[activeStyle().id];
+  const t = THEMES[level.theme ?? 'noon'];
+  active =
+    base.world === null
+      ? base
+      : {
+          ...base,
+          ...t,
+          materials: { ...base.materials, ...t.materials },
+          topColors: { ...base.topColors, ...t.topColors },
+          world: { ...base.world, ...t.world },
+        };
   return active;
 }

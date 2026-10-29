@@ -1,7 +1,7 @@
 import { Bot } from '../bot/bot';
 import { DuelMode } from '../game/modes/duel';
 import { Session } from '../game/session';
-import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, WEAPON_COUNT, type BotLevel, type GameConfig } from '../sim/config';
 import { createInputCmd } from '../sim/input';
 import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
 import {
@@ -45,6 +45,8 @@ interface Slot {
   rejected: number;
   late: number;
   wantsRematch: boolean;
+  /** Weapon for the next round (`WeaponId`, -1 = free choice), M21. */
+  loadout: number;
 }
 
 /**
@@ -58,6 +60,8 @@ export class Room {
   readonly mode: DuelMode;
   private readonly slots: [Slot | null, Slot | null] = [null, null];
   private started = false;
+  /** Rounds started so far (the server bot changes its weapon per round). */
+  private rounds = 0;
   private readonly history = new Float64Array(HISTORY * 2 * 3);
   private readonly rewound = { x: 0, y: 0, z: 0 };
   private shots: WireShot[] = [];
@@ -133,6 +137,7 @@ export class Room {
       rejected: 0,
       late: 0,
       wantsRematch: false,
+      loadout: -1,
     };
     peer.send({
       t: 'welcome',
@@ -170,6 +175,14 @@ export class Room {
       if (verdict === 'ok') slot.queue.set(c[0], c);
       else if (verdict === 'old') slot.late++;
     }
+  }
+
+  /** A player picks the weapon for the next round; only between rounds. */
+  setLoadout(index: number, weapon: number): void {
+    const slot = this.slots[index];
+    if (!slot || !Number.isInteger(weapon) || weapon < -1 || weapon >= WEAPON_COUNT) return;
+    if (this.started && !this.mode.finished) return;
+    slot.loadout = weapon;
   }
 
   rematch(index: number): void {
@@ -223,7 +236,21 @@ export class Room {
       slot.viewTick = -1;
     }
     this.session.restart();
-    this.bot?.reset((this.session.world.entities[1] as EntityState).yaw);
+    // Each side plays the round with its picked weapon; the server bot takes one of its own.
+    const { entities } = this.session.world;
+    for (let i = 0; i < 2; i++) {
+      const e = entities[i] as EntityState;
+      const slot = this.slots[i];
+      const skill = this.botLevel ? botDifficulties[this.botLevel] : null;
+      e.loadout = slot
+        ? slot.loadout
+        : skill
+          ? (skill.weapons[this.rounds % skill.weapons.length] ?? -1)
+          : -1;
+      if (e.loadout >= 0) e.weapon = e.loadout;
+    }
+    this.rounds++;
+    this.bot?.reset((entities[1] as EntityState).yaw);
     this.started = true;
     this.shots = [];
     this.events = [];

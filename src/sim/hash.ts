@@ -35,6 +35,7 @@ export function hashWorld(world: World): number {
     mix(e.charges);
     mix(e.fireCooldownTicks);
     mix(e.weapon);
+    mix(e.loadout);
     mix(e.switchTicks);
     mix(e.adsTicks);
     mix(e.reloadTicks);

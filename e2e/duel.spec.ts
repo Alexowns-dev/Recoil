@@ -46,15 +46,50 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('main menu offers duels with three difficulties and two arenas', async ({ page }) => {
+test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.goto('/');
-  await page.locator('button[data-bot="hard"]').click(); // first arena by default
-  await expect(page).toHaveURL(/level=duel-1&bot=hard/);
-  await expect(page.locator('.duel-score')).toContainText('hard');
-  await page.goto('/');
-  await page.locator('button[data-arena="duel-2"]').click();
-  await page.locator('button[data-bot="easy"]').click();
-  await expect(page).toHaveURL(/level=duel-2&bot=easy/);
-  await page.goto('/'); // the arena choice is remembered
-  await expect(page.locator('button[data-arena="duel-2"]')).toHaveClass(/active/);
+  await expect(page.locator('.arena-card')).toHaveCount(3);
+  await expect(page.locator('.arena-name')).toHaveText('Plaza');
+  await page.locator('button[data-arena="duel-3"]').click();
+  await expect(page.locator('.arena-name')).toHaveText('Sky Crown');
+  await page.locator('button[data-bot="insane"]').click();
+  await page.waitForTimeout(1200); // the new arena flies in
+  await page.screenshot({ path: 'artifacts/m21-menu.png' });
+  await page.locator('[data-click="play"]').click();
+  await expect(page).toHaveURL(/level=duel-3&bot=insane/);
+  await page.goto('/'); // arena and difficulty are remembered
+  await expect(page.locator('button[data-arena="duel-3"]')).toHaveClass(/active/);
+  await expect(page.locator('button[data-bot="insane"]')).toHaveClass(/active/);
+});
+
+test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1&flow=1&level=duel-2&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await expect(page.locator('.flow-gun')).toHaveCount(3);
+  await page.keyboard.press('Digit2');
+  await expect(page.locator('.flow-gun.active')).toContainText('Sniper');
+  await page.screenshot({ path: 'artifacts/m21-pick.png' });
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.flow-count')).toBeVisible();
+  await expect(page.locator('.flow-count')).toBeHidden({ timeout: 6000 });
+  await page.evaluate(() => window.__kickflip!.setManual(true));
+  // Locked to the sniper: the pistol key does nothing.
+  const p = await page.evaluate(() => window.__kickflip!.step({ buttons: 1 << 6 }, 40));
+  expect(p.weapon).toBe(1);
+  // Play out the round (60 s) and get the result screen.
+  await page.evaluate(() => window.__kickflip!.step({}, 3700));
+  await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/);
+  await expect(page.locator('.flow-stats')).toBeVisible();
+  await page.screenshot({ path: 'artifacts/m21-result.png' });
+  await page.keyboard.press('Digit3');
+  await page.keyboard.press('KeyR');
+  await expect(page.locator('.flow-count')).toBeVisible();
+  const again = await page.evaluate(() => window.__kickflip!.getDuel()!);
+  expect(again.finished).toBe(false);
+  expect(again.scores).toEqual([0, 0]);
+  expect(errors).toEqual([]);
 });

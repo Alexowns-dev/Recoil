@@ -52,7 +52,7 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 40] = e.punchYaw;
   out[o + 41] = e.ticksSinceShot;
   out[o + 42] = e.spray;
-  out[o + 43] = 0; // reserved
+  out[o + 43] = e.loadout;
 }
 
 export function readEntity(d: readonly number[], o: number, e: EntityState): void {
@@ -99,4 +99,5 @@ export function readEntity(d: readonly number[], o: number, e: EntityState): voi
   e.punchYaw = n(40);
   e.ticksSinceShot = n(41);
   e.spray = n(42);
+  e.loadout = n(43);
 }

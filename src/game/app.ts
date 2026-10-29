@@ -29,6 +29,7 @@ import { Hud } from '../ui/hud';
 import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
 import { applyCrosshair } from '../ui/crosshair';
+import { DuelFlow } from '../ui/duelFlow';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
 import { TuningPanel } from '../ui/tuningPanel';
@@ -54,6 +55,10 @@ const PUNCH_TAU = 0.025;
 const DEG = Math.PI / 180;
 
 /** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
+function botLabel(level: string): string {
+  return level.charAt(0).toUpperCase() + level.slice(1);
+}
+
 const MOVE_TIP =
   'Tip: jump and shoot the floor to fly higher; shoot behind you mid-air to dash forward.';
 
@@ -107,7 +112,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
   const cameraMotion = new CameraMotion();
-  new FeedbackController({
+  const feedback = new FeedbackController({
     session,
     camera,
     audio,
@@ -141,8 +146,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   let paused = !testMode;
   let manual = false;
 
-  const restart = (): void => {
-    modes.restart();
+  const restart = (weapon?: number): void => {
+    modes.restart(weapon);
     look.yaw = session.player.yaw;
     look.pitch = 0;
     loop.reset();
@@ -151,6 +156,40 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     cameraMotion.reset();
   };
   restart();
+  // Duels against a bot (M21): pick a weapon, count down, a result screen with a rematch.
+  // Test mode keeps the old direct start unless `flow=1` asks for it.
+  const flowWanted = !testMode || new URLSearchParams(window.location.search).get('flow') === '1';
+  const flow =
+    modes.duel && !online && flowWanted
+      ? new DuelFlow(root, {
+          subtitle: `${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
+          startRound: (weapon) => {
+            restart(weapon);
+          },
+          requestLock: () => {
+            audioEngine.unlock();
+            if (!testMode) void lock.request();
+          },
+          releaseLock: () => document.exitPointerLock?.(),
+          mainMenu: () => {
+            window.location.href = window.location.pathname;
+          },
+        })
+      : null;
+  if (flow) {
+    modes.onDuelScore = (side, reason) => {
+      if (side === 0 && reason === 'kill') flow.stats.kills++;
+      else if (side === 0) flow.stats.ringOuts++;
+      else flow.stats.deaths++;
+    };
+    modes.onDuelFinish = (scores) => flow.finish(scores);
+    feedback.onOwnShot = (hit, head) => {
+      if (flow.state !== 'playing') return;
+      flow.stats.shots++;
+      if (hit) flow.stats.hits++;
+      if (head) flow.stats.headshots++;
+    };
+  }
   // After a fall or a duel respawn, face the direction of the respawn point.
   modes.onPlayerFacing = (yaw) => {
     look.yaw = yaw;
@@ -172,6 +211,15 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     if (testMode) return;
     paused = !locked;
     look.enabled = locked;
+    // A duel flow screen (weapon pick, result) stands in for the pause menu.
+    if (flow?.ownsScreen) {
+      pauseMenu.setVisible(false);
+      if (locked) {
+        loop.reset();
+        sampler.clearLatched();
+      }
+      return;
+    }
     pauseMenu.setVisible(paused);
     if (!paused) {
       settingsMenu.setVisible(false);
@@ -190,7 +238,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         audioEngine.unlock(); // browsers only allow audio after a user gesture
         void lock.request().then((error) => pauseMenu.setError(error));
       },
-      restart: () => restart(),
+      restart: () => {
+        // Duels go back to the weapon pick.
+        if (flow) {
+          pauseMenu.setVisible(false);
+          flow.start();
+        } else restart();
+      },
       settings: () => {
         pauseMenu.setPanelVisible(false);
         settingsMenu.setVisible(true);
@@ -219,7 +273,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     guide.setVisible(false);
     pauseMenu.setPanelVisible(true);
   });
-  pauseMenu.setVisible(paused);
+  pauseMenu.setVisible(paused && !flow);
+  flow?.start();
 
   window.addEventListener('keydown', (e) => {
     if (paused || e.repeat) return;
@@ -361,8 +416,9 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
     last = now;
+    flow?.update(now);
     if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
-    else if (!paused && !manual) {
+    else if (!paused && !manual && !flow?.holding) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
     }
@@ -433,6 +489,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),
       gun.magazine,
       p.reloadTicks > 0 ? 1 - weaponMotion.reloading : -1,
+      p.loadout >= 0,
     );
     // Spread ticks: the cone's edge in screen pixels (vertical FOV against the window height).
     const vHalf = (camera.fov * DEG) / 2;

@@ -48,12 +48,13 @@ const waypoints: Waypoint[] = [
 ];
 
 /**
- * Duel arena 1 (SPEC M7): 30 x 30 m over the void, open edges for ring-outs, a 1.5 m center
+ * Duel arena 1 (SPEC M7), the small one: 30 x 30 m over the void, open edges for ring-outs, a 1.5 m center
  * block, two low covers, and a 3 m and a 5 m platform.
  */
 export const duel1: LevelDef = {
   id: 'duel-1',
   version: 2, // v2 (M15): no kick walls
+  theme: 'noon',
   boxes: [
     box(-15, -1, -15, 15, 0, 15, 'floor'),
     // Center block: cover, and a jump + shot target.

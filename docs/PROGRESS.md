@@ -435,6 +435,31 @@
   - Ninth skin "Inferno": win a duel against Insane (Insane wins also count for Jade and
     Royal). Profile keeps insane wins.
   - Release: `npm run build` -> `dist/` (static, online entries hidden without a server).
+- **M21 (round flow, weapon pick, three arenas, menu) done.** `check` (248 tests), `build`
+  and `test:e2e` (39 tests) green. User: after a bot duel nothing happened and R did not
+  help; pick one weapon per round (bot and online); a third, larger map, more difference
+  between maps and sizes; a nobler, more animated menu with the map shown.
+  - Round flow (`src/ui/duelFlow.ts`, duels vs bots): weapon pick (cards with stat bars,
+    1/2/3, Enter), a 3-2-1-FIGHT countdown (the game holds), then a result screen (victory /
+    defeat / draw, score, kills, ring-outs, deaths, accuracy, headshots) with the weapon
+    for the next round; R or Enter rematch, M main menu. The flow releases the mouse and
+    replaces the pause menu while it shows. Pause "Restart" goes back to the pick. Test
+    mode keeps the direct start unless `flow=1`.
+  - Weapon lock: entity field 43 `loadout`; `updateGun` forces it and ignores the weapon
+    keys. Offline the bot takes one of its guns per round; online (protocol v8) players
+    send `loadout` between rounds (1/2/3 while waiting or after a round, R rematch), the
+    server bot rotates its guns per round. HUD dims the other slots.
+  - Arenas with sizes and moods (`theme` on LevelDef; `useLevelTheme` swaps sky, sun,
+    clouds, rocks and materials): Plaza small (30 x 30 m, noon); Twin Spires medium (now
+    44 x 36 m, v3, sunset: higher terraces and bridge, two 4 m sniper nests); new Sky Crown
+    large (68 x 60 m, dusk: central island with a tower and a floating crown platform over
+    four 2 m blocks, four outer islands on 3 m bridges with 6 m recoil-jump gaps, lookouts
+    and floating ledges). Bot duels: duel-2 hard vs medium 21:0, mean 11.4 s; duel-3 hard
+    vs medium 33:1, insane vs hard 33:4, mean 11.8 s (59 % within 5-15 s).
+  - Main menu: the selected arena turns behind the menu in its own light (cross-fade and a
+    fly-in on a change), its name, size, mood and a line about it large on the right;
+    arena cards, difficulty (Easy-Insane, remembered) and a pulsing Play button; the
+    panel and sections slide in, the title shimmers.
 
 ## Decisions
 

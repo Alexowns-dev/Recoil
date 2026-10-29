@@ -64,7 +64,7 @@ const CARDS: [string, string, string][] = [
   ],
   [
     'Win the duel',
-    '60 seconds, 100 HP. A kill or knocking your opponent off the island scores a point. Hits push them: aim for the edge. Headshots hurt more.',
+    'Pick one gun for the round, then 60 seconds, 100 HP. A kill or knocking your opponent off the island scores a point. Hits push them: aim for the edge. R: rematch.',
     `<svg viewBox="0 0 200 120">
       <path d="M0 100 H150 V120 H0Z" class="g-ground"/>
       <path d="M150 100 l-8 20 h8z" class="g-ground-side"/>

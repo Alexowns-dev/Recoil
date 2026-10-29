@@ -46,14 +46,15 @@ export class DuelHud {
     el.classList.add('flash');
   }
 
-  showEnd(scores: readonly [number, number]): void {
+  /** `hint` replaces the default line under the score (online: weapon keys, rematch). */
+  showEnd(scores: readonly [number, number], hint = 'R to play again'): void {
     const [you, bot] = scores;
     const title = you > bot ? 'YOU WIN' : you < bot ? 'YOU LOSE' : 'DRAW';
     this.endEl.className = `duel-end ${you > bot ? 'win' : you < bot ? 'loss' : 'draw'}`;
     this.endEl.innerHTML = `
       <div class="duel-end-title">${title}</div>
       <div class="duel-end-score">${you} : ${bot}</div>
-      <div class="race-finish-hint">R to play again</div>`;
+      <div class="race-finish-hint">${hint}</div>`;
     this.endEl.hidden = false;
   }
 

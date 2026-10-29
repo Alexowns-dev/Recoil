@@ -35,6 +35,8 @@ export class FeedbackController {
   private readonly muzzle = new Vector3();
   private readonly dir = new Vector3();
   private lastOwnHead = false;
+  /** Own shots and whether they hit (and the head): round stats of the duel flow (M21). */
+  onOwnShot: ((hit: boolean, head: boolean) => void) | null = null;
 
   constructor(private readonly d: FeedbackDeps) {
     d.session.onShot = (shot) => this.onShot(shot);
@@ -93,6 +95,7 @@ export class FeedbackController {
     }
     if (own) {
       d.weapon.onFire();
+      this.onOwnShot?.(shot.hitEntity >= 0, shot.headshot);
       if (shot.hitEntity >= 0) d.hud.flashHit(shot.headshot);
       this.countHeadshot(shot);
       this.lastOwnHead = shot.headshot;

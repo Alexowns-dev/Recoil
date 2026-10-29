@@ -50,7 +50,8 @@ export class WeaponHud {
   }
 
   /** `reload`: 0..1 progress of a running reload, or -1. `ammo` -1 = infinite. */
-  update(weapon: number, ammo: number, magazine: number, reload: number): void {
+  update(weapon: number, ammo: number, magazine: number, reload: number, locked = false): void {
+    this.panel.classList.toggle('locked', locked);
     if (weapon !== this.shownWeapon) {
       this.shownWeapon = weapon;
       this.slots.forEach((s, i) => s.classList.toggle('on', i === weapon));

@@ -13,14 +13,15 @@ export class DuelMatch {
   readonly mode: DuelMode;
   readonly bot: Bot;
   readonly playerBot: Bot | null;
+  private round = 0;
   /** A side respawned facing `yaw` (after the bots were reset). */
   onRespawn: ((side: DuelSide, yaw: number) => void) | null = null;
 
   constructor(
     level: LevelDef,
     config: GameConfig,
-    botSkill: BotDifficulty,
-    seed: number,
+    private readonly botSkill: BotDifficulty,
+    private readonly seed: number,
     opponent?: { skill: BotDifficulty; seed: number },
   ) {
     const duel = level.duel as DuelDef;
@@ -50,9 +51,28 @@ export class DuelMatch {
     session.tick(cmd);
   }
 
-  restart(): void {
+  /**
+   * Restarts the duel. `playerWeapon` (`WeaponId`) locks the player to one gun for the
+   * round (M21; undefined keeps the free choice); the bot takes one of its own guns.
+   */
+  restart(playerWeapon?: number): void {
     this.session.restart();
+    if (playerWeapon !== undefined) {
+      this.round++;
+      const { entities } = this.session.world;
+      this.lock(entities[0] as EntityState, playerWeapon);
+      const guns = this.botSkill.weapons;
+      this.lock(
+        entities[this.botEntity] as EntityState,
+        guns[(this.seed + this.round) % guns.length] ?? 0,
+      );
+    }
     this.resetBots();
+  }
+
+  private lock(e: EntityState, weapon: number): void {
+    e.loadout = weapon;
+    e.weapon = weapon;
   }
 
   private resetBots(): void {

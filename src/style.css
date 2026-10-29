@@ -2475,3 +2475,498 @@ body {
 .seg-button.insane:hover {
   background: rgba(255, 70, 30, 0.22);
 }
+
+/* Duel round flow (M21): weapon pick, countdown, result. */
+.duel-flow {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.duel-flow:has(.flow-panel) {
+  pointer-events: auto;
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(20, 14, 8, 0.35), rgba(8, 6, 4, 0.82)),
+    rgba(10, 8, 6, 0.35);
+  backdrop-filter: blur(3px);
+  animation: flow-fade 0.35s ease-out;
+}
+
+.flow-panel {
+  width: min(900px, calc(100% - 32px));
+  text-align: center;
+  color: var(--text, #f6ecdc);
+  animation: flow-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.flow-kicker {
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.flow-title {
+  margin: 6px 0 22px;
+  font-size: clamp(34px, 5vw, 56px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff6dc, var(--gold, #ffc94a) 60%, #c8862a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255, 180, 60, 0.35));
+}
+
+.flow-title.flow-loss {
+  background-image: linear-gradient(180deg, #ffe0d8, #ff6b5a 60%, #a8302a);
+  filter: drop-shadow(0 4px 18px rgba(255, 80, 60, 0.35));
+}
+
+.flow-title.flow-draw {
+  background-image: linear-gradient(180deg, #ffffff, #c9ced6 60%, #7d8590);
+}
+
+.flow-result .flow-title,
+.flow-panel.result .flow-title {
+  margin-bottom: 4px;
+}
+
+.flow-score {
+  font:
+    800 44px/1 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+}
+
+.flow-score i {
+  font-style: normal;
+  opacity: 0.5;
+}
+
+.flow-stats {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin: 18px 0 18px;
+}
+
+.flow-stats div {
+  min-width: 92px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.flow-stats dt {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.flow-stats dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.flow-sub {
+  margin-bottom: 10px;
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.flow-guns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.flow-gun {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 18px 18px 16px;
+  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.14));
+  border-radius: 12px;
+  background: linear-gradient(165deg, rgba(60, 46, 34, 0.9), rgba(24, 19, 15, 0.92));
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+
+.flow-gun:hover {
+  transform: translateY(-3px);
+}
+
+.flow-gun.active {
+  border-color: var(--gold, #ffc94a);
+  box-shadow:
+    0 0 0 1px var(--gold, #ffc94a),
+    0 10px 30px rgba(255, 180, 60, 0.25);
+  transform: translateY(-4px);
+}
+
+.flow-key {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  font:
+    700 12px ui-monospace,
+    Consolas,
+    monospace;
+  opacity: 0.55;
+}
+
+.flow-gun-name {
+  font-size: 22px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flow-role {
+  min-height: 2.6em;
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+
+.flow-stat {
+  display: grid;
+  grid-template-columns: 72px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.flow-stat i {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.flow-stat b {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #c8862a, var(--gold, #ffc94a));
+  transform-origin: left;
+}
+
+.flow-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 22px;
+}
+
+.flow-actions .menu-button {
+  width: auto;
+  min-width: 190px;
+  justify-content: center;
+  gap: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.flow-actions kbd {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  font:
+    600 11px ui-monospace,
+    Consolas,
+    monospace;
+}
+
+.flow-count {
+  font-size: clamp(90px, 14vw, 180px);
+  font-weight: 900;
+  color: #fff6dc;
+  text-shadow:
+    0 0 30px rgba(255, 190, 80, 0.7),
+    0 6px 0 rgba(0, 0, 0, 0.35);
+  letter-spacing: 0.04em;
+}
+
+.flow-count[data-step='FIGHT'] {
+  color: var(--gold, #ffc94a);
+}
+
+.flow-count.pop {
+  animation: flow-pop 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+@keyframes flow-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes flow-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes flow-rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+}
+
+@media (max-width: 720px) {
+  .flow-guns {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A round with one weapon (M21): the other slots fade out. */
+.hud-weapon.locked .hud-slots span:not(.on) {
+  opacity: 0.15;
+}
+
+/* Main menu M21: arena picker, difficulty + play, arena facts over the live preview. */
+.menu-canvas {
+  animation: menu-canvas-in 0.9s ease-out both;
+}
+
+.menu-canvas.leaving {
+  animation: menu-canvas-out 0.6s ease-in both;
+  pointer-events: none;
+}
+
+@keyframes menu-canvas-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes menu-canvas-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.main-menu {
+  background:
+    linear-gradient(90deg, rgba(10, 8, 6, 0.86) 0%, rgba(10, 8, 6, 0.5) 34%, transparent 62%),
+    linear-gradient(0deg, rgba(10, 8, 6, 0.55), transparent 30%);
+}
+
+.main-panel {
+  animation: panel-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.main-panel .menu-section {
+  animation: panel-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.main-panel .menu-section:nth-of-type(1) {
+  animation-delay: 0.08s;
+}
+
+.main-panel .menu-section:nth-of-type(2) {
+  animation-delay: 0.16s;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.main-panel h1 {
+  background: linear-gradient(
+    100deg,
+    #fff1c8 0%,
+    var(--gold, #ffc94a) 35%,
+    #fff8e2 50%,
+    #e0a33c 65%,
+    #ffc94a 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: title-shine 6s ease-in-out infinite;
+}
+
+@keyframes title-shine {
+  0%,
+  100% {
+    background-position: 100% 0;
+  }
+  50% {
+    background-position: 0 0;
+  }
+}
+
+.arena-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.arena-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s,
+    transform 0.15s;
+}
+
+.arena-card:hover {
+  transform: translateY(-2px);
+}
+
+.arena-card b {
+  font-size: 14.5px;
+}
+
+.arena-card small {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.arena-card.active {
+  border-color: var(--gold, #ffc94a);
+  background: rgba(255, 201, 74, 0.13);
+  box-shadow: 0 0 0 1px var(--gold, #ffc94a);
+}
+
+.bot-row {
+  display: flex;
+  gap: 10px;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+
+.bot-row .segmented {
+  flex: 1;
+}
+
+.bot-row .seg-button {
+  flex: 1;
+}
+
+.bot-row .seg-button.active {
+  background: var(--gold, #ffc94a);
+  color: #1b1712;
+}
+
+.bot-row .seg-button.insane.active {
+  background: linear-gradient(180deg, #ff8a4a, #e0402a);
+  color: #fff;
+}
+
+.play-button {
+  width: auto;
+  min-width: 110px;
+  justify-content: center;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  box-shadow: 0 6px 22px rgba(255, 180, 60, 0.35);
+  animation: play-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes play-pulse {
+  50% {
+    box-shadow: 0 6px 30px rgba(255, 180, 60, 0.6);
+  }
+}
+
+.arena-info {
+  position: absolute;
+  right: clamp(16px, 5vw, 80px);
+  bottom: clamp(24px, 9vh, 110px);
+  max-width: 420px;
+  color: #fff8ea;
+  text-align: right;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.arena-info.enter {
+  animation: arena-in 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes arena-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+    letter-spacing: 0.3em;
+  }
+}
+
+.arena-tag {
+  font-size: 12px;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.arena-name {
+  margin: 4px 0 8px;
+  font-size: clamp(40px, 6vw, 78px);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.arena-info p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  opacity: 0.9;
+}
+
+@media (max-width: 900px) {
+  .arena-info {
+    display: none;
+  }
+}

@@ -1,7 +1,9 @@
 import { TICK_RATE } from '../sim/config';
 import type { LevelDef } from '../sim/types';
-import { createRenderContext } from '../render/scene';
+import { createRenderContext, type RenderContext } from '../render/scene';
+import { useLevelTheme } from '../render/style';
 import { levels } from '../levels';
+import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
 import { playground } from '../levels/playground';
 import { medalFor, RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
@@ -16,6 +18,7 @@ const NAMES: Record<string, string> = {
   'course-1': 'Course 1',
   'duel-1': 'Plaza',
   'duel-2': 'Twin Spires',
+  'duel-3': 'Sky Crown',
   'test-room': 'Test room',
   'aim-range': 'Aim training',
 };
@@ -42,15 +45,31 @@ function goOnline(room: string): void {
 }
 
 const ARENA_KEY = 'kickflip.arena';
+const BOT_KEY = 'kickflip.botLevel';
+const BOT_LEVELS = ['easy', 'medium', 'hard', 'insane'] as const;
 /** Set once the guide was opened: until then it carries a "new" badge. */
 const GUIDE_SEEN_KEY = 'kickflip.guideSeen';
 
-function guideSeen(): boolean {
+function load(key: string, ok: (v: string) => boolean, fallback: string): string {
   try {
-    return localStorage.getItem(GUIDE_SEEN_KEY) === '1';
+    const v = localStorage.getItem(key);
+    if (v !== null && ok(v)) return v;
   } catch {
-    return true;
+    // Storage blocked.
   }
+  return fallback;
+}
+
+function store(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Not remembered.
+  }
+}
+
+function guideSeen(): boolean {
+  return load(GUIDE_SEEN_KEY, () => true, '') === '1';
 }
 
 const ONLINE_ROW = `
@@ -71,29 +90,25 @@ function courseMeta(level: LevelDef, records: RecordStore): string {
   return `${levelName(level)} · best ${formatTicks(best.ticks)}${badge}`;
 }
 
-/** Main menu (SPEC M6): playground, time trials with best times, duels, online, settings. */
-export function startMainMenu(root: HTMLElement): void {
-  const canvas = document.createElement('canvas');
-  canvas.className = 'game-canvas';
-  root.appendChild(canvas);
-  const ctx = createRenderContext(canvas, playground);
-  ctx.setFog(80, 260);
-  window.addEventListener('resize', () => ctx.resize());
+function title(level: string): string {
+  return `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+}
 
+/**
+ * Main menu (SPEC M6, redesigned in M21): the selected duel arena turns slowly behind the
+ * menu in its own light, its name and facts on the right. Duel first (arena, difficulty,
+ * play), practice below, how to play / locker / settings as links.
+ */
+export function startMainMenu(root: HTMLElement): void {
   const records = new RecordStore();
   const courses = Object.values(levels).filter((l) => l.course);
-  const duels = Object.values(levels).filter((l) => l.duel);
-  // The arena for duels versus a bot: remembered per browser.
-  let arena = duels[0]?.id ?? 'duel-1';
-  try {
-    const saved = localStorage.getItem(ARENA_KEY);
-    if (saved && duels.some((l) => l.id === saved)) arena = saved;
-  } catch {
-    // Storage blocked: the first arena.
-  }
+  let arena = load(ARENA_KEY, (v) => ARENAS.some((a) => a.level.id === v), 'duel-1');
+  let bot = load(BOT_KEY, (v) => (BOT_LEVELS as readonly string[]).includes(v), 'medium');
+  const info = (): ArenaInfo =>
+    ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
+
   const menu = document.createElement('div');
   menu.className = 'menu-screen main-menu';
-  // Duels first: the game is made for 1v1. Practice below, settings as a quiet link.
   menu.innerHTML = `
     <div class="menu-panel main-panel">
       <header class="menu-title">
@@ -101,22 +116,18 @@ export function startMainMenu(root: HTMLElement): void {
         <p class="menu-tagline">Every shot moves you.</p>
       </header>
       <section class="menu-section">
-        <h3>Duel</h3>
-        <div class="menu-row">
-          <div class="menu-row-text"><b>Versus bot</b>
-            <small class="arena-pick">${duels
-              .map(
-                (l) =>
-                  `<button class="chip${l.id === arena ? ' active' : ''}" data-arena="${l.id}">${levelName(l)}</button>`,
-              )
-              .join('')}</small>
-          </div>
-          <div class="segmented">
-            <button class="seg-button" data-bot="easy">Easy</button>
-            <button class="seg-button primary" data-bot="medium">Medium</button>
-            <button class="seg-button" data-bot="hard">Hard</button>
-            <button class="seg-button insane" data-bot="insane">Insane</button>
-          </div>
+        <h3>Duel versus bot</h3>
+        <div class="arena-cards">${ARENAS.map(
+          (a) => `<button class="arena-card" data-arena="${a.level.id}">
+              <b>${a.name}</b><small>${a.size}</small>
+            </button>`,
+        ).join('')}</div>
+        <div class="bot-row">
+          <div class="segmented bot-levels">${BOT_LEVELS.map(
+            (l) =>
+              `<button class="seg-button${l === 'insane' ? ' insane' : ''}" data-bot="${l}">${title(l)}</button>`,
+          ).join('')}</div>
+          <button class="menu-button primary play-button" data-click="play">Play</button>
         </div>
         ${onlineEnabled() ? ONLINE_ROW : ''}
       </section>
@@ -151,8 +162,59 @@ export function startMainMenu(root: HTMLElement): void {
         <span>Mouse &amp; keyboard · Esc pauses</span>
         <span class="menu-version">v1.0</span>
       </footer>
-    </div>`;
+    </div>
+    <aside class="arena-info"></aside>`;
   root.appendChild(menu);
+  const infoEl = menu.querySelector('.arena-info') as HTMLElement;
+
+  // The arena preview: a canvas per arena look (its own light), cross-faded on a change.
+  let ctx: RenderContext | null = null;
+  let canvas: HTMLCanvasElement | null = null;
+  let shownAt = performance.now();
+  let radius = 60;
+  const showArena = (): void => {
+    const a = info();
+    useLevelTheme(a.level);
+    const next = document.createElement('canvas');
+    next.className = 'game-canvas menu-canvas';
+    root.insertBefore(next, root.firstChild);
+    const nextCtx = createRenderContext(next, a.level);
+    nextCtx.setFog(90, 320);
+    if (ctx && canvas) {
+      const old = canvas;
+      const oldCtx = ctx;
+      old.classList.add('leaving');
+      root.appendChild(old); // fades out on top of the new one
+      root.appendChild(menu);
+      setTimeout(() => {
+        oldCtx.renderer.dispose();
+        old.remove();
+      }, 700);
+    }
+    ctx = nextCtx;
+    canvas = next;
+    shownAt = performance.now();
+    const [w, d] = footprint(a.level);
+    radius = Math.max(w, d) * 0.62 + 18;
+    menu.querySelectorAll<HTMLElement>('[data-arena]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.arena === arena);
+    });
+    infoEl.innerHTML = `
+      <div class="arena-tag">${a.size} · ${w} × ${d} m · ${a.mood}</div>
+      <div class="arena-name">${a.name}</div>
+      <p>${a.blurb}</p>`;
+    infoEl.classList.remove('enter');
+    void infoEl.offsetWidth;
+    infoEl.classList.add('enter');
+  };
+  const showBot = (): void => {
+    menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.bot === bot);
+    });
+  };
+  showArena();
+  showBot();
+  window.addEventListener('resize', () => ctx?.resize());
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
     settingsMenu.setVisible(false);
@@ -170,18 +232,16 @@ export function startMainMenu(root: HTMLElement): void {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
     if (el.dataset.arena) {
+      if (el.dataset.arena === arena) return;
       arena = el.dataset.arena;
-      menu.querySelectorAll('[data-arena]').forEach((chip) => {
-        chip.classList.toggle('active', (chip as HTMLElement).dataset.arena === arena);
-      });
-      try {
-        localStorage.setItem(ARENA_KEY, arena);
-      } catch {
-        // Not remembered.
-      }
-    } else if (el.dataset.bot && !el.dataset.level) goTo(arena, el.dataset.bot);
-    else if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot, el.dataset.aim);
-    else if (el.dataset.online) goOnline(el.dataset.online);
+      store(ARENA_KEY, arena);
+      showArena();
+    } else if (el.dataset.bot) {
+      bot = el.dataset.bot;
+      store(BOT_KEY, bot);
+      showBot();
+    } else if (el.dataset.click === 'play') goTo(arena, bot);
+    else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
     else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
@@ -193,27 +253,31 @@ export function startMainMenu(root: HTMLElement): void {
       menu.hidden = true;
       guide.setVisible(true);
       el.querySelector('.new-badge')?.remove();
-      try {
-        localStorage.setItem(GUIDE_SEEN_KEY, '1');
-      } catch {
-        // Badge comes back next time.
-      }
+      store(GUIDE_SEEN_KEY, '1');
     } else if (el.dataset.click === 'locker') {
       menu.hidden = true;
       locker.setVisible(true);
     }
   });
 
-  // Slow orbit around the arena behind the menu.
-  const { camera, renderer, scene } = ctx;
+  // A slow cinematic orbit; a new arena flies in from further out and higher up.
   const start = performance.now();
   const frame = (now: number): void => {
-    const a = ((now - start) / 1000) * 0.06;
-    camera.position.set(Math.sin(a) * 62, 26, Math.cos(a) * 62);
-    camera.lookAt(0, 2, 0);
-    ctx.updateScenery(now / 1000);
-    renderer.clear();
-    renderer.render(scene, camera);
+    if (ctx) {
+      const { camera, renderer, scene } = ctx;
+      const a = ((now - start) / 1000) * 0.05;
+      const fly = Math.max(0, 1 - (now - shownAt) / 1800);
+      const ease = fly * fly * (3 - 2 * fly);
+      const r = radius * (1 + 0.6 * ease);
+      const y = radius * 0.36 + 18 * ease + Math.sin(a * 2) * 2;
+      camera.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
+      // Look a little left of the arena: it shows to the right of the menu panel.
+      const shift = radius * 0.32;
+      camera.lookAt(-Math.cos(a) * shift, 2, Math.sin(a) * shift);
+      ctx.updateScenery(now / 1000);
+      renderer.clear();
+      renderer.render(scene, camera);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

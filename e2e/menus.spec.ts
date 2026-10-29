@@ -6,7 +6,7 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
   await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Time trial/ })).toBeVisible();
   await expect(page.locator('button[data-bot="medium"]')).toBeVisible();
-  await expect(page.locator('button[data-arena="duel-2"]')).toBeVisible();
+  await expect(page.locator('button[data-arena="duel-3"]')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
   await page.getByRole('button', { name: /^Playground/ }).click();
   await expect(page).toHaveURL(/\?level=playground/);

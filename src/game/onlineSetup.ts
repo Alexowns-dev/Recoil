@@ -1,3 +1,5 @@
+import { GUN_NAMES } from '../ui/weaponHud';
+import { loadPickedWeapon, savePickedWeapon } from '../ui/duelFlow';
 import type { Scene } from 'three';
 import type { GameAudio } from '../audio/gameAudio';
 import { LaggedPipe, lagFromUrl } from '../net/client/laggedPipe';
@@ -80,8 +82,30 @@ export function createOnlineSetup(
   socket.addEventListener('error', () =>
     onlineHud.setStatus(`Cannot reach the game server (${gameServerUrl()}).`),
   );
+  // The weapon for the next round (M21): 1/2/3 between rounds, sent to the server.
+  let weapon = loadPickedWeapon();
+  const pickWeapon = (w: number): void => {
+    weapon = w;
+    savePickedWeapon(w);
+    net.setLoadout(w);
+    if (shownEnd) duelHud.showEnd(net.scores, endHint());
+  };
+  const endHint = (): string =>
+    `Next round: <b>${GUN_NAMES[weapon]}</b> (1 / 2 / 3 to change) · R: rematch`;
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || (net.started && !net.finished)) return;
+    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
+      pickWeapon(Number(e.code.slice(5)) - 1);
+    } else if (e.code === 'KeyR' && net.finished) net.rematch();
+  });
   net.onWelcome = () => {
-    if (!botLevel) onlineHud.setStatus('Waiting for an opponent…', net.code);
+    net.setLoadout(weapon);
+    if (!botLevel) {
+      onlineHud.setStatus(
+        `Waiting for an opponent… Your weapon: ${GUN_NAMES[weapon]} (1 / 2 / 3 to change)`,
+        net.code,
+      );
+    }
   };
   net.onError = (message) => onlineHud.setStatus(`Server: ${message}`);
   net.onOpponentLeft = () =>
@@ -124,7 +148,7 @@ export function createOnlineSetup(
         camera,
       );
       onlineHud.setPing(net.clock.rttMs);
-      if (net.finished && !shownEnd) duelHud.showEnd(net.scores);
+      if (net.finished && !shownEnd) duelHud.showEnd(net.scores, endHint());
       if (!net.finished && shownEnd) duelHud.hideEnd();
       shownEnd = net.finished;
     },

@@ -167,6 +167,11 @@ export class NetClient {
     this.send({ t: 'rematch' });
   }
 
+  /** Picks the weapon for the next round (M21); the server takes it between rounds. */
+  setLoadout(weapon: number): void {
+    this.send({ t: 'loadout', weapon });
+  }
+
   receive(msg: ServerMsg): void {
     const now = this.now();
     switch (msg.t) {
