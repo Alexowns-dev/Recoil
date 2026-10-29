@@ -1,3 +1,4 @@
+import { updateProfile } from './profile';
 import type { Camera, Scene } from 'three';
 import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, InputCmd, LevelDef } from '../sim/types';
@@ -94,6 +95,8 @@ export function createModeSetup(
 
   hud.showRingOuts(playMode !== null && level.dummies.length > 0);
   hud.showHp(duel !== null);
+  // Duels show HP, score and rounds; the speed readout is for practice.
+  root.classList.toggle('duel-mode', duel !== null);
   if (playMode) {
     playMode.onRingOut = (count) => {
       hud.setRingOuts(count, true);
@@ -138,7 +141,14 @@ export function createModeSetup(
       if (side === 0) setup.onPlayerFacing?.(yaw);
     };
     duel.mode.onScore = (side) => dh.flashScore(side);
-    duel.mode.onFinish = (scores) => dh.showEnd(scores);
+    duel.mode.onFinish = (scores) => {
+      dh.showEnd(scores);
+      if (scores[0] > scores[1]) {
+        updateProfile((p) => {
+          p.wins[botLevel]++;
+        });
+      }
+    };
     const botPos = vec3();
     setup.update = (alpha, camera) => {
       const { mode } = duel;

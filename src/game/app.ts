@@ -28,6 +28,7 @@ import { downloadJson } from '../ui/download';
 import { Hud } from '../ui/hud';
 import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
+import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
 import { TuningPanel } from '../ui/tuningPanel';
 import { WeaponHud } from '../ui/weaponHud';
@@ -36,6 +37,7 @@ import { FixedLoop } from './loop';
 import { createModeSetup, parseBotLevel } from './modeSetup';
 import { parseAimMode } from './modes/aimTraining';
 import { createOnlineSetup } from './onlineSetup';
+import { activeSkin, loadProgress } from './skins';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 import { activeStyle } from '../render/style';
@@ -96,7 +98,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
   const effects = new Effects(scene, level);
-  const weaponView = new WeaponView();
+  // The equipped skin (M17); the default skin keeps the style's own colors.
+  const weaponView = new WeaponView(activeSkin(loadProgress()).colors ?? undefined);
   weaponView.setAspect(camera.aspect);
   const sparks = new HitBurst(scene);
   const speedLines = new SpeedLines();
@@ -169,6 +172,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     pauseMenu.setVisible(paused);
     if (!paused) {
       settingsMenu.setVisible(false);
+      guide.setVisible(false);
       tuning.setVisible(false);
       pauseMenu.setPanelVisible(true);
       loop.reset();
@@ -188,6 +192,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         pauseMenu.setPanelVisible(false);
         settingsMenu.setVisible(true);
       },
+      guide: () => {
+        pauseMenu.setPanelVisible(false);
+        guide.setVisible(true);
+      },
       tuning: () => tuning.setVisible(true),
       mainMenu: () => {
         window.location.href = window.location.pathname;
@@ -202,6 +210,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   modes.attachPauseNote?.(pauseMenu.note);
   const settingsMenu = new SettingsMenu(root, settings, applySettings, () => {
     settingsMenu.setVisible(false);
+    pauseMenu.setPanelVisible(true);
+  });
+  const guide = new Guide(root, () => {
+    guide.setVisible(false);
     pauseMenu.setPanelVisible(true);
   });
   pauseMenu.setVisible(paused);

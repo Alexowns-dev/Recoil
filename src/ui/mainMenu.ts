@@ -7,6 +7,8 @@ import { medalFor, RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { formatTicks } from './raceHud';
 import { onlineEnabled } from '../net/client/serverUrl';
+import { Guide } from './guide';
+import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 
 const NAMES: Record<string, string> = {
@@ -40,6 +42,16 @@ function goOnline(room: string): void {
 }
 
 const ARENA_KEY = 'kickflip.arena';
+/** Set once the guide was opened: until then it carries a "new" badge. */
+const GUIDE_SEEN_KEY = 'kickflip.guideSeen';
+
+function guideSeen(): boolean {
+  try {
+    return localStorage.getItem(GUIDE_SEEN_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
 
 const ONLINE_ROW = `
   <div class="menu-row">
@@ -129,15 +141,28 @@ export function startMainMenu(root: HTMLElement): void {
           </div>
         </div>
       </section>
-      <footer class="menu-bottom">
+      <nav class="menu-links">
+        <button class="menu-link" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
+        <button class="menu-link" data-click="locker">Locker</button>
         <button class="menu-link" data-click="settings">Settings</button>
+      </nav>
+      <footer class="menu-bottom">
         <span>Mouse &amp; keyboard · Esc pauses</span>
+        <span class="menu-version">v1.0</span>
       </footer>
     </div>`;
   root.appendChild(menu);
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
     settingsMenu.setVisible(false);
+    menu.hidden = false;
+  });
+  const guide = new Guide(root, () => {
+    guide.setVisible(false);
+    menu.hidden = false;
+  });
+  const locker = new Locker(root, () => {
+    locker.setVisible(false);
     menu.hidden = false;
   });
   menu.addEventListener('click', (e) => {
@@ -163,6 +188,18 @@ export function startMainMenu(root: HTMLElement): void {
     } else if (el.dataset.click === 'settings') {
       menu.hidden = true;
       settingsMenu.setVisible(true);
+    } else if (el.dataset.click === 'guide') {
+      menu.hidden = true;
+      guide.setVisible(true);
+      el.querySelector('.new-badge')?.remove();
+      try {
+        localStorage.setItem(GUIDE_SEEN_KEY, '1');
+      } catch {
+        // Badge comes back next time.
+      }
+    } else if (el.dataset.click === 'locker') {
+      menu.hidden = true;
+      locker.setVisible(true);
     }
   });
 

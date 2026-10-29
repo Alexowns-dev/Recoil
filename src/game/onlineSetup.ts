@@ -60,6 +60,7 @@ export function createOnlineSetup(
   let lastPing = 0;
   let shownEnd = false;
   hud.showHp(true);
+  root.classList.add('duel-mode');
   onlineHud.setStatus('Connecting…');
 
   const socket = new WebSocket(gameServerUrl());

@@ -40,12 +40,7 @@ export class DebugOverlay {
     this.elapsed = REFRESH_SECONDS; // refresh on the next frame
   }
 
-  update(
-    frameSeconds: number,
-    tick: number,
-    p: EntityState,
-    drawCalls: number,
-  ): void {
+  update(frameSeconds: number, tick: number, p: EntityState, drawCalls: number): void {
     if (!this.visible) return;
     this.frames++;
     this.elapsed += frameSeconds;

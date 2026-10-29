@@ -55,6 +55,8 @@ export class Beams {
   private readonly start = new Float32Array(MAX_BEAMS * 3);
   private readonly end = new Float32Array(MAX_BEAMS * 3);
   private readonly age = new Float32Array(MAX_BEAMS).fill(Infinity);
+  /** Per beam: width, brightness and life scale (SMG tracers are thin, sniper ones fat). */
+  private readonly weight = new Float32Array(MAX_BEAMS).fill(1);
   private next = 0;
   private readonly a = new Vector3();
   private readonly b = new Vector3();
@@ -88,9 +90,10 @@ export class Beams {
     scene.add(mesh);
   }
 
-  spawn(from: Readonly<Vec3>, to: Readonly<Vec3>, color: Color): void {
+  spawn(from: Readonly<Vec3>, to: Readonly<Vec3>, color: Color, weight = 1): void {
     const i = this.next;
     this.next = (i + 1) % MAX_BEAMS;
+    this.weight[i] = weight;
     this.start.set([from.x, from.y, from.z], i * 3);
     this.end.set([to.x, to.y, to.z], i * 3);
     this.age[i] = 0;
@@ -103,7 +106,8 @@ export class Beams {
     for (let i = 0; i < MAX_BEAMS; i++) {
       const age = (this.age[i] as number) + dt;
       this.age[i] = age;
-      const fade = Math.max(0, 1 - age / LIFE);
+      const weight = this.weight[i] as number;
+      const fade = Math.max(0, 1 - age / (LIFE * (0.5 + 0.5 * weight)));
       const p = this.positions;
       const o = i * 12;
       if (fade <= 0) {
@@ -116,8 +120,8 @@ export class Beams {
       // Side vector perpendicular to the beam and to the view: the ribbon faces the camera.
       this.toCam.subVectors(cam, this.a);
       this.side.crossVectors(this.dir, this.toCam).normalize();
-      const w0 = WIDTH_START * (0.6 + 0.4 * fade);
-      const w1 = WIDTH_END * (0.6 + 0.4 * fade);
+      const w0 = WIDTH_START * (0.6 + 0.4 * fade) * weight;
+      const w1 = WIDTH_END * (0.6 + 0.4 * fade) * weight;
       p[o] = this.a.x - this.side.x * w0;
       p[o + 1] = this.a.y - this.side.y * w0;
       p[o + 2] = this.a.z - this.side.z * w0;
@@ -132,10 +136,11 @@ export class Beams {
       p[o + 11] = this.b.z - this.side.z * w1;
       // Dim at the muzzle, bright at the target end.
       const s = this.sides;
-      s[i * 8 + 1] = fade * 0.35;
-      s[i * 8 + 3] = fade * 0.35;
-      s[i * 8 + 5] = fade;
-      s[i * 8 + 7] = fade;
+      const bright = fade * Math.min(1, 0.45 + 0.55 * weight);
+      s[i * 8 + 1] = bright * 0.35;
+      s[i * 8 + 3] = bright * 0.35;
+      s[i * 8 + 5] = bright;
+      s[i * 8 + 7] = bright;
     }
     (this.geometry.getAttribute('position') as BufferAttribute).needsUpdate = true;
     (this.geometry.getAttribute('aSide') as BufferAttribute).needsUpdate = true;

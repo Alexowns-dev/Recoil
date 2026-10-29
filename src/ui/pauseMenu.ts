@@ -2,6 +2,7 @@ export interface PauseMenuActions {
   resume(): void;
   restart(): void;
   settings(): void;
+  guide(): void;
   tuning(): void;
   mainMenu(): void;
 }
@@ -43,6 +44,7 @@ export class PauseMenu {
           <button class="menu-button primary" data-click="resume">Click to play</button>
           <button class="menu-button" data-click="restart">${restartLabel}</button>
           <button class="menu-button" data-click="settings">Settings</button>
+          <button class="menu-button" data-click="guide">How to play</button>
           ${showTuning ? '<button class="menu-button subtle" data-click="tuning">Tuning (developer)</button>' : ''}
           <button class="menu-button subtle" data-click="mainMenu">Main menu</button>
         </div>

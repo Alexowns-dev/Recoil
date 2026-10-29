@@ -29,7 +29,8 @@ export class WeaponHud {
     this.scopeEl.innerHTML = '<div class="scope-lens"></div>';
     this.spreadEl = document.createElement('div');
     this.spreadEl.className = 'spread';
-    this.spreadEl.innerHTML = '<i class="t"></i><i class="r"></i><i class="b"></i><i class="l"></i>';
+    this.spreadEl.innerHTML =
+      '<i class="t"></i><i class="r"></i><i class="b"></i><i class="l"></i>';
     this.panel = document.createElement('div');
     this.panel.className = 'hud-weapon';
     this.panel.innerHTML = `

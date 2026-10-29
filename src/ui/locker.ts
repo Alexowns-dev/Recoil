@@ -1,0 +1,187 @@
+import {
+  DirectionalLight,
+  HemisphereLight,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+  type Group,
+} from 'three';
+import { loadProfile, saveProfile } from '../game/profile';
+import {
+  activeSkin,
+  isUnlocked,
+  loadProgress,
+  SKINS,
+  type Progress,
+  type Skin,
+} from '../game/skins';
+import { createGunModels, type GunColors } from '../render/gunModels';
+import { activeStyle } from '../render/style';
+import { GUN_NAMES } from './weaponHud';
+
+function hex(n: number): string {
+  return `#${n.toString(16).padStart(6, '0')}`;
+}
+
+function colorsOf(skin: Skin): GunColors {
+  return skin.colors ?? activeStyle().weapon;
+}
+
+/**
+ * Locker (M17): weapon skins with a turning 3D preview, how to unlock the locked ones and
+ * the player's stats. The preview renders only while the locker is open.
+ */
+export class Locker {
+  private readonly root: HTMLDivElement;
+  private readonly canvas: HTMLCanvasElement;
+  private renderer: WebGLRenderer | null = null;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(30, 1.6, 0.05, 20);
+  private model: Group | null = null;
+  private progress: Progress = loadProgress();
+  /** Skin shown in the preview (may be locked), and the gun it is shown on. */
+  private previewSkin: Skin;
+  private gun = 0;
+  private running = false;
+
+  constructor(parent: HTMLElement, onBack: () => void) {
+    this.previewSkin = activeSkin(this.progress);
+    this.root = document.createElement('div');
+    this.root.className = 'menu-screen locker-menu';
+    this.root.hidden = true;
+    this.root.innerHTML = `
+      <div class="menu-panel wide locker-panel">
+        <div class="set-header">
+          <h2>Locker</h2>
+          <button class="menu-button primary set-back" data-click="back">Back</button>
+        </div>
+        <div class="locker-body">
+          <div class="locker-preview">
+            <canvas></canvas>
+            <div class="locker-gun-tabs">${GUN_NAMES.map(
+              (n, i) => `<button class="chip" data-gun="${i}">${n}</button>`,
+            ).join('')}</div>
+            <div class="locker-stats"></div>
+          </div>
+          <div class="locker-grid"></div>
+        </div>
+      </div>`;
+    parent.appendChild(this.root);
+    this.canvas = this.root.querySelector('canvas') as HTMLCanvasElement;
+    this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 2.4));
+    const key = new DirectionalLight(0xffffff, 1.6);
+    key.position.set(-1, 1.5, 1.2);
+    this.scene.add(key);
+    this.camera.position.set(0, 0.12, 1.9);
+    this.camera.lookAt(0, 0, 0);
+
+    this.root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const el = (e.target as HTMLElement).closest<HTMLElement>('button');
+      if (!el) return;
+      if (el.dataset.click === 'back') onBack();
+      else if (el.dataset.gun !== undefined) {
+        this.gun = Number(el.dataset.gun);
+        this.showModel();
+        this.render();
+      } else if (el.dataset.skin) {
+        const skin = SKINS.find((s) => s.id === el.dataset.skin);
+        if (!skin) return;
+        this.previewSkin = skin;
+        if (isUnlocked(skin, this.progress)) {
+          const p = loadProfile();
+          p.skin = skin.id;
+          saveProfile(p);
+          this.progress = loadProgress();
+        }
+        this.showModel();
+        this.render();
+      }
+    });
+  }
+
+  get visible(): boolean {
+    return !this.root.hidden;
+  }
+
+  setVisible(on: boolean): void {
+    this.root.hidden = !on;
+    if (on) {
+      this.progress = loadProgress();
+      this.previewSkin = activeSkin(this.progress);
+      this.render();
+      this.showModel();
+      if (!this.running) {
+        this.running = true;
+        requestAnimationFrame(this.frame);
+      }
+    }
+  }
+
+  private showModel(): void {
+    if (!this.renderer) {
+      try {
+        this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+      } catch {
+        return; // no preview without WebGL
+      }
+    }
+    if (this.model) this.scene.remove(this.model);
+    const model = (createGunModels(colorsOf(this.previewSkin))[this.gun] as { group: Group }).group;
+    // Long guns are shown a little smaller, all centered.
+    model.scale.setScalar(this.gun === 1 ? 1.05 : 1.9);
+    model.position.z = this.gun === 1 ? 0.14 : 0.12;
+    this.model = model;
+    this.scene.add(model);
+  }
+
+  private readonly frame = (now: number): void => {
+    if (this.root.hidden || !this.renderer) {
+      this.running = false;
+      return;
+    }
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    if (this.canvas.width !== w * devicePixelRatio || this.canvas.height !== h * devicePixelRatio) {
+      this.renderer.setPixelRatio(devicePixelRatio);
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / Math.max(1, h);
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.model) {
+      this.model.rotation.y = Math.PI / 2 + Math.sin(now / 1400) * 0.9;
+      this.model.rotation.x = Math.sin(now / 2100) * 0.12;
+    }
+    this.renderer.render(this.scene, this.camera);
+    requestAnimationFrame(this.frame);
+  };
+
+  private render(): void {
+    const p = this.progress;
+    const equipped = activeSkin(p).id;
+    this.root.querySelectorAll<HTMLElement>('[data-gun]').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.gun) === this.gun);
+    });
+    const { wins, kills, headshots } = p.profile;
+    (this.root.querySelector('.locker-stats') as HTMLElement).innerHTML = `
+      <span><b>${wins.easy + wins.medium + wins.hard}</b> duels won</span>
+      <span><b>${kills}</b> opponents defeated</span>
+      <span><b>${headshots}</b> headshots</span>`;
+    (this.root.querySelector('.locker-grid') as HTMLElement).innerHTML = SKINS.map((skin) => {
+      const c = colorsOf(skin);
+      const unlocked = isUnlocked(skin, p);
+      const [current, goal] = skin.unlock ? skin.unlock.progress(p) : [1, 1];
+      const state = skin.id === equipped ? 'Equipped' : unlocked ? 'Select' : skin.unlock?.label;
+      const bar = unlocked
+        ? ''
+        : `<span class="skin-bar"><span style="transform: scaleX(${Math.min(1, current / goal)})"></span></span>`;
+      return `<button class="skin-card${unlocked ? '' : ' locked'}${skin.id === equipped ? ' equipped' : ''}${skin.id === this.previewSkin.id ? ' previewed' : ''}" data-skin="${skin.id}">
+        <span class="skin-swatch">${[c.light, c.dark, c.metal, c.core]
+          .map((col) => `<i style="background:${hex(col)}"></i>`)
+          .join('')}</span>
+        <b>${skin.name}</b>
+        <small>${state ?? ''}</small>${bar}
+      </button>`;
+    }).join('');
+  }
+}

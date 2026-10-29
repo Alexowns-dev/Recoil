@@ -109,8 +109,9 @@ export class Effects {
   }
 
   /** A shot beam; own beams glow in the accent color, the opponent's in theirs. */
-  shot(from: Readonly<Vec3>, to: Readonly<Vec3>, own: boolean): void {
-    this.beams.spawn(from, to, own ? this.glow : this.enemy);
+  /** `weight`: tracer size (1 pistol, thin for the SMG, fat for the sniper). */
+  shot(from: Readonly<Vec3>, to: Readonly<Vec3>, own: boolean, weight = 1): void {
+    this.beams.spawn(from, to, own ? this.glow : this.enemy, weight);
   }
 
   /** The air a charged shot pushes out of the muzzle: a short cone of light. */
