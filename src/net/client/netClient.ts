@@ -32,6 +32,8 @@ import { ServerClock } from './serverClock';
 
 /** Local entity indices: the client always sees itself as 0 and the opponent as 1. */
 export const ME = 0;
+/** Server ticks (0.5 s) after a hit, life change or late input that explain a correction. */
+const CAUSE_WINDOW = 30;
 export const OPP = 1;
 /** The opponent is shown this many ticks in the past (100 ms, SPEC M8). */
 const INTERP_TICKS = 6;
@@ -107,10 +109,13 @@ export class NetClient {
   private readonly cmds: InputCmd[] = [];
   private readonly pingSent = new Map<number, number>();
   private pingId = 0;
-  private lastHitMs = -Infinity;
-  private lastLifeMs = -Infinity;
+  // Server ticks of the last hit, life change and late input: corrections within
+  // CAUSE_WINDOW ticks after them are explained. Game time, not wall-clock time, so a
+  // stalled tab does not let the window run out before the correction shows.
+  private lastHitTick = -Infinity;
+  private lastLifeTick = -Infinity;
   private serverLate = 0;
-  private lastLateMs = -Infinity;
+  private lastLateTick = -Infinity;
   private readonly shot: ShotEvent = {
     shooter: 0,
     origin: vec3(),
@@ -317,7 +322,7 @@ export class NetClient {
     const me = this.world.entities[ME] as EntityState;
     for (const [kind, serverEntity, value, other] of msg.events) {
       const entity = this.local(serverEntity);
-      if (entity === ME && kind === SimEventKind.damage) this.lastHitMs = now;
+      if (entity === ME && kind === SimEventKind.damage) this.lastHitTick = msg.tick;
       if (entity === ME && PREDICTED_EVENTS.has(kind)) continue;
       this.event.kind = kind;
       this.event.entity = entity;
@@ -347,20 +352,20 @@ export class NetClient {
     const oldZ = me.pos.z;
     const wasAlive = me.alive;
     readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
-    if (me.alive !== wasAlive) this.lastLifeMs = now;
+    if (me.alive !== wasAlive) this.lastLifeTick = msg.tick;
     // Respawned: the inputs replayed below still look the old way, new ones should not.
     if (me.alive && !wasAlive) this.onSpawn?.(this.spawnYaw(me));
     // A hit is collected in one tick and applied in the next: a snapshot in between already
     // carries it, the damage event only comes with the next one.
     const p = me.pendingImpulse;
-    if (me.pendingDamage > 0 || p.x !== 0 || p.y !== 0 || p.z !== 0) this.lastHitMs = now;
+    if (me.pendingDamage > 0 || p.x !== 0 || p.y !== 0 || p.z !== 0) this.lastHitTick = msg.tick;
     // The server applied a stand-in for any of our inputs between ack and its tick, or for
     // inputs it got too late (a stalled tab sends a burst of old ticks).
     if (msg.late > this.serverLate) {
       this.serverLate = msg.late;
-      this.lastLateMs = now;
+      this.lastLateTick = msg.tick;
     }
-    const late = msg.ack < msg.tick - 1 || now - this.lastLateMs < 500;
+    const late = msg.ack < msg.tick - 1 || msg.tick - this.lastLateTick < CAUSE_WINDOW;
     for (const t of this.pending.keys()) if (t <= msg.ack || t < msg.tick) this.pending.delete(t);
     for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD);
     const dx = me.pos.x - oldX;
@@ -369,8 +374,9 @@ export class NetClient {
     const distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (distance > 1e-6) {
       let cause: CorrectionCause = 'other';
-      if (now - this.lastHitMs < 500) cause = 'hit';
-      else if (now - this.lastLifeMs < 500 || distance > SNAP_DISTANCE) cause = 'life';
+      if (msg.tick - this.lastHitTick < CAUSE_WINDOW) cause = 'hit';
+      else if (msg.tick - this.lastLifeTick < CAUSE_WINDOW || distance > SNAP_DISTANCE)
+        cause = 'life';
       else if (late) cause = 'late';
       this.corrections.push({ atMs: now, distance, cause });
       // Knockback is smoothed; teleports (death, ring-out, respawn) are not.

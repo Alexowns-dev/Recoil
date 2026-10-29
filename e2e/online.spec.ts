@@ -27,7 +27,8 @@ test('online: two browsers play a duel through the game server', async ({ browse
     await expect(page.locator('.online-ping')).toHaveText(/ping \d+ ms/);
   }
 
-  // A aims at B's head (clears the 1.5 m center block) and holds the trigger; B stands still.
+  // A aims at B's head (clears the 1.5 m center block), holds the trigger and walks toward B
+  // (else the recoil of every shot pushes A off the arena first); B stands still.
   const hit = await a.evaluate(async () => {
     const hook = window.__kickflip!;
     // Time-based: under parallel load the software-rendered pages run few frames.
@@ -38,7 +39,7 @@ test('online: two browsers play a duel through the game server', async ({ browse
       const dz = opp.pos.z - me.pos.z;
       const yaw = Math.atan2(-dx, -dz);
       const pitch = Math.atan2(opp.pos.y - me.pos.y, Math.hypot(dx, dz));
-      hook.holdInput({ yaw, pitch, buttons: opp.alive ? 4 : 0 });
+      hook.holdInput({ yaw, pitch, moveZ: 1, buttons: opp.alive ? 4 : 0 });
       if (hook.getOnline()!.scores[0]! > 0) return true;
       await new Promise((r) => setTimeout(r, 30));
     }
@@ -57,15 +58,17 @@ test('online: two browsers play a duel through the game server', async ({ browse
   expect(sa.unexplained + sb.unexplained).toBe(0);
   expect(sa.ticksLeft).toBeGreaterThan(0);
 
-  // B respawns (1 s) facing into the arena, not the way it looked before.
-  await b.waitForFunction(() => window.__kickflip!.getPlayer().alive);
-  await b.waitForTimeout(200);
-  const facing = await b.evaluate(() => {
-    const p = window.__kickflip!.getPlayer();
-    // Forward is (-sin yaw, -cos yaw); positive: looking toward the arena center.
-    return -Math.sin(p.yaw) * -p.pos.x + -Math.cos(p.yaw) * -p.pos.z;
-  });
-  expect(facing).toBeGreaterThan(0);
+  // B respawns (1.5 s) facing into the arena, not the way it looked before. Polled: under
+  // load B's page renders few frames, and the new view only shows once B sends inputs.
+  await b.waitForFunction(
+    () => {
+      const p = window.__kickflip!.getPlayer();
+      // Forward is (-sin yaw, -cos yaw); positive: looking toward the arena center.
+      return p.alive && -Math.sin(p.yaw) * -p.pos.x + -Math.cos(p.yaw) * -p.pos.z > 0;
+    },
+    undefined,
+    { timeout: 8000 },
+  );
 
   await a.screenshot({ path: 'artifacts/m8-online-a.png' });
   await b.screenshot({ path: 'artifacts/m8-online-b.png' });

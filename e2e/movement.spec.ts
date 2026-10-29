@@ -189,9 +189,16 @@ test('real keys: W walks, double-tap W and Shift+W sprint (M10)', async ({ page 
     await page.evaluate(() => window.__kickflip!.restart());
     await page.waitForTimeout(100);
     await keys();
-    // Well past the 0.33 s to sprint speed; under load the sim runs slower than real time.
-    await page.waitForTimeout(1200);
-    const speed = await page.evaluate(() => window.__kickflip!.getPlayer().horizontalSpeed);
+    // The top speed within 1.2 s: well past the 0.33 s to sprint speed even under load,
+    // and a run can end at a box on the way (then the speed drops to 0).
+    const speed = await page.evaluate(async () => {
+      let top = 0;
+      for (const end = performance.now() + 1200; performance.now() < end;) {
+        top = Math.max(top, window.__kickflip!.getPlayer().horizontalSpeed);
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      return top;
+    });
     await page.keyboard.up('KeyW');
     await page.keyboard.up('ShiftLeft');
     return speed;
