@@ -29,6 +29,11 @@ describe('settings', () => {
     const s = { ...defaultSettings, fovDeg: 110, speedFov: true, autoHop: false };
     expect(sanitizeSettings(JSON.parse(JSON.stringify(s)))).toEqual(s);
   });
+
+  it('turns auto-hop off once for settings saved before M15, then keeps the choice', () => {
+    expect(sanitizeSettings({ autoHop: true }).autoHop).toBe(false);
+    expect(sanitizeSettings({ version: 2, autoHop: true }).autoHop).toBe(true);
+  });
 });
 
 describe('key bindings', () => {

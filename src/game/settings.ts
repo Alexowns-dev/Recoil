@@ -4,6 +4,8 @@ import { DEFAULT_FOV_H_DEG, MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
 
 /** Player settings (SPEC M6), stored per browser. Not part of the sim config except autoHop. */
 export interface Settings {
+  /** Format version: 2 (M15) turned auto-hop off by default, once for everyone. */
+  version: number;
   sensitivity: number;
   fovDeg: number;
   masterVolume: number;
@@ -24,12 +26,15 @@ export interface Settings {
 
 export const SENSITIVITY_RANGE = [0.1, 10] as const;
 
+const SETTINGS_VERSION = 2;
+
 export const defaultSettings: Settings = {
+  version: SETTINGS_VERSION,
   sensitivity: DEFAULT_SENSITIVITY,
   fovDeg: DEFAULT_FOV_H_DEG,
   masterVolume: 0.8,
   sfxVolume: 1,
-  autoHop: true,
+  autoHop: false,
   speedLines: true,
   speedFov: false,
   doubleTapSprint: true,
@@ -54,12 +59,15 @@ function bool(value: unknown, fallback: boolean): boolean {
 export function sanitizeSettings(raw: unknown): Settings {
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const d = defaultSettings;
+  // Before version 2 auto-hop defaulted to on and was saved for everyone: reset it once.
+  const current = typeof r.version === 'number' && r.version >= SETTINGS_VERSION;
   return {
+    version: SETTINGS_VERSION,
     sensitivity: num(r.sensitivity, d.sensitivity, ...SENSITIVITY_RANGE),
     fovDeg: num(r.fovDeg, d.fovDeg, MIN_FOV_H_DEG, MAX_FOV_H_DEG),
     masterVolume: num(r.masterVolume, d.masterVolume, 0, 1),
     sfxVolume: num(r.sfxVolume, d.sfxVolume, 0, 1),
-    autoHop: bool(r.autoHop, d.autoHop),
+    autoHop: current ? bool(r.autoHop, d.autoHop) : d.autoHop,
     speedLines: bool(r.speedLines, d.speedLines),
     speedFov: bool(r.speedFov, d.speedFov),
     doubleTapSprint: bool(r.doubleTapSprint, d.doubleTapSprint),
