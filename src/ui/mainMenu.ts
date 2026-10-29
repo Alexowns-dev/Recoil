@@ -36,22 +36,23 @@ function goOnline(room: string): void {
   window.location.href = `?${params.toString()}`;
 }
 
-function courseLine(level: LevelDef, records: RecordStore): string {
-  const best = records.load(level);
-  if (!best || !level.course) return '<span class="menu-meta">no time yet</span>';
-  const medal = medalFor(best.ticks / TICK_RATE, level.course.medals);
-  const badge = medal ? `<span class="medal-badge ${medal}">${medal}</span>` : '';
-  return `<span class="menu-meta">best ${formatTicks(best.ticks)}</span>${badge}`;
-}
-
-const ONLINE_MENU = `
-  <div class="menu-duel online-menu"><span>Online duel vs a friend</span>
-    <div class="menu-online-row">
-      <button class="menu-button" data-click="create">Create room</button>
+const ONLINE_ROW = `
+  <div class="menu-row">
+    <div class="menu-row-text"><b>Versus a friend</b><small>Private room with a six-digit code</small></div>
+    <div class="menu-online">
+      <button class="seg-button" data-click="create">Create</button>
       <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
-      <button class="menu-button" data-click="join">Join</button>
+      <button class="seg-button" data-click="join">Join</button>
     </div>
   </div>`;
+
+function courseMeta(level: LevelDef, records: RecordStore): string {
+  const best = records.load(level);
+  if (!best || !level.course) return `${levelName(level)} · no time yet`;
+  const medal = medalFor(best.ticks / TICK_RATE, level.course.medals);
+  const badge = medal ? ` <span class="medal-badge ${medal}">${medal}</span>` : '';
+  return `${levelName(level)} · best ${formatTicks(best.ticks)}${badge}`;
+}
 
 /** Main menu (SPEC M6): playground, time trials with best times, duels, online, settings. */
 export function startMainMenu(root: HTMLElement): void {
@@ -67,32 +68,48 @@ export function startMainMenu(root: HTMLElement): void {
   const duels = Object.values(levels).filter((l) => l.duel);
   const menu = document.createElement('div');
   menu.className = 'menu-screen main-menu';
+  // Duels first: the game is made for 1v1. Practice below, settings as a quiet link.
   menu.innerHTML = `
-    <div class="menu-panel">
-      <h1>KICKFLIP</h1>
-      <p class="menu-tagline">Every shot moves you.</p>
-      <div class="menu-list">
-        <button class="menu-button primary" data-level="${playground.id}">Playground</button>
-        ${courses
-          .map(
-            (l) => `<button class="menu-button course" data-level="${l.id}">
-              <span>Time trial: ${levelName(l)}</span>${courseLine(l, records)}</button>`,
-          )
-          .join('')}
+    <div class="menu-panel main-panel">
+      <header class="menu-title">
+        <h1>KICKFLIP</h1>
+        <p class="menu-tagline">Every shot moves you.</p>
+      </header>
+      <section class="menu-section">
+        <h3>Duel</h3>
         ${duels
           .map(
-            (l) => `<div class="menu-duel"><span>Duel vs bot · ${levelName(l)}</span>
-              <div class="menu-duel-levels">
-                <button class="menu-button" data-level="${l.id}" data-bot="easy">Easy</button>
-                <button class="menu-button" data-level="${l.id}" data-bot="medium">Medium</button>
-                <button class="menu-button" data-level="${l.id}" data-bot="hard">Hard</button>
-              </div></div>`,
+            (l) => `<div class="menu-row">
+              <div class="menu-row-text"><b>Versus bot</b><small>${levelName(l)} · 60 seconds</small></div>
+              <div class="segmented">
+                <button class="seg-button" data-level="${l.id}" data-bot="easy">Easy</button>
+                <button class="seg-button primary" data-level="${l.id}" data-bot="medium">Medium</button>
+                <button class="seg-button" data-level="${l.id}" data-bot="hard">Hard</button>
+              </div>
+            </div>`,
           )
           .join('')}
-        ${onlineEnabled() ? ONLINE_MENU : ''}
-        <button class="menu-button" data-click="settings">Settings</button>
-      </div>
-      <p class="menu-footer">Mouse and keyboard. Click into the game to capture the mouse, Esc to pause.</p>
+        ${onlineEnabled() ? ONLINE_ROW : ''}
+      </section>
+      <section class="menu-section">
+        <h3>Practice</h3>
+        <button class="menu-row link" data-level="${playground.id}">
+          <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
+          <span class="menu-chevron">›</span>
+        </button>
+        ${courses
+          .map(
+            (l) => `<button class="menu-row link" data-level="${l.id}">
+              <span class="menu-row-text"><b>Time trial</b><small>${courseMeta(l, records)}</small></span>
+              <span class="menu-chevron">›</span>
+            </button>`,
+          )
+          .join('')}
+      </section>
+      <footer class="menu-bottom">
+        <button class="menu-link" data-click="settings">Settings</button>
+        <span>Mouse &amp; keyboard · Esc pauses</span>
+      </footer>
     </div>`;
   root.appendChild(menu);
 
@@ -105,7 +122,7 @@ export function startMainMenu(root: HTMLElement): void {
     if (!el) return;
     if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
     else if (el.dataset.online) goOnline(el.dataset.online);
-    else if (el.dataset.click === 'create') window.location.href = '?online=create';
+    else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
       if (/^\d{6}$/.test(code)) goOnline(code);

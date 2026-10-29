@@ -3,22 +3,30 @@ import { levels } from '../src/levels';
 
 test('main menu lists the modes and starts the playground', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Playground' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /Time trial: Course 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Time trial/ })).toBeVisible();
+  await expect(page.locator('button[data-bot="medium"]')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
-  await page.getByRole('button', { name: 'Playground' }).click();
+  await page.getByRole('button', { name: /^Playground/ }).click();
   await expect(page).toHaveURL(/\?level=playground/);
   await expect(page.locator('.pause-overlay')).toBeVisible();
   await expect(page.locator('.pause-level')).toHaveText('Playground');
   await page.screenshot({ path: 'artifacts/m6-pause-menu.png' });
 });
 
-test('settings persist across a reload', async ({ page }) => {
+test('settings persist across a reload (tabs, nothing cut off)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings' }).click();
+  // The panel's top (title and back button) is on screen even in a low window.
+  const top = await page.locator('.settings-panel').boundingBox();
+  expect(top!.y).toBeGreaterThanOrEqual(0);
+  await page.getByRole('button', { name: 'Video' }).click();
   const fov = page.locator('input[data-setting="fovDeg"]');
   await fov.fill('115');
   await page.locator('input[data-setting="speedFov"]').check();
+  await page.screenshot({ path: 'artifacts/m6-settings-video.png' });
+  await page.getByRole('button', { name: 'Controls' }).click();
   await page
     .getByRole('button', { name: /press a key|—|Space/ })
     .first()
@@ -27,6 +35,7 @@ test('settings persist across a reload', async ({ page }) => {
   await page.keyboard.press('Escape'); // cancel the key capture
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Video' }).click();
   await expect(page.locator('input[data-setting="fovDeg"]')).toHaveValue('115');
   await expect(page.locator('input[data-setting="speedFov"]')).toBeChecked();
   await expect(page.locator('output[data-value="fovDeg"]')).toHaveText('115°');

@@ -20,20 +20,34 @@ type ToggleKey =
   | 'landingDip'
   | 'viewBob';
 
-const SLIDERS: [NumberKey, string, number, number, number][] = [
-  ['sensitivity', 'Mouse sensitivity', SENSITIVITY_RANGE[0], SENSITIVITY_RANGE[1], 0.05],
-  ['fovDeg', 'Field of view (horizontal)', MIN_FOV_H_DEG, MAX_FOV_H_DEG, 1],
-  ['masterVolume', 'Master volume', 0, 1, 0.01],
-  ['sfxVolume', 'Effects volume', 0, 1, 0.01],
+type Tab = 'controls' | 'video' | 'audio';
+const TABS: [Tab, string][] = [
+  ['controls', 'Controls'],
+  ['video', 'Video'],
+  ['audio', 'Audio'],
 ];
-const TOGGLES: [ToggleKey, string][] = [
-  ['autoHop', 'Auto-hop (hold jump to hop on landing)'],
-  ['doubleTapSprint', 'Double-tap forward to sprint'],
-  ['speedLines', 'Speed lines'],
-  ['speedFov', 'Wider view at high speed'],
-  ['sprintFov', 'Slightly wider view while sprinting'],
-  ['landingDip', 'Camera dip on hard landings'],
-  ['viewBob', 'View bob while walking'],
+
+const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
+  [
+    'sensitivity',
+    'Mouse sensitivity',
+    SENSITIVITY_RANGE[0],
+    SENSITIVITY_RANGE[1],
+    0.05,
+    'controls',
+  ],
+  ['fovDeg', 'Field of view', MIN_FOV_H_DEG, MAX_FOV_H_DEG, 1, 'video'],
+  ['masterVolume', 'Master volume', 0, 1, 0.01, 'audio'],
+  ['sfxVolume', 'Effects volume', 0, 1, 0.01, 'audio'],
+];
+const TOGGLES: [ToggleKey, string, string, Tab][] = [
+  ['doubleTapSprint', 'Double-tap to sprint', 'Tap forward twice to sprint', 'controls'],
+  ['autoHop', 'Auto-hop', 'Hold jump to hop again on landing', 'controls'],
+  ['speedLines', 'Speed lines', 'Streaks at the edges at high speed', 'video'],
+  ['sprintFov', 'Sprint view', 'The view widens a little while sprinting', 'video'],
+  ['speedFov', 'Speed view', 'The view widens at very high speed', 'video'],
+  ['landingDip', 'Landing dip', 'The camera dips on hard landings', 'video'],
+  ['viewBob', 'View bob', 'The camera bobs while walking', 'video'],
 ];
 
 function format(key: NumberKey, v: number): string {
@@ -49,6 +63,7 @@ function format(key: NumberKey, v: number): string {
 export class SettingsMenu {
   private readonly root: HTMLDivElement;
   private capture: { action: Action; slot: number } | null = null;
+  private tab: Tab = 'controls';
 
   constructor(
     parent: HTMLElement,
@@ -74,7 +89,11 @@ export class SettingsMenu {
       if (!el) return;
       const what = el.dataset.click;
       if (what === 'back') onBack();
-      else if (what === 'reset') this.update({ ...defaultSettings }, true);
+      else if (what === 'tab') {
+        this.tab = el.dataset.tab as Tab;
+        this.capture = null;
+        this.render();
+      } else if (what === 'reset') this.update({ ...defaultSettings }, true);
       else if (what === 'bind') {
         this.capture = { action: el.dataset.action as Action, slot: Number(el.dataset.slot) };
         this.render();
@@ -129,46 +148,58 @@ export class SettingsMenu {
 
   private render(): void {
     const s = this.settings;
-    const sliders = SLIDERS.map(
-      ([key, label, min, max, step]) => `
-      <label class="settings-row">
-        <span>${label}</span>
-        <input type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}">
-        <output data-value="${key}">${format(key, s[key])}</output>
+    const tab = this.tab;
+    const sliders = SLIDERS.filter((x) => x[5] === tab)
+      .map(
+        ([key, label, min, max, step]) => `
+      <label class="set-row">
+        <span class="set-label">${label}</span>
+        <input class="set-range" type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}">
+        <output class="set-value" data-value="${key}">${format(key, s[key])}</output>
       </label>`,
-    ).join('');
-    const toggles = TOGGLES.map(
-      ([key, label]) => `
-      <label class="settings-row toggle">
-        <input type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''}>
-        <span>${label}</span>
+      )
+      .join('');
+    const toggles = TOGGLES.filter((x) => x[3] === tab)
+      .map(
+        ([key, label, hint]) => `
+      <label class="set-row set-toggle">
+        <span class="set-label">${label}<small>${hint}</small></span>
+        <input class="set-switch" type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''}>
       </label>`,
+      )
+      .join('');
+    const keys =
+      tab !== 'controls'
+        ? ''
+        : `<h3 class="set-heading">Keys</h3>` +
+          ACTIONS.map((action) => {
+            const slots = Array.from({ length: MAX_KEYS_PER_ACTION }, (_, slot) => {
+              const waiting = this.capture?.action === action && this.capture.slot === slot;
+              const code = s.bindings[action][slot];
+              const text = waiting ? 'press a key…' : code ? keyLabel(code) : '—';
+              const clear =
+                code && !waiting
+                  ? `<span class="key-clear" data-click="clear" data-action="${action}" data-slot="${slot}" title="Remove">×</span>`
+                  : '';
+              return `<span class="key-slot"><button class="key-button${waiting ? ' waiting' : ''}" data-click="bind" data-action="${action}" data-slot="${slot}">${text}</button>${clear}</span>`;
+            }).join('');
+            return `<div class="set-row set-keys"><span class="set-label">${ACTION_LABELS[action]}</span>${slots}</div>`;
+          }).join('') +
+          '<p class="set-note">Shoot: left mouse button · Pause: Esc</p>';
+    const tabs = TABS.map(
+      ([id, label]) =>
+        `<button class="set-tab${id === tab ? ' active' : ''}" data-click="tab" data-tab="${id}">${label}</button>`,
     ).join('');
-    const keys = ACTIONS.map((action) => {
-      const slots = Array.from({ length: MAX_KEYS_PER_ACTION }, (_, slot) => {
-        const waiting = this.capture?.action === action && this.capture.slot === slot;
-        const code = s.bindings[action][slot];
-        const text = waiting ? 'press a key…' : code ? keyLabel(code) : '—';
-        const clear =
-          code && !waiting
-            ? `<span class="key-clear" data-click="clear" data-action="${action}" data-slot="${slot}">×</span>`
-            : '';
-        return `<span class="key-slot"><button class="key-button${waiting ? ' waiting' : ''}" data-click="bind" data-action="${action}" data-slot="${slot}">${text}</button>${clear}</span>`;
-      }).join('');
-      return `<div class="settings-row keys"><span>${ACTION_LABELS[action]}</span>${slots}</div>`;
-    }).join('');
     this.root.innerHTML = `
-      <div class="menu-panel wide">
-        <h2>Settings</h2>
-        <div class="settings-grid">
-          <section><h3>View &amp; sound</h3>${sliders}</section>
-          <section><h3>Gameplay &amp; effects</h3>${toggles}
-            <p class="settings-note">Shoot: left mouse button. Esc: pause.</p></section>
-          <section class="span"><h3>Keys</h3>${keys}</section>
+      <div class="menu-panel settings-panel">
+        <div class="set-header">
+          <h2>Settings</h2>
+          <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
-        <div class="menu-actions">
-          <button class="menu-button" data-click="reset">Reset to defaults</button>
-          <button class="menu-button primary" data-click="back">Back</button>
+        <nav class="set-tabs">${tabs}</nav>
+        <div class="set-body">${sliders}${toggles}${keys}</div>
+        <div class="set-footer">
+          <button class="menu-link" data-click="reset">Reset all to defaults</button>
         </div>
       </div>`;
   }
