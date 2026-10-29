@@ -2,7 +2,13 @@
  * `npm run metrics`: simulates the current config headless and prints movement numbers
  * for level design and tuning (SPEC section 7).
  */
-import { defaultConfig, secondsToTicks, TICK_DT } from '../src/sim/config';
+import {
+  defaultConfig,
+  secondsToTicks,
+  TICK_DT,
+  WeaponId,
+  type GunConfig,
+} from '../src/sim/config';
 import { dequantizeAngle, quantizePitch, quantizeYaw } from '../src/sim/input';
 import {
   aimAlongVelocity,
@@ -160,7 +166,7 @@ for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
 }
 
 // Impulse weapon. "Straight down" is the pitch limit (-89 deg).
-const pistol = defaultConfig.guns[0]!;
+const pistol = defaultConfig.guns[WeaponId.pistol] as GunConfig;
 const DOWN = quantizePitch(-Math.PI / 2);
 const fireTicks = secondsToTicks(pistol.fireInterval);
 
