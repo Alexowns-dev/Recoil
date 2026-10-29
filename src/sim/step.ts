@@ -10,7 +10,7 @@ import { TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { applyHorizontal, tryJump } from './movement';
-import { SimEventKind, type EntityState, type InputCmd } from './types';
+import { Buttons, SimEventKind, type EntityState, type InputCmd } from './types';
 import { vec3 } from './vec';
 import { tryWallKick } from './wallKick';
 import { applyPending, tryFire } from './weapon';
@@ -49,7 +49,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     bodyExtents(e, config, extents);
     let jumped = tryJump(e, cmd, m);
     if (jumped) emitEvent(world, SimEventKind.jump, i);
-    else if (tryWallKick(e, config, boxes, extents)) {
+    else if (tryWallKick(e, config, boxes, extents, (cmd.buttons & Buttons.jump) !== 0)) {
       jumped = true;
       emitEvent(world, SimEventKind.wallKick, i);
     }

@@ -19,16 +19,19 @@ export function canWallKick(
 
 /**
  * Wall-kick (SPEC 5.6). Runs after the ground/coyote jump check, so a coyote jump
- * always wins. Needs a fresh or buffered jump press; a held auto-hop key does not kick.
+ * always wins. Needs a fresh or buffered jump press, or (with wallKickOnHold) a held
+ * jump key once the rise of the last jump has slowed down.
  */
 export function tryWallKick(
   e: EntityState,
   config: GameConfig,
   boxes: readonly Box[],
   extents: BodyExtents,
+  jumpHeld = false,
 ): boolean {
   const m = config.movement;
-  if (e.jumpBufferTicks === 0 || !canWallKick(e, m, boxes, extents)) return false;
+  const held = jumpHeld && m.wallKickOnHold && e.vel.y < m.wallKickMinUpSpeed;
+  if ((e.jumpBufferTicks === 0 && !held) || !canWallKick(e, m, boxes, extents)) return false;
 
   const nx = wallHit.nx;
   const nz = wallHit.nz;

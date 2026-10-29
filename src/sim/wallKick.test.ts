@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultConfig, TICK_DT } from './config';
+import { cloneConfig, defaultConfig, TICK_DT } from './config';
 import { createScenario, flatLevel, placeInAir, run, runUntil, type Scenario } from './scenario';
 import { Buttons, type Box } from './types';
 
@@ -105,8 +105,29 @@ describe('wall-kick', () => {
     expect(s.player.vel.x).toBe(-m.wallKickImpulse);
   });
 
-  it('is not triggered by a held auto-hop key', () => {
+  it('kicks with a held jump key once the rise has slowed (M14: easier)', () => {
     const s = nextToWall(0.1);
+    s.player.prevButtons = Buttons.jump;
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    expect(s.player.vel.x).toBeLessThan(0); // pushed away from wall A
+  });
+
+  it('does not kick with a held key right after a jump (still rising fast)', () => {
+    const s = nextToWall(0.1);
+    s.player.prevButtons = Buttons.jump;
+    s.player.vel.y = m.jumpVelocity;
+    s.cmd.buttons = Buttons.jump;
+    run(s, 1);
+    expect(s.player.vel.x).toBe(0);
+  });
+
+  it('is not triggered by a held key when wallKickOnHold is off (pre-M14 rule)', () => {
+    const config = cloneConfig(defaultConfig);
+    config.movement.wallKickOnHold = false;
+    const s = createScenario(flatLevel([wallA, wallB]), config);
+    placeInAir(s, 3);
+    s.player.pos.x = 1 - HALF - 0.1;
     s.player.prevButtons = Buttons.jump;
     s.cmd.buttons = Buttons.jump;
     run(s, 5);

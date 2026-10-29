@@ -22,7 +22,7 @@ interface StoredRecord {
  * and sprinting, M10; v3: pace pass after M12). Old records stay in storage but are no longer
  * shown.
  */
-const PHYSICS_VERSION = 3;
+const PHYSICS_VERSION = 4;
 
 export function recordKey(level: LevelDef): string {
   return `kickflip.record.v1.${level.id}.${level.version}.p${PHYSICS_VERSION}`;

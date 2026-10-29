@@ -89,6 +89,8 @@ export function withLegacyDefaults(config: GameConfig): GameConfig {
   if (m.sprintAccel === undefined) m.sprintAccel = m.groundAccel;
   if (m.coastFriction === undefined) m.coastFriction = m.friction;
   if (m.slideSteerRate === undefined) m.slideSteerRate = 0;
+  // Before M14: only pressed jumps kicked.
+  if (m.wallKickOnHold === undefined) m.wallKickOnHold = false;
   return c;
 }
 

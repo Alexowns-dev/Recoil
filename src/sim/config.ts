@@ -75,6 +75,11 @@ export interface MovementConfig {
   wallKickImpulse: number;
   /** m/s; vertical speed is raised to at least this. */
   wallKickMinUpSpeed: number;
+  /**
+   * A held jump key also kicks off a new wall (once the jump's rise has slowed below
+   * wallKickMinUpSpeed): hold jump and steer into walls (M14, easier wall-kicks).
+   */
+  wallKickOnHold: boolean;
 }
 
 export interface WeaponConfig {
@@ -149,9 +154,11 @@ export const defaultConfig: GameConfig = {
     slideFriction: 0.45,
     slideDuration: 1.0,
     slideCooldown: 0.4,
-    wallKickRange: 0.35,
+    // M14: wall-kicks were too hard to hit (user): range 0.35 -> 0.6 m, held jump kicks too.
+    wallKickRange: 0.6,
     wallKickImpulse: 5,
     wallKickMinUpSpeed: 5.5,
+    wallKickOnHold: true,
   },
   weapon: {
     range: 150,
