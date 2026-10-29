@@ -11,7 +11,7 @@ describe('reach limits from the sim', () => {
   it('match the metrics (two charges, sprinting jump)', () => {
     expect(limits.maxRise).toBeGreaterThan(7);
     expect(limits.maxRise).toBeLessThan(8);
-    expect(limits.maxGap).toBeCloseTo(5.85, 1); // 9 m/s sprint x 0.65 s airtime (M10)
+    expect(limits.maxGap).toBeCloseTo(5.52, 1); // 8.5 m/s sprint x 0.65 s airtime
     expect(limits.jumpHeight).toBeCloseTo(1.06, 2);
     expect(limits.maxBoostGap).toBeGreaterThan(10);
   });

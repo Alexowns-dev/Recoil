@@ -124,9 +124,10 @@ export const defaultConfig: GameConfig = {
     headZone: 0.35,
   },
   movement: {
-    groundMaxSpeed: 6.5,
-    sprintMaxSpeed: 9,
-    airMaxSpeed: 8,
+    // Pace pass after the M12 playtest (2026-10-29): 6.5 / 9 / 8 -> 6.2 / 8.5 / 7.6.
+    groundMaxSpeed: 6.2,
+    sprintMaxSpeed: 8.5,
+    airMaxSpeed: 7.6,
     sprintAccel: 6.3,
     coastFriction: 2,
     groundAccel: 10,
@@ -143,7 +144,7 @@ export const defaultConfig: GameConfig = {
     autoHop: true,
     crouchMaxSpeed: 3,
     slideMinSpeed: 7.5,
-    slideBoost: 1.5,
+    slideBoost: 1.2,
     slideSteerRate: 90,
     slideFriction: 0.45,
     slideDuration: 1.0,
@@ -154,9 +155,9 @@ export const defaultConfig: GameConfig = {
   },
   weapon: {
     range: 150,
-    fireInterval: 0.35,
+    fireInterval: 0.42,
     recoilImpulse: 9,
-    impactImpulse: 7,
+    impactImpulse: 6,
     impactUp: 2.5,
     maxCharges: 2,
     damage: 34,
@@ -166,7 +167,7 @@ export const defaultConfig: GameConfig = {
   rules: {
     dummyRespawnDelay: 3,
     duelDuration: 60,
-    duelRespawnDelay: 1,
+    duelRespawnDelay: 1.5,
   },
 };
 
@@ -193,6 +194,8 @@ export interface BotDifficulty {
   aimHeight: number;
   /** Side-steps while fighting. */
   strafe: boolean;
+  /** Share of the fight spent side-stepping; the rest it stands to shoot (like a human). */
+  strafeDuty: number;
   /** Chance per tick to hop while fighting (0..1); with auto-hop held it bunny-hops. */
   hopChance: number;
   /** m: the distance band it tries to keep while fighting. */
@@ -218,25 +221,27 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     fireCone: 4,
     aimHeight: 1.0,
     strafe: false,
+    strafeDuty: 0,
     hopChance: 0,
     rangeMin: 6,
     rangeMax: 16,
-    trackLag: 0.25,
+    trackLag: 0.2,
     moveSpread: 0.6,
     slideChance: 0,
   },
   medium: {
     reaction: 0.48,
-    aimError: 6,
+    aimError: 5.5,
     turnRate: 230,
     fireCone: 3,
     aimHeight: 1.15,
     strafe: true,
+    strafeDuty: 0.5,
     hopChance: 0.006,
     rangeMin: 7,
     rangeMax: 14,
-    trackLag: 0.17,
-    moveSpread: 0.5,
+    trackLag: 0.12,
+    moveSpread: 0.3,
     slideChance: 0.002,
   },
   hard: {
@@ -246,11 +251,12 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     fireCone: 2.5,
     aimHeight: 1.3,
     strafe: true,
+    strafeDuty: 0.75,
     hopChance: 0.02,
     rangeMin: 8,
     rangeMax: 13,
-    trackLag: 0.11,
-    moveSpread: 0.4,
+    trackLag: 0.08,
+    moveSpread: 0.25,
     slideChance: 0.004,
   },
 };

@@ -27,7 +27,7 @@ const DOWN = { x: 0, y: -1, z: 0 };
  * m behind the bot that must be ground before it fires a charged shot: the recoil slides
  * it back on the ground, and in the air (no friction) it flies much further.
  */
-const RECOIL_CHECK_GROUND = 4.5;
+const RECOIL_CHECK_GROUND = 3;
 const RECOIL_CHECK_AIR = 9;
 
 /** Is there ground `ahead` m (default: by speed) in the direction (dx, dz)? */
@@ -71,6 +71,8 @@ export class Bot {
   private replanTicks = 0;
   private readonly lastSeen = { x: 0, y: 0, z: 0 };
   private readonly aimAt = { x: 0, y: 0, z: 0 };
+  /** Middle of the arena (mean of the waypoints): where it backs off to from an edge. */
+  private readonly center = { x: 0, z: 0 };
   /** Reaction rolled per sighting (humans are not equally quick every time). */
   private reactTicks = 0;
   private slideHold = 0;
@@ -85,6 +87,10 @@ export class Bot {
   ) {
     this.rng = new Prng(seed);
     this.nav = new Navigator(duel.waypoints);
+    for (const w of duel.waypoints) {
+      this.center.x += w.pos.x / duel.waypoints.length;
+      this.center.z += w.pos.z / duel.waypoints.length;
+    }
   }
 
   /** Call when the bot (re)spawns. */
@@ -174,12 +180,19 @@ export class Bot {
       if (s.strafe) {
         if (--this.strafeTicks <= 0) {
           this.strafeTicks = secondsToTicks(this.rng.range(0.4, 1.0));
-          this.strafeDir = this.rng.next() < 0.5 ? -1 : 1;
+          const r = this.rng.next();
+          // Stand still (0) for part of the fight, else side-step left or right.
+          this.strafeDir = r >= s.strafeDuty ? 0 : r < s.strafeDuty / 2 ? -1 : 1;
         }
-        // Side-step across the line to the target, keep some of the path.
-        const len = Math.hypot(dx, dz) || 1;
-        wishX = wishX * 0.4 + (-dz / len) * this.strafeDir * 3;
-        wishZ = wishZ * 0.4 + (dx / len) * this.strafeDir * 3;
+        if (this.strafeDir === 0) {
+          wishX = 0;
+          wishZ = 0;
+        } else {
+          // Side-step across the line to the target, keep some of the path.
+          const len = Math.hypot(dx, dz) || 1;
+          wishX = wishX * 0.4 + (-dz / len) * this.strafeDir * 3;
+          wishZ = wishZ * 0.4 + (dx / len) * this.strafeDir * 3;
+        }
       }
       if (this.rng.next() < s.hopChance) c.buttons |= Buttons.jump;
     } else if (wishX !== 0 || wishZ !== 0) {
@@ -203,6 +216,11 @@ export class Bot {
         me.onGround ? RECOIL_CHECK_GROUND : RECOIL_CHECK_AIR,
       );
     if (reacting && recoilSafe && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
+    // Back to the edge while fighting: step toward the middle of the arena first.
+    if (reacting && !recoilSafe) {
+      wishX = this.center.x - me.pos.x;
+      wishZ = this.center.z - me.pos.z;
+    }
 
     // Like a human, never step off an edge on purpose: strafe the other way or follow the
     // path, and stand still if even that has no ground ahead. (Hits can still push it off.)

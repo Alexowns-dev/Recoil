@@ -160,8 +160,8 @@ describe('room', () => {
     expect(a.inbox[0]).toMatchObject({ t: 'welcome', you: 0, bot: 'hard' });
     expect(room.isStarted).toBe(true); // no second person needed
     expect(room.join(new FakePeer())).toBeNull(); // the bot's seat is not free
-    // The player stands still; a hard bot finds and hits them within 20 s.
-    for (let i = 0; i < 1200 && room.session.player.hp === 100 && room.mode.scores[1] === 0; i++) {
+    // The player stands still; a hard bot finds and hits them within 40 s.
+    for (let i = 0; i < 2400 && room.session.player.hp === 100 && room.mode.scores[1] === 0; i++) {
       room.step();
     }
     expect(room.session.player.hp < 100 || room.mode.scores[1] > 0).toBe(true);

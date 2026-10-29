@@ -19,7 +19,14 @@ describe('online client over a simulated network', () => {
   });
 
   it('agrees with the server on the score', () => {
-    const { clients, room } = runNetDuel({ seconds: 20, latencyMs: 80, jitterMs: 20, seed: 2 });
+    // Hard bots: these tests need action, the netcode does not care how good the bots are.
+    const { clients, room } = runNetDuel({
+      seconds: 30,
+      latencyMs: 80,
+      jitterMs: 20,
+      seed: 2,
+      botLevel: 'hard',
+    });
     // The last snapshot is at most one round trip old.
     for (const c of clients) {
       const own = room.mode.scores[c.you as 0 | 1];
@@ -31,7 +38,13 @@ describe('online client over a simulated network', () => {
   });
 
   it('corrects only for explained reasons (hits, deaths/respawns, late inputs)', () => {
-    const { clients } = runNetDuel({ seconds: 30, latencyMs: 80, jitterMs: 20, seed: 3 });
+    const { clients } = runNetDuel({
+      seconds: 30,
+      latencyMs: 80,
+      jitterMs: 20,
+      seed: 3,
+      botLevel: 'hard',
+    });
     const all = clients.flatMap((c) => c.corrections);
     expect(all.some((c) => c.cause === 'hit')).toBe(true);
     expect(all.filter((c) => c.cause === 'other')).toEqual([]);
@@ -39,11 +52,12 @@ describe('online client over a simulated network', () => {
 
   it('plays against a server bot with only explained corrections (80 +- 20 ms)', () => {
     const { clients, room } = runNetDuel({
-      seconds: 20,
+      seconds: 40,
       latencyMs: 80,
       jitterMs: 20,
       seed: 4,
-      serverBot: 'medium',
+      serverBot: 'hard',
+      botLevel: 'hard',
     });
     const [c] = clients;
     expect(clients).toHaveLength(1);
