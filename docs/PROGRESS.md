@@ -351,6 +351,37 @@
     a heavy boom, a glass crack and a stinger; landings like a boot on stone.
   - Bot duels (duel-1): ring-outs 0 %, hard vs medium 21:2, hard vs easy 30:0, exchange mean
     7.7 s (53 % within 5-15 s), 1.1-3 points per duel. Protocol v6, records physics v5.
+- **M16 (three guns) done.** `check` (241 tests), `build` and `test:e2e` (34 tests) green.
+  User: pistol as now, a sniper with clean CoD-style quickscopes, an SMG with strong recoil.
+  - Sim (`src/sim/gun.ts`, `config.guns`, `WeaponId`): weapon choice, aim and reload ride in
+    the buttons (aim 16, reload 32, bits 6-7 = slot + 1; 0 keeps the gun), so InputCmd, wire
+    format and replays keep their shape. Entity state: weapon, switch / aim / reload ticks,
+    rounds per gun, view kick (pitch, yaw), ticks since the last shot, spray count (44
+    serialized fields). Shots go along view + kick + spread; spread is uniform over a cone
+    from a hash of tick and the command's angles (client and server agree; the client now
+    steps its prediction at the server tick). Magazines only count in duels
+    (`weapon.infiniteAmmo` false); an empty magazine reloads on its own.
+  - Guns (old pistol unchanged in rate, damage and recoil jump):
+    pistol 0.42 s, 34/50, recoil 9 (charge), 8 rounds, 1.3 s reload, kick 2 deg;
+    sniper 1.15 s, 80/150 (head kills), recoil 11 (charge), impact 9, 5 rounds, 2.4 s,
+    aim 0.22 s, hip spread 7 deg (+3 moving, +4 air), 0 once fully scoped (also moving or in
+    the air: clean quickscopes), kick 4.5 deg; SMG 0.083 s, 15/22 falling to 60 % from 12 to
+    28 m, a 1.1 m/s push per shot without charges, 30 rounds, 1.9 s, hip 2.2 deg (+2.5
+    moving, +4 air), aimed 0.6 deg, kick 0.75 deg for 10 shots then 35 %, snaking sideways
+    (pull down against it). Aiming: 0.65-0.8 x walking speed, no sprint.
+  - Client: 1/2/3, wheel and Q (last gun) switch, right mouse aims, R reloads in duels and
+    restarts only in practice modes. Aim zooms the view (pistol 82 %, SMG 80 %, sniper 30 %
+    of the FOV) and scales the mouse to match. Three first-person models with sights;
+    switch, reload, aim and kick animations; the SMG core glows with heat. Camera shows the
+    view kick (smoothed). HUD: slots, gun name, rounds, reload bar, spread ticks, scope
+    overlay. Robots hold the gun they use (three gun parts scaled in the vertex shader).
+    Own sounds per gun (sniper crack and bolt, tight SMG), reload, switch and scope.
+  - Bots: easy pistol only, medium pistol + SMG, hard all three, picked by distance (< 9 m
+    SMG, > 15 m sniper, with 0.5 s patience); a sniper bot fires only fully scoped; bots pull
+    back 50-85 % of their kick and reload out of fights. Duels: duel-1 hard vs medium 19:1,
+    exchange mean 8.1 s; duel-2 mean 10.8 s; no ring-outs. Protocol v7.
+  - Settings v2: auto-hop is a player setting and was saved as "on" for everyone, so the
+    M15 change had no effect in the game; it is now off by default and reset once.
 
 ## Decisions
 
