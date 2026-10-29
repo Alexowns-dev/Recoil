@@ -216,3 +216,26 @@ test('real keys: W walks, double-tap W and Shift+W sprint (M10)', async ({ page 
   expect(doubleTap).toBeCloseTo(8.5, 1);
   expect(shift).toBeCloseTo(8.5, 1);
 });
+
+test('wall-kick arrows light up next to a wall in the air (M14)', async ({ page }) => {
+  await page.goto('/?test=1&level=test-room');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  const kick = page.locator('.kick-ready');
+  await page.evaluate(() => {
+    const h = window.__kickflip!;
+    h.setManual(true);
+    h.setPlayer({ pos: { x: 7.3, y: 2, z: 6 }, vel: { x: 0, y: 0, z: 0 } });
+    h.step({ yaw: -Math.PI / 2 }, 1);
+  });
+  await expect(kick).toHaveClass(/\bon\b/);
+  await page.screenshot({
+    path: 'artifacts/m14-kick-ready.png',
+    clip: { x: 540, y: 260, width: 200, height: 200 },
+  });
+  await page.evaluate(() => {
+    const h = window.__kickflip!;
+    h.restart(); // on the ground in the open
+    h.step({}, 2);
+  });
+  await expect(kick).not.toHaveClass(/\bon\b/);
+});

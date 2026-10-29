@@ -4,6 +4,8 @@ export class Hud {
   private readonly chargesEl: HTMLDivElement;
   private readonly hitEl: HTMLDivElement;
   private readonly headBurstEl: HTMLDivElement;
+  private readonly kickEl: HTMLDivElement;
+  private shownKick = false;
   private readonly ringOutEl: HTMLDivElement;
   private readonly hpEl: HTMLDivElement;
   private readonly damageEl: HTMLDivElement;
@@ -18,6 +20,7 @@ export class Hud {
     hud.className = 'hud';
     hud.innerHTML = `
       <div class="crosshair"></div>
+      <div class="kick-ready" title="Wall-kick possible"></div>
       <div class="hit-marker"></div>
       <div class="hud-head-burst"></div>
       <div class="hud-charges"></div>
@@ -30,9 +33,17 @@ export class Hud {
     this.chargesEl = hud.querySelector('.hud-charges') as HTMLDivElement;
     this.hitEl = hud.querySelector('.hit-marker') as HTMLDivElement;
     this.headBurstEl = hud.querySelector('.hud-head-burst') as HTMLDivElement;
+    this.kickEl = hud.querySelector('.kick-ready') as HTMLDivElement;
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
     this.hpEl = hud.querySelector('.hud-hp') as HTMLDivElement;
     this.damageEl = hud.querySelector('.hud-damage') as HTMLDivElement;
+  }
+
+  /** Lights the arrows above the crosshair while a wall-kick is possible. */
+  setKickReady(on: boolean): void {
+    if (on === this.shownKick) return;
+    this.shownKick = on;
+    this.kickEl.classList.toggle('on', on);
   }
 
   showHp(on: boolean): void {

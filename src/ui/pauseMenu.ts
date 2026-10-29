@@ -10,6 +10,8 @@ export interface PauseMenuOptions {
   /** Label of the restart button (online: "Rematch"). */
   restartLabel?: string;
   showTuning?: boolean;
+  /** One short tip under the buttons. */
+  hint?: string;
 }
 
 /**
@@ -29,7 +31,7 @@ export class PauseMenu {
     actions: PauseMenuActions,
     options: PauseMenuOptions = {},
   ) {
-    const { restartLabel = 'Restart run', showTuning = true } = options;
+    const { restartLabel = 'Restart run', showTuning = true, hint } = options;
     this.root = document.createElement('div');
     this.root.className = 'pause-overlay';
     this.root.innerHTML = `
@@ -44,6 +46,7 @@ export class PauseMenu {
           ${showTuning ? '<button class="menu-button subtle" data-click="tuning">Tuning (developer)</button>' : ''}
           <button class="menu-button subtle" data-click="mainMenu">Main menu</button>
         </div>
+        ${hint ? `<p class="pause-tip">${hint}</p>` : ''}
         <p class="pause-error" hidden></p>
       </div>`;
     this.error = this.root.querySelector('.pause-error') as HTMLParagraphElement;

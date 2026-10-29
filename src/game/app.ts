@@ -46,6 +46,9 @@ const FOG_NEAR = 40;
 const FOG_FAR = 140;
 
 /** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
+const WALL_KICK_TIP =
+  'Wall-kick: in the air, jump against a wall (holding jump works too). The arrows above the crosshair light up when a kick is possible.';
+
 export function startApp(root: HTMLElement, level: LevelDef, online: string | null = null): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
@@ -185,7 +188,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         window.location.href = window.location.pathname;
       },
     },
-    online ? { restartLabel: 'Rematch (after the round)', showTuning: false } : {},
+    online
+      ? { restartLabel: 'Rematch (after the round)', showTuning: false, hint: WALL_KICK_TIP }
+      : level.aim
+        ? {}
+        : { hint: WALL_KICK_TIP },
   );
   modes.attachPauseNote?.(pauseMenu.note);
   const settingsMenu = new SettingsMenu(root, settings, applySettings, () => {
@@ -365,9 +372,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     if (playMode) hud.setRingOuts(playMode.ringOuts, false);
+    // Wall-kick hint at the crosshair (and in the debug overlay).
+    bodyExtents(p, config, debugExtents);
+    const kickReady = p.alive && canWallKick(p, config.movement, level.boxes, debugExtents);
+    hud.setKickReady(kickReady);
     if (debug.isVisible) {
-      bodyExtents(p, config, debugExtents);
-      const kickReady = canWallKick(p, config.movement, level.boxes, debugExtents);
       debug.update(dt, session.world.tick, p, renderer.info.render.calls, kickReady);
     }
     if (hook) {
