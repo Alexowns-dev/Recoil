@@ -382,6 +382,21 @@
     exchange mean 8.1 s; duel-2 mean 10.8 s; no ring-outs. Protocol v7.
   - Settings v2: auto-hop is a player setting and was saved as "on" for everyone, so the
     M15 change had no effect in the game; it is now off by default and reset once.
+- **M17 (skins, how to play, polish) done.** `check` (245 tests), `build` and `test:e2e`
+  (35 tests) green. User: skins and a page that explains the game with clean animations.
+  - Profile (`src/game/profile.ts`, localStorage): duel wins per bot level, opponents
+    defeated, headshots on opponents, the equipped skin.
+  - Eight weapon skins (`src/game/skins.ts`): Sandstone (the style's colors) and Obsidian
+    free; Ivory (10 opponents), Jade (win vs Medium), Crimson (25 headshots), Frost (25 in
+    Flick), Prism (a time-trial gold), Royal (win vs Hard). A locked skin can be previewed,
+    not equipped; a locked or unknown choice falls back to Sandstone.
+  - Locker (main menu): a turning 3D preview of each gun in each skin (own small WebGL
+    canvas, renders only while open), progress bars for the goals, stats.
+  - How to play (main menu with a "new" badge until opened, and the pause menu): six
+    cards (shots move you, charges, movement, three guns, duel rules, controls), each with
+    a looping CSS/SVG animation; reduced motion stops them.
+  - Polish: duels hide the speed readout; tracer size per gun (SMG thin and short, sniper
+    fat); version label v1.0 in the menu.
 
 ## Decisions
 
@@ -494,6 +509,8 @@
   of that face's edge (playground spawn at the kick walls' end). Worked around in the level; if
   black triangles ever show on real GPUs, look at near-plane clipping of faces at view depth 0.
 - Sounds are untested by ear on my side (only the event-to-sound mapping is tested).
+- The online opponent does not see your skin; skins are local only.
+- The guide text and all menus are in English.
 - Course 1 has not been completed by a real player or a bot yet; only geometry plausibility,
   checkpoint logic and replays are tested. The intended line may need tuning after playtests.
 - Real-hardware FPS and input feel are not measured by me (user tests).
@@ -518,8 +535,10 @@
 
 ## Next step
 
-- User: playtest wall-kicks (hold jump, watch the arrows), arena 2, M13 (menus, bot
-  movement, aim training) and the M12 tuning (bots, pace, hit sounds).
+- User: playtest M15-M17: grounded movement (stops, sprint, short slide), the three guns
+  (quickscopes, SMG spray control, reloads), the sounds, the locker and How to play.
 - Next options: online arena choice; more parkour (course 2, course selection, real medal
   times); website upload (static, free); game server when the user decides.
-- Still open: weapon tuning after real online duels; course-1 medal times from real runs.
+- Still open: weapon tuning after real duels (sniper body damage, SMG falloff); course-1
+  medal times from real runs (the course changed in M15); skins are not shown to online
+  opponents yet.

@@ -16,8 +16,10 @@ keys) are in the menu and in the pause menu (Esc). Direct links: the test room i
 http://localhost:5173/?level=test-room and the time trial at
 http://localhost:5173/?level=course-1. On Windows PowerShell, use `npm.cmd` if `npm` is blocked.
 
-Controls: WASD move, mouse aim, left click shoot, Space jump / wall-kick, Shift or C crouch /
-slide, R restart, H debug overlay, Esc pause (with tuning panel).
+Controls: WASD move, mouse look, left click shoot, right click aim (sniper: scope), Space jump,
+Shift sprint, C crouch / slide, 1 / 2 / 3, mouse wheel or Q switch guns, R reload (duels) or
+restart (practice), H debug overlay, Esc pause. The main menu has "How to play", the locker
+(weapon skins) and settings.
 
 ## Development
 
