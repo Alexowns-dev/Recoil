@@ -70,6 +70,7 @@ export function isDefaultConfig(config: GameConfig): boolean {
   return (
     JSON.stringify(movement) === JSON.stringify(defaultConfig.movement) &&
     JSON.stringify(config.weapon) === JSON.stringify(defaultConfig.weapon) &&
+    JSON.stringify(config.guns) === JSON.stringify(defaultConfig.guns) &&
     JSON.stringify(config.rules) === JSON.stringify(defaultConfig.rules) &&
     JSON.stringify(config.body) === JSON.stringify(defaultConfig.body)
   );

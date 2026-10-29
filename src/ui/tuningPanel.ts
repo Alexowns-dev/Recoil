@@ -2,6 +2,7 @@ import GUI, { type Controller } from 'lil-gui';
 import {
   defaultConfig,
   type GameConfig,
+  type GunConfig,
   type MovementConfig,
   type WeaponConfig,
 } from '../sim/config';
@@ -13,13 +14,31 @@ type NumericKey = {
   [K in keyof MovementConfig]: MovementConfig[K] extends number ? K : never;
 }[keyof MovementConfig];
 
-const WEAPON_SLIDERS: [keyof WeaponConfig, number, number, number][] = [
+type WeaponNumber = {
+  [K in keyof WeaponConfig]: WeaponConfig[K] extends number ? K : never;
+}[keyof WeaponConfig];
+type GunNumber = {
+  [K in keyof GunConfig]: GunConfig[K] extends number ? K : never;
+}[keyof GunConfig];
+
+const WEAPON_SLIDERS: [WeaponNumber, number, number, number][] = [
   ['range', 10, 300, 1],
-  ['fireInterval', 0.05, 2, 0.01],
+  ['maxCharges', 0, 5, 1],
+];
+const GUN_NAMES = ['Pistol', 'Sniper', 'SMG'];
+const GUN_SLIDERS: [GunNumber, number, number, number][] = [
+  ['fireInterval', 0.05, 2, 0.001],
+  ['damage', 1, 150, 1],
+  ['headDamage', 1, 200, 1],
   ['recoilImpulse', 0, 30, 0.1],
   ['impactImpulse', 0, 30, 0.1],
   ['impactUp', 0, 15, 0.1],
-  ['maxCharges', 0, 5, 1],
+  ['adsTime', 0.05, 1, 0.01],
+  ['hipSpread', 0, 15, 0.1],
+  ['adsSpread', 0, 5, 0.05],
+  ['punchPitch', 0, 10, 0.05],
+  ['punchYaw', 0, 5, 0.05],
+  ['punchRecovery', 1, 60, 0.5],
 ];
 
 /** [key, min, max, step] per slider, grouped by folder. */
@@ -80,6 +99,12 @@ export class TuningPanel {
     for (const [key, min, max, step] of WEAPON_SLIDERS) {
       weaponFolder.add(config.weapon, key, min, max, step);
     }
+    weaponFolder.add(config.weapon, 'infiniteAmmo');
+    config.guns.forEach((gun, i) => {
+      const folder = this.gui.addFolder(GUN_NAMES[i] ?? `Gun ${i}`);
+      for (const [key, min, max, step] of GUN_SLIDERS) folder.add(gun, key, min, max, step);
+      folder.close();
+    });
 
     const presetFolder = this.gui.addFolder('Presets');
     presetFolder.add(this.state, 'presetName').name('name');

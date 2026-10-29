@@ -3,14 +3,15 @@ import type { BotLevel, GameConfig } from '../sim/config';
 /**
  * Bump when messages change incompatibly or the shared sim changes (both sides must step
  * the same physics); client and server must match. v4: M11 movement; v5: M14 wall-kicks;
- * v6: M15 no wall-kicks, grounded movement.
+ * v6: M15 no wall-kicks, grounded movement; v7: M16 guns (aim, reload, weapon bits in the
+ * buttons, longer entity state, weapon per shot).
  */
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];
 
-/** [shooter, ox, oy, oz, ex, ey, ez, nx, ny, nz, hitEntity, headshot, recoil]. */
+/** [shooter, ox, oy, oz, ex, ey, ez, nx, ny, nz, hitEntity, headshot, recoil, weapon]. */
 export type WireShot = number[];
 
 /** [kind, entity, value, other] of a SimEvent. */

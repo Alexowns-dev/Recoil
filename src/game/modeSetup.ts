@@ -65,7 +65,7 @@ export function createModeSetup(
   const playMode = !duel && !trialMode && !aim ? new PlaygroundMode() : null;
   // Aim training without recoil: the range is about aiming, not about staying on the island.
   const sessionConfig = aim ? cloneConfig(config) : config;
-  if (aim) sessionConfig.weapon.recoilImpulse = 0;
+  if (aim) for (const g of sessionConfig.guns) g.recoilImpulse = 0;
   const session = duel
     ? duel.session
     : new Session(level, sessionConfig, trialMode ?? playMode ?? aim);

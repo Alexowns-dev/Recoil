@@ -77,24 +77,62 @@ export interface MovementConfig {
   knockbackTime: number;
 }
 
+/** What every weapon shares (the guns themselves are in `GameConfig.guns`, M16). */
 export interface WeaponConfig {
   /** m; hitscan reach. */
   range: number;
-  /** s between shots. */
-  fireInterval: number;
-  /** m/s; pushes the shooter opposite to the view direction (costs 1 charge). */
-  recoilImpulse: number;
-  /** m/s; pushes a hit entity along the shot direction. */
-  impactImpulse: number;
-  /** m/s; extra upward push on a hit entity. */
-  impactUp: number;
   /** Kick charge capacity (SPEC 5.7). */
   maxCharges: number;
-  /** Hit points per body hit (SPEC 5.7: 3 hits kill). */
-  damage: number;
-  /** Hit points per head hit (user decision for M7: 2 head hits kill). */
-  headDamage: number;
   maxHp: number;
+  /** Magazines never empty (practice modes); duels turn it off (M16). */
+  infiniteAmmo: boolean;
+}
+
+/** Weapon slots (M16). The InputCmd asks for one with `selectWeaponBits`. */
+export const WeaponId = { pistol: 0, sniper: 1, smg: 2 } as const;
+export type WeaponId = (typeof WeaponId)[keyof typeof WeaponId];
+export const WEAPON_COUNT = 3;
+
+/** One gun (M16). Angles in degrees, times in seconds, distances in meters. */
+export interface GunConfig {
+  /** s between shots (holding the trigger fires again when ready). */
+  fireInterval: number;
+  /** Hit points per body / head hit. */
+  damage: number;
+  headDamage: number;
+  /** m: damage falls off linearly from `falloffStart` to `falloffEnd`, down to `falloffMin`. */
+  falloffStart: number;
+  falloffEnd: number;
+  falloffMin: number;
+  /** m/s; pushes the shooter opposite to the view direction. */
+  recoilImpulse: number;
+  /** The push needs and spends a kick charge (else every shot pushes a little, no charge). */
+  usesCharge: boolean;
+  /** m/s; pushes a hit entity along the shot direction, plus `impactUp` upward. */
+  impactImpulse: number;
+  impactUp: number;
+  magazine: number;
+  reloadTime: number;
+  /** s from selecting the gun until it can fire. */
+  switchTime: number;
+  /** s to aim down sights (right mouse); the scope is precise once fully in. */
+  adsTime: number;
+  /** Spread cone (deg) from the hip, aimed, extra at full sprint speed and in the air. */
+  hipSpread: number;
+  adsSpread: number;
+  moveSpread: number;
+  airSpread: number;
+  /** Ground speed factor while fully aimed. */
+  adsMoveFactor: number;
+  /** View kick per shot (deg, up), and the sideways sway of the spray pattern (deg). */
+  punchPitch: number;
+  punchYaw: number;
+  /** Shots of a spray that kick fully; later ones kick `punchLate` of it. */
+  punchShots: number;
+  punchLate: number;
+  /** deg/s the view kick returns after `recoveryDelay` s without a shot. */
+  punchRecovery: number;
+  recoveryDelay: number;
 }
 
 /** Game mode rules (applied by `src/game/modes`, not by the world step). */
@@ -111,8 +149,100 @@ export interface GameConfig {
   body: BodyConfig;
   movement: MovementConfig;
   weapon: WeaponConfig;
+  /** Indexed by `WeaponId`. */
+  guns: GunConfig[];
   rules: RulesConfig;
 }
+
+/**
+ * M16 guns. Pistol = the pre-M16 weapon (same rate, damage, recoil jump), now with a
+ * magazine and a small view kick. Sniper: precise once scoped (0.22 s: quickscopes work),
+ * wild from the hip, a big recoil jump. SMG: fast, weak at range, a strong climbing spray
+ * pattern you pull down against; every shot pushes a little, no charges.
+ */
+export const defaultGuns: GunConfig[] = [
+  {
+    fireInterval: 0.42,
+    damage: 34,
+    headDamage: 50,
+    falloffStart: 1000,
+    falloffEnd: 1001,
+    falloffMin: 1,
+    recoilImpulse: 9,
+    usesCharge: true,
+    impactImpulse: 6,
+    impactUp: 2.5,
+    magazine: 8,
+    reloadTime: 1.3,
+    switchTime: 0.3,
+    adsTime: 0.15,
+    hipSpread: 0,
+    adsSpread: 0,
+    moveSpread: 0,
+    airSpread: 0,
+    adsMoveFactor: 0.8,
+    punchPitch: 2,
+    punchYaw: 0.3,
+    punchShots: 1,
+    punchLate: 1,
+    punchRecovery: 16,
+    recoveryDelay: 0.06,
+  },
+  {
+    fireInterval: 1.15,
+    damage: 80,
+    headDamage: 150,
+    falloffStart: 1000,
+    falloffEnd: 1001,
+    falloffMin: 1,
+    recoilImpulse: 11,
+    usesCharge: true,
+    impactImpulse: 9,
+    impactUp: 3,
+    magazine: 5,
+    reloadTime: 2.4,
+    switchTime: 0.45,
+    adsTime: 0.22,
+    hipSpread: 7,
+    adsSpread: 0,
+    moveSpread: 3,
+    airSpread: 4,
+    adsMoveFactor: 0.65,
+    punchPitch: 4.5,
+    punchYaw: 0.6,
+    punchShots: 1,
+    punchLate: 1,
+    punchRecovery: 12,
+    recoveryDelay: 0.15,
+  },
+  {
+    fireInterval: 0.083,
+    damage: 15,
+    headDamage: 22,
+    falloffStart: 12,
+    falloffEnd: 28,
+    falloffMin: 0.6,
+    recoilImpulse: 1.1,
+    usesCharge: false,
+    impactImpulse: 1.4,
+    impactUp: 0.4,
+    magazine: 30,
+    reloadTime: 1.9,
+    switchTime: 0.3,
+    adsTime: 0.16,
+    hipSpread: 2.2,
+    adsSpread: 0.6,
+    moveSpread: 2.5,
+    airSpread: 4,
+    adsMoveFactor: 0.8,
+    punchPitch: 0.75,
+    punchYaw: 0.5,
+    punchShots: 10,
+    punchLate: 0.35,
+    punchRecovery: 10,
+    recoveryDelay: 0.12,
+  },
+];
 
 export const defaultConfig: GameConfig = {
   body: {
@@ -159,15 +289,11 @@ export const defaultConfig: GameConfig = {
   },
   weapon: {
     range: 150,
-    fireInterval: 0.42,
-    recoilImpulse: 9,
-    impactImpulse: 6,
-    impactUp: 2.5,
     maxCharges: 2,
-    damage: 34,
-    headDamage: 50,
     maxHp: 100,
+    infiniteAmmo: true,
   },
+  guns: defaultGuns,
   rules: {
     dummyRespawnDelay: 3,
     duelDuration: 60,
@@ -180,6 +306,7 @@ export function cloneConfig(config: GameConfig): GameConfig {
     body: { ...config.body },
     movement: { ...config.movement },
     weapon: { ...config.weapon },
+    guns: config.guns.map((g) => ({ ...g })),
     rules: { ...config.rules },
   };
 }
@@ -211,6 +338,10 @@ export interface BotDifficulty {
   moveSpread: number;
   /** Chance per tick to slide while sprinting along its way (0..1, rare). */
   slideChance: number;
+  /** Guns it uses (`WeaponId`s), picked by distance (M16). */
+  weapons: number[];
+  /** Share of its own view kick it pulls back down (0..1). */
+  recoilControl: number;
 }
 
 export type BotLevel = 'easy' | 'medium' | 'hard';
@@ -232,6 +363,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     trackLag: 0.2,
     moveSpread: 0.6,
     slideChance: 0,
+    weapons: [WeaponId.pistol],
+    recoilControl: 0.5,
   },
   medium: {
     reaction: 0.48,
@@ -247,6 +380,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     trackLag: 0.12,
     moveSpread: 0.3,
     slideChance: 0.002,
+    weapons: [WeaponId.pistol, WeaponId.smg],
+    recoilControl: 0.7,
   },
   hard: {
     reaction: 0.32,
@@ -262,5 +397,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     trackLag: 0.08,
     moveSpread: 0.25,
     slideChance: 0.004,
+    weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
+    recoilControl: 0.85,
   },
 };

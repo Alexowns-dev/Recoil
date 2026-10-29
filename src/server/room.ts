@@ -4,7 +4,14 @@ import { Session } from '../game/session';
 import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
 import { createInputCmd } from '../sim/input';
 import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
-import { Buttons, type EntityState, type InputCmd, type LevelDef, type Vec3 } from '../sim/types';
+import {
+  Buttons,
+  WEAPON_SELECT_MASK,
+  type EntityState,
+  type InputCmd,
+  type LevelDef,
+  type Vec3,
+} from '../sim/types';
 import {
   MAX_REWIND_TICKS,
   SNAPSHOT_EVERY,
@@ -66,6 +73,7 @@ export class Room {
   ) {
     const duel = level.duel as NonNullable<LevelDef['duel']>;
     this.mode = new DuelMode(duel);
+    config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
     this.session = new Session(level, config, this.mode, 1);
     this.bot = botLevel ? new Bot(duel, botDifficulties[botLevel], botSeed) : null;
     this.mode.onRespawn = (side, yaw) => {
@@ -86,6 +94,7 @@ export class Room {
         s.hitEntity,
         s.headshot ? 1 : 0,
         s.recoil ? 1 : 0,
+        s.weapon,
       ]);
     this.session.onEvent = (e) => this.events.push([e.kind, e.entity, e.value, e.other]);
     this.session.world.hitPosition = (shooter, target) => this.lagCompensated(shooter, target);
@@ -234,8 +243,9 @@ export class Room {
       slot.viewTick = wire[6];
       slot.ack = t;
     } else {
-      // Missing input: keep moving and looking, but never invent a jump or a shot.
-      c.buttons &= Buttons.crouch;
+      // Missing input: keep moving, looking, crouching, aiming and the weapon choice, but
+      // never invent a jump, a shot or a reload.
+      c.buttons &= Buttons.crouch | Buttons.aim | WEAPON_SELECT_MASK;
     }
     for (const k of slot.queue.keys()) if (k < t) slot.queue.delete(k);
   }

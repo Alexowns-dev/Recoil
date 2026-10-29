@@ -160,9 +160,9 @@ for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
 }
 
 // Impulse weapon. "Straight down" is the pitch limit (-89 deg).
-const w = defaultConfig.weapon;
+const pistol = defaultConfig.guns[0]!;
 const DOWN = quantizePitch(-Math.PI / 2);
-const fireTicks = secondsToTicks(w.fireInterval);
+const fireTicks = secondsToTicks(pistol.fireInterval);
 
 /** Peak height above the start for a scripted sequence on a flat floor. */
 function peakHeight(script: (s: Scenario) => void): number {
@@ -198,9 +198,9 @@ const twoCharges = peakHeight((s) => {
   tap(s, Buttons.fire);
 });
 add('Max height: jump + shot, 2nd shot at apex', twoCharges, 'm');
-const perCharge = (w.recoilImpulse * Math.sin(-dequantizeAngle(DOWN))) ** 2 / (2 * m.gravity);
+const perCharge = (pistol.recoilImpulse * Math.sin(-dequantizeAngle(DOWN))) ** 2 / (2 * m.gravity);
 add('Height gain per extra charge (shot at apex)', perCharge, 'm');
-add('Fire interval', `${fireTicks} ticks`, `${w.fireInterval} s`);
+add('Fire interval', `${fireTicks} ticks`, `${pistol.fireInterval} s`);
 {
   const s = createScenario();
   runToMaxSpeed(s, true);
@@ -213,6 +213,6 @@ add('Fire interval', `${fireTicks} ticks`, `${w.fireInterval} s`);
     'm/s',
   );
 }
-add('Impact on a hit entity', `${w.impactImpulse} fwd + ${w.impactUp} up`, 'm/s');
+add('Impact on a hit entity', `${pistol.impactImpulse} fwd + ${pistol.impactUp} up`, 'm/s');
 
 console.table(rows);

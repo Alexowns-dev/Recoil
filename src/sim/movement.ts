@@ -96,6 +96,8 @@ export function applyHorizontal(
   cmd: Readonly<InputCmd>,
   m: MovementConfig,
   grounded: boolean,
+  /** Ground speed factor (aiming down sights slows you, M16). */
+  speedFactor = 1,
 ): void {
   computeWishDir(cmd, e.yaw);
   const amount = wish.amount;
@@ -105,10 +107,14 @@ export function applyHorizontal(
     applyFriction(e.vel, m.slideFriction, m.stopSpeed);
     steerTowardWish(e.vel, m.slideSteerRate * DEG * TICK_DT);
   } else if (grounded) {
-    // Sprint only forward (diagonals included), never while crouched.
-    const sprint = !e.crouched && cmd.moveZ > 0 && (cmd.buttons & Buttons.sprint) !== 0;
+    // Sprint only forward (diagonals included), never while crouched or aiming.
+    const sprint =
+      !e.crouched &&
+      cmd.moveZ > 0 &&
+      (cmd.buttons & Buttons.sprint) !== 0 &&
+      (cmd.buttons & Buttons.aim) === 0;
     const max = e.crouched ? m.crouchMaxSpeed : sprint ? m.sprintMaxSpeed : m.groundMaxSpeed;
-    const wishSpeed = max * amount;
+    const wishSpeed = max * amount * speedFactor;
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
     const coasting =
       amount > 0 && !e.crouched && speed > wishSpeed && speed <= m.sprintMaxSpeed + COAST_MARGIN;

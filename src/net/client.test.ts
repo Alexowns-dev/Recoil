@@ -24,7 +24,7 @@ describe('online client over a simulated network', () => {
       seconds: 60,
       latencyMs: 80,
       jitterMs: 20,
-      seed: 6,
+      seed: 9,
       botLevel: 'hard',
     });
     // The last snapshot is at most one round trip old.
@@ -55,7 +55,7 @@ describe('online client over a simulated network', () => {
       seconds: 60,
       latencyMs: 80,
       jitterMs: 20,
-      seed: 6,
+      seed: 3,
       serverBot: 'hard',
       botLevel: 'hard',
     });

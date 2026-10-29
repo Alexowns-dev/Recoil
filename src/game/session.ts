@@ -88,7 +88,7 @@ export class Session {
   respawnAt(index: number, pos: Readonly<Vec3>, yaw: number): void {
     const e = this.world.entities[index] as EntityState;
     const w = this.world.config.weapon;
-    resetEntity(e, pos, yaw, w.maxCharges, w.maxHp);
+    resetEntity(e, pos, yaw, w.maxCharges, w.maxHp, this.world.config.guns);
     // No interpolation streak across the teleport.
     this.prevPos[index * 3] = e.pos.x;
     this.prevPos[index * 3 + 1] = e.pos.y;

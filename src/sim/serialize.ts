@@ -6,7 +6,7 @@ import type { EntityState } from './types';
  * sim treats the same: it never divides by or takes the sign of a state value). Everything
  * the sim reads must be here, or client prediction drifts after reconciliation.
  */
-export const ENTITY_FIELDS = 33;
+export const ENTITY_FIELDS = 44;
 
 export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o] = e.pos.x;
@@ -26,7 +26,7 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 14] = e.slideTicks;
   out[o + 15] = e.slideCooldownTicks;
   out[o + 16] = e.charges;
-  out[o + 17] = 0; // reserved (was the last wall-kick face)
+  out[o + 17] = e.weapon;
   out[o + 18] = e.fireCooldownTicks;
   out[o + 19] = e.pendingImpulse.x;
   out[o + 20] = e.pendingImpulse.y;
@@ -42,6 +42,17 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 30] = e.pendingDamageFrom;
   out[o + 31] = e.id;
   out[o + 32] = e.staggerTicks;
+  out[o + 33] = e.switchTicks;
+  out[o + 34] = e.adsTicks;
+  out[o + 35] = e.reloadTicks;
+  out[o + 36] = e.ammo[0] ?? 0;
+  out[o + 37] = e.ammo[1] ?? 0;
+  out[o + 38] = e.ammo[2] ?? 0;
+  out[o + 39] = e.punchPitch;
+  out[o + 40] = e.punchYaw;
+  out[o + 41] = e.ticksSinceShot;
+  out[o + 42] = e.spray;
+  out[o + 43] = 0; // reserved
 }
 
 export function readEntity(d: readonly number[], o: number, e: EntityState): void {
@@ -77,4 +88,15 @@ export function readEntity(d: readonly number[], o: number, e: EntityState): voi
   e.pendingDamage = n(29);
   e.pendingDamageFrom = n(30);
   e.staggerTicks = n(32);
+  e.weapon = n(17);
+  e.switchTicks = n(33);
+  e.adsTicks = n(34);
+  e.reloadTicks = n(35);
+  e.ammo[0] = n(36);
+  e.ammo[1] = n(37);
+  e.ammo[2] = n(38);
+  e.punchPitch = n(39);
+  e.punchYaw = n(40);
+  e.ticksSinceShot = n(41);
+  e.spray = n(42);
 }

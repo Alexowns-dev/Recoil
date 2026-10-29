@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { duel1 } from '../levels/duel1';
 import { cloneConfig, defaultConfig } from '../sim/config';
 import { quantizeYaw } from '../sim/input';
+import { ENTITY_FIELDS } from '../sim/serialize';
 import { Buttons } from '../sim/types';
 import type { ServerMsg, SnapshotMsg, WireCmd } from '../net/protocol';
 import { Room, type Peer } from './room';
@@ -61,7 +62,7 @@ describe('room', () => {
     expect(room.session.player.pos.z).toBeLessThan(z0); // walked forward (-Z)
     const snap = a.snapshots().at(-1)!;
     expect(snap.ack).toBe(t0 + 1);
-    expect(snap.entities).toHaveLength(2 * 33);
+    expect(snap.entities).toHaveLength(2 * ENTITY_FIELDS);
   });
 
   it('sends snapshots at 30 Hz', () => {

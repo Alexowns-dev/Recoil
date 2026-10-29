@@ -1,8 +1,16 @@
-import { secondsToTicks, TICK_DT, type BotDifficulty } from '../sim/config';
+import { secondsToTicks, TICK_DT, WeaponId, type BotDifficulty } from '../sim/config';
+import { adsFraction, gunOf } from '../sim/gun';
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import { Prng } from '../sim/prng';
 import { raycastLevel } from '../sim/raycast';
-import { Buttons, type Box, type DuelDef, type EntityState, type InputCmd } from '../sim/types';
+import {
+  Buttons,
+  selectWeaponBits,
+  type Box,
+  type DuelDef,
+  type EntityState,
+  type InputCmd,
+} from '../sim/types';
 import type { World } from '../sim/world';
 import { Navigator } from './navigation';
 import { canSee, eyeOf } from './perception';
@@ -15,6 +23,11 @@ const HISTORY = 40;
 const SLIDE_HOLD = 24;
 /** m/s it needs before it slides (slides start at 6.6 m/s, sprint is 7.4). */
 const SLIDE_SPEED = 7;
+/** m: closer than this it takes the SMG, further than this the sniper (if it has them). */
+const SMG_RANGE = 9;
+const SNIPER_RANGE = 15;
+/** Ticks a new weapon choice must hold before it switches (no flip-flopping at a border). */
+const SWITCH_PATIENCE = 30;
 /** Input directions are quantized to 8 sectors: |cos| above this counts as that axis. */
 const AXIS = 0.38;
 
@@ -76,6 +89,9 @@ export class Bot {
   /** Reaction rolled per sighting (humans are not equally quick every time). */
   private reactTicks = 0;
   private slideHold = 0;
+  private weapon: number = WeaponId.pistol;
+  private wantWeapon: number = WeaponId.pistol;
+  private wantTicks = 0;
   private readonly history = new Float64Array(HISTORY * 3);
   private historyCount = 0;
   private historyNext = 0;
@@ -101,6 +117,24 @@ export class Bot {
     this.replanTicks = 0;
     this.slideHold = 0;
     this.historyCount = 0;
+    this.wantTicks = 0;
+  }
+
+  /** Picks a gun for the distance to the target, with some patience before switching. */
+  private chooseWeapon(distance: number): void {
+    const has = (w: number): boolean => this.skill.weapons.includes(w);
+    const pick =
+      distance < SMG_RANGE && has(WeaponId.smg)
+        ? WeaponId.smg
+        : distance > SNIPER_RANGE && has(WeaponId.sniper)
+          ? WeaponId.sniper
+          : has(WeaponId.pistol)
+            ? WeaponId.pistol
+            : (this.skill.weapons[0] ?? WeaponId.pistol);
+    if (pick !== this.wantWeapon) {
+      this.wantWeapon = pick;
+      this.wantTicks = 0;
+    } else if (++this.wantTicks >= SWITCH_PATIENCE) this.weapon = pick;
   }
 
   /** Where the target was `lag` ticks ago (or now, without enough history). */
@@ -145,6 +179,11 @@ export class Bot {
     } else this.seenTicks = 0;
     const reacting = visible && this.seenTicks > this.reactTicks;
     this.lagged(foe, secondsToTicks(s.trackLag), this.aimAt);
+    const seenAt = this.seenTicks > 0 ? foe.pos : this.lastSeen;
+    this.chooseWeapon(Math.hypot(seenAt.x - me.pos.x, seenAt.z - me.pos.z));
+    c.buttons |= selectWeaponBits(this.weapon);
+    const gun = gunOf(me, config);
+    const scoped = me.weapon === WeaponId.sniper;
 
     // Movement goal: a spot in range of the target, or where it was last seen.
     if (--this.replanTicks <= 0) {
@@ -175,8 +214,11 @@ export class Bot {
       // Running and gunning is less accurate.
       const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
       const spread = 1 + s.moveSpread * own;
-      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * spread;
-      wantPitch = Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch * spread;
+      // The shot goes where the view kick points: pull part of it back down.
+      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * spread - me.punchYaw * s.recoilControl;
+      wantPitch =
+        Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch * spread - me.punchPitch * s.recoilControl;
+      if (scoped) c.buttons |= Buttons.aim;
       if (s.strafe) {
         if (--this.strafeTicks <= 0) {
           this.strafeTicks = secondsToTicks(this.rng.range(0.4, 1.0));
@@ -207,6 +249,7 @@ export class Bot {
     const offTarget = Math.hypot(wrapAngle(wantYaw - this.yaw), wantPitch - this.pitch);
     // A charged shot throws the shooter backwards: no shot with the back to an edge.
     const recoilSafe =
+      !gun.usesCharge ||
       me.charges === 0 ||
       groundAhead(
         level.boxes,
@@ -215,7 +258,11 @@ export class Bot {
         Math.cos(this.yaw),
         me.onGround ? RECOIL_CHECK_GROUND : RECOIL_CHECK_AIR,
       );
-    if (reacting && recoilSafe && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
+    // A sniper only shoots once fully scoped (like a quickscope).
+    const ready = !scoped || adsFraction(me, gun) >= 1;
+    if (reacting && ready && recoilSafe && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
+    // Out of a fight with a half-empty magazine: reload.
+    if (!visible && (me.ammo[me.weapon] as number) < gun.magazine / 2) c.buttons |= Buttons.reload;
     // Back to the edge while fighting: step toward the middle of the arena first.
     if (reacting && !recoilSafe) {
       wishX = this.center.x - me.pos.x;

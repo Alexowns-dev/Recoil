@@ -1,4 +1,4 @@
-import type { GameConfig } from './config';
+import { WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
 import type { EntityState, LevelDef, ShotEvent, SimEvent, Vec3 } from './types';
 import { vec3 } from './vec';
 
@@ -35,6 +35,7 @@ function createShotEvent(): ShotEvent {
     hitSomething: false,
     headshot: false,
     recoil: false,
+    weapon: 0,
   };
 }
 
@@ -75,7 +76,10 @@ export function createEntity(
   yaw: number,
   charges: number,
   hp: number,
+  guns: readonly GunConfig[] = [],
 ): EntityState {
+  const ammo: number[] = [];
+  for (let i = 0; i < WEAPON_COUNT; i++) ammo.push(guns[i]?.magazine ?? 0);
   return {
     id,
     pos: vec3(pos.x, pos.y, pos.z),
@@ -93,6 +97,15 @@ export function createEntity(
     staggerTicks: 0,
     charges,
     fireCooldownTicks: 0,
+    weapon: 0,
+    switchTicks: 0,
+    adsTicks: 0,
+    reloadTicks: 0,
+    ammo,
+    punchPitch: 0,
+    punchYaw: 0,
+    ticksSinceShot: 0,
+    spray: 0,
     pendingImpulse: vec3(),
     lastImpulse: vec3(),
     lastImpulseKind: 0,
@@ -106,18 +119,22 @@ export function createEntity(
 
 export function addEntity(world: World, pos: Readonly<Vec3>, yaw = 0): EntityState {
   const w = world.config.weapon;
-  const e = createEntity(world.entities.length, pos, yaw, w.maxCharges, w.maxHp);
+  const e = createEntity(world.entities.length, pos, yaw, w.maxCharges, w.maxHp, world.config.guns);
   world.entities.push(e);
   return e;
 }
 
-/** Puts an entity back to a fresh state at `pos` without allocating. */
+/**
+ * Puts an entity back to a fresh state at `pos` without allocating. It keeps its weapon;
+ * with `guns`, every magazine is full again.
+ */
 export function resetEntity(
   e: EntityState,
   pos: Readonly<Vec3>,
   yaw: number,
   charges: number,
   hp: number,
+  guns?: readonly GunConfig[],
 ): void {
   e.pos.x = pos.x;
   e.pos.y = pos.y;
@@ -138,6 +155,14 @@ export function resetEntity(
   e.staggerTicks = 0;
   e.charges = charges;
   e.fireCooldownTicks = 0;
+  e.switchTicks = 0;
+  e.adsTicks = 0;
+  e.reloadTicks = 0;
+  if (guns) for (let i = 0; i < e.ammo.length; i++) e.ammo[i] = guns[i]?.magazine ?? 0;
+  e.punchPitch = 0;
+  e.punchYaw = 0;
+  e.ticksSinceShot = 0;
+  e.spray = 0;
   e.pendingImpulse.x = 0;
   e.pendingImpulse.y = 0;
   e.pendingImpulse.z = 0;

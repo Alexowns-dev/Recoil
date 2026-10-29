@@ -13,7 +13,7 @@ import { Session } from './session';
 
 function setup(mode: AimMode): { session: Session; aim: AimTrainingMode; cmd: InputCmd } {
   const config = cloneConfig(defaultConfig);
-  config.weapon.recoilImpulse = 0;
+  for (const g of config.guns) g.recoilImpulse = 0;
   const aim = new AimTrainingMode(mode, aimRange, config.body.eyeHeight, 7);
   const session = new Session(aimRange, config, aim);
   return { session, aim, cmd: createInputCmd() };

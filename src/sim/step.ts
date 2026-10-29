@@ -9,6 +9,7 @@ import {
 import { TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
+import { adsSpeedFactor, updateGun } from './gun';
 import { applyHorizontal, tryJump } from './movement';
 import { SimEventKind, type EntityState, type InputCmd } from './types';
 import { vec3 } from './vec';
@@ -49,6 +50,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
       emitEvent(world, SimEventKind.jump, i);
       if (e.slideTicks > 0) endSlide(e, m);
     }
+    updateGun(e, cmd, config);
   }
 
   // Step 3: shots against tick-start positions; own recoil now, impacts next tick.
@@ -70,7 +72,7 @@ function integrate(world: World, index: number, e: EntityState, cmd: Readonly<In
   const boxes = world.level.boxes;
   bodyExtents(e, world.config, extents);
 
-  applyHorizontal(e, cmd, m, e.onGround);
+  applyHorizontal(e, cmd, m, e.onGround, adsSpeedFactor(e, world.config));
 
   // Trapezoid integration: move with the mean of old and new vertical velocity, so
   // jump heights match v^2 / (2g) exactly under constant gravity.

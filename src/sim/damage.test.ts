@@ -7,8 +7,9 @@ import { Buttons, SimEventKind, type EntityState, type InputCmd, type SimEvent }
 import { addEntity, createWorld } from './world';
 
 const w = defaultConfig.weapon;
+const pistol = defaultConfig.guns[0]!;
 const body = defaultConfig.body;
-const FIRE_GAP = secondsToTicks(w.fireInterval);
+const FIRE_GAP = secondsToTicks(pistol.fireInterval);
 
 /** Player at the origin looking along -Z at a target 10 m away; aims at `height` on it. */
 function duelSetup(height: number): { s: Scenario; target: EntityState } {

@@ -85,7 +85,23 @@ export const Buttons = {
   fire: 4,
   /** Sprint (Shift or double-tap forward); only while moving forward on the ground. */
   sprint: 8,
+  /** Aim down sights (right mouse, M16); stops a sprint. */
+  aim: 16,
+  /** Reload (M16; pressing it starts a reload of a partly empty magazine). */
+  reload: 32,
 } as const;
+
+/** Bits 6-7 of `buttons`: the requested weapon slot + 1 (0 keeps the current one), M16. */
+export const WEAPON_SELECT_MASK = 3 << 6;
+
+export function selectWeaponBits(slot: number): number {
+  return ((slot + 1) & 3) << 6;
+}
+
+/** The weapon slot a command asks for, or -1 for "keep the current one". */
+export function requestedWeapon(buttons: number): number {
+  return ((buttons >> 6) & 3) - 1;
+}
 
 /**
  * One tick of player input. All fields are integers so recordings are exact.
@@ -129,6 +145,23 @@ export interface EntityState {
   charges: number;
   /** Ticks until the weapon may fire again. */
   fireCooldownTicks: number;
+  /** Held weapon (`WeaponId`, M16). */
+  weapon: number;
+  /** Ticks until the newly selected weapon is ready. */
+  switchTicks: number;
+  /** Aim-down-sights progress in ticks (0 = hip, the gun's ADS ticks = fully aimed). */
+  adsTicks: number;
+  /** Ticks left in a reload (0 = not reloading). */
+  reloadTicks: number;
+  /** Rounds in each weapon's magazine, by `WeaponId`. */
+  ammo: number[];
+  /** View kick from recent shots (radians, added to the aim; returns over time). */
+  punchPitch: number;
+  punchYaw: number;
+  /** Ticks since the last shot (capped), for kick recovery and spray patterns. */
+  ticksSinceShot: number;
+  /** Shots in the current spray (resets once the kick starts to recover). */
+  spray: number;
   /** Impact impulses collected this tick, applied at the start of the next (SPEC 5.1). */
   pendingImpulse: Vec3;
   /** Last impulse applied to this entity (debug), and its kind (`ImpulseKind`). */
@@ -161,6 +194,8 @@ export interface ShotEvent {
   /** The hit landed in the target's head zone (top `body.headZone` m of its box). */
   headshot: boolean;
   recoil: boolean;
+  /** `WeaponId` that fired (M16). */
+  weapon: number;
 }
 
 /** Kinds of `SimEvent`. */

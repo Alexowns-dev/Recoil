@@ -34,7 +34,7 @@ describe('records', () => {
   it('only accept untuned configs for records', () => {
     expect(isDefaultConfig(cloneConfig(defaultConfig))).toBe(true);
     const tuned = cloneConfig(defaultConfig);
-    tuned.weapon.recoilImpulse = 9.5;
+    tuned.guns[0]!.recoilImpulse = 9.5;
     expect(isDefaultConfig(tuned)).toBe(false);
   });
 

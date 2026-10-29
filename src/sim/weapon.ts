@@ -1,6 +1,7 @@
 import type { BodyExtents } from './collision';
-import { secondsToTicks } from './config';
+import { secondsToTicks, type GunConfig } from './config';
 import { bodyExtents } from './crouch';
+import { gunSpread, hash01, kickView } from './gun';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
 import {
   Buttons,
@@ -17,6 +18,14 @@ import { emitEvent, type World } from './world';
 const origin = vec3();
 const dir = vec3();
 const targetExtents: BodyExtents = { halfWidth: 0, height: 0 };
+const MAX_PITCH = (89 * Math.PI) / 180;
+
+/** Damage after the gun's falloff over `distance` m. */
+export function falloffDamage(gun: GunConfig, base: number, distance: number): number {
+  if (distance <= gun.falloffStart) return base;
+  const t = Math.min(1, (distance - gun.falloffStart) / (gun.falloffEnd - gun.falloffStart));
+  return Math.round(base * (1 - (1 - gun.falloffMin) * t));
+}
 
 /** Unit view direction from yaw/pitch (yaw 0 looks along -Z, positive pitch looks up). */
 export function viewDirection(yaw: number, pitch: number, out = dir): typeof dir {
@@ -76,7 +85,9 @@ function leaveGroundIfRising(e: EntityState): void {
 }
 
 /**
- * SPEC 5.1 step 3 for one entity: fire if the trigger is down and the weapon is ready.
+ * SPEC 5.1 step 3 for one entity: fire if the trigger is down and the held gun is ready
+ * (not switching or reloading, rounds left). The shot goes along the view plus the view
+ * kick plus a spread offset from a hash of tick and entity (deterministic everywhere).
  * Hits are evaluated against tick-start positions (nothing has moved yet in this tick);
  * impacts are only collected here and applied next tick, so entity order does not matter.
  */
@@ -84,15 +95,34 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   const e = world.entities[index] as EntityState;
   const config = world.config;
   const w = config.weapon;
+  const gun = config.guns[e.weapon] as GunConfig;
   if (!e.alive) return;
   if (e.fireCooldownTicks > 0) e.fireCooldownTicks--;
   if ((cmd.buttons & Buttons.fire) === 0 || e.fireCooldownTicks > 0) return;
-  e.fireCooldownTicks = secondsToTicks(w.fireInterval);
+  if (e.switchTicks > 0 || e.reloadTicks > 0) return;
+  if (!w.infiniteAmmo) {
+    if ((e.ammo[e.weapon] as number) <= 0) return;
+    e.ammo[e.weapon] = (e.ammo[e.weapon] as number) - 1;
+  }
+  e.fireCooldownTicks = secondsToTicks(gun.fireInterval);
 
   origin.x = e.pos.x;
   origin.y = e.pos.y + (e.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight);
   origin.z = e.pos.z;
-  viewDirection(e.yaw, e.pitch, dir);
+  let pitch = e.pitch + e.punchPitch;
+  let yaw = e.yaw + e.punchYaw;
+  // Random key from the command itself: entity indices differ between client and server.
+  const key = cmd.yaw ^ Math.imul(cmd.pitch, 65599);
+  const spread = gunSpread(e, config);
+  if (spread > 0) {
+    // Uniform over the cone's disc.
+    const r = spread * Math.sqrt(hash01(world.tick, key, 1));
+    const a = 2 * Math.PI * hash01(world.tick, key, 2);
+    pitch += r * Math.sin(a);
+    yaw += (r * Math.cos(a)) / Math.max(0.2, Math.cos(pitch));
+  }
+  pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
+  viewDirection(yaw, pitch, dir);
 
   raycastLevel(origin, dir, world.level.boxes, w.range);
   const { entities } = world;
@@ -111,31 +141,40 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     const top = target.pos.y + bodyExtents(target, config, targetExtents).height;
     headshot = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
     if (!target.invulnerable) {
-      target.pendingDamage += headshot ? w.headDamage : w.damage;
+      const base = headshot ? gun.headDamage : gun.damage;
+      target.pendingDamage += falloffDamage(gun, base, rayHit.t);
       target.pendingDamageFrom = index;
     }
-    target.pendingImpulse.x += dir.x * w.impactImpulse;
-    target.pendingImpulse.y += dir.y * w.impactImpulse + w.impactUp;
-    target.pendingImpulse.z += dir.z * w.impactImpulse;
+    target.pendingImpulse.x += dir.x * gun.impactImpulse;
+    target.pendingImpulse.y += dir.y * gun.impactImpulse + gun.impactUp;
+    target.pendingImpulse.z += dir.z * gun.impactImpulse;
   }
 
-  const recoil = e.charges > 0;
+  // Charged guns push only with a charge left; the others push a little on every shot.
+  const recoil = gun.recoilImpulse > 0 && (!gun.usesCharge || e.charges > 0);
   if (recoil) {
-    e.charges--;
-    e.vel.x -= dir.x * w.recoilImpulse;
-    e.vel.y -= dir.y * w.recoilImpulse;
-    e.vel.z -= dir.z * w.recoilImpulse;
-    e.lastImpulse.x = -dir.x * w.recoilImpulse;
-    e.lastImpulse.y = -dir.y * w.recoilImpulse;
-    e.lastImpulse.z = -dir.z * w.recoilImpulse;
+    if (gun.usesCharge) e.charges--;
+    e.vel.x -= dir.x * gun.recoilImpulse;
+    e.vel.y -= dir.y * gun.recoilImpulse;
+    e.vel.z -= dir.z * gun.recoilImpulse;
+    e.lastImpulse.x = -dir.x * gun.recoilImpulse;
+    e.lastImpulse.y = -dir.y * gun.recoilImpulse;
+    e.lastImpulse.z = -dir.z * gun.recoilImpulse;
     e.lastImpulseKind = ImpulseKind.recoil;
     leaveGroundIfRising(e);
   }
+  kickView(e, gun, world.tick, key);
 
-  recordShot(world, index, recoil, headshot);
+  recordShot(world, index, recoil, headshot, e.weapon);
 }
 
-function recordShot(world: World, shooter: number, recoil: boolean, headshot: boolean): void {
+function recordShot(
+  world: World,
+  shooter: number,
+  recoil: boolean,
+  headshot: boolean,
+  weapon: number,
+): void {
   if (world.shotCount >= world.shots.length) return;
   const s = world.shots[world.shotCount++] as ShotEvent;
   const t = rayHit.t;
@@ -153,4 +192,5 @@ function recordShot(world: World, shooter: number, recoil: boolean, headshot: bo
   s.hitSomething = rayHit.hit;
   s.headshot = headshot;
   s.recoil = recoil;
+  s.weapon = weapon;
 }

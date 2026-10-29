@@ -25,6 +25,7 @@ export class DuelMatch {
   ) {
     const duel = level.duel as DuelDef;
     this.mode = new DuelMode(duel);
+    config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
     this.session = new Session(level, config, this.mode, 1);
     this.bot = new Bot(duel, botSkill, seed);
     this.playerBot = opponent ? new Bot(duel, opponent.skill, opponent.seed) : null;

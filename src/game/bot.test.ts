@@ -3,7 +3,7 @@ import { Bot } from '../bot/bot';
 import { botDifficulties, cloneConfig, defaultConfig, secondsToTicks } from '../sim/config';
 import { hashWorld } from '../sim/hash';
 import { createInputCmd } from '../sim/input';
-import { Buttons, type Box, type LevelDef } from '../sim/types';
+import { Buttons, WEAPON_SELECT_MASK, type Box, type LevelDef } from '../sim/types';
 import { duel1 } from '../levels/duel1';
 import { DuelMatch } from './duelMatch';
 
@@ -117,7 +117,14 @@ describe('bot', () => {
 
   it('uses only player buttons', () => {
     const match = botDuel(2);
-    const allowed = Buttons.jump | Buttons.crouch | Buttons.fire | Buttons.sprint;
+    const allowed =
+      Buttons.jump |
+      Buttons.crouch |
+      Buttons.fire |
+      Buttons.sprint |
+      Buttons.aim |
+      Buttons.reload |
+      WEAPON_SELECT_MASK;
     const bot = new Bot(duel1.duel!, botDifficulties.hard, 9);
     bot.reset(0);
     for (let t = 0; t < 300; t++) {

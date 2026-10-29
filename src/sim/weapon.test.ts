@@ -10,6 +10,7 @@ import { addEntity, createWorld } from './world';
 
 const m = defaultConfig.movement;
 const w = defaultConfig.weapon;
+const pistol = defaultConfig.guns[0]!;
 const DOWN = quantizePitch(-Math.PI / 2); // the pitch limit, -89 deg
 
 function aim(s: Scenario, yaw: number, pitchSteps: number): void {
@@ -34,7 +35,7 @@ describe('recoil', () => {
       peak = Math.max(peak, s.player.pos.y - y0);
       return s.player.onGround;
     });
-    const up = m.jumpVelocity - Math.sin(dequantizeAngle(DOWN)) * w.recoilImpulse;
+    const up = m.jumpVelocity - Math.sin(dequantizeAngle(DOWN)) * pistol.recoilImpulse;
     const expected = (up * up) / (2 * m.gravity);
     expect(Math.abs(peak - expected) / expected).toBeLessThan(0.02);
   });
@@ -44,7 +45,7 @@ describe('recoil', () => {
     placeInAir(s, 50);
     aim(s, 0, 0); // looking along -Z
     fireOnce(s);
-    expect(s.player.vel.z).toBe(w.recoilImpulse);
+    expect(s.player.vel.z).toBe(pistol.recoilImpulse);
     expect(s.player.charges).toBe(w.maxCharges - 1);
     expect(s.player.lastImpulseKind).toBe(ImpulseKind.recoil);
   });
@@ -73,7 +74,7 @@ describe('recoil', () => {
     const s = createScenario();
     aim(s, 0, DOWN);
     fireOnce(s);
-    run(s, secondsToTicks(w.fireInterval));
+    run(s, secondsToTicks(pistol.fireInterval));
     fireOnce(s);
     expect(s.player.charges).toBe(0);
     runUntil(s, () => s.player.onGround);
@@ -90,7 +91,7 @@ describe('recoil', () => {
 });
 
 describe('fire rate', () => {
-  it(`fires exactly every ${secondsToTicks(w.fireInterval)} ticks while held`, () => {
+  it(`fires exactly every ${secondsToTicks(pistol.fireInterval)} ticks while held`, () => {
     const s = createScenario();
     placeInAir(s, 500);
     s.cmd.buttons = Buttons.fire;
@@ -101,7 +102,7 @@ describe('fire rate', () => {
     }
     const gaps = shotTicks.slice(1).map((t, i) => t - (shotTicks[i] as number));
     expect(shotTicks[0]).toBe(0);
-    expect(new Set(gaps)).toEqual(new Set([secondsToTicks(w.fireInterval)]));
+    expect(new Set(gaps)).toEqual(new Set([secondsToTicks(pistol.fireInterval)]));
   });
 });
 
@@ -119,15 +120,15 @@ describe('impact', () => {
     fireOnce(s);
     expect(s.world.shots[0]?.hitEntity).toBe(dummy.id);
     expect(dummy.vel).toEqual({ x: 0, y: 0, z: 0 }); // collected, not applied yet
-    expect(dummy.pendingImpulse.z).toBe(-w.impactImpulse);
-    expect(dummy.pendingImpulse.y).toBe(w.impactUp);
+    expect(dummy.pendingImpulse.z).toBe(-pistol.impactImpulse);
+    expect(dummy.pendingImpulse.y).toBe(pistol.impactUp);
 
     run(s, 1);
     expect(dummy.lastImpulseKind).toBe(ImpulseKind.impact);
-    expect(dummy.lastImpulse).toEqual({ x: 0, y: w.impactUp, z: -w.impactImpulse });
+    expect(dummy.lastImpulse).toEqual({ x: 0, y: pistol.impactUp, z: -pistol.impactImpulse });
     expect(dummy.onGround).toBe(false);
-    expect(dummy.vel.z).toBe(-w.impactImpulse);
-    expect(dummy.vel.y).toBeCloseTo(w.impactUp - m.gravity * TICK_DT, 12);
+    expect(dummy.vel.z).toBe(-pistol.impactImpulse);
+    expect(dummy.vel.y).toBeCloseTo(pistol.impactUp - m.gravity * TICK_DT, 12);
   });
 
   it('never hits the shooter itself', () => {

@@ -124,6 +124,7 @@ export class NetClient {
     hitSomething: false,
     headshot: false,
     recoil: false,
+    weapon: 0,
   };
   private readonly event: SimEvent = { kind: 0, entity: 0, value: 0, other: -1 };
 
@@ -231,7 +232,7 @@ export class NetClient {
     this.pending.set(tick, copy);
     const viewTick = Math.max(-1, Math.floor(this.clock.tickAt(this.now()) - INTERP_TICKS));
     this.outbox.push([tick, copy.moveX, copy.moveZ, copy.yaw, copy.pitch, copy.buttons, viewTick]);
-    this.step(copy);
+    this.step(copy, tick);
     for (let i = 0; i < world.shotCount; i++) {
       const s = world.shots[i] as ShotEvent;
       if (s.shooter !== ME) continue;
@@ -303,10 +304,13 @@ export class NetClient {
     Object.assign(this.config.body, config.body);
     Object.assign(this.config.movement, config.movement);
     Object.assign(this.config.weapon, config.weapon);
+    config.guns.forEach((g, i) => Object.assign(this.config.guns[i] ?? {}, g));
     Object.assign(this.config.rules, config.rules);
   }
 
-  private step(cmd: InputCmd): void {
+  /** Steps the prediction as server tick `tick` (spread and kick noise depend on the tick). */
+  private step(cmd: Readonly<InputCmd>, tick: number): void {
+    this.world.tick = tick;
     this.cmds[ME] = cmd;
     this.cmds[OPP] = EMPTY_CMD; // the opponent is not predicted
     stepWorld(this.world, this.cmds);
@@ -337,7 +341,7 @@ export class NetClient {
       readEntity(msg.entities, this.you * ENTITY_FIELDS, me);
       this.onSpawn?.(this.spawnYaw(me));
       const start = Math.max(msg.tick, this.targetTick());
-      for (let t = msg.tick; t < start; t++) this.step(EMPTY_CMD);
+      for (let t = msg.tick; t < start; t++) this.step(EMPTY_CMD, t);
       this.prevPos.x = me.pos.x;
       this.prevPos.y = me.pos.y;
       this.prevPos.z = me.pos.z;
@@ -366,7 +370,7 @@ export class NetClient {
     }
     const late = msg.ack < msg.tick - 1 || msg.tick - this.lastLateTick < CAUSE_WINDOW;
     for (const t of this.pending.keys()) if (t <= msg.ack || t < msg.tick) this.pending.delete(t);
-    for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD);
+    for (let t = msg.tick; t < this.nextTick; t++) this.step(this.pending.get(t) ?? EMPTY_CMD, t);
     const dx = me.pos.x - oldX;
     const dy = me.pos.y - oldY;
     const dz = me.pos.z - oldZ;
@@ -423,6 +427,7 @@ export class NetClient {
     s.hitEntity = this.local(w[10] ?? -1);
     s.headshot = w[11] === 1;
     s.recoil = w[12] === 1;
+    s.weapon = w[13] ?? 0;
     s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
     if (s.shooter === ME) {
       if (s.hitEntity >= 0) this.onConfirmedHit?.(s);

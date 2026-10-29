@@ -34,6 +34,15 @@ export function hashWorld(world: World): number {
     mix(e.staggerTicks);
     mix(e.charges);
     mix(e.fireCooldownTicks);
+    mix(e.weapon);
+    mix(e.switchTicks);
+    mix(e.adsTicks);
+    mix(e.reloadTicks);
+    for (let k = 0; k < e.ammo.length; k++) mix(e.ammo[k] as number);
+    mix(e.punchPitch);
+    mix(e.punchYaw);
+    mix(e.ticksSinceShot);
+    mix(e.spray);
     mix(e.pendingImpulse.x);
     mix(e.pendingImpulse.y);
     mix(e.pendingImpulse.z);

@@ -19,6 +19,7 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
     hitSomething: false,
     headshot: false,
     recoil: true,
+    weapon: 0,
     ...over,
   };
 }

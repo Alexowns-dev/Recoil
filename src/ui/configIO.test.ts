@@ -7,7 +7,7 @@ describe('config import/export', () => {
     const source = cloneConfig(defaultConfig);
     source.movement.friction = 3.25;
     source.movement.autoHop = false;
-    source.weapon.recoilImpulse = 11;
+    source.weapon.range = 120;
     const target = cloneConfig(defaultConfig);
     expect(importConfig(target, serializeConfig(source))).toEqual([]);
     expect(target.movement).toEqual(source.movement);
