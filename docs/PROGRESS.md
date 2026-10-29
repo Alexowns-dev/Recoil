@@ -322,6 +322,35 @@
     `npm run duels` takes `DUELS_LEVEL`. Online duels still use the plaza (arena choice
     online needs the joining client to load the room's level: later).
   - e2e: 45 s per test (software WebGL under load).
+- **M15 (no wall-kicks, grounded movement, sounds) done.** `check` (231 tests), `build` and
+  `test:e2e` green. User after M14: take wall-kicks out (recoil jumps are enough), movement
+  should feel less like gliding, more like CoD/Valorant, a bit less pace; cleaner, more real
+  animations; harder, cleaner sounds.
+  - Wall-kicks removed everywhere (sim, config, event 3, HUD arrows, pause tip, effects,
+    sound, tuning panel, debug overlay, reach check shafts). Entity field 17 is reserved now.
+    Levels: kick walls gone from both arenas (v2); course 1 v2 has a 4.5 m recoil step
+    instead of the shaft; playground v3 has two recoil steps (5.5 m, 11 m) up to the tower.
+  - Tuning (old -> new): walk / sprint / air 6.2 / 8.5 / 7.6 -> 5.6 / 7.4 / 6.6 m/s; ground
+    accel 10 -> 14; friction 6 -> 9; stop speed 2.5 -> 4; sprint accel 6.3 -> 12; coast
+    friction 2 -> 9 (no glide after Shift); gravity 20 -> 22; jump 6.5 -> 6.8 (same 1.05 m
+    height, airtime 0.65 -> 0.63 s); air accel 12 -> 8; auto-hop off; slide min speed /
+    boost / friction / duration 7.5 / 1.2 / 0.45 / 1 s -> 6.6 / 1.6 / 0.7 / 0.8 s.
+    Metrics: walk reached in 0.13 s (was 0.15), stop from walk 0.15 s / 0.34 m (was 0.32 s /
+    0.74 m), from sprint 0.18 s (was 0.37); sprint jump 4.7 m (was 5.5); slide 5.5 m from
+    sprint (was 7.8); jump + shot 5.7 m (was 6.0); two charges 7.4 m (was 8.0); five strafe
+    hops 6.7 m/s (was 12.7, bunny-hopping is gone).
+  - Knockback stagger (new): for 0.35 s after a hit a body has ground friction 2 instead of
+    9, so hits still slide it toward the edge (ring-outs stay possible; without it a dummy
+    1.5 m from the edge no longer fell). Entity field 32 = stagger ticks.
+  - Animation: longer strides (2.2 / 3.0 m per cycle, was 1.6 / 2.3) at a lower cadence,
+    smooth body bounce, torso leans into starts and back on stops, both hands on the
+    weapon while aiming; first-person bob is a figure eight in step with the stride.
+  - Sound: mix gets a generated convolution room (0.7 s), a 35 Hz high-pass, a glue
+    compressor and a brick-wall limiter. Shot = click + distorted crack + falling thump +
+    room tail; hit marker drier and sharper; head hit with a ringing metal ping; kill with
+    a heavy boom, a glass crack and a stinger; landings like a boot on stone.
+  - Bot duels (duel-1): ring-outs 0 %, hard vs medium 21:2, hard vs easy 30:0, exchange mean
+    7.7 s (53 % within 5-15 s), 1.1-3 points per duel. Protocol v6, records physics v5.
 
 ## Decisions
 
@@ -353,7 +382,7 @@
   slide: `slideFriction`, no input acceleration (no bonus, no steering). It ends after
   `slideDuration`, on jump, on leaving the ground, or on release if standing up fits. The 0.4 s
   cooldown starts when a slide ends; a new slide can start 24 ticks after the ending tick.
-- **M2 wall-kick:** needs a fresh or buffered jump press (held auto-hop never kicks), in the air,
+- **M2 wall-kick (removed in M15):** needs a fresh or buffered jump press (held auto-hop never kicks), in the air,
   a vertical box face within `wallKickRange` of the body side that overlaps it vertically and along
   the face. Ground/coyote jump is checked first and wins. Face identity = box index + side, so two
   boxes forming one visual wall count as two faces: build kick walls as single boxes.
