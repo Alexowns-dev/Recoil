@@ -15,7 +15,12 @@ export interface Profile {
 const STORAGE_KEY = 'kickflip.profile.v1';
 
 export function emptyProfile(): Profile {
-  return { wins: { easy: 0, medium: 0, hard: 0 }, kills: 0, headshots: 0, skin: 'sandstone' };
+  return {
+    wins: { easy: 0, medium: 0, hard: 0, insane: 0 },
+    kills: 0,
+    headshots: 0,
+    skin: 'sandstone',
+  };
 }
 
 function count(value: unknown): number {
@@ -31,7 +36,12 @@ export function sanitizeProfile(raw: unknown): Profile {
     string,
     unknown
   >;
-  p.wins = { easy: count(wins.easy), medium: count(wins.medium), hard: count(wins.hard) };
+  p.wins = {
+    easy: count(wins.easy),
+    medium: count(wins.medium),
+    hard: count(wins.hard),
+    insane: count(wins.insane),
+  };
   p.kills = count(r.kills);
   p.headshots = count(r.headshots);
   if (typeof r.skin === 'string') p.skin = r.skin;

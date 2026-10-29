@@ -18,6 +18,7 @@ const BOT_ROOMS: Record<string, BotLevel> = {
   'bot-easy': 'easy',
   'bot-medium': 'medium',
   'bot-hard': 'hard',
+  'bot-insane': 'insane',
 };
 
 /**

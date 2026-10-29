@@ -49,6 +49,7 @@ const PAIRINGS: [BotLevel, BotLevel, number][] = only
       ['hard', 'easy', 40],
       ['easy', 'easy', 20],
       ['hard', 'hard', 20],
+      ['insane', 'hard', 40],
     ];
 const DUEL_TICKS = secondsToTicks(defaultConfig.rules.duelDuration);
 const BUCKETS = [5, 10, 15, 20];

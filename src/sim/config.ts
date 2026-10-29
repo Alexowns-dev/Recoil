@@ -346,7 +346,7 @@ export interface BotDifficulty {
   recoilControl: number;
 }
 
-export type BotLevel = 'easy' | 'medium' | 'hard';
+export type BotLevel = 'easy' | 'medium' | 'hard' | 'insane';
 
 export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   // M12 playtest: all three easier and more human (user request, 2026-10-29). Before:
@@ -401,5 +401,24 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     slideChance: 0.004,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
     recoilControl: 0.85,
+  },
+  // M20, user: "hard is beatable", a level above it. Fast, precise, aims for the head,
+  // keeps moving, controls its recoil almost fully. Still human limits (reaction, lag).
+  insane: {
+    reaction: 0.2,
+    aimError: 2.2,
+    turnRate: 520,
+    fireCone: 2,
+    aimHeight: 1.5,
+    strafe: true,
+    strafeDuty: 0.85,
+    hopChance: 0.025,
+    rangeMin: 8,
+    rangeMax: 14,
+    trackLag: 0.05,
+    moveSpread: 0.15,
+    slideChance: 0.006,
+    weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
+    recoilControl: 0.95,
   },
 };

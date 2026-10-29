@@ -19,7 +19,7 @@ import type { ViewSession } from './viewSession';
 import { TimeTrialController } from './timeTrialController';
 
 export function parseBotLevel(value: string | null): BotLevel {
-  return value === 'easy' || value === 'hard' ? value : 'medium';
+  return value === 'easy' || value === 'hard' || value === 'insane' ? value : 'medium';
 }
 
 /** Everything that depends on the kind of level: playground, time trial or duel. */

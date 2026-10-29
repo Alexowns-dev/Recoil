@@ -2465,3 +2465,13 @@ body {
   padding-bottom: 14px;
   border-bottom: 1px solid var(--panel-line, rgba(255, 255, 255, 0.12));
 }
+
+/* Insane (M20): a hot accent so it reads as the step above Hard. */
+.seg-button.insane {
+  color: #ffb08a;
+  border-color: rgba(255, 90, 40, 0.45);
+}
+
+.seg-button.insane:hover {
+  background: rgba(255, 70, 30, 0.22);
+}

@@ -115,6 +115,7 @@ export function startMainMenu(root: HTMLElement): void {
             <button class="seg-button" data-bot="easy">Easy</button>
             <button class="seg-button primary" data-bot="medium">Medium</button>
             <button class="seg-button" data-bot="hard">Hard</button>
+            <button class="seg-button insane" data-bot="insane">Insane</button>
           </div>
         </div>
         ${onlineEnabled() ? ONLINE_ROW : ''}

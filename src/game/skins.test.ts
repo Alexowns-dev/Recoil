@@ -17,7 +17,7 @@ describe('profile (M17)', () => {
       headshots: 'x',
       skin: 'jade',
     });
-    expect(p.wins).toEqual({ easy: 0, medium: 0, hard: 2 });
+    expect(p.wins).toEqual({ easy: 0, medium: 0, hard: 2, insane: 0 });
     expect(p.kills).toBe(3);
     expect(p.headshots).toBe(0);
     expect(p.skin).toBe('jade');
@@ -39,6 +39,9 @@ describe('skins (M17)', () => {
     p.profile.wins.hard = 1; // beating Hard also counts for the Medium skin
     expect(isUnlocked(skin('jade'), p)).toBe(true);
     expect(isUnlocked(skin('royal'), p)).toBe(true);
+    expect(isUnlocked(skin('inferno'), p)).toBe(false);
+    p.profile.wins.insane = 1;
+    expect(isUnlocked(skin('inferno'), p)).toBe(true);
     expect(isUnlocked(skin('prism'), progress({ goldMedal: true }))).toBe(true);
     expect(isUnlocked(skin('frost'), progress({ flickBest: 30 }))).toBe(true);
   });

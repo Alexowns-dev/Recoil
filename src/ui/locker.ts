@@ -165,7 +165,7 @@ export class Locker {
     });
     const { wins, kills, headshots } = p.profile;
     (this.root.querySelector('.locker-stats') as HTMLElement).innerHTML = `
-      <span><b>${wins.easy + wins.medium + wins.hard}</b> duels won</span>
+      <span><b>${wins.easy + wins.medium + wins.hard + wins.insane}</b> duels won</span>
       <span><b>${kills}</b> opponents defeated</span>
       <span><b>${headshots}</b> headshots</span>`;
     (this.root.querySelector('.locker-grid') as HTMLElement).innerHTML = SKINS.map((skin) => {

@@ -48,7 +48,10 @@ export const SKINS: readonly Skin[] = [
     colors: { light: 0x2f6b55, dark: 0x173a2e, metal: 0xd4b06a, core: 0x6dffb5 },
     unlock: {
       label: 'Win a duel against Medium',
-      progress: (p) => [Math.min(1, p.profile.wins.medium + p.profile.wins.hard), 1],
+      progress: (p) => {
+        const w = p.profile.wins;
+        return [Math.min(1, w.medium + w.hard + w.insane), 1];
+      },
     },
   },
   {
@@ -78,7 +81,16 @@ export const SKINS: readonly Skin[] = [
     colors: { light: 0x3a2a5e, dark: 0x1a1230, metal: 0xf2c14e, core: 0xffd86b },
     unlock: {
       label: 'Win a duel against Hard',
-      progress: (p) => [Math.min(1, p.profile.wins.hard), 1],
+      progress: (p) => [Math.min(1, p.profile.wins.hard + p.profile.wins.insane), 1],
+    },
+  },
+  {
+    id: 'inferno',
+    name: 'Inferno',
+    colors: { light: 0x2a1410, dark: 0x120806, metal: 0xff7a1a, core: 0xff3b1f },
+    unlock: {
+      label: 'Win a duel against Insane',
+      progress: (p) => [Math.min(1, p.profile.wins.insane), 1],
     },
   },
 ];

@@ -426,6 +426,15 @@
     hand reaches across to the gun and the right arm brings it in front of the chest
     (two-handed hold); the upper body blades so the gun still points along the aim.
   - Locker and guide headers: spacing and a divider under the title row with Back.
+- **M20 (Insane bots, release build) done.** `check` (246 tests), `build` and `test:e2e`
+  (36 tests) green. User: "hard is beatable", wants a level above it.
+  - Bot level `insane`: reaction 0.2 s, aim error 2.2 deg, turn 520 deg/s, aims at the head
+    (1.5 m), strafes 85 % of the fight, tracking lag 0.05 s, pulls back 95 % of its kick,
+    all three guns. Menu button (hot accent) next to Hard; `?online=bot-insane` works too.
+    Bot duels: insane vs hard 35:0 (5 draws), 10.8 points per duel, exchange mean 3.9 s.
+  - Ninth skin "Inferno": win a duel against Insane (Insane wins also count for Jade and
+    Royal). Profile keeps insane wins.
+  - Release: `npm run build` -> `dist/` (static, online entries hidden without a server).
 
 ## Decisions
 
@@ -564,7 +573,8 @@
 
 ## Next step
 
-- User: playtest M18 (crosshair options, faster scope, SMG sights, charges at the bottom).
+- User: upload `dist/` to the website (docs/DEPLOY.md step 1); online needs the game server
+  (step 2) and a new build with `VITE_KICKFLIP_SERVER`.
 - Next: website upload (static, free; `docs/DEPLOY.md`), then online when the user wants.
 - Next options: online arena choice; more parkour (course 2, course selection, real medal
   times); website upload (static, free); game server when the user decides.
