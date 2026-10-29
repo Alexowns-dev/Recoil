@@ -63,7 +63,6 @@ export interface PlayerSnapshot {
   crouched: boolean;
   slideTicks: number;
   charges: number;
-  lastWallFace: number;
   hp: number;
   alive: boolean;
 }
@@ -170,7 +169,6 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       crouched: p.crouched,
       slideTicks: p.slideTicks,
       charges: p.charges,
-      lastWallFace: p.lastWallFace,
       hp: p.hp,
       alive: p.alive,
     };

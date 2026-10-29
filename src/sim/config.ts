@@ -69,17 +69,12 @@ export interface MovementConfig {
   slideDuration: number;
   /** s; after a slide ends, before the next may start. */
   slideCooldown: number;
-  /** m; max gap between body side and wall for a wall-kick. */
-  wallKickRange: number;
-  /** m/s; push away from the wall. */
-  wallKickImpulse: number;
-  /** m/s; vertical speed is raised to at least this. */
-  wallKickMinUpSpeed: number;
   /**
-   * A held jump key also kicks off a new wall (once the jump's rise has slowed below
-   * wallKickMinUpSpeed): hold jump and steer into walls (M14, easier wall-kicks).
+   * Ground friction for `knockbackTime` s after being hit, so knockback still slides a body
+   * toward the edge although normal friction stops it fast (M15).
    */
-  wallKickOnHold: boolean;
+  knockbackFriction: number;
+  knockbackTime: number;
 }
 
 export interface WeaponConfig {
@@ -129,36 +124,38 @@ export const defaultConfig: GameConfig = {
     headZone: 0.35,
   },
   movement: {
-    // Pace pass after the M12 playtest (2026-10-29): 6.5 / 9 / 8 -> 6.2 / 8.5 / 7.6.
-    groundMaxSpeed: 6.2,
-    sprintMaxSpeed: 8.5,
-    airMaxSpeed: 7.6,
-    sprintAccel: 6.3,
-    coastFriction: 2,
-    groundAccel: 10,
-    friction: 6,
-    stopSpeed: 2.5,
-    gravity: 20,
-    jumpVelocity: 6.5,
-    airAccel: 12,
+    // M15, "grounded" pass after the M14 playtest (CoD/Valorant feel, less glide, less pace):
+    // speeds 6.2 / 8.5 / 7.6 -> 5.6 / 7.4 / 6.6; accel 10 -> 14, friction 6 -> 9, stop speed
+    // 2.5 -> 4 (stop in ~0.15 s); sprint accel 6.3 -> 12; no coasting after sprint (2 -> 9);
+    // gravity 20 -> 22 and
+    // jump 6.5 -> 6.8 (same height, shorter airtime); air accel 12 -> 8; no auto-hop;
+    // slide 7.5 / 1.2 / 0.45 / 1 s -> 6.6 / 1.6 / 0.7 / 0.8 s (short and punchy).
+    groundMaxSpeed: 5.6,
+    sprintMaxSpeed: 7.4,
+    airMaxSpeed: 6.6,
+    sprintAccel: 12,
+    coastFriction: 9,
+    groundAccel: 14,
+    friction: 9,
+    stopSpeed: 4,
+    gravity: 22,
+    jumpVelocity: 6.8,
+    airAccel: 8,
     airWishSpeedCap: 0.8,
     softCapSpeed: 20,
     softCapRate: 1.5,
     coyoteTime: 0.1,
     jumpBuffer: 0.1,
-    autoHop: true,
+    autoHop: false,
     crouchMaxSpeed: 3,
-    slideMinSpeed: 7.5,
-    slideBoost: 1.2,
+    slideMinSpeed: 6.6,
+    slideBoost: 1.6,
     slideSteerRate: 90,
-    slideFriction: 0.45,
-    slideDuration: 1.0,
+    slideFriction: 0.7,
+    slideDuration: 0.8,
     slideCooldown: 0.4,
-    // M14: wall-kicks were too hard to hit (user): range 0.35 -> 0.6 m, held jump kicks too.
-    wallKickRange: 0.6,
-    wallKickImpulse: 5,
-    wallKickMinUpSpeed: 5.5,
-    wallKickOnHold: true,
+    knockbackFriction: 2,
+    knockbackTime: 0.35,
   },
   weapon: {
     range: 150,

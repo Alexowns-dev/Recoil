@@ -24,7 +24,7 @@ const CLOUD_ABOVE_KILL = 5;
 
 /**
  * All world effects of shots and movement (M12, render only): beams, impact dust and
- * sparks, landing and jump dust, slide trails, wall-kick sparks, recoil swirls, kill flashes
+ * sparks, landing and jump dust, slide trails, recoil swirls, kill flashes
  * with a shockwave ring, cloud puffs on ring-outs. Pooled: four draw calls, no allocations
  * per frame.
  */
@@ -223,43 +223,6 @@ export class Effects {
         4,
       );
     }
-  }
-
-  /** Light sparks spraying off the wall on a wall-kick. */
-  wallKick(body: Readonly<Vec3>): void {
-    for (let n = 0; n < 14; n++) {
-      const a = Math.random() * Math.PI * 2;
-      const out = 3 + Math.random() * 3;
-      this.t1.set(body.x, body.y + 1.0, body.z);
-      this.emit(
-        this.light,
-        this.t1,
-        Math.cos(a) * out,
-        Math.random() * 3,
-        Math.sin(a) * out,
-        0.3,
-        0.12,
-        0.04,
-        this.glow,
-        1,
-        8,
-        2,
-      );
-    }
-    this.emit(
-      this.light,
-      this.t1.set(body.x, body.y + 1, body.z),
-      0,
-      0,
-      0,
-      0.18,
-      0.4,
-      1.6,
-      this.glow,
-      0.6,
-      0,
-      0,
-    );
   }
 
   /** A defeated figure: a bright flash and a shockwave ring on the ground. */

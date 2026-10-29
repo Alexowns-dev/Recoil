@@ -14,13 +14,12 @@ function box(
 
 /**
  * Playground arena (SPEC 6.1): about 60 x 60 m over the void, open edges for ring-outs.
- * Heights follow `npm run metrics`: running jump 5.2 m (gaps are 4 m), jump + shot at the
- * apex 3 m, jump + shot in one tick 6 m, two charges ~8 m, wall-kick shaft 0.7 m per kick.
- * Kick walls are single boxes (one face id each).
+ * Heights follow `npm run metrics` (M15): running jump 4.7 m (gaps are 4 m), jump + shot
+ * at the apex 2.8 m, jump + shot in one tick 5.7 m, two charges ~7.4 m.
  */
 export const playground: LevelDef = {
   id: 'playground',
-  version: 2, // v2: kick walls end 2 m before the spawn
+  version: 3, // v3 (M15): recoil steps instead of the wall-kick shaft
   boxes: [
     // South floor with the spawn; 4 m gap to the north half (bridge on the east side).
     box(-30, -1, 8, 30, 0, 30, 'floor'),
@@ -30,7 +29,7 @@ export const playground: LevelDef = {
     // Walkable bridge over the gap.
     box(10, -1, 4, 14, 0, 8, 'floor'),
 
-    // South: low cover (1 m, jumpable), slide beam (underside 1.2 m), two kick walls. The
+    // South: low cover (1 m, jumpable), slide beam (underside 1.2 m), two side walls. The
     // walls end 2 m before the spawn: a face edge exactly in the camera plane rendered
     // half black (near-plane clipping) in the headless renderer.
     box(-3, 0, 14, 3, 1, 15.5, 'platform'),
@@ -50,9 +49,10 @@ export const playground: LevelDef = {
     // High level, 9 m: from the mid level with one more climb.
     box(-28, 8, -20, -20, 9, -14, 'platform'),
     box(20, 8, -20, 28, 9, -14, 'platform'),
-    // Tower, 15 m, reached through the wall-kick shaft on its east side (2.5 m wide).
+    // Tower, 15 m, reached over two recoil steps on its east side (5.5 m and 11 m).
     box(4, 0, -26, 10, 15, -20, 'wall'),
-    box(12.5, 0, -26, 13, 14, -20, 'wall'),
+    box(10, 0, -23, 13, 5.5, -20, 'platform'),
+    box(10, 0, -26, 13, 11, -23, 'platform'),
   ],
   spawn: { x: 0, y: 0, z: 24 },
   spawnYaw: 0,

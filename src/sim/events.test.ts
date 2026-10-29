@@ -41,19 +41,6 @@ describe('sim events', () => {
     expect(tickEvents(s)).toEqual([]); // standing: no further landings
   });
 
-  it('reports a wall-kick (and no jump) for a kick', () => {
-    const wall: Box = {
-      min: { x: 1, y: 0, z: -20 },
-      max: { x: 1.5, y: 10, z: 20 },
-      material: 'wall',
-    };
-    const s = createScenario(flatLevel([wall]));
-    placeInAir(s, 3);
-    s.player.pos.x = 1 - body.width / 2 - 0.1;
-    s.cmd.buttons = Buttons.jump;
-    expect(kinds(tickEvents(s))).toEqual([SimEventKind.wallKick]);
-  });
-
   it('reports the start of a slide once', () => {
     const s = createScenario();
     s.player.vel.x = 10;

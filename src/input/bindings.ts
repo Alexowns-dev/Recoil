@@ -22,7 +22,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   back: 'Back',
   left: 'Left',
   right: 'Right',
-  jump: 'Jump / wall-kick',
+  jump: 'Jump',
   sprint: 'Sprint (hold)',
   crouch: 'Crouch / slide',
   restart: 'Restart run',

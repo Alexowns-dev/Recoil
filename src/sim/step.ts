@@ -10,9 +10,8 @@ import { TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { applyHorizontal, tryJump } from './movement';
-import { Buttons, SimEventKind, type EntityState, type InputCmd } from './types';
+import { SimEventKind, type EntityState, type InputCmd } from './types';
 import { vec3 } from './vec';
-import { tryWallKick } from './wallKick';
 import { applyPending, tryFire } from './weapon';
 import { emitEvent, type World } from './world';
 
@@ -36,7 +35,7 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   // Step 1: impact impulses collected in the previous tick.
   for (let i = 0; i < entities.length; i++) applyPending(world, i);
 
-  // Step 2: view angles, crouch/slide state, jumps and wall-kicks.
+  // Step 2: view angles, crouch/slide state, jumps.
   for (let i = 0; i < entities.length; i++) {
     const e = entities[i] as EntityState;
     const cmd = cmds[i] ?? EMPTY_CMD;
@@ -46,14 +45,10 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     const wasSliding = e.slideTicks > 0;
     updateCrouch(e, cmd, config, boxes);
     if (!wasSliding && e.slideTicks > 0) emitEvent(world, SimEventKind.slideStart, i);
-    bodyExtents(e, config, extents);
-    let jumped = tryJump(e, cmd, m);
-    if (jumped) emitEvent(world, SimEventKind.jump, i);
-    else if (tryWallKick(e, config, boxes, extents, (cmd.buttons & Buttons.jump) !== 0)) {
-      jumped = true;
-      emitEvent(world, SimEventKind.wallKick, i);
+    if (tryJump(e, cmd, m)) {
+      emitEvent(world, SimEventKind.jump, i);
+      if (e.slideTicks > 0) endSlide(e, m);
     }
-    if (jumped && e.slideTicks > 0) endSlide(e, m);
   }
 
   // Step 3: shots against tick-start positions; own recoil now, impacts next tick.
@@ -99,8 +94,8 @@ function integrate(world: World, index: number, e: EntityState, cmd: Readonly<In
     e.ticksSinceGrounded = 0;
     e.jumpedSinceGrounded = false;
     e.charges = world.config.weapon.maxCharges;
-    e.lastWallFace = -1;
   }
   tickSlide(e, m);
   if (e.jumpBufferTicks > 0) e.jumpBufferTicks--;
+  if (e.staggerTicks > 0) e.staggerTicks--;
 }

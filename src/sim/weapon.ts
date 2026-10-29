@@ -60,6 +60,7 @@ export function applyPending(world: World, index: number): void {
   e.lastImpulse.y = p.y;
   e.lastImpulse.z = p.z;
   e.lastImpulseKind = ImpulseKind.impact;
+  e.staggerTicks = secondsToTicks(world.config.movement.knockbackTime);
   p.x = 0;
   p.y = 0;
   p.z = 0;

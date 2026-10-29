@@ -94,8 +94,7 @@ export class FeedbackController {
       if (event.kind === SimEventKind.land) d.effects.landing(e.pos, event.value);
       else if (event.kind === SimEventKind.jump || event.kind === SimEventKind.slideStart) {
         d.effects.jump(e.pos);
-      } else if (event.kind === SimEventKind.wallKick) d.effects.wallKick(e.pos);
-      else if (event.kind === SimEventKind.kill) d.effects.kill(e.pos);
+      } else if (event.kind === SimEventKind.kill) d.effects.kill(e.pos);
     }
     if (event.kind === SimEventKind.damage && event.entity === 0 && event.other >= 0) {
       const attacker = d.session.world.entities[event.other] as EntityState;

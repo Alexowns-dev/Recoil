@@ -13,8 +13,8 @@ const REPLAN_TICKS = 30;
 const HISTORY = 40;
 /** Ticks a bot holds crouch for one of its rare slides. */
 const SLIDE_HOLD = 24;
-/** m/s it needs before it slides (slides start at 7.5 m/s). */
-const SLIDE_SPEED = 8;
+/** m/s it needs before it slides (slides start at 6.6 m/s, sprint is 7.4). */
+const SLIDE_SPEED = 7;
 /** Input directions are quantized to 8 sectors: |cos| above this counts as that axis. */
 const AXIS = 0.38;
 

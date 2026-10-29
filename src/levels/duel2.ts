@@ -36,11 +36,11 @@ const waypoints: Waypoint[] = points.map(([x, z], i) => ({
 /**
  * Duel arena 2, "Twin Spires" (M14): more height than the plaza. Two side terraces (2 m,
  * with a step), a bridge at 4.5 m between two pillars over the middle (cover below, a
- * recoil jump up), four low covers and kick walls at the north and south edges.
+ * recoil jump up) and four low covers.
  */
 export const duel2: LevelDef = {
   id: 'duel-2',
-  version: 1,
+  version: 2, // v2 (M15): no kick walls
   boxes: [
     box(-17, -1, -14, 17, 0, 14, 'floor'),
     // Side terraces with a 1 m step in front.
@@ -57,9 +57,6 @@ export const duel2: LevelDef = {
     box(-5, 0, 4.5, -3, 1.2, 5.5, 'platform'),
     box(3, 0, -5.5, 5, 1.2, -4.5, 'platform'),
     box(-5, 0, -5.5, -3, 1.2, -4.5, 'platform'),
-    // Kick walls near the north and south edges.
-    box(-3, 0, 12.6, 3, 5, 13.1, 'wall'),
-    box(-3, 0, -13.1, 3, 5, -12.6, 'wall'),
   ],
   spawn: { x: -8, y: 0, z: 11 },
   spawnYaw: 0,

@@ -19,10 +19,10 @@ interface StoredRecord {
 
 /**
  * Bumped when the movement changes so much that old times are not comparable (v2: walking
- * and sprinting, M10; v3: pace pass after M12). Old records stay in storage but are no longer
- * shown.
+ * and sprinting, M10; v3: pace pass after M12; v5: grounded movement, M15). Old records stay
+ * in storage but are no longer shown.
  */
-const PHYSICS_VERSION = 4;
+const PHYSICS_VERSION = 5;
 
 export function recordKey(level: LevelDef): string {
   return `kickflip.record.v1.${level.id}.${level.version}.p${PHYSICS_VERSION}`;

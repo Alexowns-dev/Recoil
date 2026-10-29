@@ -24,12 +24,13 @@ function gate(z: number, y: number, halfWidth: number, respawnZ: number): Checkp
 
 /**
  * Time trial 1 (SPEC 6.2): a linear course along -Z, every technique required once.
- * Sizes follow `npm run metrics`: running jump 5.2 m, jump + shot 6 m, two charges ~8 m,
- * shaft climb ~0.7 m per kick, running jump with a shot backwards ~11 m.
+ * Sizes follow `npm run metrics` (M15): running jump 4.7 m, jump + shot 5.7 m, two charges
+ * ~7.4 m,
+ * recoil climb ~5.7 m per step, running jump with a shot backwards ~11 m.
  */
 export const course1: LevelDef = {
   id: 'course-1',
-  version: 1,
+  version: 2, // v2 (M15): recoil steps instead of the wall-kick shaft
   boxes: [
     // Start pad.
     box(-4, -1, -6, 4, 0, 4, 'floor'),
@@ -43,10 +44,8 @@ export const course1: LevelDef = {
     box(-2, 0, -62, 2, 1, -44, 'floor'),
     box(-6, 2.2, -58, 6, 12, -46, 'wall'),
     box(-6, 0, -76, 6, 1, -62, 'floor'),
-    // C: wall-kick shaft, 2.5 m wide, 8 m high. The ledge (8.5 m above the floor) is out
-    // of reach with two charges alone.
-    box(-1.75, 1, -76, -1.25, 9, -70, 'wall'),
-    box(1.25, 1, -76, 1.75, 9, -70, 'wall'),
+    // C: recoil steps. Jump + shot down onto the 4.5 m step, again onto the ledge.
+    box(-2.5, 1, -76, 2.5, 5.5, -71, 'platform'),
     box(-4, 8.5, -84, 4, 9.5, -76, 'platform'),
     // D: drop down, then a recoil catapult onto a 5.5 m block.
     box(-8, 1, -104, 8, 2, -86, 'floor'),

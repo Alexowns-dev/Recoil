@@ -54,11 +54,8 @@ const SLIDERS: Record<string, [NumericKey, number, number, number][]> = {
     ['slideFriction', 0, 6, 0.05],
     ['slideDuration', 0, 3, 0.05],
     ['slideCooldown', 0, 2, 0.05],
-  ],
-  'Wall-kick': [
-    ['wallKickRange', 0, 1.5, 0.01],
-    ['wallKickImpulse', 0, 20, 0.1],
-    ['wallKickMinUpSpeed', 0, 15, 0.1],
+    ['knockbackFriction', 0, 10, 0.1],
+    ['knockbackTime', 0, 1, 0.05],
   ],
 };
 

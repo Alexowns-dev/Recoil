@@ -7,13 +7,12 @@ import { dequantizeAngle, quantizePitch, quantizeYaw } from '../src/sim/input';
 import {
   aimAlongVelocity,
   createScenario,
-  flatLevel,
   placeInAir,
   run,
   runUntil,
   type Scenario,
 } from '../src/sim/scenario';
-import { Buttons, type Box } from '../src/sim/types';
+import { Buttons } from '../src/sim/types';
 import { horizontalSpeed } from '../src/sim/vec';
 
 const m = defaultConfig.movement;
@@ -158,71 +157,6 @@ for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
     'm',
   );
   add(`  speed at slide end`, horizontalSpeed(s.player.vel), 'm/s');
-}
-
-/** Wall whose -X face is at x = 1 (single box, so one face id). */
-const kickWall: Box = {
-  min: { x: 1, y: 0, z: -50 },
-  max: { x: 1.5, y: 30, z: 50 },
-  material: 'wall',
-};
-
-// Jump straight up next to a wall, kick at the apex.
-{
-  const s = createScenario(flatLevel([kickWall]));
-  s.player.pos.x = 1 - defaultConfig.body.width / 2 - 0.05;
-  const y0 = s.player.pos.y;
-  const x0 = s.player.pos.x;
-  s.cmd.buttons = Buttons.jump;
-  run(s, 1);
-  s.cmd.buttons = 0;
-  runUntil(s, () => s.player.vel.y <= 0);
-  s.cmd.buttons = Buttons.jump;
-  run(s, 1);
-  s.cmd.buttons = 0;
-  let peak = s.player.pos.y - y0;
-  runUntil(s, () => {
-    peak = Math.max(peak, s.player.pos.y - y0);
-    return s.player.onGround;
-  });
-  add('Peak height: jump + wall-kick at apex', peak, 'm');
-  add('Wall-kick distance from wall (to landing)', x0 - s.player.pos.x, 'm');
-}
-
-// Shaft climb: two walls 2.5 m apart, kick on every contact.
-{
-  const left: Box = {
-    min: { x: -0.5, y: 0, z: -50 },
-    max: { x: 0, y: 60, z: 50 },
-    material: 'wall',
-  };
-  const right: Box = {
-    min: { x: 2.5, y: 0, z: -50 },
-    max: { x: 3, y: 60, z: 50 },
-    material: 'wall',
-  };
-  const level = flatLevel([left, right]);
-  level.spawn = { x: 1.25, y: 0, z: 0 };
-  const s = createScenario(level);
-  s.player.vel.x = 3; // drift toward the right wall
-  s.cmd.buttons = Buttons.jump;
-  run(s, 1);
-  let kicks = 0;
-  let lastFace = -1;
-  const heights: number[] = [];
-  for (let t = 0; t < 600 && kicks < 8; t++) {
-    s.cmd.buttons = t % 2 === 0 ? Buttons.jump : 0; // tap every other tick
-    run(s, 1);
-    if (s.player.lastWallFace !== -1 && s.player.lastWallFace !== lastFace) {
-      lastFace = s.player.lastWallFace;
-      kicks++;
-      heights.push(s.player.pos.y);
-    }
-  }
-  const first = heights[0] ?? 0;
-  const lastH = heights[heights.length - 1] ?? 0;
-  add(`Shaft 2.5 m: kicks done`, `${kicks}`, '');
-  add(`Shaft 2.5 m: height gain per kick`, (lastH - first) / Math.max(1, kicks - 1), 'm');
 }
 
 // Impulse weapon. "Straight down" is the pitch limit (-89 deg).

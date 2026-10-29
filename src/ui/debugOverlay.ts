@@ -45,7 +45,6 @@ export class DebugOverlay {
     tick: number,
     p: EntityState,
     drawCalls: number,
-    wallKickReady: boolean,
   ): void {
     if (!this.visible) return;
     this.frames++;
@@ -67,7 +66,6 @@ export class DebugOverlay {
       `state      ${p.onGround ? 'ground' : 'air'}${p.onGround ? '' : ` (${p.ticksSinceGrounded} ticks)`}${p.crouched ? ', crouched' : ''}`,
       `slide      ${p.slideTicks > 0 ? `${p.slideTicks} ticks left` : 'no'}, cooldown ${p.slideCooldownTicks}`,
       `jump buf   ${p.jumpBufferTicks}`,
-      `wall-kick  ${wallKickReady ? 'READY' : 'no'} (last face ${p.lastWallFace})`,
       `charges    ${p.charges}`,
       `impulse    ${IMPULSE_NAMES[p.lastImpulseKind] ?? '?'} ${p.lastImpulseKind === ImpulseKind.none ? '' : v3(p.lastImpulse.x, p.lastImpulse.y, p.lastImpulse.z)}`,
       `fire cd    ${p.fireCooldownTicks}`,

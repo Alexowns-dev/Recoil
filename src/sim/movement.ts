@@ -112,7 +112,9 @@ export function applyHorizontal(
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
     const coasting =
       amount > 0 && !e.crouched && speed > wishSpeed && speed <= m.sprintMaxSpeed + COAST_MARGIN;
-    applyFriction(e.vel, coasting ? m.coastFriction : m.friction, m.stopSpeed);
+    const friction =
+      e.staggerTicks > 0 ? m.knockbackFriction : coasting ? m.coastFriction : m.friction;
+    applyFriction(e.vel, friction, m.stopSpeed);
     if (amount > 0) {
       // Up to walking speed as always; the sprint part on top builds up more slowly.
       const along = e.vel.x * wish.x + e.vel.z * wish.z;

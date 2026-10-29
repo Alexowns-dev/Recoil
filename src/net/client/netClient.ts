@@ -49,7 +49,6 @@ const MAX_TICKS_PER_FRAME = 5;
 const PREDICTED_EVENTS = new Set<number>([
   SimEventKind.jump,
   SimEventKind.land,
-  SimEventKind.wallKick,
   SimEventKind.slideStart,
 ]);
 

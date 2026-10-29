@@ -34,7 +34,6 @@ describe('effects', () => {
     fx.landing(at, 2); // stepping down: nothing
     expect(fx.activeParticles).toBe(16);
     fx.jump(at);
-    fx.wallKick(at);
     fx.kill(at);
     fx.impact(at, up);
     fx.recoilBlast(at, up);

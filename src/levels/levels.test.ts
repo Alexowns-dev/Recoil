@@ -9,10 +9,10 @@ const limits = computeReachLimits(defaultConfig);
 
 describe('reach limits from the sim', () => {
   it('match the metrics (two charges, sprinting jump)', () => {
-    expect(limits.maxRise).toBeGreaterThan(7);
-    expect(limits.maxRise).toBeLessThan(8);
-    expect(limits.maxGap).toBeCloseTo(5.52, 1); // 8.5 m/s sprint x 0.65 s airtime
-    expect(limits.jumpHeight).toBeCloseTo(1.06, 2);
+    expect(limits.maxRise).toBeGreaterThan(6.5);
+    expect(limits.maxRise).toBeLessThan(7.5);
+    expect(limits.maxGap).toBeCloseTo(4.69, 1); // 7.4 m/s sprint x 0.63 s airtime
+    expect(limits.jumpHeight).toBeCloseTo(1.05, 2);
     expect(limits.maxBoostGap).toBeGreaterThan(10);
   });
 });
@@ -74,22 +74,5 @@ describe('reachability check', () => {
       ],
     };
     expect(findUnreachable(level, limits)).toEqual(['box 1 (top 0 m)']);
-  });
-
-  it('accepts a high platform next to a wall-kick shaft', () => {
-    const level = {
-      ...base,
-      boxes: [
-        ...base.boxes,
-        { min: { x: 0, y: 0, z: 0 }, max: { x: 0.5, y: 12, z: 4 }, material: 'wall' as const },
-        { min: { x: 3, y: 0, z: 0 }, max: { x: 3.5, y: 12, z: 4 }, material: 'wall' as const },
-        {
-          min: { x: 3.5, y: 12, z: 0 },
-          max: { x: 6, y: 12.5, z: 4 },
-          material: 'platform' as const,
-        },
-      ],
-    };
-    expect(findUnreachable(level, limits)).toEqual([]);
   });
 });

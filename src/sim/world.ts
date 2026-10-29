@@ -90,8 +90,8 @@ export function createEntity(
     crouched: false,
     slideTicks: 0,
     slideCooldownTicks: 0,
+    staggerTicks: 0,
     charges,
-    lastWallFace: -1,
     fireCooldownTicks: 0,
     pendingImpulse: vec3(),
     lastImpulse: vec3(),
@@ -135,8 +135,8 @@ export function resetEntity(
   e.crouched = false;
   e.slideTicks = 0;
   e.slideCooldownTicks = 0;
+  e.staggerTicks = 0;
   e.charges = charges;
-  e.lastWallFace = -1;
   e.fireCooldownTicks = 0;
   e.pendingImpulse.x = 0;
   e.pendingImpulse.y = 0;

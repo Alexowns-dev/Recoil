@@ -102,29 +102,36 @@ describe('sprint (M10)', () => {
     }
   });
 
-  it('builds the sprint up over ~0.3 s from walking (M11)', () => {
+  it('reaches sprint speed quickly from walking (M15)', () => {
     const s = createScenario();
     s.cmd.moveZ = 1;
     run(s, 120);
     s.cmd.buttons = Buttons.sprint;
     const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) >= m.sprintMaxSpeed - 0.1);
-    expect(ticks * TICK_DT).toBeGreaterThan(0.2);
-    expect(ticks * TICK_DT).toBeLessThan(0.4);
+    expect(ticks * TICK_DT).toBeLessThan(0.2);
     run(s, 60);
     expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.sprintMaxSpeed, 6);
   });
 
-  it('glides back to walking speed when Shift is released, but still stops fast', () => {
+  it('drops back to walking speed at once when Shift is released, no glide (M15)', () => {
     const s = createScenario();
     s.cmd.moveZ = 1;
     s.cmd.buttons = Buttons.sprint;
     run(s, 120);
     s.cmd.buttons = 0; // W still held
     const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) <= m.groundMaxSpeed + 0.1);
-    expect(ticks * TICK_DT).toBeGreaterThan(0.12);
-    expect(ticks * TICK_DT).toBeLessThan(0.35);
+    expect(ticks * TICK_DT).toBeLessThan(0.12);
     run(s, 60);
     expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.groundMaxSpeed, 6);
+  });
+
+  it('stops within 0.2 s when the keys are released (M15, no gliding)', () => {
+    const s = createScenario();
+    s.cmd.moveZ = 1;
+    run(s, 120);
+    s.cmd.moveZ = 0;
+    const ticks = runUntil(s, () => horizontalSpeed(s.player.vel) === 0);
+    expect(ticks * TICK_DT).toBeLessThan(0.2);
   });
 
   it('air control does not depend on the walking speed', () => {
@@ -160,7 +167,9 @@ describe('jump', () => {
   });
 
   it('loses no speed to friction when jumping on the first ground tick', () => {
-    const s = createScenario();
+    const config = cloneConfig(defaultConfig);
+    config.movement.autoHop = true; // a held jump re-jumps on landing
+    const s = createScenario(undefined, config);
     placeInAir(s, 0.5);
     s.player.vel.x = 10;
     s.cmd.buttons = Buttons.jump;

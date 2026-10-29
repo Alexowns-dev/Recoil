@@ -2,9 +2,10 @@ import type { BotLevel, GameConfig } from '../sim/config';
 
 /**
  * Bump when messages change incompatibly or the shared sim changes (both sides must step
- * the same physics); client and server must match. v4: M11 movement; v5: M14 wall-kicks.
+ * the same physics); client and server must match. v4: M11 movement; v5: M14 wall-kicks;
+ * v6: M15 no wall-kicks, grounded movement.
  */
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];

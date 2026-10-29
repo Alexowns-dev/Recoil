@@ -23,10 +23,10 @@ test('walks forward and jumps through the real browser build', async ({ page }) 
   const start = await page.evaluate(() => window.__kickflip!.step({}, 5));
   expect(start.onGround).toBe(true);
 
-  // yaw 0 looks along -Z: one second of W must move ~-Z at walking speed (6.2 m/s).
+  // yaw 0 looks along -Z: one second of W must move ~-Z at walking speed (5.6 m/s).
   const walked = await page.evaluate(() => window.__kickflip!.step({ moveZ: 1, yaw: 0 }, 60));
   expect(walked.pos.z).toBeLessThan(start.pos.z - 5);
-  expect(walked.horizontalSpeed).toBeCloseTo(6.2, 6);
+  expect(walked.horizontalSpeed).toBeCloseTo(5.6, 6);
   expect(walked.onGround).toBe(true);
 
   const air = await page.evaluate((jump) => {
@@ -64,7 +64,7 @@ test('pause menu shows the tuning panel', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m1-pause-tuning.png' });
 });
 
-test('slides under the low bar and climbs the wall-kick shaft', async ({ page }) => {
+test('slides under the low bar', async ({ page }) => {
   const errors = await startManual(page);
   const CROUCH = 2;
 
@@ -88,29 +88,14 @@ test('slides under the low bar and climbs the wall-kick shaft', async ({ page })
   expect(slid.during.slideTicks).toBeGreaterThan(0);
   expect(slid.after.pos.z).toBeLessThan(2); // passed under the bar
 
-  // Shaft walls: inner faces at x 12.5 and 15, z -16..-8. Kick on every contact.
-  const climb = await page.evaluate((jump) => {
-    const hook = window.__kickflip!;
-    hook.restart();
-    hook.setPlayer({ pos: { x: 13.75, y: 0, z: -12 }, vel: { x: 3, y: 0, z: 0 } });
-    hook.step({ yaw: Math.PI / 2, buttons: jump }, 1);
-    let maxY = 0;
-    for (let t = 0; t < 240; t++) {
-      const p = hook.step({ yaw: Math.PI / 2, buttons: t % 2 === 0 ? jump : 0 }, 1);
-      maxY = Math.max(maxY, p.pos.y);
-    }
-    return maxY;
-  }, JUMP);
-  expect(climb).toBeGreaterThan(5);
-
   await page.evaluate(() => {
     const hook = window.__kickflip!;
     hook.setDebugVisible(true);
-    hook.setPlayer({ pos: { x: 13.75, y: 4, z: -4 }, vel: { x: 0, y: 0, z: 0 } });
-    hook.step({ yaw: 0, pitch: 0.3 }, 1);
+    hook.setPlayer({ pos: { x: -11, y: 0, z: 9 }, vel: { x: 0, y: 0, z: 0 } });
+    hook.step({ yaw: 0, pitch: 0.1 }, 1);
   });
   await page.waitForTimeout(250);
-  await page.screenshot({ path: 'artifacts/m2-shaft.png' });
+  await page.screenshot({ path: 'artifacts/m2-slide-bar.png' });
 
   expect(errors).toEqual([]);
 });
@@ -149,7 +134,7 @@ test('shoots a dummy and rides the recoil upward', async ({ page }) => {
     },
     { fire: FIRE, jump: JUMP },
   );
-  expect(height).toBeGreaterThan(5.8);
+  expect(height).toBeGreaterThan(5.5);
 
   expect(errors).toEqual([]);
 });
@@ -212,30 +197,7 @@ test('real keys: W walks, double-tap W and Shift+W sprint (M10)', async ({ page 
     await page.keyboard.down('ShiftLeft');
     await page.keyboard.down('KeyW');
   });
-  expect(walk).toBeCloseTo(6.2, 1);
-  expect(doubleTap).toBeCloseTo(8.5, 1);
-  expect(shift).toBeCloseTo(8.5, 1);
-});
-
-test('wall-kick arrows light up next to a wall in the air (M14)', async ({ page }) => {
-  await page.goto('/?test=1&level=test-room');
-  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
-  const kick = page.locator('.kick-ready');
-  await page.evaluate(() => {
-    const h = window.__kickflip!;
-    h.setManual(true);
-    h.setPlayer({ pos: { x: 7.3, y: 2, z: 6 }, vel: { x: 0, y: 0, z: 0 } });
-    h.step({ yaw: -Math.PI / 2 }, 1);
-  });
-  await expect(kick).toHaveClass(/\bon\b/);
-  await page.screenshot({
-    path: 'artifacts/m14-kick-ready.png',
-    clip: { x: 540, y: 260, width: 200, height: 200 },
-  });
-  await page.evaluate(() => {
-    const h = window.__kickflip!;
-    h.restart(); // on the ground in the open
-    h.step({}, 2);
-  });
-  await expect(kick).not.toHaveClass(/\bon\b/);
+  expect(walk).toBeCloseTo(5.6, 1);
+  expect(doubleTap).toBeCloseTo(7.4, 1);
+  expect(shift).toBeCloseTo(7.4, 1);
 });

@@ -21,10 +21,10 @@ describe('online client over a simulated network', () => {
   it('agrees with the server on the score', () => {
     // Hard bots: these tests need action, the netcode does not care how good the bots are.
     const { clients, room } = runNetDuel({
-      seconds: 30,
+      seconds: 60,
       latencyMs: 80,
       jitterMs: 20,
-      seed: 2,
+      seed: 6,
       botLevel: 'hard',
     });
     // The last snapshot is at most one round trip old.
@@ -52,10 +52,10 @@ describe('online client over a simulated network', () => {
 
   it('plays against a server bot with only explained corrections (80 +- 20 ms)', () => {
     const { clients, room } = runNetDuel({
-      seconds: 40,
+      seconds: 60,
       latencyMs: 80,
       jitterMs: 20,
-      seed: 4,
+      seed: 6,
       serverBot: 'hard',
       botLevel: 'hard',
     });

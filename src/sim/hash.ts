@@ -31,8 +31,8 @@ export function hashWorld(world: World): number {
     mix(e.crouched ? 1 : 0);
     mix(e.slideTicks);
     mix(e.slideCooldownTicks);
+    mix(e.staggerTicks);
     mix(e.charges);
-    mix(e.lastWallFace);
     mix(e.fireCooldownTicks);
     mix(e.pendingImpulse.x);
     mix(e.pendingImpulse.y);

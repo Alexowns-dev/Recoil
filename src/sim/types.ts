@@ -123,10 +123,10 @@ export interface EntityState {
   slideTicks: number;
   /** Ticks until the next slide may start. */
   slideCooldownTicks: number;
-  /** Kick charges (SPEC 5.7); refilled on the ground, +1 per wall-kick. */
+  /** Ticks of low knockback friction left after a hit (M15). */
+  staggerTicks: number;
+  /** Kick charges (SPEC 5.7); refilled on the ground. */
   charges: number;
-  /** Wall face of the last wall-kick (`wallFaceId`), -1 if none since landing. */
-  lastWallFace: number;
   /** Ticks until the weapon may fire again. */
   fireCooldownTicks: number;
   /** Impact impulses collected this tick, applied at the start of the next (SPEC 5.1). */
@@ -167,7 +167,7 @@ export interface ShotEvent {
 export const SimEventKind = {
   jump: 1,
   land: 2,
-  wallKick: 3,
+  // 3 was the wall-kick (removed in M15).
   slideStart: 4,
   damage: 5,
   kill: 6,

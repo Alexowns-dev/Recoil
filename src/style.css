@@ -1639,30 +1639,6 @@ body {
 }
 
 /* Wall-kick possible: two chevrons above the crosshair (M14). */
-.kick-ready {
-  position: absolute;
-  left: 50%;
-  top: calc(50% - 26px);
-  width: 16px;
-  height: 14px;
-  margin-left: -8px;
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.08s,
-    transform 0.08s;
-  background: var(--accent, #4de8ff);
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'><path d='M2 7 L8 2 L14 7 M2 12 L8 7 L14 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>")
-    center / contain no-repeat;
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 14'><path d='M2 7 L8 2 L14 7 M2 12 L8 7 L14 12' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/></svg>")
-    center / contain no-repeat;
-}
-
-.kick-ready.on {
-  opacity: 1;
-  transform: translateY(0);
-}
-
 .pause-tip {
   max-width: 340px;
   margin: 16px auto 0;

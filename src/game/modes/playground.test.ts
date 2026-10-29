@@ -35,9 +35,10 @@ function dummyOf(s: ReturnType<typeof setup>): EntityState {
 /** Pushes the dummy off the edge and returns the tick at which it was counted. */
 function pushDummyOff(s: ReturnType<typeof setup>): number {
   const dummy = dummyOf(s);
-  dummy.vel.x = 10;
+  dummy.vel.x = 20;
   dummy.onGround = false;
-  while (s.mode.ringOuts === 0) s.tick(1);
+  for (let t = 0; t < 600 && s.mode.ringOuts === 0; t++) s.tick(1);
+  if (s.mode.ringOuts === 0) throw new Error('the dummy never fell off');
   return s.session.world.tick;
 }
 

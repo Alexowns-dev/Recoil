@@ -26,7 +26,7 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 14] = e.slideTicks;
   out[o + 15] = e.slideCooldownTicks;
   out[o + 16] = e.charges;
-  out[o + 17] = e.lastWallFace;
+  out[o + 17] = 0; // reserved (was the last wall-kick face)
   out[o + 18] = e.fireCooldownTicks;
   out[o + 19] = e.pendingImpulse.x;
   out[o + 20] = e.pendingImpulse.y;
@@ -41,7 +41,7 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 29] = e.pendingDamage;
   out[o + 30] = e.pendingDamageFrom;
   out[o + 31] = e.id;
-  out[o + 32] = 0; // reserved
+  out[o + 32] = e.staggerTicks;
 }
 
 export function readEntity(d: readonly number[], o: number, e: EntityState): void {
@@ -63,7 +63,6 @@ export function readEntity(d: readonly number[], o: number, e: EntityState): voi
   e.slideTicks = n(14);
   e.slideCooldownTicks = n(15);
   e.charges = n(16);
-  e.lastWallFace = n(17);
   e.fireCooldownTicks = n(18);
   e.pendingImpulse.x = n(19);
   e.pendingImpulse.y = n(20);
@@ -77,4 +76,5 @@ export function readEntity(d: readonly number[], o: number, e: EntityState): voi
   e.invulnerable = n(28) === 1;
   e.pendingDamage = n(29);
   e.pendingDamageFrom = n(30);
+  e.staggerTicks = n(32);
 }
