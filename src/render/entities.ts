@@ -108,6 +108,7 @@ export class EntityView {
     crouched: false,
     sliding: false,
     aims: false,
+    weapon: -1,
     walkSpeed: 6,
     sprintSpeed: 8,
     time: 0,
@@ -224,6 +225,7 @@ export class EntityView {
     a.crouched = e.crouched;
     a.sliding = e.slideTicks > 0;
     a.aims = f.aims;
+    a.weapon = f.aims ? e.weapon : -1;
     a.walkSpeed = m.groundMaxSpeed;
     a.sprintSpeed = m.sprintMaxSpeed;
     a.time = now / 1000;

@@ -1,3 +1,4 @@
+import { WeaponId } from '../sim/config';
 import { SimEventKind, type ShotEvent, type SimEvent } from '../sim/types';
 import type { SoundName } from './synth';
 
@@ -5,6 +6,10 @@ import type { SoundName } from './synth';
 export interface SoundPlayer {
   play(name: SoundName, intensity?: number, pan?: number): void;
 }
+
+/** Own and enemy shot sounds by `WeaponId` (M16). */
+const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot'];
+const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg'];
 
 /** Landings slower than this stay silent (stepping off a curb). */
 const QUIET_LANDING = 3;
@@ -42,17 +47,36 @@ export class GameAudio {
   /** `pan` and `distance` (m) place other players' shots; own shots ignore them. */
   onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0): void {
     if (shot.shooter !== this.localEntity) {
-      this.player.play('enemyShot', Math.max(0.25, 1 - distance / 40), pan);
+      const name = ENEMY_SHOT[shot.weapon] ?? 'enemyShot';
+      this.player.play(name, Math.max(0.25, 1 - distance / 40), pan);
       return;
     }
-    this.player.play(shot.recoil ? 'shot' : 'dryFire');
-    if (shot.recoil) this.player.play('recoil');
+    this.player.play(OWN_SHOT[shot.weapon] ?? 'shot');
+    // The whoosh of a spent kick charge (the SMG's small pushes make none).
+    if (shot.recoil && shot.weapon !== WeaponId.smg) this.player.play('recoil');
     if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');
   }
 
   /** Online: hit sound once the server confirms an own hit. */
   confirmedHit(head: boolean): void {
     this.player.play(head ? 'headshot' : 'hit');
+  }
+
+  /** Reload started / finished, a new weapon is drawn, the sniper scope is up (M16). */
+  reloadStart(): void {
+    this.player.play('reloadStart');
+  }
+
+  reloadEnd(): void {
+    this.player.play('reloadEnd');
+  }
+
+  weaponSwitch(): void {
+    this.player.play('switch');
+  }
+
+  scopeIn(): void {
+    this.player.play('scopeIn');
   }
 
   /** A spent charge is back (the crystal on the weapon lights up). */

@@ -1,5 +1,6 @@
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
-import { Buttons, type InputCmd } from '../sim/types';
+import { WEAPON_COUNT } from '../sim/config';
+import { Buttons, selectWeaponBits, type InputCmd } from '../sim/types';
 import { defaultBindings, type Action, type Bindings } from './bindings';
 import type { Keyboard } from './keyboard';
 import type { MouseLook } from './mouseLook';
@@ -12,6 +13,10 @@ export class InputSampler {
   private readonly cmd = createInputCmd();
   private fireHeld = false;
   private fireLatched = false;
+  private aimHeld = false;
+  /** Selected weapon slot (M16) and the one before, for the quick swap. */
+  weapon = 0;
+  private previousWeapon = 1;
   private bindings: Bindings = defaultBindings;
   /** Double-tap forward starts a sprint that lasts until forward is released. */
   doubleTapSprint = true;
@@ -24,20 +29,51 @@ export class InputSampler {
     target: Document,
   ) {
     target.addEventListener('mousedown', (e) => {
-      if (e.button !== 0 || !this.look.enabled) return;
+      if (!this.look.enabled) return;
+      if (e.button === 2) this.aimHeld = true;
+      if (e.button !== 0) return;
       this.fireHeld = true;
       this.fireLatched = true;
     });
     target.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.fireHeld = false;
+      if (e.button === 2) this.aimHeld = false;
     });
+    target.addEventListener('contextmenu', (e) => e.preventDefault());
+    target.addEventListener(
+      'wheel',
+      (e) => {
+        if (!this.look.enabled || e.deltaY === 0) return;
+        const step = e.deltaY > 0 ? 1 : WEAPON_COUNT - 1;
+        this.select((this.weapon + step) % WEAPON_COUNT);
+      },
+      { passive: true },
+    );
     target.addEventListener('keydown', (e) => {
-      if (e.repeat || !this.bindings.forward.includes(e.code)) return;
+      if (e.repeat) return;
+      const b = this.bindings;
+      if (b.weapon1.includes(e.code)) this.select(0);
+      else if (b.weapon2.includes(e.code)) this.select(1);
+      else if (b.weapon3.includes(e.code)) this.select(2);
+      else if (b.lastWeapon.includes(e.code)) this.select(this.previousWeapon);
+      if (!b.forward.includes(e.code)) return;
       if (this.doubleTapSprint && e.timeStamp - this.lastForwardPress < DOUBLE_TAP_MS) {
         this.sprintLatched = true;
       }
       this.lastForwardPress = e.timeStamp;
     });
+  }
+
+  /** Selects weapon slot `slot` (the sim switches on the next tick). */
+  select(slot: number): void {
+    if (slot === this.weapon || slot < 0 || slot >= WEAPON_COUNT) return;
+    this.previousWeapon = this.weapon;
+    this.weapon = slot;
+  }
+
+  /** Aim down sights is held (right mouse). */
+  get aiming(): boolean {
+    return this.aimHeld;
   }
 
   setBindings(bindings: Bindings): void {
@@ -78,8 +114,11 @@ export class InputSampler {
     if (!this.held('forward')) this.sprintLatched = false;
     if (this.sprintLatched || this.held('sprint')) buttons |= Buttons.sprint;
     if (this.fireLatched || this.fireHeld) buttons |= Buttons.fire;
+    if (this.aimHeld) buttons |= Buttons.aim;
+    // The restart key reloads; it only restarts where magazines never empty (practice).
+    if (this.held('restart')) buttons |= Buttons.reload;
     this.fireLatched = false;
-    c.buttons = buttons;
+    c.buttons = buttons | selectWeaponBits(this.weapon);
     return c;
   }
 
@@ -88,5 +127,6 @@ export class InputSampler {
     for (const code of [...this.bindings.jump, ...this.bindings.crouch])
       this.keys.consumePress(code);
     this.fireLatched = false;
+    this.aimHeld = false;
   }
 }

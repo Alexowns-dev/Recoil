@@ -1,0 +1,184 @@
+import {
+  BoxGeometry,
+  Color,
+  CylinderGeometry,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshLambertMaterial,
+  OctahedronGeometry,
+  Vector3,
+  type Material,
+} from 'three';
+import { WeaponId } from '../sim/config';
+
+/** Colors of one weapon look (a skin, M17). */
+export interface GunColors {
+  light: number;
+  dark: number;
+  metal: number;
+  core: number;
+}
+
+/** A first-person gun: the model, its glowing core, charge crystals and muzzle. */
+export interface GunModel {
+  group: Group;
+  coreMaterial: MeshBasicMaterial;
+  /** One per kick charge (pistol and sniper; the SMG uses no charges). */
+  crystals: Mesh<OctahedronGeometry, MeshBasicMaterial>[];
+  /** Muzzle in model space. */
+  muzzle: Vector3;
+  /** How far the model jumps back per shot (1 = pistol). */
+  kick: number;
+  /** Where the sights line up when aiming (model offset from the eye, in view space). */
+  adsOffset: Vector3;
+}
+
+interface Parts {
+  stone: Material;
+  dark: Material;
+  metal: Material;
+  core: MeshBasicMaterial;
+}
+
+function box(m: Material, w: number, h: number, d: number, x: number, y: number, z: number): Mesh {
+  const mesh = new Mesh(new BoxGeometry(w, h, d), m);
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+/** A cylinder along the Z axis (barrels, scopes, rings). */
+function tube(m: Material, r: number, len: number, x: number, y: number, z: number, r2 = r): Mesh {
+  const mesh = new Mesh(new CylinderGeometry(r, r2, len, 12), m);
+  mesh.rotation.x = Math.PI / 2;
+  mesh.position.set(x, y, z);
+  return mesh;
+}
+
+function crystals(
+  core: Color,
+  at: [number, number][],
+): Mesh<OctahedronGeometry, MeshBasicMaterial>[] {
+  return at.map(([y, z]) => {
+    const c = new Mesh(
+      new OctahedronGeometry(0.017),
+      new MeshBasicMaterial({ color: core.clone() }),
+    );
+    c.position.set(0, y, z);
+    c.scale.set(0.8, 1.4, 0.8);
+    return c;
+  });
+}
+
+/** The artifact pistol (pre-M16 weapon): stone body, brass rings, a glowing core. */
+function pistol(p: Parts, core: Color): GunModel {
+  const g = new Group();
+  const grip = box(p.dark, 0.06, 0.14, 0.07, 0, -0.11, 0.1);
+  grip.rotation.x = -0.25;
+  g.add(
+    box(p.stone, 0.095, 0.11, 0.34, 0, 0, 0),
+    box(p.dark, 0.1, 0.035, 0.36, 0, 0.07, 0),
+    grip,
+    tube(p.dark, 0.03, 0.28, 0, 0.012, -0.3, 0.038),
+  );
+  for (const z of [-0.21, -0.3, -0.39]) g.add(tube(p.metal, 0.046, 0.022, 0, 0.012, z));
+  for (const x of [-0.049, 0.049]) g.add(box(p.core, 0.004, 0.03, 0.22, x, 0, -0.01));
+  // Sights: a notch at the back, a glowing post at the front (what you aim with).
+  g.add(
+    box(p.metal, 0.018, 0.022, 0.02, -0.022, 0.098, 0.15),
+    box(p.metal, 0.018, 0.022, 0.02, 0.022, 0.098, 0.15),
+    box(p.core, 0.008, 0.026, 0.012, 0, 0.1, -0.16),
+  );
+  const cr = crystals(core, [
+    [0.105, 0.06],
+    [0.105, -0.06],
+  ]);
+  g.add(...cr);
+  return {
+    group: g,
+    coreMaterial: p.core,
+    crystals: cr,
+    muzzle: new Vector3(0, 0.012, -0.46),
+    kick: 1,
+    adsOffset: new Vector3(0, -0.084, -0.56),
+  };
+}
+
+/** The sniper: a long stone rifle with a brass scope and a stock. */
+function sniper(p: Parts, core: Color): GunModel {
+  const g = new Group();
+  const grip = box(p.dark, 0.055, 0.13, 0.065, 0, -0.105, 0.12);
+  grip.rotation.x = -0.3;
+  g.add(
+    box(p.stone, 0.085, 0.1, 0.44, 0, 0, 0),
+    box(p.dark, 0.07, 0.12, 0.2, 0, -0.02, 0.3),
+    grip,
+    tube(p.dark, 0.02, 0.62, 0, 0.012, -0.52, 0.026),
+    tube(p.metal, 0.034, 0.3, 0, 0.1, -0.04),
+    tube(p.metal, 0.042, 0.05, 0, 0.1, -0.2),
+    box(p.dark, 0.03, 0.05, 0.03, 0, 0.06, -0.1),
+    box(p.dark, 0.03, 0.05, 0.03, 0, 0.06, 0.04),
+  );
+  for (const z of [-0.36, -0.62]) g.add(tube(p.metal, 0.03, 0.02, 0, 0.012, z));
+  g.add(tube(p.core, 0.028, 0.006, 0, 0.1, -0.226));
+  for (const x of [-0.044, 0.044]) g.add(box(p.core, 0.004, 0.026, 0.3, x, 0, 0));
+  const cr = crystals(core, [
+    [-0.08, -0.12],
+    [-0.08, -0.2],
+  ]);
+  g.add(...cr);
+  return {
+    group: g,
+    coreMaterial: p.core,
+    crystals: cr,
+    muzzle: new Vector3(0, 0.012, -0.84),
+    kick: 1.8,
+    adsOffset: new Vector3(0, -0.1, -0.36),
+  };
+}
+
+/** The SMG: compact, a curved magazine below, a heat core that glows while firing. */
+function smg(p: Parts): GunModel {
+  const g = new Group();
+  const grip = box(p.dark, 0.055, 0.13, 0.065, 0, -0.11, 0.09);
+  grip.rotation.x = -0.2;
+  const mag = box(p.metal, 0.05, 0.19, 0.07, 0, -0.14, -0.1);
+  mag.rotation.x = 0.25;
+  g.add(
+    box(p.stone, 0.1, 0.12, 0.36, 0, 0, 0),
+    box(p.dark, 0.06, 0.03, 0.3, 0, 0.075, -0.02),
+    grip,
+    mag,
+    tube(p.dark, 0.028, 0.16, 0, 0.015, -0.25, 0.032),
+    box(p.dark, 0.04, 0.09, 0.04, 0, -0.09, -0.15),
+  );
+  g.add(tube(p.metal, 0.04, 0.022, 0, 0.015, -0.21));
+  for (const x of [-0.051, 0.051]) g.add(box(p.core, 0.004, 0.035, 0.24, x, 0, -0.02));
+  // Sights on the rail: a ring at the back, a glowing post at the front.
+  const ring = tube(p.metal, 0.022, 0.012, 0, 0.115, 0.1);
+  g.add(ring, box(p.core, 0.008, 0.04, 0.012, 0, 0.11, -0.14));
+  return {
+    group: g,
+    coreMaterial: p.core,
+    crystals: [],
+    muzzle: new Vector3(0, 0.015, -0.34),
+    kick: 0.45,
+    adsOffset: new Vector3(0, -0.086, -0.5),
+  };
+}
+
+/** Builds the three first-person guns (indexed by `WeaponId`) in the given colors. */
+export function createGunModels(colors: GunColors): GunModel[] {
+  const core = new Color(colors.core);
+  const make = (): Parts => ({
+    stone: new MeshLambertMaterial({ color: colors.light }),
+    dark: new MeshLambertMaterial({ color: colors.dark }),
+    metal: new MeshLambertMaterial({ color: colors.metal }),
+    core: new MeshBasicMaterial({ color: core.clone() }),
+  });
+  const models: GunModel[] = [];
+  models[WeaponId.pistol] = pistol(make(), core);
+  models[WeaponId.sniper] = sniper(make(), core);
+  models[WeaponId.smg] = smg(make());
+  return models;
+}

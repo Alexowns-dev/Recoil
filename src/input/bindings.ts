@@ -1,4 +1,4 @@
-/** Keyboard actions (shooting stays on the left mouse button). */
+/** Keyboard actions (shooting stays on the left mouse button, aiming on the right). */
 export const ACTIONS = [
   'forward',
   'back',
@@ -8,6 +8,10 @@ export const ACTIONS = [
   'sprint',
   'crouch',
   'restart',
+  'weapon1',
+  'weapon2',
+  'weapon3',
+  'lastWeapon',
   'debug',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -25,7 +29,11 @@ export const ACTION_LABELS: Record<Action, string> = {
   jump: 'Jump',
   sprint: 'Sprint (hold)',
   crouch: 'Crouch / slide',
-  restart: 'Restart run',
+  restart: 'Reload (duel) / restart run',
+  weapon1: 'Pistol',
+  weapon2: 'Sniper',
+  weapon3: 'SMG',
+  lastWeapon: 'Last weapon',
   debug: 'Debug overlay',
 };
 
@@ -39,6 +47,10 @@ export const defaultBindings: Bindings = {
   sprint: ['ShiftLeft'],
   crouch: ['KeyC'],
   restart: ['KeyR'],
+  weapon1: ['Digit1'],
+  weapon2: ['Digit2'],
+  weapon3: ['Digit3'],
+  lastWeapon: ['KeyQ'],
   debug: ['KeyH'],
 };
 

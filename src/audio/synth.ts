@@ -4,6 +4,14 @@
  */
 export type SoundName =
   | 'shot'
+  | 'sniperShot'
+  | 'smgShot'
+  | 'enemySniper'
+  | 'enemySmg'
+  | 'reloadStart'
+  | 'reloadEnd'
+  | 'switch'
+  | 'scopeIn'
   | 'recoil'
   | 'dryFire'
   | 'land'
@@ -181,6 +189,47 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       boom(o, t, 150, 42, 0.75, 0.16, 0.2);
       hiss(o, t + 0.015, 'lowpass', 2400, 300, 0.22, 0.28, 0.9);
       tone(o, t, 'triangle', 520, 505, 0.07, 0.14); // the artifact's ring, quiet
+      break;
+    case 'sniperShot': // a huge crack, a deep slam and a long tail across the islands
+      hiss(o, t, 'highpass', 6000, 3500, 0.7, 0.02);
+      crunch(o, t, 4500, 0.75, 0.14, 0.4);
+      boom(o, t, 120, 30, 0.95, 0.32, 0.35);
+      hiss(o, t + 0.02, 'lowpass', 3000, 160, 0.3, 0.7, 1);
+      tone(o, t + 0.25, 'square', 900, 700, 0.05, 0.04); // the bolt
+      tone(o, t + 0.36, 'square', 650, 500, 0.05, 0.05);
+      break;
+    case 'smgShot': // short, tight and dry: many of them in a row must not turn to mush
+      hiss(o, t, 'highpass', 7500, 5000, 0.32, 0.008);
+      crunch(o, t, 2600, 0.36, 0.045, 0.15);
+      boom(o, t, 170, 60, 0.4, 0.06);
+      hiss(o, t + 0.008, 'lowpass', 2000, 400, 0.08, 0.1, 0.5);
+      break;
+    case 'enemySniper':
+      crunch(o, t, 2200, 0.55 * intensity, 0.12, 0.7);
+      boom(o, t, 100, 30, 0.6 * intensity, 0.28, 0.5);
+      hiss(o, t + 0.03, 'lowpass', 1500, 150, 0.22 * intensity, 0.6, 1);
+      break;
+    case 'enemySmg':
+      crunch(o, t, 1300, 0.28 * intensity, 0.045, 0.4);
+      boom(o, t, 140, 50, 0.25 * intensity, 0.06);
+      break;
+    case 'reloadStart': // magazine out: a metal click and a slide
+      tone(o, t, 'square', 1500, 1200, 0.07, 0.03);
+      hiss(o, t + 0.04, 'bandpass', 2500, 1200, 0.12, 0.12);
+      break;
+    case 'reloadEnd': // magazine in and the slide racked: two hard clacks
+      tone(o, t, 'square', 1100, 900, 0.09, 0.03);
+      crunch(o, t, 3000, 0.15, 0.03);
+      tone(o, t + 0.09, 'square', 1700, 1400, 0.1, 0.03);
+      crunch(o, t + 0.09, 3500, 0.18, 0.035);
+      break;
+    case 'switch': // a quick cloth swish and a click
+      hiss(o, t, 'bandpass', 1200, 2600, 0.12, 0.1);
+      tone(o, t + 0.08, 'square', 1300, 1100, 0.06, 0.03);
+      break;
+    case 'scopeIn': // glass and brass: a soft high ring
+      tone(o, t, 'sine', 2400, 2600, 0.05, 0.12);
+      hiss(o, t, 'highpass', 5000, 3000, 0.05, 0.06);
       break;
     case 'recoil': // a whoosh of air pushed away when a charge is spent
       hiss(o, t + 0.01, 'bandpass', 500, 2200, 0.28, 0.12);

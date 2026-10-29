@@ -65,6 +65,12 @@ export interface PlayerSnapshot {
   charges: number;
   hp: number;
   alive: boolean;
+  /** M16: held gun, rounds per gun, aim and reload progress in ticks, view kick. */
+  weapon: number;
+  ammo: number[];
+  adsTicks: number;
+  reloadTicks: number;
+  punchPitch: number;
 }
 
 export interface PlayerOverride {
@@ -171,6 +177,11 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       charges: p.charges,
       hp: p.hp,
       alive: p.alive,
+      weapon: p.weapon,
+      ammo: [...p.ammo],
+      adsTicks: p.adsTicks,
+      reloadTicks: p.reloadTicks,
+      punchPitch: p.punchPitch,
     };
   };
   const snapshot = (): PlayerSnapshot => snapshotOf(deps.session.player);

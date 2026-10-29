@@ -1,5 +1,6 @@
 import { Vector3, type Camera } from 'three';
-import { cloneConfig, defaultConfig, TICK_DT } from '../sim/config';
+import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
+import { adsFraction, gunOf, gunSpread } from '../sim/gun';
 import { Buttons, type InputCmd, type LevelDef } from '../sim/types';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
@@ -29,6 +30,7 @@ import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
 import { SettingsMenu } from '../ui/settingsMenu';
 import { TuningPanel } from '../ui/tuningPanel';
+import { WeaponHud } from '../ui/weaponHud';
 import { FeedbackController } from './feedback';
 import { FixedLoop } from './loop';
 import { createModeSetup, parseBotLevel } from './modeSetup';
@@ -41,6 +43,12 @@ import { activeStyle } from '../render/style';
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
 const FOG_FAR = 140;
+/** Field of view while fully aimed, as a share of the normal one, by `WeaponId` (M16). */
+const ADS_ZOOM = [0.82, 0.3, 0.8];
+/** Render-side smoothing of aiming and of the view kick (s): sim values step at 60 Hz. */
+const ADS_TAU = 0.035;
+const PUNCH_TAU = 0.025;
+const DEG = Math.PI / 180;
 
 /** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
 const MOVE_TIP =
@@ -60,6 +68,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
 
   const hud = new Hud(root);
+  const weaponHud = new WeaponHud(root.querySelector('.hud') ?? root);
   const audioEngine = new AudioEngine();
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
@@ -199,7 +208,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
 
   window.addEventListener('keydown', (e) => {
     if (paused || e.repeat) return;
-    if (settings.bindings.restart.includes(e.code)) restart();
+    // In duels the key reloads (the sampler sends it); it restarts only in practice modes.
+    const practice = session.world.config.weapon.infiniteAmmo && !online;
+    if (settings.bindings.restart.includes(e.code) && practice) {
+      restart();
+    }
     if (settings.bindings.debug.includes(e.code)) debug.setVisible(!debug.isVisible);
   });
   window.addEventListener('resize', () => {
@@ -219,8 +232,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const dip = manual ? 0 : landing.offset + cameraMotion.bob;
     camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
-    if (manual) camera.rotation.set(session.player.pitch, session.player.yaw, 0);
-    else camera.rotation.set(look.pitch, look.yaw, cameraMotion.roll);
+    // The view kick of recent shots rides on top of the aim (the sim shoots along both).
+    if (manual) {
+      const p = session.player;
+      camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
+    } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
     ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
     renderer.clear();
@@ -297,6 +313,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     });
   }
 
+  let adsView = 0;
+  let lastReloadTicks = 0;
+  let lastWeapon = -1;
+  let lastScoped = false;
+  let punchPitch = 0;
+  let punchYaw = 0;
   let last = performance.now();
   const weaponMotion: WeaponMotion = {
     charges: 0,
@@ -308,6 +330,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     sprinting: false,
     walkSpeed: 0,
     sprintSpeed: 0,
+    weapon: 0,
+    ads: 0,
+    switching: 0,
+    reloading: 0,
   };
   // Rendered positions for the effects (created once: no closure per frame).
   let frameAlpha = 1;
@@ -344,7 +370,19 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       sprintSpeed: mv.sprintMaxSpeed,
     });
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
-    if (Math.abs(fovNow - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(fovNow);
+    // Aiming down sights zooms fast (a quickscope takes 0.22 s); the mouse slows with it.
+    // Online, the client's own copy of the server config is the one the sim reads.
+    const simConfig = session.world.config;
+    const gun = gunOf(p, simConfig);
+    const adsTarget = p.alive ? adsFraction(p, gun) : 0;
+    adsView = manual ? adsTarget : adsView + (adsTarget - adsView) * (1 - Math.exp(-dt / ADS_TAU));
+    const kPunch = manual ? 1 : 1 - Math.exp(-dt / PUNCH_TAU);
+    punchPitch += (p.punchPitch - punchPitch) * kPunch;
+    punchYaw += (p.punchYaw - punchYaw) * kPunch;
+    const zoom = 1 - (1 - (ADS_ZOOM[p.weapon] ?? 1)) * adsView;
+    const viewFov = fovNow * zoom;
+    if (Math.abs(viewFov - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(viewFov);
+    look.zoomScale = Math.tan((viewFov * DEG) / 2) / Math.tan((fovNow * DEG) / 2);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
     frameAlpha = manual || modes.drive ? 1 : loop.alpha;
     renderFrame(frameAlpha);
@@ -361,12 +399,39 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponMotion.sprinting = !manual && (sampler.last.buttons & Buttons.sprint) !== 0;
     weaponMotion.walkSpeed = mv.groundMaxSpeed;
     weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
+    weaponMotion.weapon = p.weapon;
+    weaponMotion.ads = adsView;
+    weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
+    weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
     weaponView.update(dt, weaponMotion);
     wind?.update(audioEngine, speed, dt);
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
     lastCharges = p.charges;
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
+    weaponHud.update(
+      p.weapon,
+      simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),
+      gun.magazine,
+      p.reloadTicks > 0 ? 1 - weaponMotion.reloading : -1,
+    );
+    // Spread ticks: the cone's edge in screen pixels (vertical FOV against the window height).
+    const vHalf = (camera.fov * DEG) / 2;
+    const gapPx = (Math.tan(gunSpread(p, simConfig)) / Math.tan(vHalf)) * (window.innerHeight / 2);
+    const scoped = p.weapon === WeaponId.sniper && adsView > 0.85;
+    weaponHud.setSpread(gapPx + 3, !scoped && !level.aim);
+    weaponHud.setScope(scoped);
+    // Reload, switch and scope sounds come from state changes (render side).
+    if (p.reloadTicks > 0 && lastReloadTicks === 0) audio.reloadStart();
+    const full = (p.ammo[p.weapon] ?? 0) === gun.magazine;
+    if (p.reloadTicks === 0 && lastReloadTicks > 0 && p.weapon === lastWeapon && full) {
+      audio.reloadEnd();
+    }
+    if (lastWeapon >= 0 && p.weapon !== lastWeapon) audio.weaponSwitch();
+    if (scoped && !lastScoped) audio.scopeIn();
+    lastReloadTicks = p.reloadTicks;
+    lastWeapon = p.weapon;
+    lastScoped = scoped;
     if (playMode) hud.setRingOuts(playMode.ringOuts, false);
     if (debug.isVisible) debug.update(dt, session.world.tick, p, renderer.info.render.calls);
     if (hook) {

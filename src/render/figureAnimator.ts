@@ -1,4 +1,4 @@
-import { Part, PART_COUNT, TWIST, type Pose } from './figures';
+import { FIRST_GUN, Part, PART_COUNT, TWIST, type Pose } from './figures';
 
 /**
  * m per full step cycle at walking and at sprinting speed (two steps). M15: longer strides
@@ -43,6 +43,8 @@ export interface AnimInput {
   sliding: boolean;
   /** Figures that hold a weapon raise the right arm along their aim (not while sprinting). */
   aims: boolean;
+  /** Held gun (`WeaponId`, M16); -1 shows none. */
+  weapon: number;
   walkSpeed: number;
   sprintSpeed: number;
   /** s, for idle breathing. */
@@ -188,6 +190,7 @@ export class FigureAnimator {
       t[Part.armR] = holdsAim ? aimArm : swing * (0.8 + 0.4 * sprint);
     }
     t[Part.fixed] = 0;
+    for (let g = FIRST_GUN; g < PART_COUNT; g++) t[g] = g - FIRST_GUN === s.weapon ? 1 : 0;
     // Landing: knees give way for a moment.
     t[Part.legL] = (t[Part.legL] as number) + this.landing * 3;
     t[Part.legR] = (t[Part.legR] as number) + this.landing * 3;

@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from 'three';
+import { WeaponId } from '../sim/config';
 import { SimEventKind, type EntityState, type ShotEvent, type SimEvent } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
 import type { Effects } from '../render/effects';
@@ -66,7 +67,9 @@ export class FeedbackController {
     );
     this.dir.normalize();
     // Own shots: only a blast you can see without it blinding you (shooting down to jump).
-    if (shot.recoil && (!own || this.dir.y < -0.5)) d.effects.recoilBlast(from, this.dir);
+    // The SMG's small pushes get no blast (it would cover the screen in a spray).
+    const blast = shot.recoil && shot.weapon !== WeaponId.smg;
+    if (blast && (!own || this.dir.y < -0.5)) d.effects.recoilBlast(from, this.dir);
     // Dust and sparks only on level surfaces: on a figure they would hang in the air once
     // it flies off. Entity hits get sparks, a flash and the HUD marker instead.
     if (shot.hitSomething && shot.hitEntity < 0) d.effects.impact(shot.end, shot.normal);

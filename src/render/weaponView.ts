@@ -1,40 +1,43 @@
 import {
   AdditiveBlending,
-  BoxGeometry,
   Color,
-  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
   Mesh,
-  MeshBasicMaterial,
-  MeshLambertMaterial,
-  OctahedronGeometry,
   PerspectiveCamera,
   PlaneGeometry,
   Scene,
   ShaderMaterial,
   Vector3,
   type Camera,
+  type OctahedronGeometry,
+  type MeshBasicMaterial,
   type WebGLRenderer,
 } from 'three';
+import { WeaponId } from '../sim/config';
+import { createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
 
 const BASE = new Vector3(0.21, -0.2, -0.58);
 const SCALE = 0.75;
-/** Muzzle in the weapon model, and how far in front of the eye beams start. */
-const MUZZLE_LOCAL = new Vector3(0, 0.012, -0.46);
+/** How far in front of the eye beams start. */
 const MUZZLE_DISTANCE = 0.9;
 /** Recoil animation decay time constant (s). */
 const KICK_TAU = 0.07;
 const CORE_EMPTY = new Color(0x3a3530);
 const CRYSTAL_DIM = new Color(0x4a3f33);
+const WHITE = new Color(0xffffff);
 /** s the muzzle flash shows. */
 const FLASH_TIME = 0.055;
 /** s a refilled charge crystal pops. */
 const POP_TIME = 0.3;
 const SWAY_TAU = 0.09;
 const LOWER_TAU = 0.12;
+/** Above this aim the sniper model hides behind the scope overlay. */
+const SCOPE_HIDE = 0.85;
+/** s for the SMG's heat core to cool down. */
+const HEAT_TAU = 0.5;
 
 const flashVertex = /* glsl */ `
   varying vec2 vUv;
@@ -71,24 +74,31 @@ export interface WeaponMotion {
   sprinting: boolean;
   walkSpeed: number;
   sprintSpeed: number;
+  /** Held gun (`WeaponId`, M16). */
+  weapon: number;
+  /** 0 hip .. 1 aimed down sights (smoothed). */
+  ads: number;
+  /** 1 just selected .. 0 ready; and 1 reload started .. 0 done (0 when not reloading). */
+  switching: number;
+  reloading: number;
 }
 
 /**
- * First-person weapon (the "artifact", M12), drawn in its own pass after clearing depth,
- * so it never clips into walls. Dark stone with brass rings; a golden core and two
- * crystals show the kick charges. Sway, bob, sprint pose, recoil kick and muzzle flash
- * are visual only; the view never moves.
+ * First-person guns (M12, three of them since M16), drawn in their own pass after clearing
+ * depth, so they never clip into walls. Sway, bob, the sprint pose, aiming down sights,
+ * raising after a switch, the reload tilt, recoil kick and muzzle flash are visual only;
+ * the view never moves. Crystals show the kick charges, the SMG's core its heat.
  */
 export class WeaponView {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(60, 1, 0.01, 5);
   private readonly root = new Group();
-  private readonly model = new Group();
-  private readonly coreFull: Color;
-  private readonly coreMaterial: MeshBasicMaterial;
-  private readonly crystals: Mesh<OctahedronGeometry, MeshBasicMaterial>[] = [];
+  private models: GunModel[];
+  private model: GunModel;
+  private coreFull: Color;
   private readonly flash: Mesh<PlaneGeometry, ShaderMaterial>;
   private kick = 0;
+  private heat = 0;
   private flashAge = Infinity;
   private readonly popAge = [Infinity, Infinity];
   private lastCharges = -1;
@@ -101,47 +111,12 @@ export class WeaponView {
   private bobAmount = 0;
   private readonly ndc = new Vector3();
   private readonly ray = new Vector3();
+  private readonly pos = new Vector3();
 
-  constructor() {
-    const { weapon } = activeStyle();
-    this.coreFull = new Color(weapon.core);
-    this.coreMaterial = new MeshBasicMaterial({ color: this.coreFull.clone() });
-    const stone = new MeshLambertMaterial({ color: weapon.light });
-    const dark = new MeshLambertMaterial({ color: weapon.dark });
-    const metal = new MeshLambertMaterial({ color: weapon.metal });
-
-    const body = new Mesh(new BoxGeometry(0.095, 0.11, 0.34), stone);
-    const cap = new Mesh(new BoxGeometry(0.1, 0.035, 0.36), dark);
-    cap.position.set(0, 0.07, 0);
-    const grip = new Mesh(new BoxGeometry(0.06, 0.14, 0.07), dark);
-    grip.position.set(0, -0.11, 0.1);
-    grip.rotation.x = -0.25;
-    const barrel = new Mesh(new CylinderGeometry(0.03, 0.038, 0.28, 10), dark);
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 0.012, -0.3);
-    this.model.add(body, cap, grip, barrel);
-    for (const z of [-0.21, -0.3, -0.39]) {
-      const ring = new Mesh(new CylinderGeometry(0.046, 0.046, 0.022, 12), metal);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(0, 0.012, z);
-      this.model.add(ring);
-    }
-    // The core: a glowing slit along both sides.
-    for (const x of [-0.049, 0.049]) {
-      const core = new Mesh(new BoxGeometry(0.004, 0.03, 0.22), this.coreMaterial);
-      core.position.set(x, 0.0, -0.01);
-      this.model.add(core);
-    }
-    for (const z of [0.06, -0.06]) {
-      const crystal = new Mesh(
-        new OctahedronGeometry(0.017),
-        new MeshBasicMaterial({ color: this.coreFull.clone() }),
-      );
-      crystal.position.set(0, 0.105, z);
-      crystal.scale.set(0.8, 1.4, 0.8);
-      this.crystals.push(crystal);
-      this.model.add(crystal);
-    }
+  constructor(colors: GunColors = activeStyle().weapon) {
+    this.coreFull = new Color(colors.core);
+    this.models = createGunModels(colors);
+    this.model = this.models[WeaponId.pistol] as GunModel;
     this.flash = new Mesh(
       new PlaneGeometry(0.34, 0.34),
       new ShaderMaterial({
@@ -153,12 +128,9 @@ export class WeaponView {
         blending: AdditiveBlending,
       }),
     );
-    this.flash.position.set(0, 0.012, -0.48);
     this.flash.visible = false;
-    this.model.add(this.flash);
+    this.show(this.model);
 
-    this.root.add(this.model);
-    this.root.position.copy(BASE);
     this.root.scale.setScalar(SCALE);
     this.scene.add(this.root);
     this.scene.add(new HemisphereLight(0xfff4e0, 0x6b6157, 2.2));
@@ -167,21 +139,46 @@ export class WeaponView {
     this.scene.add(key);
   }
 
+  /** Swaps every gun to new colors (a skin, M17). */
+  setColors(colors: GunColors): void {
+    const held = this.models.indexOf(this.model);
+    this.root.remove(this.model.group);
+    this.coreFull = new Color(colors.core);
+    this.models = createGunModels(colors);
+    this.model = this.models[held] as GunModel;
+    const uColor = this.flash.material.uniforms.uColor;
+    if (uColor) (uColor.value as Color).copy(this.coreFull);
+    this.show(this.model);
+  }
+
+  private show(model: GunModel): void {
+    this.root.remove(this.model.group);
+    this.model = model;
+    model.group.add(this.flash);
+    this.flash.position.copy(model.muzzle);
+    this.root.add(model.group);
+  }
+
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
   }
 
   onFire(): void {
-    this.kick = 1;
+    this.kick = Math.min(2, this.kick + this.model.kick);
+    this.heat = Math.min(1, this.heat + 0.06);
     this.flashAge = 0;
     this.flash.rotation.z = Math.random() * Math.PI;
   }
 
   update(dt: number, m: WeaponMotion): void {
+    const next = this.models[m.weapon];
+    if (next && next !== this.model) this.show(next);
+    const model = this.model;
     this.kick *= Math.exp(-dt / KICK_TAU);
+    this.heat *= Math.exp(-dt / HEAT_TAU);
 
-    // Sway: the weapon trails the view a little when turning.
+    // Sway: the weapon trails the view a little when turning (less while aiming).
     let dYaw = m.yaw - this.lastYaw;
     if (dYaw > Math.PI) dYaw -= 2 * Math.PI;
     else if (dYaw < -Math.PI) dYaw += 2 * Math.PI;
@@ -190,8 +187,9 @@ export class WeaponView {
     this.lastPitch = m.pitch;
     const rate = dt > 0 ? 1 / dt : 0;
     const k = 1 - Math.exp(-dt / SWAY_TAU);
-    const targetX = Math.max(-0.035, Math.min(0.035, dYaw * rate * 0.006));
-    const targetY = Math.max(-0.03, Math.min(0.03, -dPitch * rate * 0.005));
+    const hip = 1 - m.ads;
+    const targetX = Math.max(-0.035, Math.min(0.035, dYaw * rate * 0.006)) * (0.3 + 0.7 * hip);
+    const targetY = Math.max(-0.03, Math.min(0.03, -dPitch * rate * 0.005)) * (0.3 + 0.7 * hip);
     this.swayX += (targetX - this.swayX) * k;
     this.swayY += (targetY - this.swayY) * k;
 
@@ -199,35 +197,57 @@ export class WeaponView {
     const moving = m.onGround && m.speed > 0.5;
     this.bobAmount += ((moving ? Math.min(1, m.speed / m.sprintSpeed) : 0) - this.bobAmount) * k;
     // One bob cycle per two steps (stride as in the figure animation): a figure eight.
-    if (moving) this.bobPhase = (this.bobPhase + (m.speed * dt * 2 * Math.PI) / 2.4) % (2 * Math.PI);
+    if (moving)
+      this.bobPhase = (this.bobPhase + (m.speed * dt * 2 * Math.PI) / 2.4) % (2 * Math.PI);
     const sprint =
-      m.onGround && m.sprinting
+      m.onGround && m.sprinting && m.ads === 0
         ? Math.max(0, Math.min(1, (m.speed - m.walkSpeed) / (m.sprintSpeed - m.walkSpeed)))
         : 0;
     this.lower += (sprint - this.lower) * (1 - Math.exp(-dt / LOWER_TAU));
-    const bobX = Math.sin(this.bobPhase) * 0.009 * this.bobAmount;
-    const bobY = -(0.5 - 0.5 * Math.cos(2 * this.bobPhase)) * 0.009 * this.bobAmount;
+    const bob = this.bobAmount * (0.25 + 0.75 * hip);
+    const bobX = Math.sin(this.bobPhase) * 0.009 * bob;
+    const bobY = -(0.5 - 0.5 * Math.cos(2 * this.bobPhase)) * 0.009 * bob;
 
+    // Raising after a switch (eased), and the reload: down, tilted, back up.
+    const raise = m.switching * m.switching;
+    const reload = Math.sin(Math.PI * Math.min(1, m.reloading * 1.15)) * (m.reloading > 0 ? 1 : 0);
+
+    // Hip and aimed positions blend; kick pushes back along the view.
+    const a = this.pos.copy(BASE).lerp(model.adsOffset, m.ads);
     this.root.position.set(
-      BASE.x + this.swayX + bobX + this.lower * 0.02,
-      BASE.y + this.swayY + bobY + this.kick * 0.015 - this.lower * 0.045,
-      BASE.z + this.kick * 0.09,
+      a.x + this.swayX + bobX + this.lower * 0.02 * hip + reload * 0.03,
+      a.y +
+        this.swayY +
+        bobY +
+        this.kick * 0.015 * (0.4 + 0.6 * hip) -
+        this.lower * 0.045 -
+        raise * 0.22 -
+        reload * 0.07,
+      a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
     );
     this.root.rotation.set(
-      this.kick * 0.2 - this.lower * 0.35,
+      this.kick * 0.2 * (0.35 + 0.65 * hip) - this.lower * 0.35 - raise * 0.9 - reload * 0.35,
       this.lower * 0.25,
-      -this.swayX * 2 + this.lower * 0.2,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55,
     );
+    // A fully scoped sniper is the scope overlay, not a model.
+    this.root.visible = !(m.weapon === WeaponId.sniper && m.ads > SCOPE_HIDE);
 
-    // The core shows the charges; each crystal is one charge and pops when it refills.
-    const fill = m.maxCharges > 0 ? m.charges / m.maxCharges : 0;
-    this.coreMaterial.color.copy(CORE_EMPTY).lerp(this.coreFull, fill);
+    // The core shows the charges (SMG: its heat); each crystal is one charge and pops when
+    // it refills.
+    const fill =
+      model.crystals.length > 0
+        ? m.maxCharges > 0
+          ? m.charges / m.maxCharges
+          : 0
+        : 0.3 + 0.7 * this.heat;
+    model.coreMaterial.color.copy(CORE_EMPTY).lerp(this.coreFull, fill);
     if (this.lastCharges >= 0 && m.charges > this.lastCharges) {
       for (let i = this.lastCharges; i < m.charges && i < 2; i++) this.popAge[i] = 0;
     }
     this.lastCharges = m.charges;
-    for (let i = 0; i < this.crystals.length; i++) {
-      const c = this.crystals[i] as Mesh<OctahedronGeometry, MeshBasicMaterial>;
+    for (let i = 0; i < model.crystals.length; i++) {
+      const c = model.crystals[i] as Mesh<OctahedronGeometry, MeshBasicMaterial>;
       const on = i < m.charges;
       const age = (this.popAge[i] as number) + dt;
       this.popAge[i] = age;
@@ -243,10 +263,11 @@ export class WeaponView {
     this.flash.visible = flash > 0;
     const alpha = this.flash.material.uniforms.uAlpha;
     if (alpha) alpha.value = flash;
-    this.flash.scale.setScalar(0.7 + 0.6 * flash);
+    this.flash.scale.setScalar((0.7 + 0.6 * flash) * (0.6 + 0.4 * model.kick));
   }
 
   render(renderer: WebGLRenderer): void {
+    if (!this.root.visible) return;
     renderer.clearDepth();
     renderer.render(this.scene, this.camera);
   }
@@ -258,8 +279,8 @@ export class WeaponView {
    */
   muzzleWorld(mainCamera: Camera, out: Vector3): Vector3 {
     this.root.updateMatrixWorld();
-    this.ndc.copy(MUZZLE_LOCAL);
-    this.model.localToWorld(this.ndc);
+    this.ndc.copy(this.model.muzzle);
+    this.model.group.localToWorld(this.ndc);
     this.ndc.project(this.camera);
     out.set(this.ndc.x, this.ndc.y, 0.5).unproject(mainCamera);
     const eye = mainCamera.position;
@@ -267,5 +288,3 @@ export class WeaponView {
     return out.copy(eye).addScaledVector(this.ray, MUZZLE_DISTANCE);
   }
 }
-
-const WHITE = new Color(0xffffff);

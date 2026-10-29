@@ -26,8 +26,19 @@ export const Part = {
   /** Lower legs: bend at the knee (negative = heel back). */
   shinL: 7,
   shinR: 8,
+  /**
+   * The three guns in the right hand (M16). Their pose value is a scale (0 hidden, 1
+   * shown) around the hand; they follow the right arm.
+   */
+  gunPistol: 9,
+  gunSniper: 10,
+  gunSmg: 11,
 } as const;
-export const PART_COUNT = 9;
+export const PART_COUNT = 12;
+/** First gun part; gun `WeaponId` w is part `FIRST_GUN + w`. */
+export const FIRST_GUN = Part.gunPistol;
+/** The right hand, where guns are held and scale from. */
+const HAND: [number, number, number] = [0.36, 0.8, 0];
 /** Hip height of the legs in design units (the shins' second joint). */
 const HIP_Y = 0.86;
 /** Slot in the pose after the part angles: the upper body's twist about the vertical axis. */
@@ -44,6 +55,9 @@ const PIVOTS: readonly [number, number, number][] = [
   [0, 0, 0],
   [-0.15, 0.45, 0],
   [0.15, 0.45, 0],
+  HAND,
+  HAND,
+  HAND,
 ];
 
 /** [part, width, height, depth, x, y (center), z, shade]; -Z is the front. Shade 1 = main color. */
@@ -87,13 +101,22 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
       [Part.armL, 0.16, 0.32, 0.2, -0.36, 0.95, -0.02, 1],
       [Part.armR, 0.12, 0.3, 0.14, 0.36, 1.27, 0, FRAME],
       [Part.armR, 0.16, 0.32, 0.2, 0.36, 0.95, -0.02, 1],
-      // The weapon, held along the forearm: it points forward when the arm aims.
-      [Part.armR, 0.08, 0.36, 0.11, 0.36, 0.62, -0.04, FRAME],
+      // Guns, held along the forearm: they point forward when the arm aims (-Z in this
+      // rest pose is up when aiming, +Z is down).
+      [Part.gunPistol, 0.08, 0.34, 0.11, 0.36, 0.63, -0.04, FRAME],
+      [Part.gunSniper, 0.06, 0.8, 0.08, 0.36, 0.42, -0.04, FRAME],
+      [Part.gunSniper, 0.09, 0.2, 0.13, 0.36, 0.86, -0.02, 1],
+      [Part.gunSniper, 0.06, 0.26, 0.07, 0.36, 0.62, -0.13, FRAME],
+      [Part.gunSmg, 0.09, 0.42, 0.12, 0.36, 0.61, -0.04, FRAME],
+      [Part.gunSmg, 0.06, 0.09, 0.17, 0.36, 0.7, 0.1, 1],
     ],
     glow: [
       [Part.head, 0.26, 0.05, 0.02, 0, 1.7, -0.19, 1],
       [Part.torso, 0.14, 0.14, 0.03, 0, 1.34, -0.26, 1],
-      [Part.armR, 0.03, 0.22, 0.012, 0.36, 0.6, -0.1, 1],
+      [Part.gunPistol, 0.03, 0.22, 0.012, 0.36, 0.6, -0.1, 1],
+      [Part.gunSniper, 0.04, 0.02, 0.05, 0.36, 0.5, -0.13, 1],
+      [Part.gunSniper, 0.025, 0.5, 0.012, 0.36, 0.4, -0.085, 1],
+      [Part.gunSmg, 0.03, 0.3, 0.012, 0.36, 0.6, -0.105, 1],
     ],
   },
 };
@@ -131,11 +154,14 @@ export function createFigure(kind: FigureKind, width: number, height: number): F
   return {
     body: build(f.body, sx, sy, true),
     glow: f.glow.length > 0 ? build(f.glow, sx, sy, false) : null,
-    pieces: f.body.map(([, w, h, d, x, y, z, shade]) => ({
-      size: [w * sx, h * sy, d * sx],
-      center: [x * sx, y * sy, z * sx],
-      shade,
-    })),
+    // Guns are not part of the break-apart (only the held one is visible).
+    pieces: f.body
+      .filter(([part]) => part < FIRST_GUN)
+      .map(([, w, h, d, x, y, z, shade]) => ({
+        size: [w * sx, h * sy, d * sx],
+        center: [x * sx, y * sy, z * sx],
+        shade,
+      })),
   };
 }
 
@@ -154,6 +180,7 @@ const poseShader = /* glsl */ `
   attribute vec3 aPivot;
   uniform float uPose[${PART_COUNT + 1}];
   uniform vec3 uTorsoPivot;
+  uniform vec3 uArmPivot;
   uniform float uHipY;
   vec3 rotX(vec3 v, float a) {
     float s = sin(a);
@@ -169,7 +196,14 @@ const poseShader = /* glsl */ `
   // twists on the hip (the legs keep pointing where the figure runs).
   vec3 posePoint(vec3 p) {
     int part = int(aPart + 0.5);
-    p = aPivot + rotX(p - aPivot, uPose[part]);
+    if (part >= ${FIRST_GUN}) {
+      // A gun: shown at its scale around the hand, then it moves like the right arm.
+      p = aPivot + (p - aPivot) * uPose[part];
+      p = uArmPivot + rotX(p - uArmPivot, uPose[${Part.armR}]);
+      part = ${Part.armR};
+    } else {
+      p = aPivot + rotX(p - aPivot, uPose[part]);
+    }
     if (part >= 7) {
       // Shin: the knee bend first, then the thigh's swing at the hip.
       vec3 hip = vec3(aPivot.x, uHipY, aPivot.z);
@@ -181,6 +215,7 @@ const poseShader = /* glsl */ `
   }
   vec3 poseNormal(vec3 n) {
     int part = int(aPart + 0.5);
+    if (part >= ${FIRST_GUN}) part = ${Part.armR};
     n = rotX(n, uPose[part]);
     if (part >= 7) n = rotX(n, uPose[part - 3]);
     if (part >= 1 && part <= 3) n = rotX(n, uPose[0]);
@@ -200,9 +235,12 @@ export function posable<M extends MeshLambertMaterial | MeshBasicMaterial>(
 ): M {
   const [, pivotY] = PIVOTS[Part.torso] as [number, number, number];
   const torsoPivot = { value: [0, pivotY * (height / 1.8), 0] };
+  const [ax, ay, az] = PIVOTS[Part.armR] as [number, number, number];
+  const armPivot = { value: [ax * (height / 1.8), ay * (height / 1.8), az] };
   (material as Material).onBeforeCompile = (shader) => {
     shader.uniforms.uPose = { value: pose };
     shader.uniforms.uTorsoPivot = torsoPivot;
+    shader.uniforms.uArmPivot = armPivot;
     shader.uniforms.uHipY = { value: HIP_Y * (height / 1.8) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${poseShader}`)

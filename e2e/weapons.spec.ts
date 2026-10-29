@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+
+const FIRE = 4;
+const AIM = 16;
+const RELOAD = 32;
+/** Weapon select bits: (slot + 1) << 6. */
+const PISTOL = 1 << 6;
+const SNIPER = 2 << 6;
+const SMG = 3 << 6;
+
+test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1&level=duel-1&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await page.evaluate(() => window.__kickflip!.setManual(true));
+  await expect(page.locator('.hud-gun-name')).toHaveText('Pistol');
+
+  // SMG: a spray empties rounds and kicks the view up.
+  const spray = await page.evaluate(
+    ({ smg, fire }) => {
+      const h = window.__kickflip!;
+      h.step({ yaw: Math.PI / 2, buttons: smg }, 20);
+      return h.step({ yaw: Math.PI / 2, buttons: smg | fire }, 30);
+    },
+    { smg: SMG, fire: FIRE },
+  );
+  expect(spray.weapon).toBe(2);
+  expect(spray.ammo[2]).toBe(24);
+  expect(spray.punchPitch).toBeGreaterThan(0.05);
+  await expect(page.locator('.hud-gun-name')).toHaveText('SMG');
+  await expect(page.locator('.hud-ammo b')).toHaveText('24');
+  await page.screenshot({ path: 'artifacts/m16-smg.png' });
+
+  // R reloads a part-empty magazine.
+  const reload = await page.evaluate(
+    ({ smg, reload }) => window.__kickflip!.step({ buttons: smg | reload }, 2),
+    { smg: SMG, reload: RELOAD },
+  );
+  expect(reload.reloadTicks).toBeGreaterThan(0);
+  await expect(page.locator('.hud-reload')).toBeVisible();
+
+  // Sniper: fully scoped after 0.22 s, the scope overlay is up.
+  const scoped = await page.evaluate(
+    ({ sniper, aim }) => {
+      const h = window.__kickflip!;
+      h.step({ buttons: sniper }, 30);
+      return h.step({ buttons: sniper | aim }, 14);
+    },
+    { sniper: SNIPER, aim: AIM },
+  );
+  expect(scoped.weapon).toBe(1);
+  expect(scoped.adsTicks).toBe(13);
+  await expect(page.locator('.scope')).toHaveClass(/\bon\b/);
+  await page.screenshot({ path: 'artifacts/m16-scope.png' });
+
+  // Pistol, aimed down its sights.
+  await page.evaluate(
+    ({ pistol, aim }) => {
+      const h = window.__kickflip!;
+      h.step({ buttons: pistol }, 25);
+      h.step({ buttons: pistol | aim }, 12);
+    },
+    { pistol: PISTOL, aim: AIM },
+  );
+  await expect(page.locator('.scope')).not.toHaveClass(/\bon\b/);
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'artifacts/m16-pistol-ads.png' });
+  expect(errors).toEqual([]);
+});

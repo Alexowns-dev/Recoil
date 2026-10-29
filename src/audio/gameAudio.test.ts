@@ -25,12 +25,23 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
 }
 
 describe('GameAudio', () => {
-  it('plays shot + recoil, or a dry click without a charge', () => {
+  it('plays each gun its own shot, the whoosh only for a spent charge (M16)', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
     audio.onShot(shot({}));
     audio.onShot(shot({ recoil: false }));
-    expect(f.played.map(([n]) => n)).toEqual(['shot', 'recoil', 'dryFire']);
+    audio.onShot(shot({ weapon: 1 }));
+    audio.onShot(shot({ weapon: 2 }));
+    audio.onShot(shot({ shooter: 1, weapon: 1 }));
+    expect(f.played.map(([n]) => n)).toEqual([
+      'shot',
+      'recoil',
+      'shot',
+      'sniperShot',
+      'recoil',
+      'smgShot',
+      'enemySniper',
+    ]);
   });
 
   it('distinguishes body and head hits', () => {

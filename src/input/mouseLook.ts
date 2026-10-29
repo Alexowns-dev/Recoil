@@ -13,12 +13,14 @@ export class MouseLook {
   yaw = 0;
   pitch = 0;
   sensitivity = DEFAULT_SENSITIVITY;
+  /** Extra factor while zoomed (aiming down sights): keeps the feel at any zoom (M16). */
+  zoomScale = 1;
   enabled = false;
 
   constructor(target: Document) {
     target.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
-      const radPerCount = DEGREES_PER_COUNT * this.sensitivity * DEG;
+      const radPerCount = DEGREES_PER_COUNT * this.sensitivity * this.zoomScale * DEG;
       this.yaw -= e.movementX * radPerCount;
       this.pitch -= e.movementY * radPerCount;
       if (this.pitch > MAX_PITCH) this.pitch = MAX_PITCH;
