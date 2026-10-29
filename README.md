@@ -1,4 +1,4 @@
-# KICKFLIP
+# RECOIL (formerly KICKFLIP)
 
 Fast desktop browser FPS where the weapon is also your main movement tool.
 

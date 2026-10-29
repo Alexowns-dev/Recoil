@@ -1,5 +1,5 @@
 /**
- * KICKFLIP game server (SPEC M8): Node + ws, authoritative duels in private rooms with a
+ * RECOIL game server (SPEC M8): Node + ws, authoritative duels in private rooms with a
  * 6-digit code, no accounts. Optionally serves the built game (`--static dist`), so one
  * process can host everything. Start: `npm run server` (dev) or see docs/DEPLOY.md.
  */
@@ -67,7 +67,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.size }));
     } else if (staticDir) serveStatic(staticDir, req, res);
-    else res.writeHead(200, { 'content-type': 'text/plain' }).end('KICKFLIP game server');
+    else res.writeHead(200, { 'content-type': 'text/plain' }).end('RECOIL game server');
   });
   const wss = new WebSocketServer({
     server: http,

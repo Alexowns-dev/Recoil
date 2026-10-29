@@ -112,7 +112,7 @@ export function startMainMenu(root: HTMLElement): void {
   menu.innerHTML = `
     <div class="menu-panel main-panel">
       <header class="menu-title">
-        <h1>KICKFLIP</h1>
+        <h1>RECOIL</h1>
         <p class="menu-tagline">Every shot moves you.</p>
       </header>
       <section class="menu-section">

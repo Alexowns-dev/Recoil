@@ -27,7 +27,7 @@ import {
 } from './crosshair';
 
 /** Shown at the bottom of the settings (M18). */
-const CREDITS = 'KICKFLIP v1.0 · Game by Alexandros Gaitanidis';
+const CREDITS = 'RECOIL v1.0 · Game by Alexandros Gaitanidis';
 
 type NumberKey =
   | 'sensitivity'

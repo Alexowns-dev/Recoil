@@ -473,6 +473,10 @@
   - Legendary skin "Ascendant" (animated): core runs through the spectrum and pulses, the
     brass follows and glows, the stone shimmers violet; unlocked by beating Insane on all
     three arenas (profile keeps the arenas). Locker card with a flowing spectrum frame.
+- **Name: RECOIL** (user, 2026-10-29; was KICKFLIP). Visible name only (menus, pause,
+  credits, page title, server text, docs titles). Storage keys (`kickflip.*`), the test
+  hook (`window.__kickflip`), `VITE_KICKFLIP_SERVER` and the package name stay, so saved
+  settings, skins and records survive.
 
 ## Decisions
 

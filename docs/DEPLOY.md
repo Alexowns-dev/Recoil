@@ -1,4 +1,4 @@
-# Deploying KICKFLIP
+# Deploying RECOIL
 
 Two parts:
 

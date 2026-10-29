@@ -1,4 +1,4 @@
-# KICKFLIP
+# RECOIL (formerly KICKFLIP)
 
 Fast desktop browser FPS where the weapon is the main movement tool: every shot moves you.
 Solo first (movement playground, time trial with ghost), built multiplayer-ready via a deterministic sim.

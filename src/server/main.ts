@@ -11,6 +11,6 @@ const allowedOrigins =
     .filter((o) => o !== '') ?? null;
 
 void startServer({ port, staticDir, allowedOrigins }).then((s) => {
-  console.log(`KICKFLIP server on :${s.port}${staticDir ? `, serving ${staticDir}` : ''}`);
+  console.log(`RECOIL server on :${s.port}${staticDir ? `, serving ${staticDir}` : ''}`);
   if (allowedOrigins) console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
 });

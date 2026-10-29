@@ -37,7 +37,7 @@ export class PauseMenu {
     this.root.className = 'pause-overlay';
     this.root.innerHTML = `
       <div class="menu-panel pause-panel">
-        <h1>KICKFLIP</h1>
+        <h1>RECOIL</h1>
         <p class="pause-level">${levelName}</p>
         <div class="pause-note"></div>
         <div class="menu-list">
