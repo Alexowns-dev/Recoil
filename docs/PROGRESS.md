@@ -304,6 +304,24 @@
     with the crosshair on a target moving on a smooth path. Result: targets, accuracy,
     center hits, reaction / time on target, best per mode (localStorage). Hits: ray vs
     target sphere on each tick's shots, deterministic.
+- **M14 (second duel arena, easier wall-kicks) done.** `check` (245 tests), `build` and
+  `test:e2e` (34 tests, twice) green. User: wall-kicks never work for them, maybe leave them
+  out; "decide yourself". Decision: keep them (course 1, playground and both arenas use
+  them) but make them forgiving and visible.
+  - Wall-kicks: range 0.35 -> 0.6 m; new `wallKickOnHold`: a held jump key kicks off a new
+    wall once the rise has slowed below 5.5 m/s ("hold jump and steer into the walls";
+    simulated: the 8 m test shaft is climbed both with presses and with a held key). Shaft
+    height per kick 0.72 -> 0.51 m (kicks happen earlier). Arrows above the crosshair light
+    up while a kick is possible; the pause menu has a one-line tip. Protocol v5, records
+    physics version 4, old replays keep the pressed-only rule.
+  - Duel arena 2 "Twin Spires" (`duel-2`): 34 x 28 m, two 2 m side terraces with a step, a
+    bridge at 4.5 m between two pillars, four low covers, kick walls at the north and south
+    edges, ground waypoint loop. Bot duels there: no ring-outs, hard vs medium 23:1, hard vs
+    easy 34:0, exchange mean 10.3 s (52 % within 5-15 s), 2.5-5 points per duel. 24 draw calls.
+  - Menu: one "Versus bot" row with an arena picker (Plaza / Twin Spires, remembered).
+    `npm run duels` takes `DUELS_LEVEL`. Online duels still use the plaza (arena choice
+    online needs the joining client to load the room's level: later).
+  - e2e: 45 s per test (software WebGL under load).
 
 ## Decisions
 
@@ -440,9 +458,8 @@
 
 ## Next step
 
-- User: playtest M13 (menus, settings, how the bots move, aim training) and the M12
-  tuning pass (bots, pace, hit sounds).
-- **M14 more parkour** (course 2, course selection, real medal times) or, given the duel
-  focus, a second duel arena first: the user decides.
-- Later: online polish, website upload (static, free), game server.
+- User: playtest wall-kicks (hold jump, watch the arrows), arena 2, M13 (menus, bot
+  movement, aim training) and the M12 tuning (bots, pace, hit sounds).
+- Next options: online arena choice; more parkour (course 2, course selection, real medal
+  times); website upload (static, free); game server when the user decides.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.
