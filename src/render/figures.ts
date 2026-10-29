@@ -11,7 +11,8 @@ import type { FigureKind } from './style';
 
 /**
  * Animated parts. Each rotates about the X axis (forward/back) around its own pivot;
- * head and arms also follow the torso. Index = slot in the pose uniform.
+ * head and arms also follow the torso, shins (with the feet) follow their thigh.
+ * Index = slot in the pose uniform.
  */
 export const Part = {
   torso: 0,
@@ -22,8 +23,15 @@ export const Part = {
   legR: 5,
   /** Moves only with the whole figure (pelvis, classic block). */
   fixed: 6,
+  /** Lower legs: bend at the knee (negative = heel back). */
+  shinL: 7,
+  shinR: 8,
 } as const;
-export const PART_COUNT = 7;
+export const PART_COUNT = 9;
+/** Hip height of the legs in design units (the shins' second joint). */
+const HIP_Y = 0.86;
+/** Slot in the pose after the part angles: the upper body's twist about the vertical axis. */
+export const TWIST = PART_COUNT;
 
 /** Where each part turns (design units: 1.8 m tall, 0.8 m wide body, origin at the feet). */
 const PIVOTS: readonly [number, number, number][] = [
@@ -31,9 +39,11 @@ const PIVOTS: readonly [number, number, number][] = [
   [0, 1.52, 0],
   [-0.36, 1.42, 0],
   [0.36, 1.42, 0],
-  [-0.15, 0.86, 0],
-  [0.15, 0.86, 0],
+  [-0.15, HIP_Y, 0],
+  [0.15, HIP_Y, 0],
   [0, 0, 0],
+  [-0.15, 0.45, 0],
+  [0.15, 0.45, 0],
 ];
 
 /** [part, width, height, depth, x, y (center), z, shade]; -Z is the front. Shade 1 = main color. */
@@ -61,11 +71,11 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
   robot: {
     body: [
       [Part.legL, 0.18, 0.42, 0.22, -0.15, 0.64, 0, FRAME],
-      [Part.legL, 0.26, 0.38, 0.32, -0.15, 0.25, -0.01, 1],
-      [Part.legL, 0.24, 0.08, 0.38, -0.15, 0.04, -0.05, FRAME],
+      [Part.shinL, 0.26, 0.38, 0.32, -0.15, 0.25, -0.01, 1],
+      [Part.shinL, 0.24, 0.08, 0.38, -0.15, 0.04, -0.05, FRAME],
       [Part.legR, 0.18, 0.42, 0.22, 0.15, 0.64, 0, FRAME],
-      [Part.legR, 0.26, 0.38, 0.32, 0.15, 0.25, -0.01, 1],
-      [Part.legR, 0.24, 0.08, 0.38, 0.15, 0.04, -0.05, FRAME],
+      [Part.shinR, 0.26, 0.38, 0.32, 0.15, 0.25, -0.01, 1],
+      [Part.shinR, 0.24, 0.08, 0.38, 0.15, 0.04, -0.05, FRAME],
       [Part.fixed, 0.44, 0.16, 0.3, 0, 0.9, 0, FRAME],
       [Part.torso, 0.36, 0.2, 0.28, 0, 1.06, 0, FRAME],
       [Part.torso, 0.64, 0.36, 0.5, 0, 1.33, 0, 1],
@@ -77,10 +87,13 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
       [Part.armL, 0.16, 0.32, 0.2, -0.36, 0.95, -0.02, 1],
       [Part.armR, 0.12, 0.3, 0.14, 0.36, 1.27, 0, FRAME],
       [Part.armR, 0.16, 0.32, 0.2, 0.36, 0.95, -0.02, 1],
+      // The weapon, held along the forearm: it points forward when the arm aims.
+      [Part.armR, 0.08, 0.36, 0.11, 0.36, 0.62, -0.04, FRAME],
     ],
     glow: [
       [Part.head, 0.26, 0.05, 0.02, 0, 1.7, -0.19, 1],
       [Part.torso, 0.14, 0.14, 0.03, 0, 1.34, -0.26, 1],
+      [Part.armR, 0.03, 0.22, 0.012, 0.36, 0.6, -0.1, 1],
     ],
   },
 };
@@ -126,34 +139,52 @@ export function createFigure(kind: FigureKind, width: number, height: number): F
   };
 }
 
-/** Per-figure pose: one angle per part (radians about X, + swings forward / looks up). */
+/**
+ * Per-figure pose: one angle per part (radians about X, + swings forward / looks up), then
+ * the upper body's twist (radians about the vertical axis, see TWIST).
+ */
 export type Pose = Float32Array;
 
 export function createPose(): Pose {
-  return new Float32Array(PART_COUNT);
+  return new Float32Array(PART_COUNT + 1);
 }
 
 const poseShader = /* glsl */ `
   attribute float aPart;
   attribute vec3 aPivot;
-  uniform float uPose[${PART_COUNT}];
+  uniform float uPose[${PART_COUNT + 1}];
   uniform vec3 uTorsoPivot;
+  uniform float uHipY;
   vec3 rotX(vec3 v, float a) {
     float s = sin(a);
     float c = cos(a);
     return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
   }
-  // Own joint first, then head and arms follow the torso.
+  vec3 rotY(vec3 v, float a) {
+    float s = sin(a);
+    float c = cos(a);
+    return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+  }
+  // Own joint first, then head and arms follow the torso, then the whole upper body
+  // twists on the hip (the legs keep pointing where the figure runs).
   vec3 posePoint(vec3 p) {
     int part = int(aPart + 0.5);
     p = aPivot + rotX(p - aPivot, uPose[part]);
+    if (part >= 7) {
+      // Shin: the knee bend first, then the thigh's swing at the hip.
+      vec3 hip = vec3(aPivot.x, uHipY, aPivot.z);
+      p = hip + rotX(p - hip, uPose[part - 3]);
+    }
     if (part >= 1 && part <= 3) p = uTorsoPivot + rotX(p - uTorsoPivot, uPose[0]);
+    if (part <= 3) p = rotY(p, uPose[${PART_COUNT}]);
     return p;
   }
   vec3 poseNormal(vec3 n) {
     int part = int(aPart + 0.5);
     n = rotX(n, uPose[part]);
+    if (part >= 7) n = rotX(n, uPose[part - 3]);
     if (part >= 1 && part <= 3) n = rotX(n, uPose[0]);
+    if (part <= 3) n = rotY(n, uPose[${PART_COUNT}]);
     return n;
   }
 `;
@@ -172,6 +203,7 @@ export function posable<M extends MeshLambertMaterial | MeshBasicMaterial>(
   (material as Material).onBeforeCompile = (shader) => {
     shader.uniforms.uPose = { value: pose };
     shader.uniforms.uTorsoPivot = torsoPivot;
+    shader.uniforms.uHipY = { value: HIP_Y * (height / 1.8) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${poseShader}`)
       .replace(

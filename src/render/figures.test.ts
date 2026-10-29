@@ -29,7 +29,7 @@ describe('figures', () => {
     expect(f.body.getAttribute('aPivot').count).toBe(part.count);
     const used = new Set<number>();
     for (let i = 0; i < part.count; i++) used.add(part.getX(i));
-    expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect([...used].sort()).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]); // with knees
     expect(f.pieces.length).toBeGreaterThan(10); // blocks for the break-apart effect
   });
 
@@ -48,15 +48,56 @@ describe('figures', () => {
 describe('figure animation', () => {
   const input = (over: Partial<AnimInput>): AnimInput => ({
     velX: 0,
+    velY: 0,
     velZ: 0,
     yaw: 0,
     pitch: 0,
     onGround: true,
+    crouched: false,
     sliding: false,
     aims: true,
+    walkSpeed: 6.2,
+    sprintSpeed: 8.5,
     time: 0,
     ...over,
   });
+  const animate = (over: Partial<AnimInput>, seconds = 1): FigureAnimator => {
+    const a = new FigureAnimator();
+    const pose = createPose();
+    for (let t = 0; t < seconds * 60; t++) a.update(1 / 60, input({ ...over, time: t / 60 }), pose);
+    return a;
+  };
+
+  it('points the hips where it runs and twists the upper body to the aim', () => {
+    // Aiming along -Z (yaw 0) while strafing right (+X).
+    const a = animate({ velX: 6 });
+    expect(a.bodyYaw).toBeLessThan(-0.6); // hips turned toward +X (yaw -90 deg is +X)
+    expect(Math.abs(a.twist + a.bodyYaw)).toBeLessThan(0.05); // upper body back on the aim
+    expect(Math.abs(a.twist)).toBeLessThanOrEqual(1.1 + 1e-9); // never more than a spine can
+  });
+
+  it('runs backwards facing the aim instead of turning around', () => {
+    const a = animate({ velZ: 6 }); // aim -Z, moving +Z
+    expect(Math.abs(a.bodyYaw)).toBeLessThan(0.05);
+  });
+
+  it('sinks into crouches and slides instead of being squashed', () => {
+    expect(animate({ crouched: true }).drop).toBeCloseTo(0.42, 2);
+    expect(animate({ crouched: true, sliding: true, velZ: -9 }).drop).toBeCloseTo(0.5, 2);
+    expect(animate({}).drop).toBeCloseTo(0, 3);
+  });
+
+  it('lowers the weapon arm while sprinting and aims it while walking', () => {
+    const pose = (over: Partial<AnimInput>): Float32Array => {
+      const a = new FigureAnimator();
+      const p = createPose();
+      for (let t = 0; t < 60; t++) a.update(1 / 60, input(over), p);
+      return p;
+    };
+    expect(pose({ velZ: -5 })[Part.armR]!).toBeGreaterThan(1.3);
+    expect(Math.abs(pose({ velZ: -8.5 })[Part.armR]!)).toBeLessThan(1);
+  });
+
   const run = (over: Partial<AnimInput>, seconds = 1): Float32Array[] => {
     const a = new FigureAnimator();
     const pose = createPose();
@@ -97,6 +138,6 @@ describe('figure animation', () => {
     expect(up[Part.head]!).toBeGreaterThan(0.2);
     const slide = run({ velZ: -9, sliding: true }).at(-1)!;
     expect(slide[Part.torso]!).toBeLessThan(-0.2);
-    expect(slide.length).toBe(PART_COUNT);
+    expect(slide.length).toBe(PART_COUNT + 1);
   });
 });

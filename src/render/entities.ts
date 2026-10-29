@@ -100,12 +100,16 @@ export class EntityView {
   /** Reused every frame (no allocations in the render loop). */
   private readonly anim: AnimInput = {
     velX: 0,
+    velY: 0,
     velZ: 0,
     yaw: 0,
     pitch: 0,
     onGround: true,
+    crouched: false,
     sliding: false,
     aims: false,
+    walkSpeed: 6,
+    sprintSpeed: 8,
     time: 0,
   };
 
@@ -186,12 +190,11 @@ export class EntityView {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    const { height, crouchHeight } = this.config.body;
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i] as EntityState;
       this.session.interpolatedPosition(i, alpha, this.pos);
       const f = this.figures[i];
-      if (f) this.updateFigure(f, i, e, now, dt, height, crouchHeight);
+      if (f) this.updateFigure(f, i, e, now, dt);
       const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
       if (e.alive) this.placeShadow(shadow, this.pos);
       else shadow.visible = false;
@@ -199,42 +202,42 @@ export class EntityView {
     this.debris.update(dt);
   }
 
-  private updateFigure(
-    f: Figure,
-    i: number,
-    e: EntityState,
-    now: number,
-    dt: number,
-    height: number,
-    crouchHeight: number,
-  ): void {
+  private updateFigure(f: Figure, i: number, e: EntityState, now: number, dt: number): void {
     const { body } = f;
     if (f.wasAlive && !e.alive) {
       this.debris.burst(this.geometry, this.pos, e.yaw, e.vel, f.color);
     } else if (!f.wasAlive && e.alive) {
       f.spawnedAt = now;
+      f.animator.snap(f.pose, e.yaw);
     }
     f.wasAlive = e.alive;
 
     body.visible = e.alive;
-    body.position.copy(this.pos);
-    body.rotation.y = e.yaw;
     const a = this.anim;
+    const m = this.config.movement;
     a.velX = e.vel.x;
+    a.velY = e.vel.y;
     a.velZ = e.vel.z;
     a.yaw = e.yaw;
     a.pitch = e.pitch;
     a.onGround = e.onGround;
+    a.crouched = e.crouched;
     a.sliding = e.slideTicks > 0;
     a.aims = f.aims;
+    a.walkSpeed = m.groundMaxSpeed;
+    a.sprintSpeed = m.sprintMaxSpeed;
     a.time = now / 1000;
-    f.animator.update(dt, a, f.pose);
+    const anim = f.animator;
+    anim.update(dt, a, f.pose);
+    // Hips point where it runs (the shader twists the upper body to the aim); the body
+    // sinks into crouches, slides and landings instead of being squashed.
+    body.position.set(this.pos.x, this.pos.y - anim.drop + anim.bounce, this.pos.z);
+    body.rotation.set(0, anim.bodyYaw, anim.roll, 'YXZ');
 
     // Hit flash: squash and a color flash; respawn: grow from the feet, glowing.
     const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
     const grow = Math.min(1, (now - f.spawnedAt) / 1000 / MATERIALIZE_TIME);
-    const crouch = e.crouched ? crouchHeight / height : 1;
-    body.scale.set(1 + SQUASH * k, crouch * (1 - SQUASH * k) * grow, 1 + SQUASH * k);
+    body.scale.set(1 + SQUASH * k, (1 - SQUASH * k) * grow, 1 + SQUASH * k);
     body.material.color
       .copy(f.color)
       .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, Math.max(k, 1 - grow));
