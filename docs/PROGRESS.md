@@ -260,6 +260,32 @@
     (limit 100); particle pools 220 + 260, all effects pooled without per-frame allocations.
   - Protocol v4: the version now also changes with the shared sim; an outdated local server
     (pre-M11 movement) made the two-browser e2e fail under load.
+- **M12 playtest (user, 2026-10-29):** remove online practice vs bot from the menu; medium
+  and hard bots too strong (hard barely playable): all three easier and more human, rare
+  slides; hit sounds should be harder and more satisfying (hit marker, head hits most
+  rewarding, not the gun sound); take some pace out of the whole game vs bots, a balanced
+  middle, not so slow that movement loses its point.
+- **Tuning pass after the M12 playtest (user asked to adjust, 2026-10-29):**
+  - Pace: walk 6.5 -> 6.2, sprint 9 -> 8.5, air 8 -> 7.6 m/s, slide push 1.5 -> 1.2 m/s,
+    fire interval 0.35 -> 0.42 s, hit knockback 7 -> 6 m/s, duel respawn 1 -> 1.5 s. Jump,
+    gravity and recoil unchanged (parkour and recoil jumps stay). Sprint jump 5.85 -> 5.52 m,
+    slide jump 6.08 -> 5.61 m; all levels still reachable. Records: physics version 3.
+  - Bots: reaction 0.45/0.35/0.22 -> 0.6/0.48/0.32 s, aim error 6/4.5/1.8 -> 8/5.5/3.5 deg,
+    turn 180/300/600 -> 150/230/380 deg/s (easy/medium/hard). Human traits: reaction rolled
+    per sighting (75-125 %), aim at where the target was 0.2/0.12/0.08 s ago, more spread
+    while running, walk while fighting and side-step only part of the time (medium 50 %,
+    hard 75 %), sprint on the way with rare slides. They no longer shoot with their back to
+    an edge, step to the middle instead and brake when drifting toward an edge: their own
+    recoil caused 80 %+ of ring-outs once fights got longer.
+  - `npm run duels`: ring-outs 0 %, hard vs medium 18:2, hard vs easy 30:0, exchange mean
+    8.2 s, 58 % within the 5-15 s target (was 14 %). Bot-vs-bot points per duel are low
+    (0.7-2.5) because both sides dodge; vs a person: user test.
+  - Sounds: hit marker = dry high tick + distorted crack + punch; head hit = sharp crack,
+    ringing metallic ding, heavy clipped low impact and a ring bursting from the crosshair;
+    kill = clipped low boom under the chord. Compressor in the sfx chain.
+  - Menu: online practice vs bot removed (`?online=bot-...` still works for tests).
+  - Netcode: correction-cause windows in server ticks (30) instead of 500 ms local time.
+    netsim at 80 +- 20 ms: knockback corrections mean 1.53 m (was 1.95; smaller knockback).
 
 ## Decisions
 
@@ -396,7 +422,7 @@
 
 ## Next step
 
-- User: playtest M12 (look, effects, sounds, FPS on the laptop).
-- **M13 aim training**, **M14 more parkour** (course 2, course selection, real medal times).
-- Later: online polish, edge-aware bots, website upload (static, free), game server.
+- User: playtest the tuning pass (bots, pace, hit sounds).
+- **M13 aim training** (plan presented 2026-10-29, waiting for OK), then M14 more parkour.
+- Later: online polish, website upload (static, free), game server.
 - Still open: weapon tuning after real online duels; course-1 medal times from real runs.
