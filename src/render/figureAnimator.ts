@@ -1,10 +1,19 @@
 import { Part, PART_COUNT, TWIST, type Pose } from './figures';
 
-/** m per full step cycle at walking and at sprinting speed (two steps). */
-const STRIDE_WALK = 1.6;
-const STRIDE_SPRINT = 2.3;
-const SWING_WALK = 0.55;
-const SWING_SPRINT = 0.85;
+/**
+ * m per full step cycle at walking and at sprinting speed (two steps). M15: longer strides
+ * and a lower cadence (~5 steps/s), so the feet roughly keep pace with the ground.
+ */
+const STRIDE_WALK = 2.2;
+const STRIDE_SPRINT = 3.0;
+const SWING_WALK = 0.62;
+const SWING_SPRINT = 0.82;
+/** m the body rises between steps (smooth, two bumps per cycle). */
+const BOUNCE = 0.035;
+/** rad of torso pitch per m/s^2 of acceleration (lean into a start, back on a stop). */
+const ACCEL_LEAN = 0.012;
+const MAX_ACCEL_LEAN = 0.16;
+const ACCEL_TAU = 0.08;
 /** s: how fast the pose and the hip follow their targets (soft, never snapping). */
 const POSE_TAU = 0.075;
 const HIP_TAU = 0.12;
@@ -64,6 +73,9 @@ export class FigureAnimator {
   private landing = 0;
   private wasOnGround = true;
   private started = false;
+  /** Smoothed acceleration along the hip direction (m/s^2), for the weight shift. */
+  private accel = 0;
+  private lastAlong = 0;
   private readonly target = new Float32Array(PART_COUNT);
 
   update(dt: number, s: AnimInput, pose: Pose): void {
@@ -98,6 +110,12 @@ export class FigureAnimator {
     // Speed along the hip direction drives the stride; sideways speed leans the body.
     const along = -Math.sin(this.bodyYaw) * s.velX - Math.cos(this.bodyYaw) * s.velZ;
     const side = Math.cos(this.bodyYaw) * s.velX - Math.sin(this.bodyYaw) * s.velZ;
+    if (dt > 0) {
+      const a = s.onGround ? (along - this.lastAlong) / dt : 0;
+      this.accel += (a - this.accel) * (1 - Math.exp(-dt / ACCEL_TAU));
+    }
+    this.lastAlong = along;
+    const lean = Math.max(-MAX_ACCEL_LEAN, Math.min(MAX_ACCEL_LEAN, this.accel * ACCEL_LEAN));
     const sprint = Math.max(
       0,
       Math.min(1, (speed - s.walkSpeed) / Math.max(0.1, s.sprintSpeed - s.walkSpeed)),
@@ -135,7 +153,7 @@ export class FigureAnimator {
       t[Part.legR] = rising ? -0.25 : -0.05;
       t[Part.shinL] = rising ? -1.2 : -0.45;
       t[Part.shinR] = rising ? -0.9 : -0.3;
-      t[Part.armL] = rising ? -1.0 : -0.6;
+      t[Part.armL] = holdsAim ? aimArm * 0.82 : rising ? -1.0 : -0.6;
       t[Part.armR] = holdsAim ? aimArm : 0.6;
     } else {
       if (speed > 0.3) {
@@ -145,14 +163,15 @@ export class FigureAnimator {
       }
       const swingAmp = (SWING_WALK + (SWING_SPRINT - SWING_WALK) * sprint) * amount;
       const swing = Math.sin(this.phase) * swingAmp;
-      // The body rises at mid-stride and sinks at each step.
-      bounce = Math.abs(Math.cos(this.phase)) * 0.045 * amount;
+      // The body rises at mid-stride and sinks at each step (smooth, no kink at contact).
+      bounce = (0.5 + 0.5 * Math.cos(2 * this.phase)) * BOUNCE * amount;
       // Crouched: thighs forward and knees bent so the feet stay on the ground under the hip.
       const crouchBase = s.crouched ? 1.1 : 0;
       this.dropTarget = s.crouched ? CROUCH_DROP : 0;
       t[Part.torso] =
         Math.max(-1, Math.min(1, along / s.sprintSpeed)) * (0.12 + 0.14 * sprint) +
         (s.crouched ? 0.3 : 0) +
+        lean +
         breathe +
         s.pitch * 0.25;
       t[Part.head] = s.pitch * 0.6 - sprint * 0.1;
@@ -164,7 +183,8 @@ export class FigureAnimator {
       const bendR = Math.max(0, Math.sin(this.phase - 0.6));
       t[Part.shinL] = (s.crouched ? -1.9 : 0) - knee * bendL - 0.06 * amount;
       t[Part.shinR] = (s.crouched ? -1.9 : 0) - knee * bendR - 0.06 * amount;
-      t[Part.armL] = -swing * (0.8 + 0.4 * sprint);
+      // Aiming, both hands hold the weapon (the left arm supports it, a little lower).
+      t[Part.armL] = holdsAim ? aimArm * 0.82 : -swing * (0.8 + 0.4 * sprint);
       t[Part.armR] = holdsAim ? aimArm : swing * (0.8 + 0.4 * sprint);
     }
     t[Part.fixed] = 0;
@@ -195,5 +215,7 @@ export class FigureAnimator {
     this.aimYaw = yaw;
     this.twist = 0;
     this.drop = this.dropTarget;
+    this.accel = 0;
+    this.lastAlong = 0;
   }
 }

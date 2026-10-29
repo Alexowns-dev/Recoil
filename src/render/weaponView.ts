@@ -198,14 +198,15 @@ export class WeaponView {
     // Bob while running, and the lowered sprint pose.
     const moving = m.onGround && m.speed > 0.5;
     this.bobAmount += ((moving ? Math.min(1, m.speed / m.sprintSpeed) : 0) - this.bobAmount) * k;
-    if (moving) this.bobPhase = (this.bobPhase + (m.speed * dt * Math.PI) / 1.9) % (2 * Math.PI);
+    // One bob cycle per two steps (stride as in the figure animation): a figure eight.
+    if (moving) this.bobPhase = (this.bobPhase + (m.speed * dt * 2 * Math.PI) / 2.4) % (2 * Math.PI);
     const sprint =
       m.onGround && m.sprinting
         ? Math.max(0, Math.min(1, (m.speed - m.walkSpeed) / (m.sprintSpeed - m.walkSpeed)))
         : 0;
     this.lower += (sprint - this.lower) * (1 - Math.exp(-dt / LOWER_TAU));
-    const bobX = Math.sin(this.bobPhase) * 0.008 * this.bobAmount;
-    const bobY = -Math.abs(Math.cos(this.bobPhase)) * 0.01 * this.bobAmount;
+    const bobX = Math.sin(this.bobPhase) * 0.009 * this.bobAmount;
+    const bobY = -(0.5 - 0.5 * Math.cos(2 * this.bobPhase)) * 0.009 * this.bobAmount;
 
     this.root.position.set(
       BASE.x + this.swayX + bobX + this.lower * 0.02,
