@@ -156,9 +156,10 @@ export interface GameConfig {
 
 /**
  * M16 guns. Pistol = the pre-M16 weapon (same rate, damage, recoil jump), now with a
- * magazine and a small view kick. Sniper: precise once scoped (0.22 s: quickscopes work),
+ * magazine and a small view kick. Sniper: precise once scoped (0.15 s: quickscopes work),
  * wild from the hip, a big recoil jump. SMG: fast, weak at range, a strong climbing spray
- * pattern you pull down against; every shot pushes a little, no charges.
+ * pattern you pull down against; every shot pushes a little, no charges. Sniper aim
+ * 0.22 -> 0.15 s after the M17 playtest.
  */
 export const defaultGuns: GunConfig[] = [
   {
@@ -202,7 +203,8 @@ export const defaultGuns: GunConfig[] = [
     magazine: 5,
     reloadTime: 2.4,
     switchTime: 0.45,
-    adsTime: 0.22,
+    // M17 playtest: quickscopes felt a little slow: 0.22 -> 0.15 s.
+    adsTime: 0.15,
     hipSpread: 7,
     adsSpread: 0,
     moveSpread: 3,

@@ -217,7 +217,9 @@ export class Bot {
       // The shot goes where the view kick points: pull part of it back down.
       wantYaw = Math.atan2(-dx, -dz) + this.errYaw * spread - me.punchYaw * s.recoilControl;
       wantPitch =
-        Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch * spread - me.punchPitch * s.recoilControl;
+        Math.atan2(dy, Math.hypot(dx, dz)) +
+        this.errPitch * spread -
+        me.punchPitch * s.recoilControl;
       if (scoped) c.buttons |= Buttons.aim;
       if (s.strafe) {
         if (--this.strafeTicks <= 0) {

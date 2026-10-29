@@ -25,18 +25,6 @@ body {
   pointer-events: none;
 }
 
-.crosshair {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 4px;
-  height: 4px;
-  margin: -2px 0 0 -2px;
-  border-radius: 50%;
-  background: #ff3d7f;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
-}
-
 .pause-overlay {
   position: absolute;
   inset: 0;
@@ -126,13 +114,31 @@ body {
   display: none;
 }
 
+/* Kick charges: bottom right above the weapon panel (M18: out of the aim's way). */
 .hud-charges {
   position: absolute;
-  left: 50%;
-  top: calc(50% + 22px);
+  right: 26px;
+  bottom: 124px;
   display: flex;
+  align-items: center;
   gap: 6px;
-  transform: translateX(-50%);
+}
+
+.hud-charges::before {
+  content: 'KICK';
+  margin-right: 4px;
+  color: #f6f7f9;
+  font:
+    700 10px/1 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.16em;
+  opacity: 0.7;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.aim-training .hud-charges {
+  display: none;
 }
 
 .charge-pip {
@@ -984,20 +990,9 @@ body {
   background: #f2dcb8;
 }
 
-:root[data-look='isles'] .crosshair {
-  width: 5px;
-  height: 5px;
-  margin: -2.5px 0 0 -2.5px;
-  background: var(--gold);
-  box-shadow:
-    0 0 0 1.5px rgba(42, 29, 14, 0.75),
-    0 0 6px rgba(255, 201, 74, 0.7);
-}
-
 /* Charges as two glowing crystals under the crosshair. */
 :root[data-look='isles'] .hud-charges {
   gap: 10px;
-  top: calc(50% + 24px);
 }
 
 :root[data-look='isles'] .charge-pip {
@@ -1638,7 +1633,6 @@ body {
   display: none;
 }
 
-/* Wall-kick possible: two chevrons above the crosshair (M14). */
 .pause-tip {
   max-width: 340px;
   margin: 16px auto 0;
@@ -1754,58 +1748,6 @@ body {
   height: 100%;
   background: var(--accent, #ffc94a);
   transform-origin: left;
-}
-
-.spread {
-  --gap: 6px;
-  position: absolute;
-  left: 50%;
-  top: 50%;
-}
-
-.spread[hidden] {
-  display: none;
-}
-
-.spread i {
-  position: absolute;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
-  transition: transform 0.05s linear;
-}
-
-.spread .t,
-.spread .b {
-  width: 2px;
-  height: 7px;
-  left: -1px;
-}
-
-.spread .l,
-.spread .r {
-  width: 7px;
-  height: 2px;
-  top: -1px;
-}
-
-.spread .t {
-  top: -7px;
-  transform: translateY(calc(-1 * var(--gap)));
-}
-
-.spread .b {
-  top: 0;
-  transform: translateY(var(--gap));
-}
-
-.spread .l {
-  left: -7px;
-  transform: translateX(calc(-1 * var(--gap)));
-}
-
-.spread .r {
-  left: 0;
-  transform: translateX(var(--gap));
 }
 
 /* Sniper scope: a dark ring around a clear lens with fine cross lines. */
@@ -2100,7 +2042,10 @@ body {
 }
 .g-label,
 .g-key {
-  font: 700 11px ui-monospace, Consolas, monospace;
+  font:
+    700 11px ui-monospace,
+    Consolas,
+    monospace;
   fill: #2a1d0e;
 }
 .g-key {
@@ -2366,4 +2311,149 @@ body {
 
 .duel-mode .hud-speed {
   display: none;
+}
+
+/* Crosshair (M18): shape, color, length and thickness from the settings. The lines are
+   the spread ticks: they open with the gun's spread. */
+.hud,
+.ch-preview {
+  --ch-color: #ffc94a;
+  --ch-len: 5px;
+  --ch-thick: 1.5px;
+  --ch-dot: 3px;
+  --ch-outline: rgba(20, 14, 8, 0.7);
+}
+
+.crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--ch-dot);
+  height: var(--ch-dot);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--ch-color);
+  box-shadow: 0 0 0 1px var(--ch-outline);
+}
+
+.spread {
+  --gap: 6px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.spread[hidden] {
+  display: none;
+}
+
+.spread i {
+  position: absolute;
+  background: var(--ch-color);
+  box-shadow: 0 0 0 1px var(--ch-outline);
+  transition: transform 0.05s linear;
+}
+
+.spread .t,
+.spread .b {
+  width: var(--ch-thick);
+  height: var(--ch-len);
+  left: calc(var(--ch-thick) / -2);
+}
+
+.spread .l,
+.spread .r {
+  width: var(--ch-len);
+  height: var(--ch-thick);
+  top: calc(var(--ch-thick) / -2);
+}
+
+.spread .t {
+  top: calc(-1 * var(--ch-len));
+  transform: translateY(calc(-1 * var(--gap)));
+}
+
+.spread .b {
+  top: 0;
+  transform: translateY(var(--gap));
+}
+
+.spread .l {
+  left: calc(-1 * var(--ch-len));
+  transform: translateX(calc(-1 * var(--gap)));
+}
+
+.spread .r {
+  left: 0;
+  transform: translateX(var(--gap));
+}
+
+/* A ring at the spread's edge. */
+.spread::before {
+  content: '';
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(2 * var(--gap) + var(--ch-len));
+  height: calc(2 * var(--gap) + var(--ch-len));
+  transform: translate(-50%, -50%);
+  border: var(--ch-thick) solid var(--ch-color);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px var(--ch-outline),
+    inset 0 0 0 1px var(--ch-outline);
+  transition:
+    width 0.05s linear,
+    height 0.05s linear;
+}
+
+[data-crosshair='cross'] .crosshair,
+[data-crosshair='circle'] .spread i,
+[data-crosshair='dot'] .spread,
+[data-crosshair='t'] .spread .t {
+  display: none;
+}
+
+[data-crosshair='circle'] .spread::before {
+  display: block;
+}
+
+.ch-preview {
+  position: relative;
+  height: 110px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background:
+    linear-gradient(180deg, rgba(150, 190, 230, 0.55), rgba(240, 220, 185, 0.55)), #6b5c4c;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.color-chip {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgba(0, 0, 0, 0.5);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.color-chip.active {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.set-footer {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.set-credits {
+  font-size: 12px;
+  opacity: 0.6;
 }

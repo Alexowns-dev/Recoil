@@ -8,9 +8,27 @@ import {
   type Action,
 } from '../input/bindings';
 import { MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
-import { defaultSettings, SENSITIVITY_RANGE, type Settings } from '../game/settings';
+import {
+  CROSSHAIR_SIZE_RANGE,
+  CROSSHAIR_THICKNESS_RANGE,
+  defaultSettings,
+  SENSITIVITY_RANGE,
+  type Settings,
+} from '../game/settings';
+import {
+  applyCrosshair,
+  CROSSHAIR_COLORS,
+  CROSSHAIR_MARKUP,
+  CROSSHAIR_STYLES,
+  isCrosshairColor,
+  isCrosshairStyle,
+} from './crosshair';
 
-type NumberKey = 'sensitivity' | 'fovDeg' | 'masterVolume' | 'sfxVolume';
+/** Shown at the bottom of the settings (M18). */
+const CREDITS = 'KICKFLIP v1.0 · Game by Alexandros Gaitanidis';
+
+type NumberKey =
+  'sensitivity' | 'fovDeg' | 'masterVolume' | 'sfxVolume' | 'crosshairSize' | 'crosshairThickness';
 type ToggleKey =
   | 'autoHop'
   | 'doubleTapSprint'
@@ -20,9 +38,10 @@ type ToggleKey =
   | 'landingDip'
   | 'viewBob';
 
-type Tab = 'controls' | 'video' | 'audio';
+type Tab = 'controls' | 'crosshair' | 'video' | 'audio';
 const TABS: [Tab, string][] = [
   ['controls', 'Controls'],
+  ['crosshair', 'Crosshair'],
   ['video', 'Video'],
   ['audio', 'Audio'],
 ];
@@ -39,6 +58,8 @@ const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
   ['fovDeg', 'Field of view', MIN_FOV_H_DEG, MAX_FOV_H_DEG, 1, 'video'],
   ['masterVolume', 'Master volume', 0, 1, 0.01, 'audio'],
   ['sfxVolume', 'Effects volume', 0, 1, 0.01, 'audio'],
+  ['crosshairSize', 'Line length', ...CROSSHAIR_SIZE_RANGE, 0.5, 'crosshair'],
+  ['crosshairThickness', 'Thickness', ...CROSSHAIR_THICKNESS_RANGE, 0.5, 'crosshair'],
 ];
 const TOGGLES: [ToggleKey, string, string, Tab][] = [
   ['doubleTapSprint', 'Double-tap to sprint', 'Tap forward twice to sprint', 'controls'],
@@ -53,6 +74,7 @@ const TOGGLES: [ToggleKey, string, string, Tab][] = [
 function format(key: NumberKey, v: number): string {
   if (key === 'fovDeg') return `${v.toFixed(0)}°`;
   if (key === 'sensitivity') return v.toFixed(2);
+  if (key === 'crosshairSize' || key === 'crosshairThickness') return `${v} px`;
   return `${Math.round(v * 100)}%`;
 }
 
@@ -94,7 +116,11 @@ export class SettingsMenu {
         this.capture = null;
         this.render();
       } else if (what === 'reset') this.update({ ...defaultSettings }, true);
-      else if (what === 'bind') {
+      else if (what === 'chstyle' && isCrosshairStyle(el.dataset.value)) {
+        this.update({ crosshairStyle: el.dataset.value }, true);
+      } else if (what === 'chcolor' && isCrosshairColor(el.dataset.value)) {
+        this.update({ crosshairColor: el.dataset.value }, true);
+      } else if (what === 'bind') {
         this.capture = { action: el.dataset.action as Action, slot: Number(el.dataset.slot) };
         this.render();
       } else if (what === 'clear') {
@@ -139,11 +165,30 @@ export class SettingsMenu {
     else this.refreshValues();
   }
 
+  /** Crosshair tab: a live preview, the shapes and the colors (sliders come below). */
+  private crosshairPicker(): string {
+    const s = this.settings;
+    const styles = CROSSHAIR_STYLES.map(
+      ([id, label]) =>
+        `<button class="chip${id === s.crosshairStyle ? ' active' : ''}" data-click="chstyle" data-value="${id}">${label}</button>`,
+    ).join('');
+    const colors = CROSSHAIR_COLORS.map(
+      ([id, hex]) =>
+        `<button class="color-chip${id === s.crosshairColor ? ' active' : ''}" data-click="chcolor" data-value="${id}" style="background:${hex}" title="${id}"></button>`,
+    ).join('');
+    return `
+      <div class="ch-preview">${CROSSHAIR_MARKUP}</div>
+      <div class="set-row"><span class="set-label">Shape</span><span class="chip-row">${styles}</span></div>
+      <div class="set-row"><span class="set-label">Color</span><span class="chip-row">${colors}</span></div>`;
+  }
+
   private refreshValues(): void {
     for (const [key] of SLIDERS) {
       const out = this.root.querySelector(`[data-value="${key}"]`);
       if (out) out.textContent = format(key, this.settings[key]);
     }
+    const preview = this.root.querySelector<HTMLElement>('.ch-preview');
+    if (preview) applyCrosshair(preview, this.settings);
   }
 
   private render(): void {
@@ -197,10 +242,12 @@ export class SettingsMenu {
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <nav class="set-tabs">${tabs}</nav>
-        <div class="set-body">${sliders}${toggles}${keys}</div>
+        <div class="set-body">${tab === 'crosshair' ? this.crosshairPicker() : ''}${sliders}${toggles}${keys}</div>
         <div class="set-footer">
           <button class="menu-link" data-click="reset">Reset all to defaults</button>
+          <span class="set-credits">${CREDITS}</span>
         </div>
       </div>`;
+    this.refreshValues();
   }
 }

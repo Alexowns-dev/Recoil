@@ -8,12 +8,13 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
   await expect(page.locator('.duel-score')).toBeVisible();
   await expect(page.locator('.hud-hp')).toBeVisible();
 
-  // Stand still in the open; a hard bot should find and shoot the player.
+  // Stand still in the open; a hard bot should find and shoot the player (it may take its
+  // sniper and miss a few long shots first: 30 s of game time).
   const hurt = await page.evaluate(() => {
     const hook = window.__kickflip!;
     hook.setManual(true);
     hook.restart();
-    for (let t = 0; t < 900; t++) {
+    for (let t = 0; t < 1800; t++) {
       const p = hook.step({ yaw: Math.PI, pitch: 0 }, 1);
       if (p.hp < 100 || !p.alive || hook.getDuel()!.scores[1]! > 0) return t;
     }

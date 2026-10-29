@@ -34,8 +34,6 @@ const FLASH_TIME = 0.055;
 const POP_TIME = 0.3;
 const SWAY_TAU = 0.09;
 const LOWER_TAU = 0.12;
-/** Above this aim the sniper model hides behind the scope overlay. */
-const SCOPE_HIDE = 0.85;
 /** s for the SMG's heat core to cool down. */
 const HEAT_TAU = 0.5;
 
@@ -78,6 +76,8 @@ export interface WeaponMotion {
   weapon: number;
   /** 0 hip .. 1 aimed down sights (smoothed). */
   ads: number;
+  /** The sniper scope overlay is up (the model hides behind it). */
+  scoped: boolean;
   /** 1 just selected .. 0 ready; and 1 reload started .. 0 done (0 when not reloading). */
   switching: number;
   reloading: number;
@@ -231,7 +231,7 @@ export class WeaponView {
       -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55,
     );
     // A fully scoped sniper is the scope overlay, not a model.
-    this.root.visible = !(m.weapon === WeaponId.sniper && m.ads > SCOPE_HIDE);
+    this.root.visible = !m.scoped;
 
     // The core shows the charges (SMG: its heat); each crystal is one charge and pops when
     // it refills.

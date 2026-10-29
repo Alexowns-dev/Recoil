@@ -28,3 +28,26 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m17-locker.png' });
   expect(errors).toEqual([]);
 });
+
+test('settings: crosshair shapes and colors with a preview, credits (M18)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('.set-credits')).toHaveText(/Alexandros Gaitanidis/);
+  await page.getByRole('button', { name: 'Crosshair' }).click();
+  const preview = page.locator('.ch-preview');
+  await expect(preview).toHaveAttribute('data-crosshair', 'cross-dot');
+  await page.locator('[data-click="chstyle"][data-value="circle"]').click();
+  await page.locator('[data-click="chcolor"][data-value="cyan"]').click();
+  await expect(preview).toHaveAttribute('data-crosshair', 'circle');
+  await page.screenshot({ path: 'artifacts/m18-crosshair-settings.png' });
+  // Stored: the game's HUD uses it.
+  const stored = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('kickflip.settings.v1')!),
+  );
+  expect(stored.crosshairStyle).toBe('circle');
+  expect(stored.crosshairColor).toBe('cyan');
+  await page.goto('/?test=1&level=duel-1&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await expect(page.locator('.hud')).toHaveAttribute('data-crosshair', 'circle');
+  await page.screenshot({ path: 'artifacts/m18-hud.png' });
+});

@@ -74,7 +74,7 @@ describe('guns (M16)', () => {
     expect(free.player.reloadTicks).toBe(0);
   });
 
-  it('sniper: wild from the hip, dead accurate once scoped (quickscope in 0.22 s)', () => {
+  it('sniper: wild from the hip, dead accurate once scoped (quickscope in 0.15 s)', () => {
     const s = createScenario();
     take(s, WeaponId.sniper);
     expect(gunSpread(s.player, s.world.config)).toBeGreaterThan(5 * (Math.PI / 180));

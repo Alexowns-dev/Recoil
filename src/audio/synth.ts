@@ -58,14 +58,7 @@ function drive(ctx: AudioContext): WaveShaperNode {
 }
 
 /** Distorted noise burst: the crack in hits and head hits. */
-function crunch(
-  o: Out,
-  t: number,
-  cutoff: number,
-  peak: number,
-  decay: number,
-  send = 0,
-): void {
+function crunch(o: Out, t: number, cutoff: number, peak: number, decay: number, send = 0): void {
   const src = o.ctx.createBufferSource();
   src.buffer = noiseBuffer(o.ctx);
   const f = o.ctx.createBiquadFilter();

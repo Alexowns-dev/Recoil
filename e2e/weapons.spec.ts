@@ -32,6 +32,14 @@ test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', a
   await expect(page.locator('.hud-ammo b')).toHaveText('24');
   await page.screenshot({ path: 'artifacts/m16-smg.png' });
 
+  // SMG aimed: open sights, nothing covers the crosshair (M18).
+  await page.evaluate(({ smg, aim }) => window.__kickflip!.step({ buttons: smg | aim }, 60), {
+    smg: SMG,
+    aim: AIM,
+  });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'artifacts/m18-smg-ads.png' });
+
   // R reloads a part-empty magazine.
   const reload = await page.evaluate(
     ({ smg, reload }) => window.__kickflip!.step({ buttons: smg | reload }, 2),
@@ -40,17 +48,17 @@ test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', a
   expect(reload.reloadTicks).toBeGreaterThan(0);
   await expect(page.locator('.hud-reload')).toBeVisible();
 
-  // Sniper: fully scoped after 0.22 s, the scope overlay is up.
+  // Sniper: fully scoped after 0.15 s, the scope overlay is up.
   const scoped = await page.evaluate(
     ({ sniper, aim }) => {
       const h = window.__kickflip!;
       h.step({ buttons: sniper }, 30);
-      return h.step({ buttons: sniper | aim }, 14);
+      return h.step({ buttons: sniper | aim }, 10);
     },
     { sniper: SNIPER, aim: AIM },
   );
   expect(scoped.weapon).toBe(1);
-  expect(scoped.adsTicks).toBe(13);
+  expect(scoped.adsTicks).toBe(9);
   await expect(page.locator('.scope')).toHaveClass(/\bon\b/);
   await page.screenshot({ path: 'artifacts/m16-scope.png' });
 

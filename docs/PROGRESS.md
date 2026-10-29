@@ -397,6 +397,21 @@
     a looping CSS/SVG animation; reduced motion stops them.
   - Polish: duels hide the speed readout; tracer size per gun (SMG thin and short, sniper
     fat); version label v1.0 in the menu.
+- **M18 (playtest polish) done.** User after M17: "schon sehr gut, macht Spaß"; stops feel
+  good, SMG recoil "mega gut", sounds and balance "perfekt"; quickscope a bit slow.
+  - SMG sights: the closed round rear sight covered the target when aiming; now an open
+    notch (two thin posts) and a front post whose tip sits on the line of sight.
+  - Crosshair (settings tab "Crosshair" with a live preview): shapes cross + dot (default),
+    cross, T, circle, dot; six colors; line length 2-14 px (default 5) and thickness 1-4 px
+    (default 1.5, thinner than before). The lines are the spread ticks (open with spread).
+  - Kick charges moved from under the crosshair to the bottom right ("KICK", above the
+    weapon panel); hidden in aim training.
+  - Sniper aim 0.22 -> 0.15 s (user). The scope overlay shows exactly when the sim counts
+    the sniper as fully aimed (what you see is what you hit); render smoothing of the zoom
+    35 -> 25 ms.
+  - Settings show "KICKFLIP v1.0 · Game by Alexandros Gaitanidis" (user request).
+  - Tests: the bot-vs-bot net score test takes the first seed with points; the duel e2e
+    gives the hard bot 30 s (sniper misses at range under load).
 
 ## Decisions
 
@@ -535,8 +550,8 @@
 
 ## Next step
 
-- User: playtest M15-M17: grounded movement (stops, sprint, short slide), the three guns
-  (quickscopes, SMG spray control, reloads), the sounds, the locker and How to play.
+- User: playtest M18 (crosshair options, faster scope, SMG sights, charges at the bottom).
+- Next: website upload (static, free; `docs/DEPLOY.md`), then online when the user wants.
 - Next options: online arena choice; more parkour (course 2, course selection, real medal
   times); website upload (static, free); game server when the user decides.
 - Still open: weapon tuning after real duels (sniper body damage, SMG falloff); course-1

@@ -28,6 +28,7 @@ import { downloadJson } from '../ui/download';
 import { Hud } from '../ui/hud';
 import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
+import { applyCrosshair } from '../ui/crosshair';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
 import { TuningPanel } from '../ui/tuningPanel';
@@ -48,7 +49,7 @@ const FOG_FAR = 140;
 /** Field of view while fully aimed, as a share of the normal one, by `WeaponId` (M16). */
 const ADS_ZOOM = [0.82, 0.3, 0.8];
 /** Render-side smoothing of aiming and of the view kick (s): sim values step at 60 Hz. */
-const ADS_TAU = 0.035;
+const ADS_TAU = 0.025;
 const PUNCH_TAU = 0.025;
 const DEG = Math.PI / 180;
 
@@ -70,7 +71,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const loop = new FixedLoop(TICK_DT, MAX_TICKS_PER_FRAME);
 
   const hud = new Hud(root);
-  const weaponHud = new WeaponHud(root.querySelector('.hud') ?? root);
+  const hudEl = root.querySelector<HTMLElement>('.hud') ?? root;
+  const weaponHud = new WeaponHud(hudEl);
   const audioEngine = new AudioEngine();
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
@@ -129,6 +131,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     landing.enabled = s.landingDip;
     cameraMotion.bobEnabled = s.viewBob;
     keyboard.setGameKeys(boundCodes(s.bindings));
+    applyCrosshair(hudEl, s);
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
     saveSettings(s);
   };
@@ -344,6 +347,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     sprintSpeed: 0,
     weapon: 0,
     ads: 0,
+    scoped: false,
     switching: 0,
     reloading: 0,
   };
@@ -382,7 +386,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       sprintSpeed: mv.sprintMaxSpeed,
     });
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
-    // Aiming down sights zooms fast (a quickscope takes 0.22 s); the mouse slows with it.
+    // Aiming down sights zooms fast (a quickscope takes 0.15 s); the mouse slows with it.
     // Online, the client's own copy of the server config is the one the sim reads.
     const simConfig = session.world.config;
     const gun = gunOf(p, simConfig);
@@ -413,6 +417,9 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
     weaponMotion.weapon = p.weapon;
     weaponMotion.ads = adsView;
+    // The scope shows exactly when the sniper is precise: what you see is what you hit.
+    const scoped = p.weapon === WeaponId.sniper && adsTarget >= 1;
+    weaponMotion.scoped = scoped;
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
     weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
     weaponView.update(dt, weaponMotion);
@@ -430,7 +437,6 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // Spread ticks: the cone's edge in screen pixels (vertical FOV against the window height).
     const vHalf = (camera.fov * DEG) / 2;
     const gapPx = (Math.tan(gunSpread(p, simConfig)) / Math.tan(vHalf)) * (window.innerHeight / 2);
-    const scoped = p.weapon === WeaponId.sniper && adsView > 0.85;
     weaponHud.setSpread(gapPx + 3, !scoped && !level.aim);
     weaponHud.setScope(scoped);
     // Reload, switch and scope sounds come from state changes (render side).

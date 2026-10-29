@@ -46,7 +46,7 @@ const CARDS: [string, string, string][] = [
   ],
   [
     'Three guns',
-    '1 Pistol: precise, the big recoil jump. 2 Sniper: hold right mouse; once the scope is up (0.2 s) the shot is dead on: quickscope. 3 SMG: fast and strong up close; pull the mouse down against the climb.',
+    '1 Pistol: precise, the big recoil jump. 2 Sniper: hold right mouse; once the scope is up (0.15 s) the shot is dead on: quickscope. 3 SMG: fast and strong up close; pull the mouse down against the climb.',
     `<svg viewBox="0 0 200 120">
       <circle cx="56" cy="60" r="40" class="g-scope a-scope"/>
       <line x1="16" y1="60" x2="96" y2="60" class="g-hair a-scope"/>

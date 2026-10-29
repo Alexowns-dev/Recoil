@@ -154,9 +154,13 @@ function smg(p: Parts): GunModel {
   );
   g.add(tube(p.metal, 0.04, 0.022, 0, 0.015, -0.21));
   for (const x of [-0.051, 0.051]) g.add(box(p.core, 0.004, 0.035, 0.24, x, 0, -0.02));
-  // Sights on the rail: a ring at the back, a glowing post at the front.
-  const ring = tube(p.metal, 0.022, 0.012, 0, 0.115, 0.1);
-  g.add(ring, box(p.core, 0.008, 0.04, 0.012, 0, 0.11, -0.14));
+  // Open sights on the rail: a notch of two thin posts at the back and a glowing post at
+  // the front whose tip sits exactly on the line of sight (nothing covers the target).
+  g.add(
+    box(p.metal, 0.012, 0.024, 0.016, -0.022, 0.1, 0.1),
+    box(p.metal, 0.012, 0.024, 0.016, 0.022, 0.1, 0.1),
+    box(p.core, 0.007, 0.03, 0.01, 0, 0.1, -0.14),
+  );
   return {
     group: g,
     coreMaterial: p.core,

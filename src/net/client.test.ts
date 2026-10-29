@@ -20,13 +20,15 @@ describe('online client over a simulated network', () => {
 
   it('agrees with the server on the score', () => {
     // Hard bots: these tests need action, the netcode does not care how good the bots are.
-    const { clients, room } = runNetDuel({
-      seconds: 60,
-      latencyMs: 80,
-      jitterMs: 20,
-      seed: 9,
-      botLevel: 'hard',
-    });
+    // Bot-vs-bot duels can end 0:0, so take the first seed with points (deterministic).
+    const run = (seed: number) =>
+      runNetDuel({ seconds: 60, latencyMs: 80, jitterMs: 20, seed, botLevel: 'hard' });
+    let result = run(9);
+    for (const seed of [3, 4, 5, 6, 7]) {
+      if (result.room.mode.scores[0] + result.room.mode.scores[1] > 0) break;
+      result = run(seed);
+    }
+    const { clients, room } = result;
     // The last snapshot is at most one round trip old.
     for (const c of clients) {
       const own = room.mode.scores[c.you as 0 | 1];

@@ -87,7 +87,11 @@ export class AudioEngine {
   }
 
   /** Context and the node sounds connect to, or null while locked. */
-  get output(): { ctx: AudioContext; destination: AudioNode; reverb: AudioNode | undefined } | null {
+  get output(): {
+    ctx: AudioContext;
+    destination: AudioNode;
+    reverb: AudioNode | undefined;
+  } | null {
     if (!this.ctx || !this.sfx || this.ctx.state !== 'running') return null;
     return { ctx: this.ctx, destination: this.sfx, reverb: this.reverb ?? undefined };
   }

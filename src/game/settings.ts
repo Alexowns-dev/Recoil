@@ -1,6 +1,12 @@
 import { cloneBindings, defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { DEFAULT_SENSITIVITY } from '../input/mouseLook';
 import { DEFAULT_FOV_H_DEG, MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
+import {
+  isCrosshairColor,
+  isCrosshairStyle,
+  type CrosshairColor,
+  type CrosshairStyle,
+} from '../ui/crosshair';
 
 /** Player settings (SPEC M6), stored per browser. Not part of the sim config except autoHop. */
 export interface Settings {
@@ -21,10 +27,17 @@ export interface Settings {
   landingDip: boolean;
   /** Camera bobs while walking (render only, M11). */
   viewBob: boolean;
+  /** Crosshair look (M18). */
+  crosshairStyle: CrosshairStyle;
+  crosshairColor: CrosshairColor;
+  crosshairSize: number;
+  crosshairThickness: number;
   bindings: Bindings;
 }
 
 export const SENSITIVITY_RANGE = [0.1, 10] as const;
+export const CROSSHAIR_SIZE_RANGE = [2, 14] as const;
+export const CROSSHAIR_THICKNESS_RANGE = [1, 4] as const;
 
 const SETTINGS_VERSION = 2;
 
@@ -41,6 +54,10 @@ export const defaultSettings: Settings = {
   sprintFov: true,
   landingDip: true,
   viewBob: false,
+  crosshairStyle: 'cross-dot',
+  crosshairColor: 'gold',
+  crosshairSize: 5,
+  crosshairThickness: 1.5,
   bindings: defaultBindings,
 };
 
@@ -74,6 +91,14 @@ export function sanitizeSettings(raw: unknown): Settings {
     sprintFov: bool(r.sprintFov, d.sprintFov),
     landingDip: bool(r.landingDip, d.landingDip),
     viewBob: bool(r.viewBob, d.viewBob),
+    crosshairStyle: isCrosshairStyle(r.crosshairStyle) ? r.crosshairStyle : d.crosshairStyle,
+    crosshairColor: isCrosshairColor(r.crosshairColor) ? r.crosshairColor : d.crosshairColor,
+    crosshairSize: num(r.crosshairSize, d.crosshairSize, ...CROSSHAIR_SIZE_RANGE),
+    crosshairThickness: num(
+      r.crosshairThickness,
+      d.crosshairThickness,
+      ...CROSSHAIR_THICKNESS_RANGE,
+    ),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }
