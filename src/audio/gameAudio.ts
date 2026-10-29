@@ -32,8 +32,7 @@ export class GameAudio {
       this.player.play('hurt');
       return;
     }
-    if (e.kind === SimEventKind.wallKick) this.player.play('wallKick');
-    else if (e.kind === SimEventKind.slideStart) this.player.play('slide');
+    if (e.kind === SimEventKind.slideStart) this.player.play('slide');
     else if (e.kind === SimEventKind.land && e.value >= QUIET_LANDING) {
       const intensity = Math.min(1, (e.value - QUIET_LANDING) / (HARD_LANDING - QUIET_LANDING));
       this.player.play('land', intensity);

@@ -75,15 +75,6 @@ describe('GameAudio', () => {
     expect(hard![1]).toBe(1);
   });
 
-  it('plays the wall-kick sound for the local player only', () => {
-    const f = fake();
-    const audio = new GameAudio(f.player);
-    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 0, value: 0, other: -1 });
-    audio.onSimEvent({ kind: SimEventKind.wallKick, entity: 3, value: 0, other: -1 });
-    audio.onSimEvent({ kind: SimEventKind.jump, entity: 0, value: 0, other: -1 });
-    expect(f.played.map(([n]) => n)).toEqual(['wallKick']);
-  });
-
   it('plays the slide rush and the charge hum (M12)', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
