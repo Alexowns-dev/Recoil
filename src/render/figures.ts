@@ -43,6 +43,13 @@ const HAND: [number, number, number] = [0.36, 0.8, 0];
 const HIP_Y = 0.86;
 /** Slot in the pose after the part angles: the upper body's twist about the vertical axis. */
 export const TWIST = PART_COUNT;
+/**
+ * Slots for the arms turning in at the shoulder (radians about the vertical axis, M19):
+ * aiming, the left hand reaches across to the gun (two-handed hold).
+ */
+export const ARM_YAW_L = PART_COUNT + 1;
+export const ARM_YAW_R = PART_COUNT + 2;
+const POSE_SIZE = PART_COUNT + 3;
 
 /** Where each part turns (design units: 1.8 m tall, 0.8 m wide body, origin at the feet). */
 const PIVOTS: readonly [number, number, number][] = [
@@ -172,13 +179,13 @@ export function createFigure(kind: FigureKind, width: number, height: number): F
 export type Pose = Float32Array;
 
 export function createPose(): Pose {
-  return new Float32Array(PART_COUNT + 1);
+  return new Float32Array(POSE_SIZE);
 }
 
 const poseShader = /* glsl */ `
   attribute float aPart;
   attribute vec3 aPivot;
-  uniform float uPose[${PART_COUNT + 1}];
+  uniform float uPose[${POSE_SIZE}];
   uniform vec3 uTorsoPivot;
   uniform vec3 uArmPivot;
   uniform float uHipY;
@@ -200,9 +207,13 @@ const poseShader = /* glsl */ `
       // A gun: shown at its scale around the hand, then it moves like the right arm.
       p = aPivot + (p - aPivot) * uPose[part];
       p = uArmPivot + rotX(p - uArmPivot, uPose[${Part.armR}]);
+      p = uArmPivot + rotY(p - uArmPivot, uPose[${ARM_YAW_R}]);
       part = ${Part.armR};
     } else {
       p = aPivot + rotX(p - aPivot, uPose[part]);
+      // Arms also turn in at the shoulder.
+      if (part == ${Part.armL}) p = aPivot + rotY(p - aPivot, uPose[${ARM_YAW_L}]);
+      if (part == ${Part.armR}) p = aPivot + rotY(p - aPivot, uPose[${ARM_YAW_R}]);
     }
     if (part >= 7) {
       // Shin: the knee bend first, then the thigh's swing at the hip.
@@ -217,6 +228,8 @@ const poseShader = /* glsl */ `
     int part = int(aPart + 0.5);
     if (part >= ${FIRST_GUN}) part = ${Part.armR};
     n = rotX(n, uPose[part]);
+    if (part == ${Part.armL}) n = rotY(n, uPose[${ARM_YAW_L}]);
+    if (part == ${Part.armR}) n = rotY(n, uPose[${ARM_YAW_R}]);
     if (part >= 7) n = rotX(n, uPose[part - 3]);
     if (part >= 1 && part <= 3) n = rotX(n, uPose[0]);
     if (part <= 3) n = rotY(n, uPose[${PART_COUNT}]);

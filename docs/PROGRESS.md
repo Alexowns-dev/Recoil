@@ -412,6 +412,20 @@
   - Settings show "KICKFLIP v1.0 · Game by Alexandros Gaitanidis" (user request).
   - Tests: the bot-vs-bot net score test takes the first seed with points; the duel e2e
     gives the hard bot 30 s (sniper misses at range under load).
+- **M19 (holding the guns) done.** `check` (246 tests), `build` and `test:e2e` (36 tests)
+  green. User: Back buttons in the locker and the guide sat on the content's edge; the way
+  the gun is held looked odd, the aimed pistol floated in the middle.
+  - First person (`src/render/viewArms.ts`): robot hands and forearms on every gun (right
+    hand on the grip; pistol: left hand cups it from below; sniper and SMG: left hand on
+    the fore-end / front grip). Part of the model, so they follow aim, switch, reload and
+    kick. Hip pose smaller (scale 0.75 -> 0.66) and turned 0.07 rad toward the center;
+    aimed guns sit further away (pistol 0.64 m, SMG 0.58 m) with the sights on the
+    crosshair; the pistol's charge crystals moved to the side of the slide (they were on
+    the line of sight). The locker preview shows the guns without hands.
+  - Third person: arms can turn in at the shoulder (two new pose slots); aiming, the left
+    hand reaches across to the gun and the right arm brings it in front of the chest
+    (two-handed hold); the upper body blades so the gun still points along the aim.
+  - Locker and guide headers: spacing and a divider under the title row with Back.
 
 ## Decisions
 

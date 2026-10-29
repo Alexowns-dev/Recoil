@@ -11,6 +11,7 @@ import {
   type Material,
 } from 'three';
 import { WeaponId } from '../sim/config';
+import { addViewArms } from './viewArms';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -39,6 +40,8 @@ interface Parts {
   dark: Material;
   metal: Material;
   core: MeshBasicMaterial;
+  /** First-person hands on the gun (not in the locker preview). */
+  arms: boolean;
 }
 
 function box(m: Material, w: number, h: number, d: number, x: number, y: number, z: number): Mesh {
@@ -57,14 +60,14 @@ function tube(m: Material, r: number, len: number, x: number, y: number, z: numb
 
 function crystals(
   core: Color,
-  at: [number, number][],
+  at: [number, number, number][],
 ): Mesh<OctahedronGeometry, MeshBasicMaterial>[] {
-  return at.map(([y, z]) => {
+  return at.map(([x, y, z]) => {
     const c = new Mesh(
       new OctahedronGeometry(0.017),
       new MeshBasicMaterial({ color: core.clone() }),
     );
-    c.position.set(0, y, z);
+    c.position.set(x, y, z);
     c.scale.set(0.8, 1.4, 0.8);
     return c;
   });
@@ -89,18 +92,27 @@ function pistol(p: Parts, core: Color): GunModel {
     box(p.metal, 0.018, 0.022, 0.02, 0.022, 0.098, 0.15),
     box(p.core, 0.008, 0.026, 0.012, 0, 0.1, -0.16),
   );
+  // On the left side of the slide: in view from the hip, never on the line of sight.
   const cr = crystals(core, [
-    [0.105, 0.06],
-    [0.105, -0.06],
+    [-0.06, 0.035, 0.06],
+    [-0.06, 0.035, -0.04],
   ]);
   g.add(...cr);
+  // Both hands on the grip: the left one cups the right from below.
+  if (p.arms)
+    addViewArms(
+      g,
+      { hand: [0, -0.1, 0.1], elbow: [0.2, -0.5, 0.46] },
+      { hand: [-0.035, -0.13, 0.075], elbow: [-0.26, -0.5, 0.4] },
+      core.getHex(),
+    );
   return {
     group: g,
     coreMaterial: p.core,
     crystals: cr,
     muzzle: new Vector3(0, 0.012, -0.46),
     kick: 1,
-    adsOffset: new Vector3(0, -0.084, -0.56),
+    adsOffset: new Vector3(0, -0.074, -0.64),
   };
 }
 
@@ -123,22 +135,30 @@ function sniper(p: Parts, core: Color): GunModel {
   g.add(tube(p.core, 0.028, 0.006, 0, 0.1, -0.226));
   for (const x of [-0.044, 0.044]) g.add(box(p.core, 0.004, 0.026, 0.3, x, 0, 0));
   const cr = crystals(core, [
-    [-0.08, -0.12],
-    [-0.08, -0.2],
+    [0, -0.08, -0.12],
+    [0, -0.08, -0.2],
   ]);
   g.add(...cr);
+  // Right hand on the grip, left hand under the fore-end.
+  if (p.arms)
+    addViewArms(
+      g,
+      { hand: [0, -0.1, 0.12], elbow: [0.2, -0.48, 0.5] },
+      { hand: [0, -0.06, -0.3], elbow: [-0.24, -0.46, 0.02] },
+      core.getHex(),
+    );
   return {
     group: g,
     coreMaterial: p.core,
     crystals: cr,
     muzzle: new Vector3(0, 0.012, -0.84),
     kick: 1.8,
-    adsOffset: new Vector3(0, -0.1, -0.36),
+    adsOffset: new Vector3(0, -0.07, -0.34),
   };
 }
 
 /** The SMG: compact, a curved magazine below, a heat core that glows while firing. */
-function smg(p: Parts): GunModel {
+function smg(p: Parts, core: Color): GunModel {
   const g = new Group();
   const grip = box(p.dark, 0.055, 0.13, 0.065, 0, -0.11, 0.09);
   grip.rotation.x = -0.2;
@@ -161,28 +181,37 @@ function smg(p: Parts): GunModel {
     box(p.metal, 0.012, 0.024, 0.016, 0.022, 0.1, 0.1),
     box(p.core, 0.007, 0.03, 0.01, 0, 0.1, -0.14),
   );
+  // Right hand on the grip, left hand on the front grip.
+  if (p.arms)
+    addViewArms(
+      g,
+      { hand: [0, -0.1, 0.09], elbow: [0.2, -0.49, 0.46] },
+      { hand: [0, -0.115, -0.15], elbow: [-0.24, -0.47, 0.12] },
+      core.getHex(),
+    );
   return {
     group: g,
     coreMaterial: p.core,
     crystals: [],
     muzzle: new Vector3(0, 0.015, -0.34),
     kick: 0.45,
-    adsOffset: new Vector3(0, -0.086, -0.5),
+    adsOffset: new Vector3(0, -0.076, -0.58),
   };
 }
 
 /** Builds the three first-person guns (indexed by `WeaponId`) in the given colors. */
-export function createGunModels(colors: GunColors): GunModel[] {
+export function createGunModels(colors: GunColors, arms = true): GunModel[] {
   const core = new Color(colors.core);
   const make = (): Parts => ({
     stone: new MeshLambertMaterial({ color: colors.light }),
     dark: new MeshLambertMaterial({ color: colors.dark }),
     metal: new MeshLambertMaterial({ color: colors.metal }),
     core: new MeshBasicMaterial({ color: core.clone() }),
+    arms,
   });
   const models: GunModel[] = [];
   models[WeaponId.pistol] = pistol(make(), core);
   models[WeaponId.sniper] = sniper(make(), core);
-  models[WeaponId.smg] = smg(make());
+  models[WeaponId.smg] = smg(make(), core);
   return models;
 }

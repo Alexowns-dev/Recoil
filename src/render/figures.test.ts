@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../sim/config';
 import { FigureAnimator, type AnimInput } from './figureAnimator';
-import { createFigure, createPose, Part, PART_COUNT } from './figures';
+import { ARM_YAW_L, ARM_YAW_R, createFigure, createPose, Part, PART_COUNT } from './figures';
 import { STYLES, STYLE_IDS } from './style';
 
 const { width, height } = defaultConfig.body;
@@ -139,6 +139,16 @@ describe('figure animation', () => {
     expect(up[Part.head]!).toBeGreaterThan(0.2);
     const slide = run({ velZ: -9, sliding: true }).at(-1)!;
     expect(slide[Part.torso]!).toBeLessThan(-0.2);
-    expect(slide.length).toBe(PART_COUNT + 1);
+    expect(slide.length).toBe(PART_COUNT + 3);
+  });
+
+  it('holds the gun in use with both hands while aiming (M19)', () => {
+    const aiming = run({ weapon: 1 }).at(-1)!;
+    expect(aiming[Part.gunSniper]!).toBeCloseTo(1, 3);
+    expect(aiming[Part.gunPistol]!).toBeCloseTo(0, 3);
+    expect(aiming[ARM_YAW_L]!).toBeLessThan(-0.5); // left hand across to the gun
+    expect(aiming[ARM_YAW_R]!).toBeGreaterThan(0.2);
+    const sprinting = run({ velZ: -8.5, aims: true }).at(-1)!;
+    expect(Math.abs(sprinting[ARM_YAW_L]!)).toBeLessThan(0.05); // arms swing free
   });
 });

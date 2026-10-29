@@ -2457,3 +2457,11 @@ body {
   font-size: 12px;
   opacity: 0.6;
 }
+
+/* Wide panels (guide, locker): room between the header with Back and the content. */
+.guide-panel .set-header,
+.locker-panel .set-header {
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--panel-line, rgba(255, 255, 255, 0.12));
+}

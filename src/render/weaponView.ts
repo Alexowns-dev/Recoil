@@ -19,8 +19,11 @@ import { WeaponId } from '../sim/config';
 import { createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
 
-const BASE = new Vector3(0.21, -0.2, -0.58);
-const SCALE = 0.75;
+/** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
+const BASE = new Vector3(0.19, -0.165, -0.55);
+const SCALE = 0.66;
+/** rad: from the hip the gun turns a little toward the center of the screen. */
+const HIP_YAW = 0.07;
 /** How far in front of the eye beams start. */
 const MUZZLE_DISTANCE = 0.9;
 /** Recoil animation decay time constant (s). */
@@ -227,7 +230,7 @@ export class WeaponView {
     );
     this.root.rotation.set(
       this.kick * 0.2 * (0.35 + 0.65 * hip) - this.lower * 0.35 - raise * 0.9 - reload * 0.35,
-      this.lower * 0.25,
+      this.lower * 0.25 + HIP_YAW * hip,
       -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55,
     );
     // A fully scoped sniper is the scope overlay, not a model.

@@ -1,4 +1,4 @@
-import { FIRST_GUN, Part, PART_COUNT, TWIST, type Pose } from './figures';
+import { ARM_YAW_L, ARM_YAW_R, FIRST_GUN, Part, PART_COUNT, TWIST, type Pose } from './figures';
 
 /**
  * m per full step cycle at walking and at sprinting speed (two steps). M15: longer strides
@@ -14,6 +14,12 @@ const BOUNCE = 0.035;
 const ACCEL_LEAN = 0.012;
 const MAX_ACCEL_LEAN = 0.16;
 const ACCEL_TAU = 0.08;
+/**
+ * rad the arms turn in at the shoulder while aiming (M19): the left hand reaches across
+ * to the gun, the right arm brings it in front of the chest.
+ */
+const HOLD_YAW_L = -0.6;
+const HOLD_YAW_R = 0.28;
 /** s: how fast the pose and the hip follow their targets (soft, never snapping). */
 const POSE_TAU = 0.075;
 const HIP_TAU = 0.12;
@@ -78,6 +84,8 @@ export class FigureAnimator {
   /** Smoothed acceleration along the hip direction (m/s^2), for the weight shift. */
   private accel = 0;
   private lastAlong = 0;
+  private armYawL = 0;
+  private armYawR = 0;
   private readonly target = new Float32Array(PART_COUNT);
 
   update(dt: number, s: AnimInput, pose: Pose): void {
@@ -201,7 +209,15 @@ export class FigureAnimator {
     for (let i = 0; i < PART_COUNT; i++) {
       pose[i] = (pose[i] as number) + ((t[i] as number) - (pose[i] as number)) * k;
     }
-    pose[TWIST] = this.twist;
+    // Two-handed hold while aiming (not in a slide, where the left arm braces).
+    const twoHands = holdsAim && !s.sliding;
+    this.armYawL += ((twoHands ? HOLD_YAW_L : 0) - this.armYawL) * k;
+    this.armYawR += ((twoHands ? HOLD_YAW_R : 0) - this.armYawR) * k;
+    pose[ARM_YAW_L] = this.armYawL;
+    pose[ARM_YAW_R] = this.armYawR;
+    // The upper body blades a little to the right so the gun, turned in with the right
+    // arm, still points along the aim.
+    pose[TWIST] = this.twist - this.armYawR;
     const kDrop = 1 - Math.exp(-dt / DROP_TAU);
     this.drop += (this.dropTarget + this.landing - this.drop) * kDrop;
     this.bounce += (bounce - this.bounce) * k;
@@ -220,5 +236,7 @@ export class FigureAnimator {
     this.drop = this.dropTarget;
     this.accel = 0;
     this.lastAlong = 0;
+    this.armYawL = 0;
+    this.armYawR = 0;
   }
 }

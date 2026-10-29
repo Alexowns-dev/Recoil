@@ -24,7 +24,7 @@ const CARDS: [string, string, string][] = [
   ],
   [
     'Two kick charges',
-    'A shot with a charge left gives the big push. Charges refill the moment you touch the ground: watch the two crystals under your crosshair.',
+    'A shot with a charge left gives the big push. Charges refill the moment you touch the ground: watch the two KICK crystals at the bottom right.',
     `<svg viewBox="0 0 200 120">
       <g transform="translate(100 56)">
         <circle r="3" class="g-glow"/>

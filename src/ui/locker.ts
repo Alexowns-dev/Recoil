@@ -127,7 +127,8 @@ export class Locker {
       }
     }
     if (this.model) this.scene.remove(this.model);
-    const model = (createGunModels(colorsOf(this.previewSkin))[this.gun] as { group: Group }).group;
+    const model = (createGunModels(colorsOf(this.previewSkin), false)[this.gun] as { group: Group })
+      .group;
     // Long guns are shown a little smaller, all centered.
     model.scale.setScalar(this.gun === 1 ? 1.05 : 1.9);
     model.position.z = this.gun === 1 ? 0.14 : 0.12;
