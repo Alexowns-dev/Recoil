@@ -7,11 +7,12 @@
  *   DUELS_CONFIG='{"weapon":{"damage":25}}'  overrides tunable config values
  *   DUELS_BOT='{"medium":{"aimError":6}}'     overrides bot difficulties
  *   DUELS_ONLY='medium'                       runs only the same-level pairing
+ *   DUELS_LEVEL='duel-2'                      plays another arena (default duel-1)
  */
 import { canSee } from '../src/bot/perception';
 import { DuelMatch } from '../src/game/duelMatch';
 import type { ScoreReason } from '../src/game/modes/duel';
-import { duel1 } from '../src/levels/duel1';
+import { levels } from '../src/levels';
 import {
   botDifficulties,
   cloneConfig,
@@ -23,6 +24,10 @@ import {
 import { createInputCmd } from '../src/sim/input';
 import { applyTunable, type TunableConfig } from '../src/ui/configIO';
 import type { EntityState } from '../src/sim/types';
+
+const picked = levels[process.env.DUELS_LEVEL ?? 'duel-1'];
+if (!picked?.duel) throw new Error(`not a duel level: ${process.env.DUELS_LEVEL}`);
+const arena = picked;
 
 const config = cloneConfig(defaultConfig);
 if (process.env.DUELS_CONFIG) {
@@ -59,7 +64,7 @@ interface Result {
 
 function runDuel(a: BotLevel, b: BotLevel, seed: number, out: Result): void {
   // Side 1 (the "bot") plays `a`, side 0 (the "player" seat) plays `b`.
-  const match = new DuelMatch(duel1, cloneConfig(config), skills[a], seed, {
+  const match = new DuelMatch(arena, cloneConfig(config), skills[a], seed, {
     skill: skills[b],
     seed: seed + 7919,
   });

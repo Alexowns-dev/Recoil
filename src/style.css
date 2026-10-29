@@ -1670,3 +1670,33 @@ body {
   line-height: 1.45;
   opacity: 0.7;
 }
+
+/* Arena choice under "Versus bot" (M14). */
+.arena-pick {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+  opacity: 1 !important;
+}
+
+.chip {
+  padding: 2px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.chip:hover {
+  opacity: 0.9;
+}
+
+.chip.active {
+  border-color: var(--accent, #4de8ff);
+  color: var(--accent, #4de8ff);
+  opacity: 1;
+}

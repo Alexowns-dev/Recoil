@@ -45,9 +45,15 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
   expect(errors).toEqual([]);
 });
 
-test('main menu offers duels with three difficulties', async ({ page }) => {
+test('main menu offers duels with three difficulties and two arenas', async ({ page }) => {
   await page.goto('/');
-  await page.locator('button[data-level="duel-1"][data-bot="hard"]').click();
+  await page.locator('button[data-bot="hard"]').click(); // first arena by default
   await expect(page).toHaveURL(/level=duel-1&bot=hard/);
   await expect(page.locator('.duel-score')).toContainText('hard');
+  await page.goto('/');
+  await page.locator('button[data-arena="duel-2"]').click();
+  await page.locator('button[data-bot="easy"]').click();
+  await expect(page).toHaveURL(/level=duel-2&bot=easy/);
+  await page.goto('/'); // the arena choice is remembered
+  await expect(page.locator('button[data-arena="duel-2"]')).toHaveClass(/active/);
 });

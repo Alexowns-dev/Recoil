@@ -62,6 +62,15 @@ test('sky isles: arena, robot, break-apart on a kill, playground, course', async
   expect(killed).toBe(true);
   calls.push(await shot(page, 'artifacts/m11-break.png', 250));
 
+  // Arena 2 from a spawn, looking across the bridge.
+  await open(page, '/?test=1&level=duel-2&bot=easy&style=isles');
+  await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    const me = hook.getPlayer();
+    hook.step({ yaw: Math.atan2(me.pos.x, me.pos.z), pitch: 0.02 }, 1);
+  });
+  calls.push(await shot(page, 'artifacts/m14-arena2.png'));
+
   await open(page, '/?test=1&level=playground&style=isles');
   await page.evaluate(() => window.__kickflip!.step({ pitch: -0.05 }, 1));
   calls.push(await shot(page, 'artifacts/m11-playground.png'));

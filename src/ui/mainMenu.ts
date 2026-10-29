@@ -12,7 +12,8 @@ import { SettingsMenu } from './settingsMenu';
 const NAMES: Record<string, string> = {
   playground: 'Playground',
   'course-1': 'Course 1',
-  'duel-1': 'Duel arena',
+  'duel-1': 'Plaza',
+  'duel-2': 'Twin Spires',
   'test-room': 'Test room',
   'aim-range': 'Aim training',
 };
@@ -37,6 +38,8 @@ function goOnline(room: string): void {
   }
   window.location.href = `?${params.toString()}`;
 }
+
+const ARENA_KEY = 'kickflip.arena';
 
 const ONLINE_ROW = `
   <div class="menu-row">
@@ -68,6 +71,14 @@ export function startMainMenu(root: HTMLElement): void {
   const records = new RecordStore();
   const courses = Object.values(levels).filter((l) => l.course);
   const duels = Object.values(levels).filter((l) => l.duel);
+  // The arena for duels versus a bot: remembered per browser.
+  let arena = duels[0]?.id ?? 'duel-1';
+  try {
+    const saved = localStorage.getItem(ARENA_KEY);
+    if (saved && duels.some((l) => l.id === saved)) arena = saved;
+  } catch {
+    // Storage blocked: the first arena.
+  }
   const menu = document.createElement('div');
   menu.className = 'menu-screen main-menu';
   // Duels first: the game is made for 1v1. Practice below, settings as a quiet link.
@@ -79,18 +90,21 @@ export function startMainMenu(root: HTMLElement): void {
       </header>
       <section class="menu-section">
         <h3>Duel</h3>
-        ${duels
-          .map(
-            (l) => `<div class="menu-row">
-              <div class="menu-row-text"><b>Versus bot</b><small>${levelName(l)} · 60 seconds</small></div>
-              <div class="segmented">
-                <button class="seg-button" data-level="${l.id}" data-bot="easy">Easy</button>
-                <button class="seg-button primary" data-level="${l.id}" data-bot="medium">Medium</button>
-                <button class="seg-button" data-level="${l.id}" data-bot="hard">Hard</button>
-              </div>
-            </div>`,
-          )
-          .join('')}
+        <div class="menu-row">
+          <div class="menu-row-text"><b>Versus bot</b>
+            <small class="arena-pick">${duels
+              .map(
+                (l) =>
+                  `<button class="chip${l.id === arena ? ' active' : ''}" data-arena="${l.id}">${levelName(l)}</button>`,
+              )
+              .join('')}</small>
+          </div>
+          <div class="segmented">
+            <button class="seg-button" data-bot="easy">Easy</button>
+            <button class="seg-button primary" data-bot="medium">Medium</button>
+            <button class="seg-button" data-bot="hard">Hard</button>
+          </div>
+        </div>
         ${onlineEnabled() ? ONLINE_ROW : ''}
       </section>
       <section class="menu-section">
@@ -129,7 +143,18 @@ export function startMainMenu(root: HTMLElement): void {
   menu.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
-    if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot, el.dataset.aim);
+    if (el.dataset.arena) {
+      arena = el.dataset.arena;
+      menu.querySelectorAll('[data-arena]').forEach((chip) => {
+        chip.classList.toggle('active', (chip as HTMLElement).dataset.arena === arena);
+      });
+      try {
+        localStorage.setItem(ARENA_KEY, arena);
+      } catch {
+        // Not remembered.
+      }
+    } else if (el.dataset.bot && !el.dataset.level) goTo(arena, el.dataset.bot);
+    else if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot, el.dataset.aim);
     else if (el.dataset.online) goOnline(el.dataset.online);
     else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {
