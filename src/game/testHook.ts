@@ -20,6 +20,17 @@ export interface RunSnapshot {
   splits: number[];
 }
 
+export interface AimSnapshot {
+  mode: string;
+  started: boolean;
+  finished: boolean;
+  ticksLeft: number;
+  score: number;
+  hits: number;
+  shots: number;
+  target: { x: number; y: number; z: number; radius: number };
+}
+
 export interface OnlineSnapshot {
   code: string;
   started: boolean;
@@ -94,6 +105,8 @@ export interface KickflipTestHook {
   getDuel(): DuelSnapshot | null;
   /** Online state (null offline); the opponent is entity 1. */
   getOnline(): OnlineSnapshot | null;
+  /** Aim training state (null elsewhere). */
+  getAim(): AimSnapshot | null;
   /**
    * Holds this input until replaced (null: back to mouse and keyboard). Online games follow
    * the server clock, so they take real-time input instead of `step`.
@@ -128,6 +141,7 @@ export interface TestHookDeps {
   exportReplay(): ReplayFile | null;
   getDuel(): DuelSnapshot | null;
   getOnline(): OnlineSnapshot | null;
+  getAim(): AimSnapshot | null;
   setHeldInput(cmd: InputCmd | null): void;
   /** One tick through the game mode (bots think first in duels). */
   step(cmd: InputCmd): void;
@@ -213,6 +227,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     exportReplay: deps.exportReplay,
     getDuel: deps.getDuel,
     getOnline: deps.getOnline,
+    getAim: deps.getAim,
     holdInput(input) {
       deps.setHeldInput(input && toCmd(input, held));
     },

@@ -35,6 +35,7 @@ import { TuningPanel } from '../ui/tuningPanel';
 import { FeedbackController } from './feedback';
 import { FixedLoop } from './loop';
 import { createModeSetup, parseBotLevel } from './modeSetup';
+import { parseAimMode } from './modes/aimTraining';
 import { createOnlineSetup } from './onlineSetup';
 import { loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
@@ -71,7 +72,16 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const botParam = new URLSearchParams(window.location.search).get('bot');
   const modes = online
     ? createOnlineSetup(online, scene, root, hud, audio)
-    : createModeSetup(level, config, scene, root, hud, audio, parseBotLevel(botParam));
+    : createModeSetup(
+        level,
+        config,
+        scene,
+        root,
+        hud,
+        audio,
+        parseBotLevel(botParam),
+        parseAimMode(new URLSearchParams(window.location.search).get('aim')),
+      );
   const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
@@ -262,6 +272,21 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           botEntity: modes.duel.botEntity,
         },
       getOnline: () => modes.getOnline?.() ?? null,
+      getAim: () => {
+        const aim = modes.aim;
+        if (!aim) return null;
+        const t = aim.target;
+        return {
+          mode: aim.mode,
+          started: aim.started,
+          finished: aim.finished,
+          ticksLeft: aim.ticksLeft(session.world.tick),
+          score: aim.score(),
+          hits: aim.hits,
+          shots: aim.shots,
+          target: { x: t.pos.x, y: t.pos.y, z: t.pos.z, radius: t.radius },
+        };
+      },
       setHeldInput: (cmd) => {
         heldInput = cmd;
       },

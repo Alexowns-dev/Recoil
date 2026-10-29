@@ -1,3 +1,4 @@
+import { aimRange } from './aimRange';
 import type { LevelDef } from '../sim/types';
 import { course1 } from './course1';
 import { duel1 } from './duel1';
@@ -10,6 +11,7 @@ export const levels: Readonly<Record<string, LevelDef>> = {
   [course1.id]: course1,
   [duel1.id]: duel1,
   [testRoom.id]: testRoom,
+  [aimRange.id]: aimRange,
 };
 
 export const DEFAULT_LEVEL_ID = playground.id;

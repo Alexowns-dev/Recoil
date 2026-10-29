@@ -91,6 +91,7 @@ export function createOnlineSetup(
     trialMode: null,
     trial: null,
     duel: null,
+    aim: null,
     onPlayerFacing: null,
     step: (cmd) => net.predict(cmd),
     restart: () => {

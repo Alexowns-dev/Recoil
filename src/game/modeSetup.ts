@@ -1,5 +1,5 @@
 import type { Camera, Scene } from 'three';
-import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, InputCmd, LevelDef } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
 import { HpBar } from '../render/hpBar';
@@ -9,6 +9,9 @@ import type { Hud } from '../ui/hud';
 import { DuelMatch } from './duelMatch';
 import { PlaygroundMode } from './modes/playground';
 import { TimeTrialMode } from './modes/timeTrial';
+import { AimTrainingMode, loadAimBest, saveAimBest, type AimMode } from './modes/aimTraining';
+import { TargetView } from '../render/targets';
+import { AimHud } from '../ui/aimHud';
 import { Session } from './session';
 import type { OnlineSnapshot } from './testHook';
 import type { ViewSession } from './viewSession';
@@ -25,6 +28,7 @@ export interface ModeSetup {
   trialMode: TimeTrialMode | null;
   trial: TimeTrialController | null;
   duel: DuelMatch | null;
+  aim: AimTrainingMode | null;
   /** Steps the world once with the player's command (bots decide first in duels). */
   step(cmd: InputCmd): void;
   restart(): void;
@@ -48,13 +52,23 @@ export function createModeSetup(
   hud: Hud,
   audio: GameAudio,
   botLevel: BotLevel,
+  aimMode: AimMode = 'flick',
 ): ModeSetup {
   const duel = level.duel
     ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
     : null;
-  const trialMode = !duel && level.course ? new TimeTrialMode(level.course) : null;
-  const playMode = !duel && !trialMode ? new PlaygroundMode() : null;
-  const session = duel ? duel.session : new Session(level, config, trialMode ?? playMode);
+  const aim =
+    !duel && level.aim
+      ? new AimTrainingMode(aimMode, level, config.body.eyeHeight, (Math.random() * 1e9) >>> 0)
+      : null;
+  const trialMode = !duel && !aim && level.course ? new TimeTrialMode(level.course) : null;
+  const playMode = !duel && !trialMode && !aim ? new PlaygroundMode() : null;
+  // Aim training without recoil: the range is about aiming, not about staying on the island.
+  const sessionConfig = aim ? cloneConfig(config) : config;
+  if (aim) sessionConfig.weapon.recoilImpulse = 0;
+  const session = duel
+    ? duel.session
+    : new Session(level, sessionConfig, trialMode ?? playMode ?? aim);
   const trial = trialMode
     ? new TimeTrialController(session, trialMode, config, scene, root, audio)
     : null;
@@ -65,12 +79,14 @@ export function createModeSetup(
     trialMode,
     trial,
     duel,
+    aim,
     step: (cmd) => (duel ? duel.tick(cmd) : session.tick(cmd)),
     restart: () => {
       if (duel) duel.restart();
       else session.restart();
       trial?.onRestart();
       duelHud?.hideEnd();
+      aimHud?.hideEnd();
     },
     update: () => undefined,
     onPlayerFacing: null,
@@ -85,6 +101,32 @@ export function createModeSetup(
     };
   }
   if (trialMode) trialMode.onRespawn = (yaw) => setup.onPlayerFacing?.(yaw);
+
+  let aimHud: AimHud | null = null;
+  if (aim) {
+    // No speed readout on the range: only what the drill needs.
+    root.classList.add('aim-training');
+    const ah = new AimHud(root, aim.mode);
+    aimHud = ah;
+    const targets = new TargetView(scene, aim.target.radius);
+    aim.onTargetHit = (precise, pos) => {
+      targets.burst(pos);
+      hud.flashHit(precise);
+      audio.confirmedHit(precise);
+    };
+    aim.onFinish = (r) => {
+      const isNew = saveAimBest(r.mode, r.score);
+      ah.showEnd(r, loadAimBest(r.mode), isNew);
+    };
+    let last = performance.now();
+    setup.update = (_alpha, camera) => {
+      const now = performance.now();
+      const tick = session.world.tick;
+      ah.update(aim.started, aim.ticksLeft(tick), aim.score());
+      targets.update((now - last) / 1000, camera, aim.target.pos, !aim.finished);
+      last = now;
+    };
+  }
 
   let duelHud: DuelHud | null = null;
   if (duel) {

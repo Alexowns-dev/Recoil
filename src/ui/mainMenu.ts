@@ -14,15 +14,17 @@ const NAMES: Record<string, string> = {
   'course-1': 'Course 1',
   'duel-1': 'Duel arena',
   'test-room': 'Test room',
+  'aim-range': 'Aim training',
 };
 
 export function levelName(level: LevelDef): string {
   return NAMES[level.id] ?? level.id;
 }
 
-function goTo(levelId: string, bot?: string): void {
+function goTo(levelId: string, bot?: string, aim?: string): void {
   const botPart = bot ? `&bot=${encodeURIComponent(bot)}` : '';
-  window.location.href = `?level=${encodeURIComponent(levelId)}${botPart}`;
+  const aimPart = aim ? `&aim=${encodeURIComponent(aim)}` : '';
+  window.location.href = `?level=${encodeURIComponent(levelId)}${botPart}${aimPart}`;
 }
 
 /** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
@@ -105,6 +107,13 @@ export function startMainMenu(root: HTMLElement): void {
             </button>`,
           )
           .join('')}
+        <div class="menu-row">
+          <div class="menu-row-text"><b>Aim training</b><small>30-second warm-up rounds</small></div>
+          <div class="segmented">
+            <button class="seg-button" data-level="aim-range" data-aim="flick">Flick</button>
+            <button class="seg-button" data-level="aim-range" data-aim="tracking">Tracking</button>
+          </div>
+        </div>
       </section>
       <footer class="menu-bottom">
         <button class="menu-link" data-click="settings">Settings</button>
@@ -120,7 +129,7 @@ export function startMainMenu(root: HTMLElement): void {
   menu.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
-    if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot);
+    if (el.dataset.level) goTo(el.dataset.level, el.dataset.bot, el.dataset.aim);
     else if (el.dataset.online) goOnline(el.dataset.online);
     else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {

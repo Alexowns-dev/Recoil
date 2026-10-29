@@ -63,6 +63,19 @@ export interface LevelDef {
   course?: CourseDef;
   /** Present for duel levels. */
   duel?: DuelDef;
+  /** Present for the aim-training range (M13): targets float in front of the spawn. */
+  aim?: AimRangeDef;
+}
+
+/** Aim training: where targets appear, relative to the player's eye at the spawn. */
+export interface AimRangeDef {
+  /** m from the eye. */
+  minDistance: number;
+  maxDistance: number;
+  /** Radians left/right of the spawn view and below/above the horizon. */
+  maxYaw: number;
+  minPitch: number;
+  maxPitch: number;
 }
 
 /** Bitmask values for `InputCmd.buttons`. */
