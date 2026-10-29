@@ -71,7 +71,8 @@ describe('bot', () => {
       match.tick(idle);
       if (match.session.world.shotCount > 0) firstShot = t;
     }
-    expect(firstShot).toBeGreaterThan(secondsToTicks(medium.reaction));
+    // The reaction is rolled per sighting between 75 % and 125 % of the difficulty's value.
+    expect(firstShot).toBeGreaterThan(secondsToTicks(medium.reaction * 0.75));
   });
 
   it('aims within its error band when it fires', () => {
@@ -91,7 +92,9 @@ describe('bot', () => {
     }
     expect(errors.length).toBeGreaterThan(3);
     // 3 sigma of the aim error plus the fire cone, plus a little for the target moving.
-    for (const e of errors) expect(e).toBeLessThan(3 * medium.aimError + medium.fireCone + 3);
+    // The bot aims where the target was trackLag ago and spreads more while it runs.
+    const band = 3 * medium.aimError * (1 + medium.moveSpread) + medium.fireCone + 3;
+    for (const e of errors) expect(e).toBeLessThan(band);
   });
 
   it('hard clearly beats easy over a set of duels', () => {

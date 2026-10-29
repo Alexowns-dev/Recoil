@@ -51,12 +51,6 @@ const ONLINE_MENU = `
       <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
       <button class="menu-button" data-click="join">Join</button>
     </div>
-    <span class="menu-sub">Online practice vs bot</span>
-    <div class="menu-duel-levels">
-      <button class="menu-button" data-online="bot-easy">Easy</button>
-      <button class="menu-button" data-online="bot-medium">Medium</button>
-      <button class="menu-button" data-online="bot-hard">Hard</button>
-    </div>
   </div>`;
 
 /** Main menu (SPEC M6): playground, time trials with best times, duels, online, settings. */

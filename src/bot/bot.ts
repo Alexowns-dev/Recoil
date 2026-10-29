@@ -1,15 +1,50 @@
 import { secondsToTicks, TICK_DT, type BotDifficulty } from '../sim/config';
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import { Prng } from '../sim/prng';
-import { Buttons, type DuelDef, type EntityState, type InputCmd } from '../sim/types';
+import { raycastLevel } from '../sim/raycast';
+import { Buttons, type Box, type DuelDef, type EntityState, type InputCmd } from '../sim/types';
 import type { World } from '../sim/world';
 import { Navigator } from './navigation';
 import { canSee, eyeOf } from './perception';
 
 const DEG = Math.PI / 180;
 const REPLAN_TICKS = 30;
+/** Ticks of target positions kept for the tracking lag. */
+const HISTORY = 40;
+/** Ticks a bot holds crouch for one of its rare slides. */
+const SLIDE_HOLD = 24;
+/** m/s it needs before it slides (slides start at 7.5 m/s). */
+const SLIDE_SPEED = 8;
 /** Input directions are quantized to 8 sectors: |cos| above this counts as that axis. */
 const AXIS = 0.38;
+
+/** m below the feet that still count as ground ahead (a step down, not the void). */
+const MAX_DROP = 2.5;
+const probe = { x: 0, y: 0, z: 0 };
+const DOWN = { x: 0, y: -1, z: 0 };
+
+/**
+ * m behind the bot that must be ground before it fires a charged shot: the recoil slides
+ * it back on the ground, and in the air (no friction) it flies much further.
+ */
+const RECOIL_CHECK_GROUND = 4.5;
+const RECOIL_CHECK_AIR = 9;
+
+/** Is there ground `ahead` m (default: by speed) in the direction (dx, dz)? */
+function groundAhead(
+  boxes: readonly Box[],
+  me: EntityState,
+  dx: number,
+  dz: number,
+  ahead = Math.max(1.2, Math.hypot(me.vel.x, me.vel.z) * 0.25),
+): boolean {
+  const len = Math.hypot(dx, dz);
+  if (len === 0) return true;
+  probe.x = me.pos.x + (dx / len) * ahead;
+  probe.y = me.pos.y + 0.5;
+  probe.z = me.pos.z + (dz / len) * ahead;
+  return raycastLevel(probe, DOWN, boxes, MAX_DROP + 0.5);
+}
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -35,6 +70,13 @@ export class Bot {
   private strafeTicks = 0;
   private replanTicks = 0;
   private readonly lastSeen = { x: 0, y: 0, z: 0 };
+  private readonly aimAt = { x: 0, y: 0, z: 0 };
+  /** Reaction rolled per sighting (humans are not equally quick every time). */
+  private reactTicks = 0;
+  private slideHold = 0;
+  private readonly history = new Float64Array(HISTORY * 3);
+  private historyCount = 0;
+  private historyNext = 0;
 
   constructor(
     duel: DuelDef,
@@ -51,6 +93,23 @@ export class Bot {
     this.pitch = 0;
     this.seenTicks = 0;
     this.replanTicks = 0;
+    this.slideHold = 0;
+    this.historyCount = 0;
+  }
+
+  /** Where the target was `lag` ticks ago (or now, without enough history). */
+  private lagged(foe: EntityState, lag: number, out: { x: number; y: number; z: number }): void {
+    const o = this.historyNext * 3;
+    this.history[o] = foe.pos.x;
+    this.history[o + 1] = foe.pos.y;
+    this.history[o + 2] = foe.pos.z;
+    this.historyNext = (this.historyNext + 1) % HISTORY;
+    this.historyCount = Math.min(HISTORY, this.historyCount + 1);
+    const back = Math.min(lag, this.historyCount - 1);
+    const i = (((this.historyNext - 1 - back) % HISTORY) + HISTORY) % HISTORY;
+    out.x = this.history[i * 3] as number;
+    out.y = this.history[i * 3 + 1] as number;
+    out.z = this.history[i * 3 + 2] as number;
   }
 
   /** Decides this tick's input for entity `self` against entity `target`. Read-only. */
@@ -60,8 +119,7 @@ export class Bot {
     const c = this.cmd;
     c.moveX = 0;
     c.moveZ = 0;
-    // Like a player holding Shift: the sim only sprints when moving forward (M10).
-    c.buttons = Buttons.sprint;
+    c.buttons = 0;
     if (!me.alive) {
       this.seenTicks = 0;
       return this.output();
@@ -71,12 +129,16 @@ export class Bot {
     const s = this.skill;
     const visible = canSee(me, foe, s.aimHeight, level.boxes, config);
     if (visible) {
+      if (this.seenTicks === 0) {
+        this.reactTicks = secondsToTicks(s.reaction * (0.75 + this.rng.next() * 0.5));
+      }
       this.seenTicks++;
       this.lastSeen.x = foe.pos.x;
       this.lastSeen.y = foe.pos.y;
       this.lastSeen.z = foe.pos.z;
     } else this.seenTicks = 0;
-    const reacting = visible && this.seenTicks > secondsToTicks(s.reaction);
+    const reacting = visible && this.seenTicks > this.reactTicks;
+    this.lagged(foe, secondsToTicks(s.trackLag), this.aimAt);
 
     // Movement goal: a spot in range of the target, or where it was last seen.
     if (--this.replanTicks <= 0) {
@@ -100,11 +162,15 @@ export class Bot {
         this.errPitch = this.rng.spread(s.aimError * DEG * 0.6);
       }
       const eye = eyeOf(me, config);
-      const dx = foe.pos.x - eye.x;
-      const dy = foe.pos.y + s.aimHeight - eye.y;
-      const dz = foe.pos.z - eye.z;
-      wantYaw = Math.atan2(-dx, -dz) + this.errYaw;
-      wantPitch = Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch;
+      // Aim where the target was a moment ago: moving targets are harder to hit.
+      const dx = this.aimAt.x - eye.x;
+      const dy = this.aimAt.y + s.aimHeight - eye.y;
+      const dz = this.aimAt.z - eye.z;
+      // Running and gunning is less accurate.
+      const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
+      const spread = 1 + s.moveSpread * own;
+      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * spread;
+      wantPitch = Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch * spread;
       if (s.strafe) {
         if (--this.strafeTicks <= 0) {
           this.strafeTicks = secondsToTicks(this.rng.range(0.4, 1.0));
@@ -126,7 +192,35 @@ export class Bot {
     this.pitch += Math.max(-maxTurn, Math.min(maxTurn, wantPitch - this.pitch));
 
     const offTarget = Math.hypot(wrapAngle(wantYaw - this.yaw), wantPitch - this.pitch);
-    if (reacting && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
+    // A charged shot throws the shooter backwards: no shot with the back to an edge.
+    const recoilSafe =
+      me.charges === 0 ||
+      groundAhead(
+        level.boxes,
+        me,
+        Math.sin(this.yaw),
+        Math.cos(this.yaw),
+        me.onGround ? RECOIL_CHECK_GROUND : RECOIL_CHECK_AIR,
+      );
+    if (reacting && recoilSafe && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
+
+    // Like a human, never step off an edge on purpose: strafe the other way or follow the
+    // path, and stand still if even that has no ground ahead. (Hits can still push it off.)
+    if (!groundAhead(level.boxes, me, wishX, wishZ)) {
+      this.strafeDir = -this.strafeDir;
+      wishX = waypoint ? waypoint.x - me.pos.x : 0;
+      wishZ = waypoint ? waypoint.z - me.pos.z : 0;
+      if (!groundAhead(level.boxes, me, wishX, wishZ)) {
+        wishX = 0;
+        wishZ = 0;
+      }
+    }
+    // Drifting toward an edge (recoil, a hit): push against the motion until it stops.
+    const drift = Math.hypot(me.vel.x, me.vel.z);
+    if (drift > 2 && !groundAhead(level.boxes, me, me.vel.x, me.vel.z, drift * 0.3 + 0.8)) {
+      wishX = -me.vel.x;
+      wishZ = -me.vel.z;
+    }
 
     // World wish direction -> move axes relative to the current view.
     const wishLen = Math.hypot(wishX, wishZ);
@@ -137,6 +231,25 @@ export class Bot {
       const right = (cos * wishX - sin * wishZ) / wishLen;
       c.moveZ = fwd > AXIS ? 1 : fwd < -AXIS ? -1 : 0;
       c.moveX = right > AXIS ? 1 : right < -AXIS ? -1 : 0;
+    }
+    // On its way it sprints like a player holding Shift (and now and then slides); while
+    // fighting it walks, like a player who wants to hit.
+    if (!reacting) {
+      c.buttons |= Buttons.sprint;
+      const speed = Math.hypot(me.vel.x, me.vel.z);
+      if (
+        this.slideHold === 0 &&
+        me.onGround &&
+        c.moveZ > 0 &&
+        speed >= SLIDE_SPEED &&
+        this.rng.next() < s.slideChance
+      ) {
+        this.slideHold = SLIDE_HOLD;
+      }
+    }
+    if (this.slideHold > 0) {
+      this.slideHold--;
+      c.buttons |= Buttons.crouch;
     }
     return this.output();
   }

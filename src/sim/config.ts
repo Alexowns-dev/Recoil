@@ -198,43 +198,59 @@ export interface BotDifficulty {
   /** m: the distance band it tries to keep while fighting. */
   rangeMin: number;
   rangeMax: number;
+  /** s: it aims where the target was this long ago (a human tracks with a lag). */
+  trackLag: number;
+  /** Extra aim error while the bot itself runs (fraction of aimError at full speed). */
+  moveSpread: number;
+  /** Chance per tick to slide while sprinting along its way (0..1, rare). */
+  slideChance: number;
 }
 
 export type BotLevel = 'easy' | 'medium' | 'hard';
 
 export const botDifficulties: Record<BotLevel, BotDifficulty> = {
+  // M12 playtest: all three easier and more human (user request, 2026-10-29). Before:
+  // easy 0.45 s / 6 deg / 180 deg/s, medium 0.35 / 4.5 / 300, hard 0.22 / 1.8 / 600.
   easy: {
-    reaction: 0.45,
-    aimError: 6,
-    turnRate: 180,
+    reaction: 0.6,
+    aimError: 8,
+    turnRate: 150,
     fireCone: 4,
     aimHeight: 1.0,
     strafe: false,
     hopChance: 0,
     rangeMin: 6,
     rangeMax: 16,
+    trackLag: 0.25,
+    moveSpread: 0.6,
+    slideChance: 0,
   },
-  // M7 playtest: medium and hard were too strong; variant C (user OK, 2026-10-28).
   medium: {
-    reaction: 0.35,
-    aimError: 4.5,
-    turnRate: 300,
+    reaction: 0.48,
+    aimError: 6,
+    turnRate: 230,
     fireCone: 3,
-    aimHeight: 1.2,
+    aimHeight: 1.15,
     strafe: true,
-    hopChance: 0.01,
+    hopChance: 0.006,
     rangeMin: 7,
     rangeMax: 14,
+    trackLag: 0.17,
+    moveSpread: 0.5,
+    slideChance: 0.002,
   },
   hard: {
-    reaction: 0.22,
-    aimError: 1.8,
-    turnRate: 600,
-    fireCone: 2,
-    aimHeight: 1.35,
+    reaction: 0.32,
+    aimError: 3.5,
+    turnRate: 380,
+    fireCone: 2.5,
+    aimHeight: 1.3,
     strafe: true,
-    hopChance: 0.04,
+    hopChance: 0.02,
     rangeMin: 8,
     rangeMax: 13,
+    trackLag: 0.11,
+    moveSpread: 0.4,
+    slideChance: 0.004,
   },
 };
