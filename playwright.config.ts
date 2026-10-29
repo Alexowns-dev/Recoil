@@ -6,6 +6,8 @@ export default defineConfig({
   fullyParallel: false,
   // Software WebGL is CPU-heavy; more parallel pages made timing-based tests flaky (M9).
   workers: 4,
+  // Software WebGL renders the sky and clouds slowly under parallel load (M14: 34 tests).
+  timeout: 45_000,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:5173',

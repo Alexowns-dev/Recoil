@@ -32,7 +32,7 @@ test('online: two browsers play a duel through the game server', async ({ browse
   const hit = await a.evaluate(async () => {
     const hook = window.__kickflip!;
     // Time-based: under parallel load the software-rendered pages run few frames.
-    for (const end = performance.now() + 25_000; performance.now() < end;) {
+    for (const end = performance.now() + 45_000; performance.now() < end;) {
       const me = hook.getPlayer();
       const opp = hook.getEntity(1);
       const dx = opp.pos.x - me.pos.x;
