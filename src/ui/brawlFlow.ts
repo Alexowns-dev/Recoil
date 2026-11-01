@@ -1,4 +1,6 @@
 import type { BrawlScore } from '../game/modes/brawl';
+import { markRound } from '../game/xp';
+import { xpLineHtml } from './xpLine';
 import { emptyRoundStats, type FlowState, type RoundStats } from './duelFlow';
 import type { BrawlNames } from './brawlHud';
 
@@ -86,6 +88,7 @@ export class BrawlFlow {
         <div class="flow-kicker">${this.deps.subtitle}</div>
         <h2 class="flow-title flow-${result}">${title}</h2>
         <div class="brawl-board result-board"><div class="board-row head"><span>#</span><span>Player</span><span>Kills</span><span>Deaths</span></div>${rows}</div>
+        ${xpLineHtml()}
         <dl class="flow-stats">
           <div><dt>Ring-outs</dt><dd>${s.ringOuts}</dd></div>
           <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
@@ -120,6 +123,7 @@ export class BrawlFlow {
 
   private go(): void {
     Object.assign(this.stats, emptyRoundStats());
+    markRound();
     this.deps.startRound();
     this.deps.requestLock();
     this.state = 'countdown';

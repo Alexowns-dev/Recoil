@@ -16,6 +16,7 @@ import { Guide } from './guide';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
+import { xpBadgeHtml } from './xpLine';
 
 const NAMES: Record<string, string> = {
   playground: 'Playground',
@@ -167,6 +168,7 @@ export function startMainMenu(root: HTMLElement): void {
   menu.innerHTML = `
     <div class="menu-panel main-panel">
       <header class="menu-title">
+        ${xpBadgeHtml()}
         <h1>RECOIL</h1>
         <p class="menu-tagline">Every shot moves you.</p>
       </header>

@@ -11,6 +11,8 @@ import { createReplay, type ReplayFile } from './replay';
 import { isDefaultConfig, medalFor, RecordStore, type RunRecord } from './records';
 import type { Session } from './session';
 import type { GameAudio } from '../audio/gameAudio';
+import { showXpToast } from '../ui/xpLine';
+import { addXp, XP } from './xp';
 
 /**
  * Glue for time-trial levels: checkpoint gates, ghost of the best run, race HUD,
@@ -33,7 +35,7 @@ export class TimeTrialController {
     private readonly mode: TimeTrialMode,
     private readonly config: GameConfig,
     scene: Scene,
-    hudParent: HTMLElement,
+    private readonly hudParent: HTMLElement,
     private readonly audio: GameAudio | null = null,
   ) {
     const level = session.level;
@@ -95,9 +97,16 @@ export class TimeTrialController {
       this.loadGhost();
       this.audio?.newBest();
     }
+    const medal = medalFor(ticks / TICK_RATE, course.medals);
+    // XP for a finish (v2 M26), more with a medal; a tuned run earns none.
+    if (!this.tuned) {
+      const gained = XP.trialFinish + (medal ? (XP.medal[medal] ?? 0) : 0);
+      addXp(gained);
+      showXpToast(this.hudParent, gained);
+    }
     this.hud.showFinish({
       ticks,
-      medal: medalFor(ticks / TICK_RATE, course.medals),
+      medal,
       medalsProvisional: course.medalsProvisional,
       newBest,
       bestTicks: previous?.ticks ?? null,

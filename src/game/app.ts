@@ -1,3 +1,4 @@
+import { createKillCam } from './killCamSetup';
 import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
@@ -128,6 +129,14 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   weaponView.setAspect(camera.aspect);
   weaponView.setEnvironment(ctx.environment);
   const sparks = new HitBurst(scene);
+  // The kill cam (v2 M26): offline duels and Brawls, replaying from the killer's eyes.
+  const killCam =
+    !online && (modes.duel || modes.brawl)
+      ? createKillCam(session, config, root, entityView, effects, sparks, {
+          name: (e) => modes.brawlNames?.name(e) ?? 'Bot',
+          color: (e) => modes.brawlNames?.color(e) ?? activeStyle().opponentText,
+        })
+      : null;
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
   const cameraMotion = new CameraMotion();
@@ -352,17 +361,20 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   ];
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
+    const replaying = killCam?.frame(performance.now(), camera) ?? false;
     session.interpolatedPosition(0, alpha, eye);
-    entityView.update(alpha);
+    entityView.update(killCam?.alpha(alpha) ?? alpha);
     dynamicView.update(session.world, alpha, performance.now() / 1000);
     trial?.update(alpha);
     arrow.update(debug.isVisible, eye, session.player.vel);
     // The landing dip is left out in manual test mode (screenshots must not depend on timing).
     const dip = manual ? 0 : landing.offset + cameraMotion.bob;
-    camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
+    if (!replaying) camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     // The view kick of recent shots rides on top of the aim (the sim shoots along both).
-    if (manual) {
+    if (replaying) {
+      // The kill cam placed the camera in the killer's eyes.
+    } else if (manual) {
       const p = session.player;
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
     } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
@@ -378,7 +390,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       renderer.render(scene, debugCamera);
       return;
     }
-    ctx.render(overlays);
+    ctx.render(replaying ? [] : overlays);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -441,7 +453,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       setHeldInput: (cmd) => {
         heldInput = cmd;
       },
-      step: (cmd) => modes.step(cmd),
+      step: (cmd) => {
+        modes.step(cmd);
+        killCam?.afterTick();
+      },
     });
   }
 
@@ -483,7 +498,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
     else if (!paused && !manual && !flow?.holding) {
       const ticks = loop.advance(dt);
-      for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
+      for (let i = 0; i < ticks; i++) {
+        modes.step(sampler.sample());
+        killCam?.afterTick();
+      }
     }
     const p = session.player;
     const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);

@@ -91,6 +91,8 @@ interface Figure {
  */
 export class EntityView {
   private readonly figures: (Figure | null)[] = [];
+  /** The entity seen from inside (no figure): the player, or the killer in the kill cam. */
+  private hidden = 0;
   private readonly geometry: FigureGeometry;
   private readonly debris: FigureDebris;
   /** performance.now() of the last hit per entity, and whether it was a head hit. */
@@ -120,7 +122,7 @@ export class EntityView {
 
   constructor(
     scene: Scene,
-    private readonly session: ViewSession,
+    private session: ViewSession,
     private readonly config: GameConfig,
   ) {
     // Lights only affect the standard materials (figures, weapon); the level shader lights itself.
@@ -141,12 +143,9 @@ export class EntityView {
       const shadow = createShadow();
       scene.add(shadow);
       this.shadows.push(shadow);
-      if (i === 0) {
-        this.figures.push(null); // the player is seen from inside
-        return;
-      }
+      // The player is seen from inside; its figure shows only in the kill cam (v2 M26).
       const bot = i >= session.firstBot;
-      const color = new Color(bot ? style.opponent : style.dummy);
+      const color = new Color(i === 0 ? style.accent : bot ? style.opponent : style.dummy);
       const pose = createPose();
       // Own materials per figure: each flashes and poses on its own.
       const material = posable(
@@ -178,10 +177,23 @@ export class EntityView {
         pose,
         animator: new FigureAnimator(),
         color,
-        aims: bot,
+        aims: bot || i === 0,
         wasAlive: true,
         spawnedAt: -Infinity,
       });
+    });
+  }
+
+  /**
+   * Draws another source of entity states (the kill cam's replay, v2 M26) with `hidden`
+   * seen from inside. Alive states carry over silently: no bursts or materializing.
+   */
+  setView(session: ViewSession, hidden: number): void {
+    this.session = session;
+    this.hidden = hidden;
+    const { entities } = session.world;
+    this.figures.forEach((f, i) => {
+      if (f) f.wasAlive = (entities[i] as EntityState).alive;
     });
   }
 
@@ -216,14 +228,14 @@ export class EntityView {
   private updateFigure(f: Figure, i: number, e: EntityState, now: number, dt: number): void {
     const { body } = f;
     if (f.wasAlive && !e.alive) {
-      this.debris.burst(this.geometry, this.pos, e.yaw, e.vel, f.color);
+      if (i !== this.hidden) this.debris.burst(this.geometry, this.pos, e.yaw, e.vel, f.color);
     } else if (!f.wasAlive && e.alive) {
       f.spawnedAt = now;
       f.animator.snap(f.pose, e.yaw);
     }
     f.wasAlive = e.alive;
 
-    body.visible = e.alive;
+    body.visible = e.alive && i !== this.hidden;
     const a = this.anim;
     const m = this.config.movement;
     a.velX = e.vel.x;
@@ -258,7 +270,7 @@ export class EntityView {
     }
 
     const beamAge = (now - f.spawnedAt) / 1000;
-    f.beam.visible = beamAge < BEAM_TIME;
+    f.beam.visible = beamAge < BEAM_TIME && i !== this.hidden;
     if (f.beam.visible) {
       f.beam.position.copy(this.pos);
       f.beam.material.opacity = 0.55 * (1 - beamAge / BEAM_TIME);

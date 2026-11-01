@@ -10,6 +10,7 @@ import { GUN_NAMES } from '../ui/weaponHud';
 import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
 import type { BrawlScore } from './modes/brawl';
 import type { ModeSetup } from './modeSetup';
+import { addXp, XP } from './xp';
 
 /** Figure colors per bot (hex) and the same as CSS for names. */
 const COLORS = [0xd8423f, 0x3f7fd8, 0x4caf50, 0x9b59d8, 0xe08a2e, 0x2ec4c4, 0xe05aa0, 0xd8c23f];
@@ -80,7 +81,11 @@ export function createBrawlSetup(
     brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
     setup.onBrawlScore?.(killer, victim, reason);
   };
-  match.mode.onFinish = (ranking) => setup.onBrawlFinish?.(ranking);
+  match.mode.onFinish = (ranking) => {
+    const place = ranking.findIndex((r) => r.entity === 0);
+    addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
+    setup.onBrawlFinish?.(ranking);
+  };
 
   const pos = vec3();
   let ranking: BrawlScore[] = [];

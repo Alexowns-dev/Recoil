@@ -12,6 +12,8 @@ export interface Profile {
   skin: string;
   /** Arena ids where the player beat an Insane bot (M22: the animated skin). */
   insaneArenas: string[];
+  /** Experience from every mode (v2 M26). */
+  xp: number;
 }
 
 const STORAGE_KEY = 'kickflip.profile.v1';
@@ -23,6 +25,7 @@ export function emptyProfile(): Profile {
     headshots: 0,
     skin: 'sandstone',
     insaneArenas: [],
+    xp: 0,
   };
 }
 
@@ -47,6 +50,7 @@ export function sanitizeProfile(raw: unknown): Profile {
   };
   p.kills = count(r.kills);
   p.headshots = count(r.headshots);
+  p.xp = count(r.xp);
   if (typeof r.skin === 'string') p.skin = r.skin;
   if (Array.isArray(r.insaneArenas)) {
     p.insaneArenas = [...new Set(r.insaneArenas.filter((v): v is string => typeof v === 'string'))];

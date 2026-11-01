@@ -4,6 +4,7 @@ import type { GunColors } from '../render/gunModels';
 import { loadAimBest } from './modes/aimTraining';
 import { loadProfile, type Profile } from './profile';
 import { medalFor, RecordStore } from './records';
+import { levelFor } from './xp';
 
 /** Everything unlocks are checked against (M17). */
 export interface Progress {
@@ -29,71 +30,87 @@ export interface Skin {
   } | null;
 }
 
-/** Weapon skins: colors for stone, frame, brass and the glowing core of all three guns. */
+const level = (p: Progress): number => levelFor(p.profile.xp).level;
+const wonAtLeast = (p: Progress, from: 'medium' | 'hard' | 'insane'): number => {
+  const w = p.profile.wins;
+  const n =
+    from === 'medium'
+      ? w.medium + w.hard + w.insane
+      : from === 'hard'
+        ? w.hard + w.insane
+        : w.insane;
+  return Math.min(1, n);
+};
+
+/**
+ * Weapon skins (redone in v2 M26, Valorant-like: a clean body, a contrasting trim and a
+ * glowing core): colors for body, frame, trim and core of every gun. `sandstone` stays
+ * the id of the default so stored choices keep working.
+ */
 export const SKINS: readonly Skin[] = [
-  { id: 'sandstone', name: 'Sandstone', colors: null, unlock: null },
+  { id: 'sandstone', name: 'Standard', colors: null, unlock: null },
   {
-    id: 'obsidian',
-    name: 'Obsidian',
-    colors: { light: 0x2a2b31, dark: 0x111215, metal: 0x70747e, core: 0xb26bff },
+    id: 'carbon',
+    name: 'Carbon',
+    colors: { light: 0x2b2e33, dark: 0x16181b, metal: 0x8e959e, core: 0x3fe0ff },
     unlock: null,
   },
   {
-    id: 'ivory',
-    name: 'Ivory',
-    colors: { light: 0xe6dfd0, dark: 0x8a7f6c, metal: 0xc8a24a, core: 0xfff3d6 },
+    id: 'arctic',
+    name: 'Arctic',
+    colors: { light: 0xe9eef2, dark: 0x8d98a2, metal: 0xcfd6dc, core: 0x6fd0ff },
     unlock: { label: 'Defeat 10 opponents', progress: (p) => [p.profile.kills, 10] },
   },
   {
-    id: 'jade',
-    name: 'Jade',
-    colors: { light: 0x2f6b55, dark: 0x173a2e, metal: 0xd4b06a, core: 0x6dffb5 },
-    unlock: {
-      label: 'Win a duel against Medium',
-      progress: (p) => {
-        const w = p.profile.wins;
-        return [Math.min(1, w.medium + w.hard + w.insane), 1];
-      },
-    },
+    id: 'toxic',
+    name: 'Toxic',
+    colors: { light: 0x2a2d2b, dark: 0x141615, metal: 0x9dff3a, core: 0x6dff5a },
+    unlock: { label: 'Win a duel against Medium', progress: (p) => [wonAtLeast(p, 'medium'), 1] },
   },
   {
-    id: 'crimson',
-    name: 'Crimson',
-    colors: { light: 0x7a1f24, dark: 0x2a0d10, metal: 0x2b2b30, core: 0xff4d4d },
+    id: 'oni',
+    name: 'Oni',
+    colors: { light: 0xb3262c, dark: 0x1a1214, metal: 0xf0ece4, core: 0xff3b3b },
     unlock: { label: 'Land 25 headshots', progress: (p) => [p.profile.headshots, 25] },
   },
   {
-    id: 'frost',
-    name: 'Frost',
-    colors: { light: 0xbcd7e6, dark: 0x3b5566, metal: 0xe8f4ff, core: 0x7fe7ff },
+    id: 'circuit',
+    name: 'Circuit',
+    colors: { light: 0x10232b, dark: 0x081419, metal: 0x26d3c4, core: 0x40fff0 },
+    unlock: { label: 'Reach level 5', progress: (p) => [Math.min(level(p), 5), 5] },
+  },
+  {
+    id: 'neon',
+    name: 'Neon Pulse',
+    colors: { light: 0x1b1840, dark: 0x0d0b22, metal: 0xff3fb4, core: 0x40e0ff },
     unlock: { label: 'Score 25 in Flick aim training', progress: (p) => [p.flickBest, 25] },
   },
   {
-    id: 'prism',
-    name: 'Prism',
-    colors: { light: 0x24253a, dark: 0x0d0e18, metal: 0xff4fd8, core: 0x40f0ff },
+    id: 'phantom',
+    name: 'Phantom',
+    colors: { light: 0x1a1420, dark: 0x0c090f, metal: 0xc8ccd8, core: 0xa45cff },
     unlock: {
       label: 'Earn a gold medal in a time trial',
       progress: (p) => [p.goldMedal ? 1 : 0, 1],
     },
   },
   {
-    id: 'royal',
-    name: 'Royal',
-    colors: { light: 0x3a2a5e, dark: 0x1a1230, metal: 0xf2c14e, core: 0xffd86b },
-    unlock: {
-      label: 'Win a duel against Hard',
-      progress: (p) => [Math.min(1, p.profile.wins.hard + p.profile.wins.insane), 1],
-    },
+    id: 'prime',
+    name: 'Prime',
+    colors: { light: 0xf2efe8, dark: 0x2a2620, metal: 0xe2b448, core: 0xffd36b },
+    unlock: { label: 'Win a duel against Hard', progress: (p) => [wonAtLeast(p, 'hard'), 1] },
   },
   {
-    id: 'inferno',
-    name: 'Inferno',
-    colors: { light: 0x2a1410, dark: 0x120806, metal: 0xff7a1a, core: 0xff3b1f },
-    unlock: {
-      label: 'Win a duel against Insane',
-      progress: (p) => [Math.min(1, p.profile.wins.insane), 1],
-    },
+    id: 'solar',
+    name: 'Solar',
+    colors: { light: 0xf6f1e7, dark: 0x3a2a20, metal: 0xff8a2a, core: 0xffb347 },
+    unlock: { label: 'Reach level 10', progress: (p) => [Math.min(level(p), 10), 10] },
+  },
+  {
+    id: 'dragonfire',
+    name: 'Dragonfire',
+    colors: { light: 0x3a0f0c, dark: 0x150605, metal: 0xe8a33a, core: 0xff4a1a },
+    unlock: { label: 'Win a duel against Insane', progress: (p) => [wonAtLeast(p, 'insane'), 1] },
   },
   {
     id: 'ascendant',

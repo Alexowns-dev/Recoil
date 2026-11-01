@@ -27,36 +27,44 @@ describe('profile (M17)', () => {
 describe('skins (M17)', () => {
   it('have unique ids, two free ones first', () => {
     expect(new Set(SKINS.map((s) => s.id)).size).toBe(SKINS.length);
-    expect(SKINS.filter((s) => !s.unlock).map((s) => s.id)).toEqual(['sandstone', 'obsidian']);
+    expect(SKINS.filter((s) => !s.unlock).map((s) => s.id)).toEqual(['sandstone', 'carbon']);
   });
 
   it('unlock by their goals', () => {
     const p = progress();
-    expect(isUnlocked(skin('crimson'), p)).toBe(false);
+    expect(isUnlocked(skin('oni'), p)).toBe(false);
     p.profile.headshots = 25;
-    expect(isUnlocked(skin('crimson'), p)).toBe(true);
-    expect(isUnlocked(skin('jade'), p)).toBe(false);
+    expect(isUnlocked(skin('oni'), p)).toBe(true);
+    expect(isUnlocked(skin('toxic'), p)).toBe(false);
     p.profile.wins.hard = 1; // beating Hard also counts for the Medium skin
-    expect(isUnlocked(skin('jade'), p)).toBe(true);
-    expect(isUnlocked(skin('royal'), p)).toBe(true);
-    expect(isUnlocked(skin('inferno'), p)).toBe(false);
+    expect(isUnlocked(skin('toxic'), p)).toBe(true);
+    expect(isUnlocked(skin('prime'), p)).toBe(true);
+    expect(isUnlocked(skin('dragonfire'), p)).toBe(false);
     p.profile.wins.insane = 1;
-    expect(isUnlocked(skin('inferno'), p)).toBe(true);
+    expect(isUnlocked(skin('dragonfire'), p)).toBe(true);
     expect(isUnlocked(skin('ascendant'), p)).toBe(false); // Insane on every arena
     p.profile.insaneArenas = ['duel-1', 'duel-2'];
     expect(isUnlocked(skin('ascendant'), p)).toBe(false);
     p.profile.insaneArenas.push('duel-3');
     expect(isUnlocked(skin('ascendant'), p)).toBe(true);
-    expect(isUnlocked(skin('prism'), progress({ goldMedal: true }))).toBe(true);
-    expect(isUnlocked(skin('frost'), progress({ flickBest: 30 }))).toBe(true);
+    expect(isUnlocked(skin('phantom'), progress({ goldMedal: true }))).toBe(true);
+    expect(isUnlocked(skin('neon'), progress({ flickBest: 30 }))).toBe(true);
+  });
+
+  it('unlock with the player level (v2 M26)', () => {
+    const p = progress();
+    expect(isUnlocked(skin('circuit'), p)).toBe(false);
+    p.profile.xp = 100 + 150 + 200 + 250; // level 5
+    expect(isUnlocked(skin('circuit'), p)).toBe(true);
+    expect(isUnlocked(skin('solar'), p)).toBe(false);
   });
 
   it('falls back to the default when the chosen skin is locked or unknown', () => {
     const p = progress();
-    p.profile.skin = 'royal';
+    p.profile.skin = 'prime';
     expect(activeSkin(p).id).toBe('sandstone');
-    p.profile.skin = 'obsidian';
-    expect(activeSkin(p).id).toBe('obsidian');
+    p.profile.skin = 'carbon';
+    expect(activeSkin(p).id).toBe('carbon');
     p.profile.skin = 'nope';
     expect(activeSkin(p).id).toBe('sandstone');
   });

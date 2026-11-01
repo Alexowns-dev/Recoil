@@ -17,19 +17,19 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Locker' }).click();
   const cards = page.locator('.skin-card');
-  await expect(cards).toHaveCount(10);
-  await expect(page.locator('.skin-card.equipped')).toHaveText(/Sandstone/);
+  await expect(cards).toHaveCount(12);
+  await expect(page.locator('.skin-card.equipped')).toHaveText(/Standard/);
   // A free skin equips at once; a locked one only shows in the preview.
-  await page.locator('[data-skin="obsidian"]').click();
-  await expect(page.locator('.skin-card.equipped')).toHaveText(/Obsidian/);
-  await page.locator('[data-skin="royal"]').click();
-  await expect(page.locator('.skin-card.equipped')).toHaveText(/Obsidian/);
+  await page.locator('[data-skin="carbon"]').click();
+  await expect(page.locator('.skin-card.equipped')).toHaveText(/Carbon/);
+  await page.locator('[data-skin="prime"]').click();
+  await expect(page.locator('.skin-card.equipped')).toHaveText(/Carbon/);
   await page.locator('[data-gun="1"]').click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: 'artifacts/m17-locker.png' });
   // The legendary animated skin can be previewed while locked (M22).
   await page.locator('[data-skin="ascendant"]').click();
-  await expect(page.locator('.skin-card.equipped')).toHaveText(/Obsidian/);
+  await expect(page.locator('.skin-card.equipped')).toHaveText(/Carbon/);
   await page.locator('[data-gun="3"]').click();
   await page.waitForTimeout(700);
   await page.screenshot({ path: 'artifacts/m22-locker-ascendant.png' });

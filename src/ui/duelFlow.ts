@@ -1,4 +1,6 @@
 import { PICKABLE_GUNS } from '../sim/config';
+import { markRound } from '../game/xp';
+import { xpLineHtml } from './xpLine';
 import { GUN_NAMES } from './weaponHud';
 
 /** Stat bars of the weapon cards (0..1), and a one-line role. */
@@ -175,6 +177,7 @@ export class DuelFlow {
 
   private go(): void {
     Object.assign(this.stats, emptyRoundStats());
+    markRound();
     this.deps.startRound(this.weapon);
     this.deps.requestLock();
     this.state = 'countdown';
@@ -212,6 +215,7 @@ export class DuelFlow {
         <div class="flow-kicker">${this.deps.subtitle}</div>
         <h2 class="flow-title flow-${result}">${title}</h2>
         <div class="flow-score">${you} <i>:</i> ${them}</div>
+        ${xpLineHtml()}
         <dl class="flow-stats">
           <div><dt>Kills</dt><dd>${s.kills}</dd></div>
           <div><dt>Ring-outs</dt><dd>${s.ringOuts}</dd></div>

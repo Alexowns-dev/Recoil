@@ -684,6 +684,31 @@
     also flown in the real sim in a test and must land on a surface.
   - Menu, Practice tab: every course by name with best time, medal and the gold time.
 
+- **v2 M25 playtest polish:** moving platforms carry their texture (level surfaces are
+  textured in mesh space; they looked like flowing), steel platforms with a glowing rim,
+  pads with a steel rim and flowing chevrons, gates with a steel frame and a scanline
+  field, round targets that flip green when hit. Ghost: a pale silhouette (rim light)
+  that fades out within 1.5-4 m of the player. Enemy HP bars test sight from this
+  frame's camera (they used last frame's: after a respawn teleport a bar showed through
+  a wall) and hide at once (fade in only).
+- **v2 M26 (progression, kept small) done.** `check` (291 tests), `build`, `test:e2e` (49).
+  - Level and XP (`src/game/xp.ts`): kill 10, headshot +5, duel 15 + win 30/50/75/100 by
+    bot level, Brawl 20 + 60/40/25 for places 1-3, time trial 20 + medal 15/25/40, aim
+    round 10. Level 1 needs 100 XP, each level 50 more. A small LV badge with a bar in
+    the menu header, "+N XP" on duel/Brawl results, a toast after a time trial or aim
+    round. No achievements screen on purpose.
+  - Kill cam (`src/game/killCam.ts`, `killCamSetup.ts`): every tick's entity states and
+    shots in a 2.2 s ring buffer; on the player's death (offline duel and Brawl) the
+    figures replay from the killer's eyes in real time, with tracers and sparks, letterbox
+    bars, a KILLCAM tag and "Killed by <name> · <gun>". The player gets a figure (accent
+    color) seen only there. Respawn delays for room: duel 1.5 -> 2.5 s, Brawl 2 -> 2.5 s.
+  - Guns: pistol x0.88, sniper x1.12, SMG x1 (aimed position corrected by the sights'
+    height); more details (hammer, trim lines, fluted barrel, scope rail and lens rings,
+    SMG rail), all merged (no extra draw calls); smoother body material. Default look
+    graphite with gold trim.
+  - Skins redone: Standard, Carbon (free), Arctic, Toxic, Oni, Circuit (level 5), Neon
+    Pulse, Phantom, Prime, Solar (level 10), Dragonfire, Ascendant (animated legendary).
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -780,6 +805,10 @@
 
 ## Known issues
 
+- v2 M26: the kill cam is offline only (online duels just wait the longer respawn). It
+  replays positions, not the killer's gun or recoil. No e2e test covers it yet (checked
+  by hand in the browser).
+
 - v2 M25: mover phase runs from the session start (tick 0), not from the start gate, so a
   ghost's run saw the platforms in a slightly different phase. Movers carry riders but do
   not hand their speed over on a jump (slow platforms, max ~5 m/s). Gates and movers are
@@ -834,8 +863,8 @@
 
 ## Next step
 
-- User playtest of M25 (Spire Run, Rooftops: can every part be done, medal times), then
-  v2 M26 (progression: XP, challenges, skins, kill cam, best-of-3).
+- User playtest of M26 (kill cam, XP, guns, skins), then v2 M27 (fifth map + polish).
+  Best-of-3 duels and challenges from the roadmap were left out (user: keep it small).
   Railings and crates were left out on purpose: decorations without collision would
   mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.

@@ -1,4 +1,6 @@
 import { updateProfile } from './profile';
+import { addXp, XP } from './xp';
+import { showXpToast } from '../ui/xpLine';
 import type { Camera, Scene } from 'three';
 import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, InputCmd, LevelDef } from '../sim/types';
@@ -137,6 +139,8 @@ export function createModeSetup(
     aim.onFinish = (r) => {
       const isNew = saveAimBest(r.mode, r.score);
       ah.showEnd(r, loadAimBest(r.mode), isNew);
+      addXp(XP.aimRound);
+      showXpToast(root, XP.aimRound);
     };
     let last = performance.now();
     setup.update = (_alpha, camera) => {
@@ -162,16 +166,18 @@ export function createModeSetup(
       setup.onDuelScore?.(side, reason);
     };
     duel.mode.onFinish = (scores) => {
+      // Progress first: the result screen shows the XP it brought.
+      const won = scores[0] > scores[1];
+      updateProfile((p) => {
+        p.xp += XP.duelPlayed + (won ? XP.duelWin[botLevel] : 0);
+        if (!won) return;
+        p.wins[botLevel]++;
+        if (botLevel === 'insane' && !p.insaneArenas.includes(level.id)) {
+          p.insaneArenas.push(level.id);
+        }
+      });
       if (setup.onDuelFinish) setup.onDuelFinish(scores);
       else dh.showEnd(scores);
-      if (scores[0] > scores[1]) {
-        updateProfile((p) => {
-          p.wins[botLevel]++;
-          if (botLevel === 'insane' && !p.insaneArenas.includes(level.id)) {
-            p.insaneArenas.push(level.id);
-          }
-        });
-      }
     };
     const botPos = vec3();
     setup.update = (alpha, camera) => {

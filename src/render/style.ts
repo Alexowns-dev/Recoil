@@ -92,7 +92,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
     dummy: 0x9aa1ab,
     figureFrame: 0x3a3532,
     figureGlow: 0xffd36b,
-    weapon: { dark: 0x2c2724, light: 0x5e5248, metal: 0xb48a4e, core: 0xffc94a },
+    // v2 M26: graphite with gold trim (was warm stone and brass).
+    weapon: { dark: 0x1d2024, light: 0x3b4047, metal: 0xc9a25a, core: 0xffc94a },
     accent: '#ffc94a',
     opponentText: '#ff7b6b',
   },

@@ -9,6 +9,7 @@ import type { WeaponView } from '../render/weaponView';
 import type { Hud } from '../ui/hud';
 import type { LandingDip } from '../render/landingDip';
 import { updateProfile } from './profile';
+import { XP } from './xp';
 
 /** Tracer size by `WeaponId`: the SMG's many shots stay thin, the sniper's one is fat. */
 const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
@@ -69,6 +70,7 @@ export class FeedbackController {
     if (shot.headshot && shot.hitEntity >= this.d.session.firstBot) {
       updateProfile((p) => {
         p.headshots++;
+        p.xp += XP.headshot;
       });
     }
   }
@@ -132,6 +134,7 @@ export class FeedbackController {
       if (event.entity >= d.session.firstBot) {
         updateProfile((p) => {
           p.kills++;
+          p.xp += XP.kill;
         });
       }
     }

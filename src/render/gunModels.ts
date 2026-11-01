@@ -188,6 +188,14 @@ function pistol(p: Parts, core: Color): GunModel {
     box(p.metal, 0.018, 0.022, 0.02, 0.022, 0.098, 0.15),
     box(p.core, 0.008, 0.026, 0.012, 0, 0.1, -0.16),
   );
+  // v2 M26: a hammer, trim lines along the frame and front cocking cuts.
+  g.add(
+    box(p.metal, 0.022, 0.03, 0.018, 0, 0.075, 0.18),
+    box(p.metal, 0.003, 0.008, 0.3, 0.0485, -0.035, -0.01),
+    box(p.metal, 0.003, 0.008, 0.3, -0.0485, -0.035, -0.01),
+    ...ribs(p.dark, 3, 0.0505, 0.07, -0.16, -0.11, 0.024),
+    ...ribs(p.dark, 3, -0.0505, 0.07, -0.16, -0.11, 0.024),
+  );
   // On the left side of the slide: in view from the hip, never on the line of sight.
   const cr = crystals(core, [
     [-0.06, 0.035, 0.06],
@@ -256,6 +264,22 @@ function sniper(p: Parts, core: Color): GunModel {
     guard,
     box(p.metal, 0.008, 0.03, 0.008, 0, -0.065, 0.075),
   );
+  // v2 M26: a fluted barrel, a rail under the scope, glowing lens rings at both ends,
+  // scope caps and a sling swivel.
+  for (const [x, y] of [
+    [0.021, 0.012],
+    [-0.021, 0.012],
+    [0, 0.033],
+  ] as const) {
+    g.add(box(p.metal, x === 0 ? 0.008 : 0.004, x === 0 ? 0.004 : 0.008, 0.36, x, y, -0.5));
+  }
+  g.add(
+    box(p.dark, 0.036, 0.012, 0.28, 0, 0.052, -0.04),
+    ...ribs(p.metal, 8, 0, 0.06, -0.17, 0.09, 0.006, 0.038),
+    tube(p.core, 0.035, 0.004, 0, 0.1, 0.142),
+    tube(p.dark, 0.046, 0.016, 0, 0.1, -0.235),
+    tube(p.metal, 0.008, 0.02, 0, -0.06, 0.24),
+  );
   const cr = crystals(core, [
     [0, -0.08, -0.12],
     [0, -0.08, -0.2],
@@ -323,6 +347,13 @@ function smg(p: Parts, core: Color): GunModel {
     box(p.metal, 0.012, 0.024, 0.016, 0.022, 0.1, 0.1),
     box(p.core, 0.007, 0.03, 0.01, 0, 0.1, -0.14),
   );
+  // v2 M26: a rail along the top and a trim line on each side (no stock: aimed, it
+  // would sit right under the sights).
+  g.add(
+    ...ribs(p.metal, 9, 0, 0.093, -0.12, 0.08, 0.006, 0.05),
+    box(p.metal, 0.003, 0.008, 0.3, 0.0505, -0.045, -0.01),
+    box(p.metal, 0.003, 0.008, 0.3, -0.0505, -0.045, -0.01),
+  );
   mergeStatic(g, []);
   // Right hand on the grip, left hand on the front grip.
   if (p.arms)
@@ -376,19 +407,30 @@ function knife(p: Parts, core: Color): GunModel {
   };
 }
 
+/**
+ * Sizes per gun (v2 M26: pistol smaller, sniper bigger, SMG in between). The model scales
+ * around its origin; the aimed position moves by the sights' height so they still line up.
+ */
+function sized(model: GunModel, scale: number, sightY: number): GunModel {
+  model.group.scale.setScalar(scale);
+  model.adsOffset.y += sightY * (1 - scale);
+  return model;
+}
+
 /** Builds the three first-person guns (indexed by `WeaponId`) in the given colors. */
 export function createGunModels(colors: GunColors, arms = true): GunModel[] {
   const core = new Color(colors.core);
   const make = (): Parts => ({
-    stone: new MeshStandardMaterial({ color: colors.light, roughness: 0.75, metalness: 0 }),
-    dark: new MeshStandardMaterial({ color: colors.dark, roughness: 0.42, metalness: 0.35 }),
-    metal: new MeshStandardMaterial({ color: colors.metal, roughness: 0.32, metalness: 0.9 }),
+    // v2 M26: a smoother painted body and crisper trim (clean, not stony).
+    stone: new MeshStandardMaterial({ color: colors.light, roughness: 0.55, metalness: 0.08 }),
+    dark: new MeshStandardMaterial({ color: colors.dark, roughness: 0.4, metalness: 0.45 }),
+    metal: new MeshStandardMaterial({ color: colors.metal, roughness: 0.26, metalness: 0.95 }),
     core: new MeshBasicMaterial({ color: core.clone() }),
     arms,
   });
   const models: GunModel[] = [];
-  models[WeaponId.pistol] = pistol(make(), core);
-  models[WeaponId.sniper] = sniper(make(), core);
+  models[WeaponId.pistol] = sized(pistol(make(), core), 0.88, 0.1);
+  models[WeaponId.sniper] = sized(sniper(make(), core), 1.12, 0.1);
   models[WeaponId.smg] = smg(make(), core);
   models[WeaponId.knife] = knife(make(), core);
   return models;
