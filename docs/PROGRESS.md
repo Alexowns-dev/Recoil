@@ -477,6 +477,47 @@
   credits, page title, server text, docs titles). Storage keys (`kickflip.*`), the test
   hook (`window.__kickflip`), `VITE_KICKFLIP_SERVER` and the package name stay, so saved
   settings, skins and records survive.
+- **v2 roadmap (user, 2026-11-01):** more fun and replay value in six blocks, numbered M22-M27
+  in the v2 plan (the knife milestone above was also called M22; v2 entries say "v2 M2x").
+  Order confirmed: bots -> graphics -> Brawl mode + large map -> parkour 2.0 -> progression
+  -> fifth map + polish. Assets: hybrid (procedural base, a small CC0 KTX2 set only on
+  High/Ultra), office PCs must run Low/Medium at 60 FPS.
+- **v2 M22 (bots 2.0, fair spawns) done.** `check` (264 tests), `build` and `test:e2e` (39
+  tests) green. User: bots predictable (you know their route from behind a wall), spawn
+  camping on Sky Crown with the sniper.
+  - Spawns: a spawn the opponent can see (eye or chest height) or within 12 m is never
+    picked; among the rest a weighted roll (far ones likelier), seeded per match and round
+    (`DuelMode(duel, seed)`, `reseed`). Every arena got spawn shelters (`spawnShelter`: a
+    U of 2.6 m walls at the edge, open to the back and the sides) with bot exit waypoints
+    added automatically: Plaza 4 + 2 open spawns (v3), Twin Spires 6 (v4), Sky Crown 6
+    (v2). `npm run spawns`: from every floor spot at least 2 (Plaza), 3 (Twin Spires) or
+    4 (Sky Crown) spawns are safe. Spawn protection 1.5 s (`rules.spawnProtection`, the
+    existing `invulnerable` field; ends with the protected side's first shot; hits neither
+    hurt nor push); the figure pulses ice blue, the HP bar reads "Protected". Bots do not
+    shoot a protected target.
+  - Bot brain in small modules: `memory.ts` (sight; hears shots 45 m, sprint steps and hard
+    landings 13 m, blurred with distance; a lost sighting is extrapolated 1.2 s; forgotten
+    after 9 s; never reads a hidden position), `navigation.ts` (Dijkstra, per-life random
+    waypoint costs, flank cost for waypoints the threat sees, waypoint visibility matrix,
+    cover and search spots, fight spots on its own side), `tactics.ts` (roam / hunt / hold /
+    fight / retreat; roaming visits the waypoints out of view the longest, hunting checks
+    hidden spots around the guess, holding pre-aims the expected angle, hurt bots break line
+    of sight once per life and reload; range and flank rolled once per news, not per
+    replan), `aim.ts` (flicks overshoot up to 8 deg and correct, slower near the target,
+    tremor, worse under stress), `fight.ts` (aim error, strafing, crouch shooting, closing
+    in when far), `personality.ts` (rusher / lurker / sniper / jumper per round; jumpers
+    recoil-boost with the pistol), `ground.ts` (edge checks: drops up to 8 m are ground).
+  - Difficulty fields: `awareness`, `overshoot`, `tremor`, `tactics` (easy .5/.35/.08/.15,
+    medium .75/.25/.06/.45, hard .95/.15/.04/.75, insane 1.1/.08/.025/1).
+  - `npm run duels` reports spawn kills (dead within 3 s of a respawn), contact time and
+    distinct routes (spawn + nearest waypoint after 1.5/3/4.5 s). Old -> new, medium vs
+    medium: Plaza 1.1 -> 5.2 points per duel, draws 75 -> 33 of 120, routes 52 -> 78 %;
+    Twin Spires 1.0 -> 3.3 points, draws 78 -> 48, routes 32 -> 80 %; Sky Crown 2.9 -> 2.8
+    points, exchange 13.7 -> 15.2 s, routes 21 -> 72 %. Insane vs hard spawn kills: Plaza
+    28 -> 19 %, Twin Spires 25 -> 11 %. Ordering holds (insane vs hard 33:3, 24:7, 27:8;
+    hard vs medium 32:1, 23:8, 22:8).
+  - e2e: tests place players and bots outside the shelters (`setEntity` in the test hook);
+    real-time tests tagged `@solo` run after all others (Playwright project `solo`).
 
 ## Decisions
 
@@ -574,6 +615,11 @@
 
 ## Known issues
 
+- **v2 M22:** on Sky Crown bots ring out more (6-12 % of points, was 0-3 %: they now cross
+  the 3 m bridges and get shot off) and exchanges are a bit longer (15.2 s, was 13.7).
+  Spawn shelters face the player into a wall at the spawn (a doorway feel; the exits are
+  left and right). The `solo` e2e project only runs when all other tests passed.
+
 - **Residual per-tick garbage:** a moving, firing player still causes ~25-50 bytes of short-lived
   garbage per tick (~1.5-3 KB/s); idle entities none; nothing retained after GC. Fixed so far:
   module-level `let` doubles, `Math.hypot`, doubles passed as loose call arguments (ray bounds,
@@ -615,11 +661,7 @@
 
 ## Next step
 
-- User: upload `dist/` to the website (docs/DEPLOY.md step 1); online needs the game server
-  (step 2) and a new build with `VITE_KICKFLIP_SERVER`.
-- Next: website upload (static, free; `docs/DEPLOY.md`), then online when the user wants.
-- Next options: online arena choice; more parkour (course 2, course selection, real medal
-  times); website upload (static, free); game server when the user decides.
-- Still open: weapon tuning after real duels (sniper body damage, SMG falloff); course-1
-  medal times from real runs (the course changed in M15); skins are not shown to online
-  opponents yet.
+- v2 M23 (graphics 2.0) after the user's OK and playtest of the bots; plan in the v2 roadmap.
+- Tuning proposals from v2 M22 (not applied): see the milestone report.
+- Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
+  decides, weapon tuning after real duels, course-1 medal times from real runs.

@@ -19,7 +19,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - `npm run test:e2e`: Playwright smoke tests + screenshots to `artifacts/`
 - `npm run metrics`: movement metrics table for the current config
 - `npm run bench`: sim tick benchmark
-- `npm run duels`: 240 headless bot duels, exchange-length statistics (M7)
+- `npm run duels`: 280 headless bot duels: exchange length, spawn kills, route variety (M7, v2 M22)
+- `npm run spawns`: per duel arena, how many spawns are safe (out of sight) from each floor spot
 - `npm run server` / `dev:server`: online game server on :8787 (`-- --static dist` also serves
   the client); `test:e2e` starts it too
 - `npm run netsim`: online duels over simulated links, correction statistics (M8)
