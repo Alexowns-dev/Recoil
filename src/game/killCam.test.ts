@@ -1,0 +1,73 @@
+import { PerspectiveCamera } from 'three';
+import { describe, expect, it } from 'vitest';
+import { cloneConfig, defaultConfig } from '../sim/config';
+import { flatLevel } from '../sim/scenario';
+import type { EntityState } from '../sim/types';
+import { KillCam } from './killCam';
+import { Session } from './session';
+
+const FRAME = 1000 / 60;
+
+/** A session with the player and one bot; the bot walks along +X at 1 m per second. */
+function recorded(killAt: number, frames: number): { cam: KillCam; now: number } {
+  const session = new Session(flatLevel(), cloneConfig(defaultConfig), null, 1);
+  const cam = new KillCam(session, session.world.config);
+  const bot = session.world.entities[1] as EntityState;
+  let now = 0;
+  for (let f = 0; f < frames; f++) {
+    now = f * FRAME;
+    bot.pos.x = now / 1000;
+    cam.record(now, 1, 0, 0);
+    if (f === killAt) cam.noteKill(1, 0, now);
+  }
+  return { cam, now };
+}
+
+describe('final kill cam (v2 M26)', () => {
+  it('plays the last kill smoothly: never backwards, slow at the kill, about 6.5 s', () => {
+    // Kill at 8 s, the round ends 3 s later: the clip is 4 s before to 1 s after the kill.
+    const { cam, now } = recorded(480, 660);
+    let done = false;
+    cam.playFinal(now, () => (done = true));
+    expect(cam.playing).toBe(true);
+    const camera = new PerspectiveCamera();
+    const bot = cam.world.entities[1] as EntityState;
+    let last = -Infinity;
+    let t = now;
+    let slowest = 0;
+    let xAtSlowest = 0;
+    while (cam.frame(t, camera)) {
+      // Positions only move forward with the walk (no jumping back and forth).
+      expect(bot.pos.x).toBeGreaterThanOrEqual(last - 1e-9);
+      last = bot.pos.x;
+      if (cam.slow > slowest) {
+        slowest = cam.slow;
+        xAtSlowest = bot.pos.x;
+      }
+      t += FRAME;
+    }
+    expect(done).toBe(true);
+    // The clip covers 4 s .. 9 s of the walk; full slow motion right around the kill (8 s).
+    expect(last).toBeCloseTo(9, 1);
+    expect(slowest).toBe(1);
+    expect(xAtSlowest).toBeGreaterThan(7.3);
+    expect(xAtSlowest).toBeLessThan(8.3);
+    const seconds = (t - now) / 1000;
+    expect(seconds).toBeGreaterThan(6);
+    expect(seconds).toBeLessThan(7.2);
+  });
+
+  it('waits for the second after a kill that ends the round, and skips a round without one', () => {
+    const { cam, now } = recorded(300, 301);
+    let done = false;
+    cam.playFinal(now, () => (done = true));
+    expect(cam.playing).toBe(false); // the second after the kill is not on tape yet
+    cam.record(now + 1100, 1, 0, 0);
+    expect(cam.playing).toBe(true);
+    const fresh = recorded(-1, 100);
+    let skipped = false;
+    fresh.cam.playFinal(fresh.now, () => (skipped = true));
+    expect(skipped).toBe(true);
+    expect(done).toBe(false);
+  });
+});

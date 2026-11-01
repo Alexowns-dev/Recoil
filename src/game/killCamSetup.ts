@@ -14,6 +14,8 @@ const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
 export interface KillCamNames {
   name(e: number): string;
   color(e: number): string;
+  /** Under the name on the killer's card ("Level 7", "Insane bot"). */
+  detail(e: number): string;
 }
 
 export interface KillCamControl {
@@ -71,17 +73,19 @@ export function createKillCam(
         replaying = on;
         if (on) {
           view.setView(cam, cam.killer);
-          hud.show(
-            names.name(cam.killer),
-            names.color(cam.killer),
-            names.name(cam.victim),
-            GUN_NAMES[cam.weapon] ?? '',
-          );
+          hud.show({
+            killer: names.name(cam.killer),
+            color: names.color(cam.killer),
+            detail: names.detail(cam.killer),
+            victim: names.name(cam.victim),
+            weapon: GUN_NAMES[cam.weapon] ?? '',
+          });
         } else {
           view.setView(session, 0);
           hud.hide();
         }
       }
+      if (on) hud.update(cam.slow, cam.remaining);
       return on;
     },
     record: (now, alpha, camera) => {

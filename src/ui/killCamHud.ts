@@ -1,9 +1,25 @@
+import { KILLCAM_FADE } from '../game/killCam';
+
+export interface KillCamInfo {
+  killer: string;
+  color: string;
+  /** Under the killer's name: "Level 7", "Insane bot", ... */
+  detail: string;
+  victim: string;
+  weapon: string;
+}
+
 /**
- * The final kill cam's frame (v2 M26): thin letterbox bars, a FINAL KILLCAM tag and who
- * took out whom with what. The rest of the HUD hides meanwhile.
+ * The final kill cam's frame (v2 M26, CoD-like): letterbox bars, a big FINAL KILLCAM
+ * title at the top, the killer's card bottom left (accent stripe, name, detail, gun), the
+ * victim bottom right. A white flash at the start, a darker, cooler vignette in the slow
+ * motion, a fade to black at the end. The rest of the HUD hides meanwhile (the sniper
+ * scope stays, it is part of the killer's view).
  */
 export class KillCamHud {
   private readonly el: HTMLDivElement;
+  private slowShown = -1;
+  private ending = false;
 
   constructor(private readonly root: HTMLElement) {
     this.el = document.createElement('div');
@@ -12,14 +28,37 @@ export class KillCamHud {
     root.appendChild(this.el);
   }
 
-  show(killer: string, color: string, victim: string, weapon: string): void {
+  show(info: KillCamInfo): void {
     this.el.innerHTML = `
+      <div class="killcam-slow"></div>
       <div class="killcam-bar top"></div>
       <div class="killcam-bar bottom"></div>
-      <div class="killcam-tag">Final killcam</div>
-      <div class="killcam-by"><b style="color:${color}">${killer}</b><small>eliminated</small><b>${victim}</b><span>${weapon}</span></div>`;
+      <div class="killcam-title"><small>Round over</small><b>Final killcam</b><i></i></div>
+      <div class="killcam-card" style="--who:${info.color}">
+        <b>${info.killer}</b><small>${info.detail}</small><span>${info.weapon}</span>
+      </div>
+      <div class="killcam-victim"><small>Eliminated</small><b>${info.victim}</b></div>
+      <div class="killcam-flash"></div>
+      <div class="killcam-fade"></div>`;
     this.el.hidden = false;
+    this.slowShown = -1;
+    this.ending = false;
+    this.el.classList.remove('ending');
     this.root.classList.add('killcam-on');
+  }
+
+  /** Per frame: `slow` 0..1, `remaining` real seconds until the clip ends. */
+  update(slow: number, remaining: number): void {
+    const k = Math.round(slow * 20) / 20;
+    if (k !== this.slowShown) {
+      this.slowShown = k;
+      this.el.style.setProperty('--slow', String(k));
+    }
+    const ending = remaining < KILLCAM_FADE;
+    if (ending !== this.ending) {
+      this.ending = ending;
+      this.el.classList.toggle('ending', ending);
+    }
   }
 
   hide(): void {

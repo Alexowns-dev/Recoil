@@ -3680,89 +3680,203 @@ body {
   }
 }
 
-/* Kill cam (v2 M26): letterbox bars, a small tag, who killed you; the HUD steps aside. */
+/* Final kill cam (v2 M26, CoD-like): letterbox, a big title, the killer's card, the
+   victim, a flash in, a cooler darker look in the slow motion, a fade to black at the end. */
 .killcam {
+  --slow: 0;
   position: absolute;
   inset: 0;
   pointer-events: none;
-  animation: killcam-in 0.25s ease-out both;
+  overflow: hidden;
 }
 
 .killcam[hidden] {
   display: none;
 }
 
-@keyframes killcam-in {
-  from {
-    opacity: 0;
-  }
-}
-
 .killcam-bar {
   position: absolute;
   left: 0;
   right: 0;
-  height: 7vh;
-  background: rgba(6, 6, 8, 0.88);
+  height: 9vh;
+  background: #050506;
+  animation: killcam-bar 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .killcam-bar.top {
   top: 0;
+  transform-origin: top;
 }
 
 .killcam-bar.bottom {
   bottom: 0;
+  transform-origin: bottom;
 }
 
-.killcam-tag {
+@keyframes killcam-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+.killcam-slow {
   position: absolute;
-  top: calc(7vh + 14px);
+  inset: 0;
+  background:
+    radial-gradient(ellipse at center, transparent 45%, rgba(6, 12, 30, 0.75) 100%),
+    rgba(40, 70, 130, 0.12);
+  opacity: var(--slow);
+}
+
+.killcam-title {
+  position: absolute;
+  top: calc(9vh + 18px);
   left: 50%;
+  display: grid;
+  justify-items: center;
   transform: translateX(-50%);
-  padding: 4px 12px;
-  border-radius: 4px;
-  background: #e0402a;
   color: #fff;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.6);
+  animation: killcam-title 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both;
+}
+
+.killcam-title small {
   font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.28em;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+
+.killcam-title b {
+  font-size: clamp(30px, 4.4vw, 56px);
+  font-style: italic;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.05;
   text-transform: uppercase;
 }
 
-.killcam-by {
-  position: absolute;
-  bottom: calc(7vh + 18px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: rgba(14, 12, 10, 0.72);
-  color: #f3e6c8;
-  white-space: nowrap;
+.killcam-title i {
+  width: 70%;
+  height: 4px;
+  margin-top: 6px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #e0402a 20%,
+    #ff8a4a 50%,
+    #e0402a 80%,
+    transparent
+  );
 }
 
-.killcam-by small {
-  font-size: 11px;
-  letter-spacing: 0.16em;
+@keyframes killcam-title {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(1.15);
+    letter-spacing: 0.4em;
+  }
+}
+
+.killcam-card {
+  position: absolute;
+  left: clamp(16px, 4vw, 60px);
+  bottom: calc(9vh + 22px);
+  display: grid;
+  min-width: 220px;
+  padding: 12px 18px 12px 20px;
+  border-left: 5px solid var(--who, #ffc94a);
+  background: linear-gradient(90deg, rgba(8, 8, 10, 0.85), rgba(8, 8, 10, 0.35));
+  color: #f6ecdc;
+  animation: killcam-card 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both;
+}
+
+.killcam-card b {
+  color: var(--who, #ffc94a);
+  font-size: 28px;
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.killcam-card small {
+  font-size: 12px;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   opacity: 0.7;
 }
 
-.killcam-by b {
-  font-size: 20px;
+.killcam-card span {
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+@keyframes killcam-card {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+}
+
+.killcam-victim {
+  position: absolute;
+  right: clamp(16px, 4vw, 60px);
+  bottom: calc(9vh + 22px);
+  display: grid;
+  justify-items: end;
+  color: #f6ecdc;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  animation: killcam-card 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s both;
+}
+
+.killcam-victim small {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.killcam-victim b {
+  font-size: 22px;
   font-weight: 800;
 }
 
-.killcam-by span {
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0.8;
+.killcam-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  animation: killcam-flash 0.45s ease-out both;
+}
+
+@keyframes killcam-flash {
+  from {
+    opacity: 0.85;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.killcam-fade {
+  position: absolute;
+  inset: 0;
+  background: #000;
+  opacity: 0;
+  transition: opacity 0.4s ease-in;
+}
+
+.killcam.ending .killcam-fade {
+  opacity: 1;
 }
 
 .killcam-on > :not(canvas):not(.killcam):not(.duel-flow) {
   visibility: hidden;
+}
+
+/* The killer's sniper scope is part of the kill cam. */
+.killcam-on .scope {
+  visibility: visible;
 }

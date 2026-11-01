@@ -34,12 +34,15 @@ test('final kill cam: the last kill of a duel, then the result @solo', async ({ 
   );
   const cam = page.locator('.killcam');
   await expect(cam).toBeVisible();
-  await expect(cam).toContainText('eliminated');
-  await expect(page.locator('.killcam-tag')).toHaveText(/final killcam/i);
-  await page.waitForTimeout(1200);
+  await expect(cam).toContainText('Eliminated');
+  await expect(page.locator('.killcam-title')).toContainText('Final killcam');
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: 'artifacts/m26-final-killcam.png' });
-  // Once, a few seconds long, then gone again.
-  await expect(cam).toBeHidden({ timeout: 8000 });
+  // The slow motion around the kill (4 s into the clip).
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: 'artifacts/m26-final-killcam-slow.png' });
+  // Once, about 6.5 s long, then gone again.
+  await expect(cam).toBeHidden({ timeout: 12_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'artifacts/m26-after-killcam.png' });
   expect(errors).toEqual([]);

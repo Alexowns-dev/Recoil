@@ -707,6 +707,13 @@
     with interpolated positions and angles: smooth at any frame rate. (The jumping came
     from the old tick ring being overwritten while it played.) Respawn delays back to
     1.5 s (duel) and 2 s (Brawl).
+    Playtest 2: 5 s clip (4 s before, 1 s after), slow motion around the kill (0.65 s
+    before to 0.25 s after at 0.3x, eased; about 6.5 s in all), the killer's sniper scopes
+    in (zoom and scope overlay), their shots are heard. CoD-like frame: letterbox bars
+    slide in, a big FINAL KILLCAM title, the killer's card bottom left (name, level or
+    bot difficulty, gun), the victim bottom right, a white flash in, a cooler vignette in
+    the slow motion, a fade to black. Unit test: playback never goes backwards, slow
+    motion sits on the kill, the length.
   - Guns: pistol x0.88, sniper x1.12, SMG x1 (aimed position corrected by the sights'
     height); more details (hammer, trim lines, fluted barrel, scope rail and lens rings,
     SMG rail), all merged (no extra draw calls); smoother body material. Default look

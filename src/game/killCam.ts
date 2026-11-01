@@ -6,8 +6,18 @@ import { createEntity, type World } from '../sim/world';
 import type { ViewSession } from './viewSession';
 
 /** s before the final kill the clip starts, and how long it runs on after it. */
-const BEFORE = 3;
+const BEFORE = 4;
 const AFTER = 1;
+/**
+ * Slow motion around the kill (like CoD): from this long before it to this long after it,
+ * the clip runs at `SLOW_SPEED`, eased in and out over `SLOW_EASE` (all in clip seconds).
+ */
+const SLOW_FROM = 0.65;
+const SLOW_TO = 0.25;
+const SLOW_SPEED = 0.3;
+const SLOW_EASE = 0.15;
+/** s of real time the picture fades out at the end. */
+export const KILLCAM_FADE = 0.45;
 /** Frames kept: the clip at up to 300 frames per second. */
 const CAP = Math.ceil((BEFORE + AFTER + 0.5) * 300);
 /** Per entity per frame: pos 3, vel 3, yaw, pitch, flags, weapon, ads. */
@@ -102,7 +112,14 @@ export class KillCam implements ViewSession {
   private clipKiller = -1;
   private clipVictim = -1;
   private hasClip = false;
-  private playStart = 0;
+  private lastNow = 0;
+  /** Where playback is in the clip (ms, tape time), and the kill's moment on the tape. */
+  private clipT = 0;
+  private clipKill = 0;
+  /** 0 normal speed .. 1 full slow motion (for the frame's look). */
+  slow = 0;
+  /** Real seconds left until the clip is over (the frame fades out on it). */
+  remaining = 0;
   private clipStart = 0;
   private clipEnd = 0;
   private cursor = 0;
@@ -227,6 +244,7 @@ export class KillCam implements ViewSession {
     this.clip.copyFrom(this.live);
     this.clipKiller = this.markKiller;
     this.clipVictim = this.markVictim;
+    this.clipKill = this.markAt;
     this.clipEnd = Math.min(this.markAt + AFTER * 1000, this.lastTime(this.clip));
     this.clipStart = Math.max(this.markAt - BEFORE * 1000, this.clip.time[this.clip.slot(0)] ?? 0);
     this.markAt = -1;
@@ -254,7 +272,8 @@ export class KillCam implements ViewSession {
     this.killer = this.clipKiller;
     this.victim = this.clipVictim;
     this.done = done;
-    this.playStart = now;
+    this.lastNow = now;
+    this.clipT = this.clipStart;
     this.cursor = 0;
     this.shotCursor = 0;
     // Shots before the clip's start are not replayed.
@@ -273,8 +292,13 @@ export class KillCam implements ViewSession {
    */
   frame(now: number, camera: PerspectiveCamera): boolean {
     if (!this.playing) return false;
-    const t = this.clipStart + (now - this.playStart);
-    if (t > this.clipEnd + 250) {
+    const dt = Math.min(100, now - this.lastNow);
+    this.lastNow = now;
+    this.slow = this.slowAt(this.clipT);
+    this.clipT += dt * (1 - (1 - SLOW_SPEED) * this.slow);
+    const t = this.clipT;
+    this.remaining = this.realLeft(t);
+    if (t > this.clipEnd) {
       this.killer = -1;
       const done = this.done;
       this.done = null;
@@ -308,6 +332,20 @@ export class KillCam implements ViewSession {
     const o = (this.b * this.n + this.killer) * FIELDS;
     this.ads = clip.states[o + 10] as number;
     return true;
+  }
+
+  /** 0..1 slow motion at tape time `t` (ms). */
+  private slowAt(t: number): number {
+    const s = (t - this.clipKill) / 1000;
+    const inside = Math.min(s + SLOW_FROM, SLOW_TO - s);
+    return Math.max(0, Math.min(1, inside / SLOW_EASE));
+  }
+
+  /** Real seconds until the end from tape time `t` (stepped, for the fade-out). */
+  private realLeft(t: number): number {
+    let left = 0;
+    for (let x = t; x < this.clipEnd; x += 20) left += 20 / (1 - (1 - SLOW_SPEED) * this.slowAt(x));
+    return left / 1000;
   }
 
   /** Clip position, already blended between the two frames around this moment. */

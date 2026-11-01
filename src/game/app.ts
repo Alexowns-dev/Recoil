@@ -1,3 +1,5 @@
+import { loadProfile } from './profile';
+import { levelFor } from './xp';
 import { createKillCam } from './killCamSetup';
 import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
@@ -164,9 +166,22 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
               e === 0
                 ? activeStyle().accent
                 : (modes.brawlNames?.color(e) ?? activeStyle().opponentText),
+            detail: (e) =>
+              e === 0
+                ? `Level ${levelFor(loadProfile().xp).level}`
+                : online
+                  ? 'Online'
+                  : `${botLabel(parseBotLevel(botParam))} bot`,
           },
           (shot, weight) => {
             weaponView.onFire();
+            audio.onShot({
+              ...shot,
+              recoil: false,
+              hitSomething: false,
+              normal: shot.end,
+              shooter: 0,
+            });
             if (weight > 0)
               effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
           },
@@ -556,7 +571,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const kPunch = manual ? 1 : 1 - Math.exp(-dt / PUNCH_TAU);
     punchPitch += (p.punchPitch - punchPitch) * kPunch;
     punchYaw += (p.punchYaw - punchYaw) * kPunch;
-    const zoom = 1 - (1 - (ADS_ZOOM[p.weapon] ?? 1)) * adsView;
+    // The final kill cam aims with the killer: its gun's zoom and scope (v2 M26).
+    const kc = killCam?.cam.playing ? killCam.cam : null;
+    const viewAds = kc ? kc.ads : adsView;
+    const viewWeapon = kc ? kc.weapon : p.weapon;
+    const zoom = 1 - (1 - (ADS_ZOOM[viewWeapon] ?? 1)) * viewAds;
     const viewFov = fovNow * zoom;
     if (Math.abs(viewFov - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(viewFov);
     look.zoomScale = Math.tan((viewFov * DEG) / 2) / Math.tan((fovNow * DEG) / 2);
@@ -583,16 +602,16 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.loadout);
     weaponMotion.ads = adsView;
     // The scope shows exactly when the sniper is precise: what you see is what you hit.
-    const scoped = p.weapon === WeaponId.sniper && adsTarget >= 1;
+    const scoped = kc
+      ? kc.weapon === WeaponId.sniper && kc.ads >= 1
+      : p.weapon === WeaponId.sniper && adsTarget >= 1;
     weaponMotion.scoped = scoped;
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
     weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
-    if (killCam?.cam.playing) {
-      // The killer's gun in the kill cam: its weapon and aim, no sway or reload.
-      const kc = killCam.cam;
+    if (kc) {
+      // The killer's gun in the kill cam: its weapon and aim (scope included), no sway.
       weaponMotion.weapon = kc.weapon;
-      weaponMotion.ads = kc.weapon === WeaponId.sniper ? 0 : kc.ads;
-      weaponMotion.scoped = false;
+      weaponMotion.ads = kc.ads;
       weaponMotion.switching = 0;
       weaponMotion.reloading = 0;
       weaponMotion.sprinting = false;
