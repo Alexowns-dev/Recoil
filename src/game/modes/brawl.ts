@@ -36,6 +36,8 @@ export interface BrawlScore {
  */
 export class BrawlMode implements GameMode {
   readonly scores: BrawlScore[] = [];
+  /** Goes up with every score change (the HUD re-sorts only then). */
+  version = 0;
   finished = false;
   endTick = 0;
   private readonly respawnAt: number[] = [];
@@ -78,7 +80,8 @@ export class BrawlMode implements GameMode {
   }
 
   scoreOf(entity: number): BrawlScore | undefined {
-    return this.scores.find((s) => s.entity === entity);
+    for (const s of this.scores) if (s.entity === entity) return s;
+    return undefined;
   }
 
   reset(session: Session): void {
@@ -86,6 +89,7 @@ export class BrawlMode implements GameMode {
     this.finished = false;
     this.endTick = world.tick + secondsToTicks(world.config.rules.brawlDuration);
     this.scores.length = 0;
+    this.version++;
     for (const e of this.fighters(session)) {
       this.scores.push({ entity: e, kills: 0, deaths: 0 });
       this.respawnAt[e] = -1;
@@ -136,14 +140,16 @@ export class BrawlMode implements GameMode {
     }
 
     const target = world.config.rules.brawlKills;
-    if (world.tick >= this.endTick || this.scores.some((s) => s.kills >= target)) {
+    let reached = false;
+    for (const s of this.scores) if (s.kills >= target) reached = true;
+    if (world.tick >= this.endTick || reached) {
       this.finished = true;
       this.onFinish?.(this.ranking());
     }
   }
 
   private isFighter(entity: number): boolean {
-    return this.scores.some((s) => s.entity === entity);
+    return this.scoreOf(entity) !== undefined;
   }
 
   private score(killer: number, victim: number, reason: BrawlReason): void {
@@ -152,6 +158,7 @@ export class BrawlMode implements GameMode {
     const k = killer >= 0 ? this.scoreOf(killer) : undefined;
     if (k) k.kills++;
     this.lastHitBy[victim] = -1;
+    this.version++;
     this.onScore?.(killer, victim, reason);
   }
 

@@ -14,6 +14,16 @@ const ABOVE = 0.32;
 /** s before the white "damage taken" part catches up with the new health. */
 const CHIP_DELAY = 0.35;
 
+/**
+ * The view size in px, read once per resize (shared by all bars): reading `clientWidth`
+ * per bar per frame forces the browser to lay the page out again after every style write.
+ */
+const view = { w: window.innerWidth, h: window.innerHeight };
+window.addEventListener('resize', () => {
+  view.w = window.innerWidth;
+  view.h = window.innerHeight;
+});
+
 const eye = new Vector3();
 const dir = new Vector3();
 const head = new Vector3();
@@ -33,6 +43,10 @@ export class EnemyBar {
   private chipWait = 0;
   private on = false;
   private last = performance.now();
+  private shownChip = -1;
+  private shownWidth = -1;
+  private shownX = -1e9;
+  private shownY = -1e9;
 
   constructor(parent: HTMLElement) {
     this.el = document.createElement('div');
@@ -67,7 +81,10 @@ export class EnemyBar {
     }
     if (this.chipWait > 0) this.chipWait -= dt;
     else if (this.chipHp > k) this.chipHp = Math.max(k, this.chipHp - dt * 1.6);
-    this.chip.style.transform = `scaleX(${this.chipHp})`;
+    if (this.chipHp !== this.shownChip) {
+      this.shownChip = this.chipHp;
+      this.chip.style.transform = `scaleX(${this.chipHp})`;
+    }
 
     let visible = alive && this.inSight(feet, height, camera, boxes);
     if (visible) {
@@ -80,17 +97,26 @@ export class EnemyBar {
       this.el.classList.toggle('on', visible);
     }
     if (!visible) return;
-    const parent = this.el.parentElement as HTMLElement;
-    const x = (head.x * 0.5 + 0.5) * parent.clientWidth;
-    const y = (0.5 - head.y * 0.5) * parent.clientHeight;
+    // Style writes only when a pixel changes (no style work per bar per frame otherwise).
+    const x = (head.x * 0.5 + 0.5) * view.w;
+    const y = (0.5 - head.y * 0.5) * view.h;
     // On-screen size of the body (0.8 m wide) at this distance, with this field of view.
     const dist = Math.max(1, eye.distanceTo(dir.set(feet.x, feet.y, feet.z)));
     const fov = ((camera as PerspectiveCamera).fov ?? 70) * (Math.PI / 180);
-    const focal = parent.clientHeight / 2 / Math.tan(fov / 2);
+    const focal = view.h / 2 / Math.tan(fov / 2);
     const body = (0.8 * focal) / dist;
     const width = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, body * WIDTH_K)));
-    this.el.style.width = `${width}px`;
-    this.el.style.transform = `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y)}px, 0)`;
+    const left = Math.round(x - width / 2);
+    const top = Math.round(y);
+    if (width !== this.shownWidth) {
+      this.shownWidth = width;
+      this.el.style.width = `${width}px`;
+    }
+    if (left !== this.shownX || top !== this.shownY) {
+      this.shownX = left;
+      this.shownY = top;
+      this.el.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+    }
   }
 
   /** A clear line from the camera to the head or the chest (no bar through walls). */

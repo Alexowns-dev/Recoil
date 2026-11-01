@@ -15,6 +15,7 @@ import { onlineEnabled } from '../net/client/serverUrl';
 import { Guide } from './guide';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
+import { VERSION } from './version';
 
 const NAMES: Record<string, string> = {
   playground: 'Playground',
@@ -192,7 +193,7 @@ export function startMainMenu(root: HTMLElement): void {
       </nav>
       <footer class="menu-bottom">
         <span>Mouse &amp; keyboard · Esc pauses</span>
-        <span class="menu-version">v2.0</span>
+        <span class="menu-version">${VERSION}</span>
       </footer>
     </div>
     <aside class="arena-info"></aside>`;

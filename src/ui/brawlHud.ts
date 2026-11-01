@@ -32,7 +32,9 @@ export class BrawlHud {
   private readonly banner: HTMLDivElement;
   private readonly board: HTMLDivElement;
   private readonly respawn: HTMLDivElement;
-  private shown = '';
+  private shownRanking: readonly BrawlScore[] | null = null;
+  private shownSeconds = -1;
+  private shownAlive = false;
   private multi = 0;
   private lastKillAt = -1e9;
   private spree = 0;
@@ -71,13 +73,19 @@ export class BrawlHud {
   /** Per frame; touches the DOM only when something changed. */
   update(ranking: readonly BrawlScore[], ticksLeft: number, playerAlive: boolean): void {
     const seconds = Math.ceil(ticksLeft / TICK_RATE);
-    const place = ranking.findIndex((s) => s.entity === 0) + 1;
-    const you = ranking.find((s) => s.entity === 0);
-    const lead = ranking[0];
-    const second = ranking[1];
-    const key = `${you?.kills}:${place}:${lead?.kills}:${second?.kills}:${seconds}:${playerAlive}`;
-    if (key !== this.shown) {
-      this.shown = key;
+    // A new ranking array means a score changed; compare without building strings per frame.
+    const changed =
+      ranking !== this.shownRanking ||
+      seconds !== this.shownSeconds ||
+      playerAlive !== this.shownAlive;
+    if (changed) {
+      this.shownRanking = ranking;
+      this.shownSeconds = seconds;
+      this.shownAlive = playerAlive;
+      const place = ranking.findIndex((s) => s.entity === 0) + 1;
+      const you = ranking[place - 1];
+      const lead = ranking[0];
+      const second = ranking[1];
       const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
       const mine = you?.kills ?? 0;
       // Leading: how far ahead of second place; otherwise the leader's kills to chase.
@@ -138,7 +146,7 @@ export class BrawlHud {
     this.feed.replaceChildren();
     this.multi = 0;
     this.spree = 0;
-    this.shown = '';
+    this.shownRanking = null;
   }
 
   private showBanner(text: string): void {

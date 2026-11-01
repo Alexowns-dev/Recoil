@@ -3570,3 +3570,12 @@ body {
 .arena-info[hidden] {
   display: none;
 }
+
+/* Graphics presets (v2 M24 playtest): all five in one row, Ultra no longer wraps. */
+.set-row.quality-row {
+  grid-template-columns: 1fr auto;
+}
+
+.quality-row .chip-row {
+  flex-wrap: nowrap;
+}

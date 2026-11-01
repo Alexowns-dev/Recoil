@@ -1,5 +1,5 @@
 import type { Camera } from 'three';
-import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, brawlInsane, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, LevelDef } from '../sim/types';
 import { vec3 } from '../sim/vec';
 import { brawlBotsFor } from '../levels/arenas';
@@ -8,6 +8,7 @@ import { EnemyBar } from '../ui/enemyBar';
 import type { Hud } from '../ui/hud';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
+import type { BrawlScore } from './modes/brawl';
 import type { ModeSetup } from './modeSetup';
 
 /** Figure colors per bot (hex) and the same as CSS for names. */
@@ -32,7 +33,7 @@ export function createBrawlSetup(
   const match = new BrawlMatch(
     level,
     config,
-    botDifficulties[botLevel],
+    botLevel === 'insane' ? brawlInsane : botDifficulties[botLevel],
     botCount,
     (Math.random() * 1e9) >>> 0,
   );
@@ -82,10 +83,17 @@ export function createBrawlSetup(
   match.mode.onFinish = (ranking) => setup.onBrawlFinish?.(ranking);
 
   const pos = vec3();
+  let ranking: BrawlScore[] = [];
+  let rankedAt = -1;
   setup.update = (alpha: number, camera: Camera) => {
     const { mode } = match;
     const player = session.player;
-    brawlHud.update(mode.ranking(), mode.ticksLeft(session.world.tick), player.alive);
+    // Sorted only after a score changed: no garbage per frame (smooth frame times).
+    if (rankedAt !== mode.version) {
+      rankedAt = mode.version;
+      ranking = mode.ranking();
+    }
+    brawlHud.update(ranking, mode.ticksLeft(session.world.tick), player.alive);
     hud.setHp(player.hp, config.weapon.maxHp);
     hud.setShield(player.alive && player.invulnerable);
     for (let i = 0; i < botCount; i++) {

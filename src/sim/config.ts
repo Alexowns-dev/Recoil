@@ -502,3 +502,17 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     settle: 0.28,
   },
 };
+
+/**
+ * Insane in a Brawl (v2 M24 playtest: "about 10 % easier" on Foundry, where several bots
+ * shoot at you at once). Before: reaction 0.2 s, aim error 2.2 deg, turn 520 deg/s,
+ * settle 0.28 s, tremor 0.025 deg.
+ */
+export const brawlInsane: BotDifficulty = {
+  ...botDifficulties.insane,
+  reaction: 0.22,
+  aimError: 2.4,
+  turnRate: 470,
+  settle: 0.31,
+  tremor: 0.028,
+};

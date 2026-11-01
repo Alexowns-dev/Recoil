@@ -1,4 +1,5 @@
 import { isQualitySetting, QUALITY_IDS, QUALITY_LABELS } from '../render/quality';
+import { VERSION } from './version';
 import {
   ACTION_LABELS,
   ACTIONS,
@@ -28,7 +29,7 @@ import {
 } from './crosshair';
 
 /** Shown at the bottom of the settings (M18). */
-const CREDITS = 'RECOIL v1.0 · Game by Alexandros Gaitanidis';
+const CREDITS = `RECOIL ${VERSION} · Game by Alexandros Gaitanidis`;
 
 type NumberKey =
   | 'sensitivity'
@@ -216,7 +217,7 @@ export class SettingsMenu {
       )
       .join('');
     return `
-      <div class="set-row"><span class="set-label">Graphics<small>Applies when the next map loads</small></span><span class="chip-row">${chips}</span></div>`;
+      <div class="set-row quality-row"><span class="set-label">Graphics<small>Applies when the next map loads</small></span><span class="chip-row">${chips}</span></div>`;
   }
 
   private refreshValues(): void {
