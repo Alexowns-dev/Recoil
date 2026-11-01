@@ -164,7 +164,7 @@ const hallSpawns: SpawnPoint[] = [
 export const foundry: LevelDef = {
   id: 'foundry',
   version: 1,
-  theme: 'noon',
+  theme: 'industrial',
   boxes: [
     box(-40, -1, -36, 40, 0, 36, 'floor'),
     ...hall(-1),

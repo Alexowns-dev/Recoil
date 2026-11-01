@@ -1,4 +1,5 @@
 import type { LevelDef, LevelTheme, Material } from '../sim/types';
+import { SurfaceLayer } from './textures';
 
 /**
  * Visual styles (docs/DESIGN.md). Sky Isles with robots is the game's look since M11;
@@ -33,6 +34,8 @@ export interface StyleDef {
   materials: Record<Material, number>;
   /** Upward faces, if they differ (moss on platforms, sand on floors). */
   topColors?: Partial<Record<Material, number>>;
+  /** Texture layers per material (`SurfaceLayer`), if they differ from stone and moss. */
+  layers?: Partial<Record<Material, { top: number; side: number }>>;
   /** Light on faces turned away from the sun (per channel; 0.62 gray is the classic look). */
   shade: [number, number, number];
   /** Strength of the procedural stone variation on surfaces (0 = flat colors). */
@@ -173,21 +176,51 @@ const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorl
       islandTop: 0x5e8c82,
     },
   },
+  // Foundry (v2 M24 playtest): steel, rust and hazy factory light instead of sandstone.
+  industrial: {
+    sky: 0xc9c2b2,
+    materials: { floor: 0x6e7177, wall: 0x7d8a96, platform: 0xb0552f },
+    topColors: { floor: 0x84878c, wall: 0x9a9890, platform: 0x8e8a82 },
+    layers: {
+      floor: { top: SurfaceLayer.plates, side: SurfaceLayer.concrete },
+      wall: { top: SurfaceLayer.concrete, side: SurfaceLayer.cladding },
+      platform: { top: SurfaceLayer.plates, side: SurfaceLayer.cladding },
+    },
+    shade: [0.5, 0.53, 0.6],
+    gridColor: 0x15171a,
+    grid: [0.03, 0.08],
+    edgeColor: 0xf2e6cc,
+    edgeAmount: 0.22,
+    world: {
+      skyTop: 0x5a6b78,
+      sunDir: [0.3, 0.38, -0.55],
+      sunColor: 0xffcf96,
+      cloudLight: 0xe4ddd0,
+      cloudShadow: 0x8e8a86,
+      rockLight: 0x5b5652,
+      rockDark: 0x302d2c,
+      islandTop: 0x6b6a62,
+    },
+  },
 };
 
 /** The active style with a level's theme applied (the look of everything built after it). */
 export function useLevelTheme(level: LevelDef): StyleDef {
+  active = themedStyle(level);
+  return active;
+}
+
+/** The active style with a level's theme applied, without making it the active one. */
+export function themedStyle(level: LevelDef): StyleDef {
   const base = STYLES[activeStyle().id];
   const t = THEMES[level.theme ?? 'noon'];
-  active =
-    base.world === null
-      ? base
-      : {
-          ...base,
-          ...t,
-          materials: { ...base.materials, ...t.materials },
-          topColors: { ...base.topColors, ...t.topColors },
-          world: { ...base.world, ...t.world },
-        };
-  return active;
+  return base.world === null
+    ? base
+    : {
+        ...base,
+        ...t,
+        materials: { ...base.materials, ...t.materials },
+        topColors: { ...base.topColors, ...t.topColors },
+        world: { ...base.world, ...t.world },
+      };
 }

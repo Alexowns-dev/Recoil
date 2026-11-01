@@ -1,7 +1,9 @@
-import { TICK_RATE } from '../sim/config';
+import { defaultConfig, TICK_RATE } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import type { RenderContext } from '../render/scene';
-import { createGameRenderContext } from '../game/graphics';
+import { createGameRenderContext, pickQuality } from '../game/graphics';
+import { prebakeLevel } from '../render/prebake';
+import { QUALITY } from '../render/quality';
 import { useLevelTheme } from '../render/style';
 import { levels } from '../levels';
 import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
@@ -29,10 +31,11 @@ export function levelName(level: LevelDef): string {
   return NAMES[level.id] ?? level.id;
 }
 
-function goTo(levelId: string, bot?: string, aim?: string): void {
+function goTo(levelId: string, bot?: string, aim?: string, mode?: string): void {
   const botPart = bot ? `&bot=${encodeURIComponent(bot)}` : '';
   const aimPart = aim ? `&aim=${encodeURIComponent(aim)}` : '';
-  window.location.href = `?level=${encodeURIComponent(levelId)}${botPart}${aimPart}`;
+  const modePart = mode ? `&mode=${encodeURIComponent(mode)}` : '';
+  window.location.href = `?level=${encodeURIComponent(levelId)}${modePart}${botPart}${aimPart}`;
 }
 
 /** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
@@ -48,9 +51,19 @@ function goOnline(room: string): void {
 
 const ARENA_KEY = 'kickflip.arena';
 const BOT_KEY = 'kickflip.botLevel';
+const MODE_KEY = 'kickflip.menuMode';
 const BOT_LEVELS = ['easy', 'medium', 'hard', 'insane'] as const;
+const MODES = ['duel', 'brawl', 'practice'] as const;
+type MenuMode = (typeof MODES)[number];
 /** Set once the guide was opened: until then it carries a "new" badge. */
 const GUIDE_SEEN_KEY = 'kickflip.guideSeen';
+/** Map card accent per arena mood. */
+const MOOD_COLORS: Record<string, string> = {
+  Noon: '#ffc94a',
+  Sunset: '#ff8a4a',
+  Dusk: '#8aa4ff',
+  Haze: '#9fc0d0',
+};
 
 function load(key: string, ok: (v: string) => boolean, fallback: string): string {
   try {
@@ -75,7 +88,7 @@ function guideSeen(): boolean {
 }
 
 const ONLINE_ROW = `
-  <div class="menu-row">
+  <div class="menu-row online-row">
     <div class="menu-row-text"><b>Versus a friend</b><small>Private room with a six-digit code</small></div>
     <div class="menu-online">
       <button class="seg-button" data-click="create">Create</button>
@@ -96,16 +109,52 @@ function title(level: string): string {
   return `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
 }
 
+function arenaCards(): string {
+  return ARENAS.map((a) => {
+    const [w, d] = footprint(a.level);
+    const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
+    return `<button class="arena-card" data-arena="${a.level.id}" style="--mood:${mood}">
+        <b>${a.name}</b><small>${a.size} · ${w}×${d} m</small>
+      </button>`;
+  }).join('');
+}
+
+function practicePane(records: RecordStore): string {
+  const courses = Object.values(levels).filter((l) => l.course);
+  return `
+    <button class="menu-row link" data-level="${playground.id}">
+      <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
+      <span class="menu-chevron">›</span>
+    </button>
+    ${courses
+      .map(
+        (l) => `<button class="menu-row link" data-level="${l.id}">
+          <span class="menu-row-text"><b>Time trial</b><small>${courseMeta(l, records)}</small></span>
+          <span class="menu-chevron">›</span>
+        </button>`,
+      )
+      .join('')}
+    <div class="menu-row">
+      <div class="menu-row-text"><b>Aim training</b><small>30-second warm-up rounds</small></div>
+      <div class="segmented">
+        <button class="seg-button" data-level="aim-range" data-aim="flick">Flick</button>
+        <button class="seg-button" data-level="aim-range" data-aim="tracking">Tracking</button>
+      </div>
+    </div>`;
+}
+
 /**
- * Main menu (SPEC M6, redesigned in M21): the selected duel arena turns slowly behind the
- * menu in its own light, its name and facts on the right. Duel first (arena, difficulty,
- * play), practice below, how to play / locker / settings as links.
+ * Main menu (SPEC M6, redesigned in M21 and v2 M24): the selected arena turns slowly
+ * behind the menu in its own light, its name and facts on the right. Three mode tabs
+ * (Duel, Brawl, Practice); Duel and Brawl share the map cards, the difficulty and one big
+ * Play button that says what it starts. How to play / locker / settings as links.
  */
 export function startMainMenu(root: HTMLElement): void {
   const records = new RecordStore();
-  const courses = Object.values(levels).filter((l) => l.course);
   let arena = load(ARENA_KEY, (v) => ARENAS.some((a) => a.level.id === v), 'duel-1');
   let bot = load(BOT_KEY, (v) => (BOT_LEVELS as readonly string[]).includes(v), 'medium');
+  let mode = load(MODE_KEY, (v) => (MODES as readonly string[]).includes(v), 'duel') as MenuMode;
+  const kills = defaultConfig.rules.brawlKills;
   const info = (): ArenaInfo =>
     ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
 
@@ -117,54 +166,25 @@ export function startMainMenu(root: HTMLElement): void {
         <h1>RECOIL</h1>
         <p class="menu-tagline">Every shot moves you.</p>
       </header>
-      <section class="menu-section">
-        <h3>Duel versus bot</h3>
-        <div class="arena-cards">${ARENAS.map(
-          (a) => `<button class="arena-card" data-arena="${a.level.id}">
-              <b>${a.name}</b><small>${a.size}</small>
-            </button>`,
+      <nav class="mode-tabs" role="tablist">
+        <button class="mode-tab" role="tab" data-mode="duel"><b>Duel</b><small>1 vs 1 bot</small></button>
+        <button class="mode-tab" role="tab" data-mode="brawl"><b>Brawl</b><small>Free for all</small></button>
+        <button class="mode-tab" role="tab" data-mode="practice"><b>Practice</b><small>Solo</small></button>
+      </nav>
+      <section class="mode-pane" data-pane="fight">
+        <h3>Map</h3>
+        <div class="arena-cards">${arenaCards()}</div>
+        <h3>Bot difficulty</h3>
+        <div class="segmented bot-levels">${BOT_LEVELS.map(
+          (l) =>
+            `<button class="seg-button${l === 'insane' ? ' insane' : ''}" data-bot="${l}">${title(l)}</button>`,
         ).join('')}</div>
-        <div class="bot-row">
-          <div class="segmented bot-levels">${BOT_LEVELS.map(
-            (l) =>
-              `<button class="seg-button${l === 'insane' ? ' insane' : ''}" data-bot="${l}">${title(l)}</button>`,
-          ).join('')}</div>
-          <button class="menu-button primary play-button" data-click="play">Play</button>
-        </div>
+        <button class="menu-button primary play-button" data-click="play">
+          <span class="play-main">Play</span><small class="play-sub"></small>
+        </button>
         ${onlineEnabled() ? ONLINE_ROW : ''}
       </section>
-      <section class="menu-section">
-        <h3>Brawl</h3>
-        <div class="menu-row">
-          <div class="menu-row-text"><b>Everyone against everyone</b><small>You and 6 bots, first to 20 kills</small></div>
-          <div class="segmented">
-            <button class="seg-button" data-click="brawl" data-brawl="foundry">Foundry</button>
-            <button class="seg-button" data-click="brawl" data-brawl="duel-3">Sky Crown</button>
-          </div>
-        </div>
-      </section>
-      <section class="menu-section">
-        <h3>Practice</h3>
-        <button class="menu-row link" data-level="${playground.id}">
-          <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
-          <span class="menu-chevron">›</span>
-        </button>
-        ${courses
-          .map(
-            (l) => `<button class="menu-row link" data-level="${l.id}">
-              <span class="menu-row-text"><b>Time trial</b><small>${courseMeta(l, records)}</small></span>
-              <span class="menu-chevron">›</span>
-            </button>`,
-          )
-          .join('')}
-        <div class="menu-row">
-          <div class="menu-row-text"><b>Aim training</b><small>30-second warm-up rounds</small></div>
-          <div class="segmented">
-            <button class="seg-button" data-level="aim-range" data-aim="flick">Flick</button>
-            <button class="seg-button" data-level="aim-range" data-aim="tracking">Tracking</button>
-          </div>
-        </div>
-      </section>
+      <section class="mode-pane" data-pane="practice">${practicePane(records)}</section>
       <nav class="menu-links">
         <button class="menu-link" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="menu-link" data-click="locker">Locker</button>
@@ -172,12 +192,34 @@ export function startMainMenu(root: HTMLElement): void {
       </nav>
       <footer class="menu-bottom">
         <span>Mouse &amp; keyboard · Esc pauses</span>
-        <span class="menu-version">v1.0</span>
+        <span class="menu-version">v2.0</span>
       </footer>
     </div>
     <aside class="arena-info"></aside>`;
   root.appendChild(menu);
   const infoEl = menu.querySelector('.arena-info') as HTMLElement;
+  const playMain = menu.querySelector('.play-main') as HTMLElement;
+  const playSub = menu.querySelector('.play-sub') as HTMLElement;
+
+  /** Tabs, panes and what the Play button starts, for the selected mode and arena. */
+  const describe = (): void => {
+    const a = info();
+    const brawl = mode === 'brawl';
+    playMain.textContent = brawl ? 'Play Brawl' : 'Play Duel';
+    playSub.textContent = brawl
+      ? `${a.name} · you + ${a.brawlBots} bots · first to ${kills}`
+      : `${a.name} · 1 vs 1 · ${title(bot)} bot`;
+    menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.mode === mode);
+      el.setAttribute('aria-selected', String(el.dataset.mode === mode));
+    });
+    menu.querySelectorAll<HTMLElement>('[data-pane]').forEach((el) => {
+      el.hidden = (el.dataset.pane === 'practice') !== (mode === 'practice');
+    });
+    const online = menu.querySelector<HTMLElement>('.online-row');
+    if (online) online.hidden = mode !== 'duel';
+    infoEl.hidden = mode === 'practice';
+  };
 
   // The arena preview: a canvas per arena look (its own light), cross-faded on a change.
   let ctx: RenderContext | null = null;
@@ -218,15 +260,23 @@ export function startMainMenu(root: HTMLElement): void {
     infoEl.classList.remove('enter');
     void infoEl.offsetWidth;
     infoEl.classList.add('enter');
+    describe();
   };
   const showBot = (): void => {
     menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
       el.classList.toggle('active', el.dataset.bot === bot);
     });
+    describe();
   };
   showArena();
   showBot();
   window.addEventListener('resize', () => ctx?.resize());
+  // Meanwhile the other arenas' light bakes in a worker: picking one later shows it at once.
+  const texel = QUALITY[pickQuality(loadSettings().quality, false)].lightTexel;
+  void ARENAS.reduce<Promise<void>>(
+    (chain, a) => chain.then(() => prebakeLevel(a.level, texel)),
+    Promise.resolve(),
+  );
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
     settingsMenu.setVisible(false);
@@ -243,7 +293,11 @@ export function startMainMenu(root: HTMLElement): void {
   menu.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('button');
     if (!el) return;
-    if (el.dataset.arena) {
+    if (el.dataset.mode) {
+      mode = el.dataset.mode as MenuMode;
+      store(MODE_KEY, mode);
+      describe();
+    } else if (el.dataset.arena) {
       if (el.dataset.arena === arena) return;
       arena = el.dataset.arena;
       store(ARENA_KEY, arena);
@@ -252,9 +306,8 @@ export function startMainMenu(root: HTMLElement): void {
       bot = el.dataset.bot;
       store(BOT_KEY, bot);
       showBot();
-    } else if (el.dataset.click === 'play') goTo(arena, bot);
-    else if (el.dataset.click === 'brawl' && el.dataset.brawl) {
-      window.location.href = `?level=${el.dataset.brawl}&mode=brawl&bot=${encodeURIComponent(bot)}`;
+    } else if (el.dataset.click === 'play') {
+      goTo(arena, bot, undefined, mode === 'brawl' ? 'brawl' : undefined);
     } else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
     else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {

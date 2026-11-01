@@ -49,7 +49,7 @@ export interface DuelDef {
 }
 
 /** Time of day / palette of a level's look (render only, M21). */
-export type LevelTheme = 'noon' | 'sunset' | 'dusk';
+export type LevelTheme = 'noon' | 'sunset' | 'dusk' | 'industrial';
 
 export interface LevelDef {
   id: string;

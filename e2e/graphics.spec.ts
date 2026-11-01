@@ -8,10 +8,11 @@ const VIEWS: Record<string, { pos: [number, number, number]; yaw: number; pitch:
   'duel-1': { pos: [-9, 0, 9], yaw: -0.48, pitch: -0.12 },
   'duel-2': { pos: [-9, 0, 12.6], yaw: 0.35, pitch: -0.05 },
   'duel-3': { pos: [26, 0, 4], yaw: 1.45, pitch: 0.02 },
+  foundry: { pos: [-8, 0, 30], yaw: 2.6, pitch: 0.02 },
 };
 
 test('graphics presets: arenas at Low and High, draw calls in budget @solo', async ({ page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(200_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   for (const quality of ['low', 'high']) {

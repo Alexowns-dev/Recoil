@@ -2,15 +2,13 @@ import type { Camera } from 'three';
 import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, LevelDef } from '../sim/types';
 import { vec3 } from '../sim/vec';
+import { brawlBotsFor } from '../levels/arenas';
 import { BrawlHud, type BrawlNames } from '../ui/brawlHud';
 import { EnemyBar } from '../ui/enemyBar';
 import type { Hud } from '../ui/hud';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
 import type { ModeSetup } from './modeSetup';
-
-/** Bots in a Brawl (the player makes seven). */
-export const BRAWL_BOTS = 6;
 
 /** Figure colors per bot (hex) and the same as CSS for names. */
 const COLORS = [0xd8423f, 0x3f7fd8, 0x4caf50, 0x9b59d8, 0xe08a2e, 0x2ec4c4, 0xe05aa0, 0xd8c23f];
@@ -30,11 +28,12 @@ export function createBrawlSetup(
   hud: Hud,
   botLevel: BotLevel,
 ): ModeSetup {
+  const botCount = brawlBotsFor(level.id);
   const match = new BrawlMatch(
     level,
     config,
     botDifficulties[botLevel],
-    BRAWL_BOTS,
+    botCount,
     (Math.random() * 1e9) >>> 0,
   );
   const session = match.session;
@@ -44,9 +43,9 @@ export function createBrawlSetup(
     color: (e) => (e === 0 ? '#ffc94a' : css(COLORS[(e - first) % COLORS.length] as number)),
   };
   const brawlHud = new BrawlHud(root, names, config.rules.brawlKills);
-  const bars = Array.from({ length: BRAWL_BOTS }, () => new EnemyBar(root));
+  const bars = Array.from({ length: botCount }, () => new EnemyBar(root));
   const figureColors = new Map<number, number>();
-  for (let i = 0; i < BRAWL_BOTS; i++) {
+  for (let i = 0; i < botCount; i++) {
     figureColors.set(first + i, COLORS[i % COLORS.length] as number);
   }
 
@@ -89,7 +88,7 @@ export function createBrawlSetup(
     brawlHud.update(mode.ranking(), mode.ticksLeft(session.world.tick), player.alive);
     hud.setHp(player.hp, config.weapon.maxHp);
     hud.setShield(player.alive && player.invulnerable);
-    for (let i = 0; i < BRAWL_BOTS; i++) {
+    for (let i = 0; i < botCount; i++) {
       const e = first + i;
       const bot = session.world.entities[e] as EntityState;
       session.interpolatedPosition(e, alpha, pos);

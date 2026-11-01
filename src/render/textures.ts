@@ -25,8 +25,12 @@ export const SurfaceLayer = {
   blocks: 2,
   /** Platform tops: moss and grass clumps. */
   moss: 3,
+  /** Industrial floors (Foundry): 1 m steel tread plates with a diamond pattern and rivets. */
+  plates: 4,
+  /** Industrial walls: vertical corrugated cladding in 1 x 2 m sheets. */
+  cladding: 5,
 } as const;
-const LAYERS = 4;
+const LAYERS = 6;
 
 export interface SurfaceTextures {
   detail: DataArrayTexture;
@@ -183,7 +187,47 @@ function painters(rng: Prng): Painter[] {
     t.cavity = 0.8 + c * 0.2 - (1 - b) * 0.1;
     t.height = c * 0.6 + b * 0.4;
   };
-  return [tiles, concrete, blocks, moss];
+  const plates: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS, false);
+    const seam = 1 - smooth(0.006, 0.014, edge);
+    // Raised diamonds: 8 per meter on a diagonal grid, alternating direction.
+    const dx = u * TEXTURE_METERS * 8;
+    const dy = v * TEXTURE_METERS * 8;
+    const cx = dx - Math.floor(dx) - 0.5;
+    const cy = dy - Math.floor(dy) - 0.5;
+    const alt = (Math.floor(dx) + Math.floor(dy)) % 2 === 0;
+    const a = alt ? cx + cy : cx - cy;
+    const b = alt ? cx - cy : cx + cy;
+    const diamond = 1 - smooth(0.06, 0.1, Math.abs(a) * 0.35 + Math.abs(b) * 1.6 - 0.12);
+    // Rivets at the plate corners.
+    const px = (u * TEXTURE_METERS) % 1;
+    const py = (v * TEXTURE_METERS) % 1;
+    const rx = Math.min(px, 1 - px) - 0.05;
+    const ry = Math.min(py, 1 - py) - 0.05;
+    const rivet = 1 - smooth(0.012, 0.022, Math.hypot(rx, ry));
+    const scuff = coarse.at(u, v);
+    const tint =
+      0.48 + (hash(id) - 0.5) * 0.1 + (fine.at(u, v) - 0.5) * 0.12 - (scuff - 0.5) * 0.14;
+    t.albedo = mix(mix(tint + diamond * 0.06, 0.24, seam), 0.62, rivet);
+    // Worn metal: smoother where it is walked on (the diamonds), rough in between.
+    t.rough = mix(0.62 - diamond * 0.22 + (pores.at(u, v) - 0.5) * 0.12, 0.9, seam);
+    t.cavity = 1 - seam * 0.6 - (1 - diamond) * 0.08;
+    t.height = 0.6 + diamond * 0.3 + rivet * 0.35 - seam * 0.5;
+  };
+  const cladding: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS / 2, false);
+    const seam = 1 - smooth(0.004, 0.01, edge);
+    // Corrugation: 6 ribs per meter across u.
+    const rib = 0.5 + 0.5 * Math.cos(u * TEXTURE_METERS * 6 * Math.PI * 2);
+    // Rust streaks running down from the sheet tops.
+    const streak = smooth(0.55, 0.85, coarse.at(u * 3, v * 0.25)) * (0.6 + fine.at(u, v) * 0.4);
+    const tint = 0.5 + (hash(id) - 0.5) * 0.12 + (rib - 0.5) * 0.08 - streak * 0.16;
+    t.albedo = mix(tint, 0.26, seam);
+    t.rough = 0.5 + streak * 0.35 + (pores.at(u, v) - 0.5) * 0.1;
+    t.cavity = 1 - seam * 0.55 - (1 - rib) * 0.18;
+    t.height = rib * 0.8 - seam * 0.4;
+  };
+  return [tiles, concrete, blocks, moss, plates, cladding];
 }
 
 function smooth(e0: number, e1: number, x: number): number {
@@ -222,7 +266,7 @@ export function surfaceTextures(size: number, anisotropy: number): SurfaceTextur
   const height = new Float32Array(size * size);
   const t: Texel = { albedo: 0, rough: 0, cavity: 0, height: 0 };
   // Height differences per texel -> normal slope; stronger for coarse surfaces.
-  const bump = [5, 3, 6, 2.5];
+  const bump = [5, 3, 6, 2.5, 4, 3.5];
   for (let layer = 0; layer < LAYERS; layer++) {
     const painter = paint[layer] as Painter;
     const base = layer * size * size * 4;

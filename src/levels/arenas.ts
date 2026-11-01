@@ -11,6 +11,8 @@ export interface ArenaInfo {
   size: 'Small' | 'Medium' | 'Large' | 'Huge';
   mood: string;
   blurb: string;
+  /** Bots in a Brawl here (v2 M24 playtest: fewer on the smaller maps). */
+  brawlBots: number;
 }
 
 export const ARENAS: readonly ArenaInfo[] = [
@@ -20,6 +22,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Small',
     mood: 'Noon',
     blurb: 'Tight and fast. Open edges everywhere: every hit can be a ring-out.',
+    brawlBots: 4,
   },
   {
     level: duel2,
@@ -27,6 +30,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Medium',
     mood: 'Sunset',
     blurb: 'Terraces, a bridge between two spires and sniper nests in the corners.',
+    brawlBots: 5,
   },
   {
     level: duel3,
@@ -34,15 +38,22 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Large',
     mood: 'Dusk',
     blurb: 'Five islands, a floating crown in the middle. Recoil-jump the gaps.',
+    brawlBots: 5,
   },
   {
     level: foundry,
     name: 'Foundry',
     size: 'Huge',
-    mood: 'Noon',
+    mood: 'Haze',
     blurb: 'Two factory halls, a container yard and a bridge between the roofs. Made for Brawl.',
+    brawlBots: 6,
   },
 ];
+
+/** Bots in a Brawl on `levelId` (6 on a level without menu facts). */
+export function brawlBotsFor(levelId: string): number {
+  return ARENAS.find((a) => a.level.id === levelId)?.brawlBots ?? 6;
+}
 
 /** Width x depth of a level's floors in meters (for the menu). */
 export function footprint(level: LevelDef): [number, number] {

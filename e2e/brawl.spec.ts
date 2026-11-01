@@ -23,9 +23,17 @@ test('brawl: seven fighters, killfeed, scoreboard on Tab (v2 M24)', async ({ pag
   expect(errors).toEqual([]);
 });
 
-test('main menu: Brawl on Foundry with the chosen difficulty (v2 M24)', async ({ page }) => {
+test('main menu: Brawl tab, bots per map, Foundry with the chosen difficulty (v2 M24)', async ({
+  page,
+}) => {
   await page.goto('/');
+  await page.locator('button[data-mode="brawl"]').click();
+  await page.locator('button[data-arena="duel-3"]').click();
+  await expect(page.locator('.play-sub')).toContainText('you + 5 bots');
+  await page.locator('button[data-arena="foundry"]').click();
+  await expect(page.locator('.play-sub')).toContainText('you + 6 bots');
   await page.locator('button[data-bot="hard"]').click();
-  await page.locator('button[data-brawl="foundry"]').click();
+  await page.screenshot({ path: 'artifacts/m24-menu-brawl.png' });
+  await page.locator('[data-click="play"]').click();
   await expect(page).toHaveURL(/level=foundry&mode=brawl&bot=hard/);
 });

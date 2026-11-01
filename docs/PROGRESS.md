@@ -641,6 +641,21 @@
     difficulty (`?level=foundry&mode=brawl&bot=hard`). All guns and the knife are free.
   - Legendary skin: fixed to Plaza, Twin Spires and Sky Crown (a new arena must not lock
     it again).
+- **v2 M24 playtest polish done.** `check` (277), `build`, `test:e2e` (44) green.
+  - Brawl bots per map (`ArenaInfo.brawlBots`): Plaza 4, Twin Spires 5, Sky Crown 5,
+    Foundry 6. Menu and intro read the count.
+  - Foundry in its own `industrial` theme: steel tread plates (floors, container tops),
+    corrugated cladding (walls, container sides), rust-orange containers, hazy grey sky,
+    a low back light, less saturated grading with harder contrast. Two new texture layers
+    (`plates`, `cladding`); a theme can now map materials to layers (`StyleDef.layers`).
+  - Light bake 2-5x faster with the same result (occluders filtered per 16-texel tile):
+    Foundry 1.8 s -> 0.36 s. Bakes are cached per level, and the menu pre-bakes all arenas
+    in a Web Worker (`src/render/prebake.ts`): an arena switch takes ~35 ms instead of ~1 s.
+  - Main menu: three mode tabs (Duel, Brawl, Practice). Duel and Brawl share 2 x 2 map
+    cards (mood-colored edge, size), the difficulty row and one Play button that says what
+    it starts ("Foundry · you + 6 bots · first to 20"). Brawl works on every arena now.
+  - Brawl top HUD: three big numbers (place, your kills, leader's kills or your lead), a
+    bar toward the kill target, the clock.
 
 ## Decisions
 
@@ -737,6 +752,9 @@
   is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
 
 ## Known issues
+
+- `e2e/world.spec.ts` (robot break-apart) failed once under full-suite load and passes
+  alone, with and without the v2 M24 polish: a flaky timing, watch it.
 
 - **v2 M22:** spawn kills (dead within 3 s of a respawn) rose with the better aim: insane
   vs hard 16-22 %, hard vs hard 6-12 %. The `solo` e2e project only runs when all other

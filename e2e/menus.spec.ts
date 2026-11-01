@@ -3,11 +3,15 @@ import { levels } from '../src/levels';
 
 test('main menu lists the modes and starts the playground', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Time trial/ })).toBeVisible();
+  // Duel first (v2 M24 tabs): maps, difficulty, Play.
   await expect(page.locator('button[data-bot="medium"]')).toBeVisible();
   await expect(page.locator('button[data-arena="duel-3"]')).toBeVisible();
+  await expect(page.locator('.play-main')).toHaveText('Play Duel');
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
+  await page.locator('button[data-mode="practice"]').click();
+  await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Time trial/ })).toBeVisible();
+  await expect(page.locator('button[data-arena="duel-3"]')).toBeHidden();
   await page.getByRole('button', { name: /^Playground/ }).click();
   await expect(page).toHaveURL(/\?level=playground/);
   // Software WebGL compiles every shader up front (v2 M23): the page needs a moment.

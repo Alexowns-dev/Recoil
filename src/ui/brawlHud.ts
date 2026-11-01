@@ -9,6 +9,11 @@ const MULTI_WINDOW = 4;
 const MULTI_NAMES = ['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Rampage'];
 const SPREE_NAMES: Record<number, string> = { 5: 'Killing spree', 8: 'Unstoppable', 12: 'Godlike' };
 
+function ordinal(n: number): string {
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
+}
+
 export interface BrawlNames {
   /** Display name and CSS color per entity. */
   name(entity: number): string;
@@ -16,8 +21,8 @@ export interface BrawlNames {
 }
 
 /**
- * The Brawl HUD (v2 M24): your kills, your place and the leader's kills with the clock at
- * the top; a killfeed on the right; multi-kill and spree banners; the scoreboard while Tab
+ * The Brawl HUD (v2 M24): at the top three big numbers (your place, your kills, the
+ * leader's kills or your lead), a bar toward the kill target and the clock; a killfeed on the right; multi-kill and spree banners; the scoreboard while Tab
  * is held; "Respawning" while dead.
  */
 export class BrawlHud {
@@ -69,15 +74,23 @@ export class BrawlHud {
     const place = ranking.findIndex((s) => s.entity === 0) + 1;
     const you = ranking.find((s) => s.entity === 0);
     const lead = ranking[0];
-    const key = `${you?.kills}:${place}:${lead?.kills}:${seconds}:${playerAlive}`;
+    const second = ranking[1];
+    const key = `${you?.kills}:${place}:${lead?.kills}:${second?.kills}:${seconds}:${playerAlive}`;
     if (key !== this.shown) {
       this.shown = key;
       const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      const mine = you?.kills ?? 0;
+      // Leading: how far ahead of second place; otherwise the leader's kills to chase.
+      const leading = place === 1;
+      const other = leading ? mine - (second?.kills ?? 0) : (lead?.kills ?? 0);
+      const pct = (k: number): number => Math.min(100, (k / this.target) * 100);
+      this.top.classList.toggle('leading', leading);
       this.top.innerHTML = `
-        <span class="brawl-you">YOU <b>${you?.kills ?? 0}</b></span>
-        <span class="brawl-place">#${place} of ${ranking.length}</span>
-        <span class="brawl-lead">FIRST TO ${this.target} · LEAD <b>${lead?.kills ?? 0}</b></span>
-        <span class="brawl-clock">${clock}</span>`;
+        <div class="bt-cell bt-place"><b>${ordinal(place)}</b><small>of ${ranking.length}</small></div>
+        <div class="bt-cell bt-you"><b>${mine}</b><small>Your kills</small></div>
+        <div class="bt-cell bt-lead"><b>${leading ? `+${other}` : other}</b><small>${leading ? 'Lead' : 'Leader'}</small></div>
+        <div class="bt-bar" title="First to ${this.target}"><i class="bt-bar-lead" style="width:${pct(lead?.kills ?? 0)}%"></i><i class="bt-bar-you" style="width:${pct(mine)}%"></i></div>
+        <div class="bt-clock">${clock} · first to ${this.target}</div>`;
       this.respawn.hidden = playerAlive;
     }
     if (!this.board.hidden) this.renderBoard(ranking);

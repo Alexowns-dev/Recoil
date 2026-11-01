@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3, type ShaderMater
 import type { Box, LevelDef, Material } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
+import { bakeCache, bakeKey } from './prebake';
 import { activeStyle } from './style';
 import { SurfaceLayer } from './textures';
 
@@ -148,16 +149,22 @@ export function createLevelMesh(
   const style = activeStyle();
   const colorOf = (m: Material, top: boolean): Color =>
     new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
+  const layersOf = (m: Material): { top: number; side: number } => style.layers?.[m] ?? LAYERS[m];
   const boxes: ColoredBox[] = level.boxes.map((b) => ({
     min: b.min,
     max: b.max,
     side: colorOf(b.material, false),
     top: colorOf(b.material, true),
-    layerTop: LAYERS[b.material].top,
-    layerSide: LAYERS[b.material].side,
+    layerTop: layersOf(b.material).top,
+    layerSide: layersOf(b.material).side,
   }));
   const all = [...boxes, ...decoration];
   const sun = new Vector3(...(style.world?.sunDir ?? [0.45, 1.0, 0.3]));
-  const bake = lightTexel > 0 ? bakeLight(all, level.boxes, sun, lightTexel) : null;
+  const key = bakeKey(level, lightTexel, style, decoration.length);
+  let bake = lightTexel > 0 ? (bakeCache.get(key) ?? null) : null;
+  if (lightTexel > 0 && !bake) {
+    bake = bakeLight(all, level.boxes, sun, lightTexel);
+    bakeCache.set(key, bake);
+  }
   return createBoxMesh(all, createLevelMaterial(undefined, bake?.texture ?? null), bake);
 }

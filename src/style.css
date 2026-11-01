@@ -3170,34 +3170,81 @@ body {
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  gap: 14px;
-  align-items: baseline;
-  padding: 6px 14px;
-  border-radius: 8px;
-  background: rgba(20, 16, 12, 0.72);
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  padding: 8px 10px 7px;
+  border-radius: 10px;
+  background: rgba(20, 16, 12, 0.66);
+  box-shadow: inset 0 0 0 1px rgba(255, 214, 140, 0.18);
   color: #f3e6c8;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  text-align: center;
   white-space: nowrap;
 }
 
-.brawl-top b {
-  font-size: 20px;
+.bt-cell {
+  display: grid;
+  line-height: 1;
+}
+
+.bt-cell + .bt-cell {
+  border-left: 1px solid rgba(255, 236, 200, 0.14);
+}
+
+.bt-cell b {
+  font-size: 26px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bt-cell small {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.bt-you b {
   color: #ffc94a;
 }
 
-.brawl-place {
-  color: #fff;
-  font-weight: 700;
+.brawl-top.leading .bt-place b,
+.brawl-top.leading .bt-lead b {
+  color: #ffe08a;
 }
 
-.brawl-lead {
-  opacity: 0.8;
+.bt-bar {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 3px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
 }
 
-.brawl-clock {
+.bt-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  transition: width 0.3s;
+}
+
+.bt-bar-lead {
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.bt-bar-you {
+  background: #ffc94a;
+}
+
+.bt-clock {
+  grid-column: 1 / -1;
+  margin-top: 5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  opacity: 0.8;
 }
 
 .brawl-feed {
@@ -3322,4 +3369,204 @@ body {
   margin: 12px auto 18px;
   color: #e8dcc0;
   line-height: 1.5;
+}
+
+/* Main menu v2 M24 playtest: mode tabs, 2 x 2 map cards, one Play button that says what it
+   starts. Overrides the M21 layout above. */
+.main-panel {
+  width: min(440px, 100%);
+  padding: 28px 28px 20px;
+}
+
+.main-panel .menu-title .menu-tagline {
+  margin: 6px 0 20px;
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 18px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 0 0 1px var(--panel-line, rgba(255, 255, 255, 0.12));
+}
+
+.mode-tab {
+  display: grid;
+  gap: 1px;
+  padding: 9px 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    background 0.15s,
+    opacity 0.15s;
+}
+
+.mode-tab:hover {
+  background: rgba(255, 255, 255, 0.07);
+  opacity: 1;
+}
+
+.mode-tab b {
+  font-size: 15px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mode-tab small {
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.mode-tab.active {
+  background: linear-gradient(180deg, #ffd978, var(--gold-deep, #e0a33c));
+  color: var(--ink, #1b1712);
+  opacity: 1;
+  box-shadow: 0 2px 12px rgba(224, 163, 60, 0.35);
+}
+
+.mode-tab.active small {
+  opacity: 0.8;
+}
+
+.mode-pane[hidden] {
+  display: none;
+}
+
+.mode-pane {
+  margin-bottom: 18px;
+  animation: pane-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.main-panel .mode-pane h3 {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.main-panel .arena-cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.main-panel .arena-card {
+  position: relative;
+  padding: 11px 12px 10px 16px;
+  overflow: hidden;
+}
+
+/* The arena's mood as a colored edge (gold noon, orange sunset, blue dusk, steel haze). */
+.main-panel .arena-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--mood, #ffc94a);
+  opacity: 0.75;
+}
+
+.main-panel .arena-card b {
+  font-size: 15px;
+}
+
+.main-panel .arena-card small {
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+}
+
+.main-panel .arena-card.active {
+  border-color: var(--mood, #ffc94a);
+  background: color-mix(in srgb, var(--mood, #ffc94a) 16%, transparent);
+  box-shadow: 0 0 0 1px var(--mood, #ffc94a);
+}
+
+.main-panel .arena-card.active::before {
+  opacity: 1;
+}
+
+.main-panel .bot-levels {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.main-panel .bot-levels .seg-button {
+  padding: 8px 4px;
+}
+
+.main-panel .bot-levels .seg-button.active {
+  background: var(--gold, #ffc94a);
+  border-color: var(--gold, #ffc94a);
+  color: #1b1712;
+  font-weight: 700;
+}
+
+.main-panel .bot-levels .seg-button.insane.active {
+  background: linear-gradient(180deg, #ff8a4a, #e0402a);
+  border-color: #ff8a4a;
+  color: #fff;
+}
+
+.main-panel .play-button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 12px 16px 10px;
+}
+
+.play-main {
+  font-size: 19px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.play-sub {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  opacity: 0.75;
+}
+
+.main-panel .online-row {
+  margin: 12px 0 0;
+}
+
+.main-panel .online-row[hidden] {
+  display: none;
+}
+
+.main-panel .menu-links {
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--panel-line, rgba(255, 255, 255, 0.12));
+}
+
+.main-panel .menu-bottom {
+  border-top: 0;
+  padding-top: 8px;
+}
+
+.arena-info[hidden] {
+  display: none;
 }
