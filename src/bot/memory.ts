@@ -3,8 +3,8 @@ import type { Prng } from '../sim/prng';
 import { SimEventKind, type EntityState, type SimEvent, type ShotEvent } from '../sim/types';
 import type { World } from '../sim/world';
 
-/** m a shot is heard from (scaled by the bot's awareness). */
-const HEAR_SHOT = 45;
+/** m a shot is heard from (scaled by the bot's awareness): across a large arena. */
+const HEAR_SHOT = 80;
 /** m sprint steps and landings are heard from. */
 const HEAR_STEP = 13;
 /** m/s on the ground that counts as loud running (sprint is 7.4, walk 5.6). */
@@ -19,7 +19,8 @@ const FORGET_TIME = 9;
 /**
  * What a bot knows about its opponent (M22): exact while it sees it, otherwise the last
  * sighting extrapolated a moment along its velocity, or a noisy guess from what it heard
- * (shots, sprint steps, landings). No wallhack: it never reads the hidden position.
+ * (shots, sprint steps, landings) or from where a hit came from. No wallhack: it never
+ * reads the hidden position otherwise.
  */
 export class BotMemory {
   /** Last known position (exact or heard) and velocity (zero when heard). */
@@ -56,6 +57,7 @@ export class BotMemory {
   update(
     world: World,
     me: EntityState,
+    selfIndex: number,
     foeIndex: number,
     visible: boolean,
     awareness: number,
@@ -81,9 +83,13 @@ export class BotMemory {
       if (s.shooter !== foeIndex) continue;
       this.hear(s.origin.x, s.origin.y - 1.6, s.origin.z, me, HEAR_SHOT * awareness, tick, rng);
     }
-    // Landings and sprint steps nearby.
+    // Landings and sprint steps nearby; a hit from the opponent tells roughly where it
+    // stands (like the player's hit direction marker).
     for (let i = 0; i < world.eventCount; i++) {
       const e = world.events[i] as SimEvent;
+      if (e.kind === SimEventKind.damage && e.entity === selfIndex && e.other === foeIndex) {
+        this.hear(foe.pos.x, foe.pos.y, foe.pos.z, me, Infinity, tick, rng);
+      }
       if (e.entity === foeIndex && e.kind === SimEventKind.land && e.value > 4) {
         this.hear(foe.pos.x, foe.pos.y, foe.pos.z, me, HEAR_STEP * awareness * 1.3, tick, rng);
       }

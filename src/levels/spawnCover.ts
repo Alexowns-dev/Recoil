@@ -3,6 +3,8 @@ import type { Box, SpawnPoint, Vec3, Waypoint } from '../sim/types';
 /** m: wall height of a spawn cover (over a standing head, under a 1-charge jump). */
 const HEIGHT = 2.6;
 const THICK = 0.5;
+/** rad the spawn view is turned from the arena, toward one end of the wall. */
+const VIEW_TURN = (45 * Math.PI) / 180;
 
 function wall(x0: number, z0: number, x1: number, z1: number, y: number): Box {
   return {
@@ -13,9 +15,11 @@ function wall(x0: number, z0: number, x1: number, z1: number, y: number): Box {
 }
 
 /**
- * A spawn shelter (M22): a U of walls around a spawn at the arena's edge, open to the
- * back (the edge), so the spawn cannot be seen or pre-aimed from the arena. `(dx, dz)` is
- * the axis toward the arena (one of +-x, +-z). The spawn faces into the arena.
+ * A spawn shelter (v2 M22): a wide wall between a spawn at the arena's edge and the
+ * arena, so the spawn cannot be seen or pre-aimed from the arena; it is open to the sides
+ * and the back. `(dx, dz)` is the axis toward the arena (one of +-x, +-z). The spawn looks
+ * at the arena past the wall's end on `side` (along -1 or +1 times (-dz, dx); by default
+ * the end toward the arena's middle).
  */
 export function spawnShelter(
   x: number,
@@ -23,17 +27,16 @@ export function spawnShelter(
   dx: number,
   dz: number,
   y = 0,
+  side?: -1 | 1,
 ): { spawn: SpawnPoint; boxes: Box[]; exits: Vec3[][] } {
-  const half = 2.2; // half width of the front wall
-  const front = 1.6; // m from the spawn to the front wall
-  const wing = 1.0; // m the side wings run back from the front wall (a side step leaves)
+  const half = 3.2; // half width of the wall
+  const front = 2.6; // m from the spawn to the wall (room to look around)
   // Perpendicular axis.
   const px = -dz;
   const pz = dx;
   const fx = x + dx * front;
   const fz = z + dz * front;
   const boxes = [
-    // Front wall across the axis.
     wall(
       fx - px * half - dx * THICK * 0.5,
       fz - pz * half - dz * THICK * 0.5,
@@ -42,37 +45,34 @@ export function spawnShelter(
       y,
     ),
   ];
-  for (const side of [-1, 1]) {
-    const sx = fx + px * side * (half - THICK * 0.5);
-    const sz = fz + pz * side * (half - THICK * 0.5);
-    boxes.push(
-      wall(
-        sx - px * THICK * 0.5,
-        sz - pz * THICK * 0.5,
-        sx + px * THICK * 0.5 - dx * wing,
-        sz + pz * THICK * 0.5 - dz * wing,
-        y,
-      ),
-    );
-  }
-  // Bot ways out: behind the spawn, around a wing's end, then past the front wall.
+  // Bot ways out: behind the spawn, sideways past an end of the wall, then forward.
   const at = (p: number, d: number): Vec3 => ({
     x: x + px * p + dx * d,
     y,
     z: z + pz * p + dz * d,
   });
-  const exits = [-1, 1].map((side) => [at(0, -0.5), at(side * 3.2, -0.5), at(side * 3.2, 2.6)]);
-  // Yaw 0 looks toward -z; facing (dx, dz) means yaw = atan2(-dx, -dz).
-  return { spawn: { pos: { x, y, z }, yaw: Math.atan2(-dx, -dz) }, boxes, exits };
+  const exits = [-1, 1].map((end) => [
+    at(0, -0.5),
+    at(end * (half + 0.9), -0.5),
+    at(end * (half + 0.9), front + 0.9),
+  ]);
+  // The view turned from the arena so it passes one end of the wall (which spans about
+  // +-53 deg): the arena is in the right half of the screen.
+  // Yaw 0 looks toward -z; facing (lx, lz) means yaw = atan2(-lx, -lz).
+  // By default toward the arena's middle (the origin), so it never looks into the void.
+  const turn = side ?? (px * -x + pz * -z > 0 ? 1 : -1);
+  const lx = dx * Math.cos(VIEW_TURN) + turn * px * Math.sin(VIEW_TURN);
+  const lz = dz * Math.cos(VIEW_TURN) + turn * pz * Math.sin(VIEW_TURN);
+  return { spawn: { pos: { x, y, z }, yaw: Math.atan2(-lx, -lz) }, boxes, exits };
 }
 
 /**
  * Several shelters: their spawns, all their walls, and the level's bot waypoints with a
- * way out of each shelter added (behind the spawn, around both wings, then linked to the
+ * way out of each shelter added (behind the spawn, past both ends of the wall, then linked to the
  * nearest given waypoint on the same height).
  */
 export function shelters(
-  list: readonly [number, number, number, number, number?][],
+  list: readonly [number, number, number, number, number?, (-1 | 1)?][],
   base: readonly Waypoint[] = [],
 ): { spawns: SpawnPoint[]; boxes: Box[]; waypoints: Waypoint[] } {
   const spawns: SpawnPoint[] = [];
@@ -98,13 +98,15 @@ export function shelters(
     });
     return best;
   };
-  for (const [x, z, dx, dz, y] of list) {
-    const s = spawnShelter(x, z, dx, dz, y);
+  for (const [x, z, dx, dz, y, side] of list) {
+    const s = spawnShelter(x, z, dx, dz, y, side);
     spawns.push(s.spawn);
     boxes.push(...s.boxes);
     if (base.length === 0) continue;
     const inside = add(s.exits[0]?.[0] as Vec3);
-    for (const [, corner, front] of s.exits) {
+    // A shelter in a corner (`side` given) only has the way out on that side.
+    const exits = side === undefined ? s.exits : [s.exits[side < 0 ? 0 : 1] as Vec3[]];
+    for (const [, corner, front] of exits) {
       const c = add(corner as Vec3);
       const f = add(front as Vec3);
       link(inside, c);

@@ -174,7 +174,7 @@ export class Bot {
 
     // Senses: sight (clear line only) and hearing.
     const visible = canSee(me, foe, s.aimHeight, level.boxes, config);
-    this.memory.update(world, me, target, visible, s.awareness, this.rng);
+    this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
     if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
     this.lastHp = me.hp;
     if (this.hurtTicks > 0) this.hurtTicks--;
@@ -186,6 +186,7 @@ export class Bot {
         const angle = Math.abs(wrapAngle(toFoe - this.aim.yaw));
         const attention = angle < 35 * DEG ? 0.8 : angle > 100 * DEG ? 1.4 : 1;
         this.reactTicks = secondsToTicks(s.reaction * attention * (0.75 + this.rng.next() * 0.5));
+        this.fighter.acquire();
       }
       this.seenTicks++;
     } else this.seenTicks = 0;
@@ -219,13 +220,31 @@ export class Bot {
     const eye = eyeOf(me, config);
     let wantYaw = this.aim.yaw;
     let wantPitch = 0;
+    let onTarget = false;
+    let rushing = false;
     if (reacting) {
-      const far = this.fighter.update(me, this.aimAt, eye, s, p, stress, this.rng, wish, view);
+      const fight = this.fighter.update(
+        me,
+        this.aimAt,
+        eye,
+        this.aim.yaw,
+        this.aim.pitch,
+        s,
+        p,
+        stress,
+        this.rng,
+        wish,
+        view,
+      );
       wantYaw = view.yaw;
       wantPitch = view.pitch;
-      if (scoped) c.buttons |= Buttons.aim;
-      // An aggressive bot sprints in (it faces the target, so the push is forward).
-      if (far && p.aggression >= 0.5) c.buttons |= Buttons.sprint;
+      onTarget = fight.onTarget;
+      // An aggressive bot sprints in (it faces the target, so the push is forward) and
+      // holds fire meanwhile; with an SMG it walks in firing. Otherwise it aims down
+      // sights at range.
+      rushing = fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg;
+      if (rushing) c.buttons |= Buttons.sprint;
+      else if (fight.ads) c.buttons |= Buttons.aim;
       if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;
     } else if (mem.known && mem.age(tick) < 5) {
       // Check the angle it expects the opponent from (pre-aim at chest height).
@@ -277,7 +296,8 @@ export class Bot {
     const ready = !scoped || adsFraction(me, gun) >= 1;
     // A protected (just respawned) opponent is not worth a shot.
     const target_ok = !foe.invulnerable;
-    if (reacting && ready && recoilSafe && target_ok && offTarget < s.fireCone * DEG) {
+    const aimed = onTarget && offTarget < s.fireCone * DEG && !rushing;
+    if (reacting && ready && recoilSafe && target_ok && aimed) {
       c.buttons |= Buttons.fire;
     }
     if (this.boostTicks > 0 && !me.onGround && this.aim.pitch < -65 * DEG && me.charges > 0) {

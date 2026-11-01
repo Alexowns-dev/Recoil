@@ -19,14 +19,14 @@ function box(
  * (levels.test.ts): the pillars block the east-west line through the center.
  */
 const points: [number, number][] = [
-  [0, 13], // 0 north
-  [9, 12.5], // 1
+  [0, 12.2], // 0 north
+  [9, 12.2], // 1
   [9, 0], // 2 east
-  [9, -12.5], // 3
-  [0, -13], // 4 south
-  [-9, -12.5], // 5
+  [9, -12.2], // 3
+  [0, -12.2], // 4 south
+  [-9, -12.2], // 5
   [-9, 0], // 6 west
-  [-9, 12.5], // 7
+  [-9, 12.2], // 7
   [0, 0], // 8 center, under the bridge
 ];
 const waypoints: Waypoint[] = points.map(([x, z], i) => ({
@@ -40,15 +40,15 @@ const waypoints: Waypoint[] = points.map(([x, z], i) => ({
  * middle (cover below, a recoil jump up), four low covers and two 4 m sniper nests in
  * opposite corners.
  */
-/** Spawn shelters (M22): six along the long edges. */
+/** Spawn shelters (v2 M22): six along the long edges (the corner ones open inward). */
 const sheltered = shelters(
   [
-    [-11, 16, 0, -1],
-    [3, 16, 0, -1],
-    [11, -16, 0, 1],
-    [-3, -16, 0, 1],
-    [-18, 16, 0, -1],
-    [18, -16, 0, 1],
+    [-9, 16.6, 0, -1],
+    [3, 16.6, 0, -1],
+    [9, -16.6, 0, 1],
+    [-3, -16.6, 0, 1],
+    [-18.5, 16.6, 0, -1, 0, 1],
+    [18.5, -16.6, 0, 1, 0, 1],
   ],
   waypoints,
 );
@@ -78,7 +78,7 @@ export const duel2: LevelDef = {
     box(-20, 0, -16, -15, 4, -12, 'platform'),
     ...sheltered.boxes,
   ],
-  spawn: { x: -11, y: 0, z: 16 },
+  spawn: { x: -9, y: 0, z: 16.6 },
   spawnYaw: 0,
   killY: -20,
   dummies: [],

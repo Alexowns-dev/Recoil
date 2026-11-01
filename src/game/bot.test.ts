@@ -94,6 +94,9 @@ describe('bot', () => {
       const shot = match.session.world.shots[0];
       if (match.session.world.shotCount === 0 || !shot || shot.shooter !== match.botEntity)
         continue;
+      // A shot straight down is a recoil boost (movement), not aimed at the player.
+      const flat = Math.hypot(shot.end.x - shot.origin.x, shot.end.z - shot.origin.z);
+      if (shot.origin.y - shot.end.y > flat) continue;
       const me = match.session.world.entities[match.botEntity]!;
       const foe = match.session.player;
       const want = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z));

@@ -395,6 +395,8 @@ export interface BotDifficulty {
   tremor: number;
   /** How often it plays smart: cover when hurt, flank routes, holding angles (0..1, M22). */
   tactics: number;
+  /** s for its aim error to settle after acquiring a target (v2 M22 playtest). */
+  settle: number;
 }
 
 export type BotLevel = 'easy' | 'medium' | 'hard' | 'insane';
@@ -422,6 +424,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.35,
     tremor: 0.08,
     tactics: 0.15,
+    settle: 0.9,
   },
   medium: {
     reaction: 0.48,
@@ -443,6 +446,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.25,
     tremor: 0.06,
     tactics: 0.45,
+    settle: 0.6,
   },
   hard: {
     reaction: 0.32,
@@ -464,6 +468,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.15,
     tremor: 0.04,
     tactics: 0.75,
+    settle: 0.4,
   },
   // M20, user: "hard is beatable", a level above it. Fast, precise, aims for the head,
   // keeps moving, controls its recoil almost fully. Still human limits (reaction, lag).
@@ -487,5 +492,6 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.08,
     tremor: 0.025,
     tactics: 1.0,
+    settle: 0.28,
   },
 };

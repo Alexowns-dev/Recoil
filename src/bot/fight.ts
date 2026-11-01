@@ -1,15 +1,38 @@
-import { secondsToTicks, type BotDifficulty } from '../sim/config';
+import { secondsToTicks, TICK_DT, WeaponId, type BotDifficulty } from '../sim/config';
 import type { Prng } from '../sim/prng';
 import type { EntityState, Vec3 } from '../sim/types';
 import type { Personality } from './personality';
 
 const DEG = Math.PI / 180;
+/** Share of the first aim error left once the aim has settled. */
+const SETTLED = 0.18;
+/** m: the target's half width for the trigger check (the hit box is 0.8 m). */
+const TARGET_HALF = 0.4;
+/** m: closer than this the bot shoots hastily, from `CARE_FULL` on it takes its time. */
+const CARE_FROM = 12;
+const CARE_FULL = 22;
+/** m: beyond this the SMG closes in (its damage falls off from 12 to 28 m). */
+const SMG_REACH = 22;
+/** m: beyond this the bot aims down sights with the pistol and the SMG too. */
+const ADS_RANGE = 14;
+
+/** What the fight wants this tick, besides the view and the move wish. */
+export interface FightIntent {
+  /** Far beyond its fight range (or out of the SMG's reach): it closes in. */
+  far: boolean;
+  /** Aim down sights. */
+  ads: boolean;
+  /** The crosshair (without the aim error) is on the target: a shot can hit. */
+  onTarget: boolean;
+}
 
 /**
- * How a bot fights once it has reacted (M7, M22): where it wants to aim (where the
- * target was a moment ago, with an aim error re-rolled a few times per second, worse
- * while running or stressed, pulling against its own view kick) and how it moves
- * (side-steps, stands to shoot, sometimes crouched; closes in when far out of range).
+ * How a bot fights once it has reacted (M7, rebuilt in v2 M22): where it wants to aim and
+ * how it moves. Up close it shoots hastily as soon as its aim arrives. At range, like a
+ * human, it takes its time: the aim settles (the error shrinks to `SETTLED` of itself with
+ * the difficulty's `settle` time) and it pulls the trigger only when the crosshair is on
+ * the target (a sloppy bot accepts a wider miss); it aims down sights and stands still to
+ * shoot; with the SMG it walks in. Its own running and stress widen the error, its view kick is pulled down.
  */
 export class Fighter {
   /** Standing still to shoot, it crouches (careful players). */
@@ -17,54 +40,93 @@ export class Fighter {
   private errYaw = 0;
   private errPitch = 0;
   private errTicks = 0;
+  /** Ticks since the error was rolled (it settles with time). */
+  private settleTicks = 0;
   private strafeDir = 1;
   private strafeTicks = 0;
+  private readonly intent: FightIntent = { far: false, ads: false, onTarget: false };
 
   /** Side-step the other way (an edge on this side). */
   flip(): void {
     this.strafeDir = -this.strafeDir;
   }
 
+  /** A new target acquisition: a fresh, unsettled error. */
+  acquire(): void {
+    this.errTicks = 0;
+  }
+
   /**
    * Writes the wanted view into `view` and changes the move wish `wish` (world x/z).
-   * Returns true if the target is far beyond its fight range (it closes in).
+   * `aimYaw`/`aimPitch` is where the bot's view points now.
    */
   update(
     me: EntityState,
     aimAt: Readonly<Vec3>,
     eye: Readonly<Vec3>,
+    aimYaw: number,
+    aimPitch: number,
     s: BotDifficulty,
     p: Personality,
     stress: number,
     rng: Prng,
     wish: { x: number; z: number },
     view: { yaw: number; pitch: number },
-  ): boolean {
-    if (--this.errTicks <= 0) {
-      this.errTicks = secondsToTicks(rng.range(0.35, 0.8));
-      this.errYaw = rng.spread(s.aimError * DEG);
-      this.errPitch = rng.spread(s.aimError * DEG * 0.6);
-    }
+  ): FightIntent {
     // Aim where the target was a moment ago: moving targets are harder to hit.
     const dx = aimAt.x - eye.x;
     const dy = aimAt.y + s.aimHeight - eye.y;
     const dz = aimAt.z - eye.z;
+    const dist = Math.hypot(dx, dz);
+    // Up close a player shoots hastily (the error is re-rolled often and never settles,
+    // like the M7 bots); at range it takes its time. `care` blends between the two.
+    const care = Math.max(0, Math.min(1, (dist - CARE_FROM) / (CARE_FULL - CARE_FROM)));
+    if (--this.errTicks <= 0) {
+      // A fresh acquisition now and then (the hand re-adjusts): unsettled again.
+      const hasty = rng.range(0.35, 0.8);
+      const careful = rng.range(1.2, 2.2);
+      this.errTicks = secondsToTicks(hasty + (careful - hasty) * care);
+      this.settleTicks = 0;
+      this.errYaw = rng.spread(s.aimError * DEG);
+      this.errPitch = rng.spread(s.aimError * DEG * 0.6);
+    }
+    this.settleTicks++;
+    const settled = SETTLED + (1 - SETTLED) * Math.exp(-(this.settleTicks * TICK_DT) / s.settle);
+    const settle = 1 + (settled - 1) * care;
     // Running and gunning is less accurate, so is a stressed hand.
     const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
-    const spread = (1 + s.moveSpread * own) * (1 + stress * 0.5);
+    const spread = settle * (1 + s.moveSpread * own) * (1 + stress * 0.5);
+    const trueYaw = Math.atan2(-dx, -dz);
+    const truePitch = Math.atan2(dy, dist);
     // The shot goes where the view kick points: pull part of it back down.
-    view.yaw = Math.atan2(-dx, -dz) + this.errYaw * spread - me.punchYaw * s.recoilControl;
-    view.pitch =
-      Math.atan2(dy, Math.hypot(dx, dz)) + this.errPitch * spread - me.punchPitch * s.recoilControl;
+    view.yaw = trueYaw + this.errYaw * spread - me.punchYaw * s.recoilControl;
+    view.pitch = truePitch + this.errPitch * spread - me.punchPitch * s.recoilControl;
 
-    // Far beyond its fight range: close in instead of dancing on the spot.
-    const far = Math.hypot(dx, dz) > Math.max(22, s.rangeMax * p.rangeScale * 1.8);
-    if (!s.strafe || far) return far;
+    // Trigger discipline: the crosshair (plus what is left of the kick) must be on the
+    // target; a sloppy bot accepts a miss of up to ~2.5 target widths.
+    const half = Math.atan(TARGET_HALF / Math.max(dist, 0.5));
+    // Up close it fires as soon as its (erroneous) aim arrives, like the M7 bots.
+    const slack = 1 + 1.6 * (1 - s.tactics) + (1 - care) * 20;
+    const offYaw = Math.atan2(
+      Math.sin(aimYaw + me.punchYaw - trueYaw),
+      Math.cos(aimYaw + me.punchYaw - trueYaw),
+    );
+    const offPitch = aimPitch + me.punchPitch - truePitch;
+    const intent = this.intent;
+    intent.onTarget = Math.abs(offYaw) < half * slack && Math.abs(offPitch) < half * 2 * slack;
+
+    const smg = me.weapon === WeaponId.smg;
+    intent.far = dist > Math.max(22, s.rangeMax * p.rangeScale * 1.8) || (smg && dist > SMG_REACH);
+    intent.ads =
+      me.weapon === WeaponId.sniper || (dist > ADS_RANGE && me.weapon !== WeaponId.knife);
+    if (!s.strafe || intent.far) return intent;
     if (--this.strafeTicks <= 0) {
       this.strafeTicks = secondsToTicks(rng.range(0.3, 0.9));
       const r = rng.next();
+      // At range a player stands still to shoot: less side-stepping the further it is.
+      const duty = s.strafeDuty * Math.max(0.25, Math.min(1, 1 - (dist - 12) / 25));
       // Stand still (0) for part of the fight, else side-step left or right.
-      this.strafeDir = r >= s.strafeDuty ? 0 : r < s.strafeDuty / 2 ? -1 : 1;
+      this.strafeDir = r >= duty ? 0 : r < duty / 2 ? -1 : 1;
       this.crouchShoot = this.strafeDir === 0 && p.aggression < 0.5 && rng.next() < s.tactics;
     }
     if (this.strafeDir === 0) {
@@ -72,10 +134,10 @@ export class Fighter {
       wish.z = 0;
     } else {
       // Side-step across the line to the target, keep some of the path.
-      const len = Math.hypot(dx, dz) || 1;
+      const len = dist || 1;
       wish.x = wish.x * 0.4 + (-dz / len) * this.strafeDir * 3;
       wish.z = wish.z * 0.4 + (dx / len) * this.strafeDir * 3;
     }
-    return false;
+    return intent;
   }
 }

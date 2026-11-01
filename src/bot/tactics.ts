@@ -44,6 +44,7 @@ export class Tactics {
   private readonly searched: Uint8Array;
   /** Tick each waypoint was last in view: roaming checks the stale ones first. */
   private readonly viewed: Float64Array;
+  private tick = 0;
 
   constructor(
     private readonly nav: Navigator,
@@ -70,6 +71,7 @@ export class Tactics {
 
   /** Marks the waypoints in view from `meNode` as checked (every few ticks). */
   look(meNode: number, tick: number): void {
+    this.tick = tick;
     if (tick % 10 !== 0) return;
     const nav = this.nav;
     for (let i = 0; i < nav.count; i++) if (nav.canSee(meNode, i)) this.viewed[i] = tick;
@@ -184,7 +186,7 @@ export class Tactics {
           if (goal < 0) {
             mem.reset();
             this.mode = Mode.roam;
-            this.planRoam(me, meNode);
+            this.planRoam(me, meNode, this.tick);
             break;
           }
           this.searched[goal] = 1;
@@ -193,7 +195,7 @@ export class Tactics {
         break;
       }
       case Mode.roam:
-        this.planRoam(me, meNode);
+        this.planRoam(me, meNode, this.tick);
         break;
       case Mode.hold:
         break;
@@ -201,18 +203,26 @@ export class Tactics {
   }
 
   /**
-   * A spot some way off that it has not had in view for the longest time (of a few
-   * random picks): it clears the arena like a player checking corners, on varied routes.
+   * A spot some way off, scored like a player choosing where to go: one it has not had
+   * in view for a while (checking corners), one that overlooks much of the arena, closer
+   * to the middle rather than out at the edge. Best of a few random picks, so routes vary.
    */
-  private planRoam(me: EntityState, meNode: number): void {
+  private planRoam(me: EntityState, meNode: number, tick: number): void {
     const nav = this.nav;
     if (nav.currentGoal >= 0 && nav.currentGoal !== meNode && !nav.arrived(me.pos)) return;
     let best = -1;
+    let bestScore = -Infinity;
     for (let tries = 0; tries < 12; tries++) {
       const goal = Math.floor(this.rng.next() * nav.count);
       const at = nav.pos(goal);
       if (Math.hypot(at.x - me.pos.x, at.z - me.pos.z) < 8) continue;
-      if (best < 0 || (this.viewed[goal] as number) < (this.viewed[best] as number)) best = goal;
+      const stale = Math.min(20, (tick - (this.viewed[goal] as number)) / 60);
+      const score =
+        stale * 0.5 + nav.overlook(goal) * 10 - Math.hypot(at.x, at.z) * 0.15 + this.rng.next();
+      if (score > bestScore) {
+        bestScore = score;
+        best = goal;
+      }
     }
     nav.setGoal(me.pos, best >= 0 ? best : Math.floor(this.rng.next() * nav.count));
   }

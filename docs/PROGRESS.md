@@ -519,6 +519,25 @@
   - e2e: tests place players and bots outside the shelters (`setEntity` in the test hook);
     real-time tests tagged `@solo` run after all others (Playwright project `solo`).
 
+- **v2 M22 playtest (user, 2026-11-01):** Plaza vs Hard fine, bots move and behave well;
+  but on Twin Spires and Sky Crown they never hit at range; spawning right in front of the
+  wall felt disorienting. Fixes:
+  - Aim at range (`fight.ts`, new difficulty field `settle`: easy .9, medium .6, hard .4,
+    insane .28 s): up close (< 12 m) unchanged hasty shooting; from 22 m on the error
+    settles to 18 % with time, the trigger waits until the crosshair is on the target,
+    the bot aims down sights (pistol, SMG too) and side-steps less; the SMG walks in
+    firing instead of sprinting silently. `npm run accuracy` (standing target, hit %):
+    hard pistol 10 m 54 -> 46, 30 m 6 -> 58; sniper 30 m 11 -> 48; SMG 20 m 9 -> 31.
+  - Spawn shelters are one wide wall 2.6 m in front (was a U at 1.6 m), the view turned
+    45 deg toward the arena's middle past one end. Twin Spires shelters moved (v4 kept),
+    Sky Crown side shelters to z +-7.3 (an exit waypoint was off the island edge: both
+    bots got stuck there; the level check now wants waypoints 0.5 m inside a surface).
+  - Roaming prefers spots that overlook much of the arena and lie toward the middle;
+    shots are heard from 80 m; a hit tells the bot roughly where the shooter is.
+  - Bot duels after the fixes (medium vs medium, points per duel / exchange mean): Plaza
+    5.2 / 7.5 s, Twin Spires 5.3 / 7.9 s, Sky Crown 4.2 / 10.1 s (before the fixes 5.2 /
+    3.3 / 2.8). Insane vs hard 37:3, 35:4, 32:4; hard vs medium 35:3, 27:6, 27:7.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -615,10 +634,9 @@
 
 ## Known issues
 
-- **v2 M22:** on Sky Crown bots ring out more (6-12 % of points, was 0-3 %: they now cross
-  the 3 m bridges and get shot off) and exchanges are a bit longer (15.2 s, was 13.7).
-  Spawn shelters face the player into a wall at the spawn (a doorway feel; the exits are
-  left and right). The `solo` e2e project only runs when all other tests passed.
+- **v2 M22:** spawn kills (dead within 3 s of a respawn) rose with the better aim: insane
+  vs hard 16-22 %, hard vs hard 6-12 %. The `solo` e2e project only runs when all other
+  tests passed.
 
 - **Residual per-tick garbage:** a moving, firing player still causes ~25-50 bytes of short-lived
   garbage per tick (~1.5-3 KB/s); idle entities none; nothing retained after GC. Fixed so far:

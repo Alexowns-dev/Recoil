@@ -18,7 +18,7 @@ function box(
  * block, ground level only. Links were checked against the boxes below (no link crosses
  * an obstacle; see levels.test.ts).
  */
-const R = 10;
+const R = 9.5;
 const D = Math.round(R * Math.SQRT1_2 * 10) / 10; // 7.1
 const I = 5;
 const ring: [number, number][] = [

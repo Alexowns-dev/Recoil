@@ -14,6 +14,9 @@ function overlaps(a: Box, minA: Vec3, maxA: Vec3): boolean {
 }
 
 /** True if a body with feet at `p` stands on some box top (within 1 cm). */
+/** m a bot waypoint must be inside the surface it stands on (v2 M22). */
+const WAYPOINT_MARGIN = 0.5;
+
 function standsOnGround(level: LevelDef, p: Vec3, half: number): boolean {
   return level.boxes.some(
     (b) =>
@@ -94,7 +97,10 @@ function validateDuel(level: LevelDef, body: BodyConfig): string[] {
     if (!fitsAt(sp.pos, level.boxes, extents)) errors.push(`duel spawn ${i} intersects geometry`);
   });
   duel.waypoints.forEach((wp, i) => {
-    if (!standsOnGround(level, wp.pos, half)) errors.push(`waypoint ${i} does not stand on ground`);
+    // Bots refuse to step toward an edge: a waypoint must be well inside a surface.
+    if (!standsOnGround(level, wp.pos, -WAYPOINT_MARGIN)) {
+      errors.push(`waypoint ${i} is not ${WAYPOINT_MARGIN} m inside a surface`);
+    }
     for (const j of wp.links) {
       const other = duel.waypoints[j];
       if (!other) {

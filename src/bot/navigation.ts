@@ -79,6 +79,13 @@ export class Navigator {
     return (this.waypoints[i] as Waypoint).pos;
   }
 
+  /** Share of all waypoints that waypoint `i` sees (0..1): how much of the arena it overlooks. */
+  overlook(i: number): number {
+    let n = 0;
+    for (let j = 0; j < this.n; j++) n += this.sees[i * this.n + j] as number;
+    return n / this.n;
+  }
+
   /** Do waypoints `a` and `b` see each other (eye height)? */
   canSee(a: number, b: number): boolean {
     return this.sees[a * this.n + b] === 1;

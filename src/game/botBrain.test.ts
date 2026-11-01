@@ -51,7 +51,7 @@ describe('bot memory', () => {
   it('knows nothing of a silent, hidden opponent (no wallhack)', () => {
     const { world, me } = setup();
     const mem = new BotMemory();
-    mem.update(world, me, 1, false, 1, new Prng(1));
+    mem.update(world, me, 0, 1, false, 1, new Prng(1));
     expect(mem.known).toBe(false);
   });
 
@@ -61,7 +61,7 @@ describe('bot memory', () => {
     world.events[0] = { kind: SimEventKind.land, entity: 1, value: 8, other: -1 };
     world.eventCount = 1;
     const mem = new BotMemory();
-    mem.update(world, me, 1, false, 1, new Prng(1));
+    mem.update(world, me, 0, 1, false, 1, new Prng(1));
     expect(mem.known).toBe(true);
     expect(mem.sighted).toBe(false);
     expect(Math.hypot(mem.pos.x - 6, mem.pos.z)).toBeLessThan(5);
@@ -71,7 +71,7 @@ describe('bot memory', () => {
     const { world, me, foe } = setup();
     foe.vel.x = 5;
     const mem = new BotMemory();
-    mem.update(world, me, 1, true, 1, new Prng(1));
+    mem.update(world, me, 0, 1, true, 1, new Prng(1));
     world.tick += 600;
     const out = { x: 0, y: 0, z: 0 };
     mem.estimate(world.tick, out);
