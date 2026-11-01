@@ -2,6 +2,8 @@
  * `npm run duels`: headless bot-vs-bot duels in duel arena 1 (SPEC M7). Reports how long
  * an exchange lasts (first line of sight after a respawn until a kill or ring-out),
  * kills vs ring-outs and win rates per pairing. Target from the concept: 5-15 s.
+ * M22 adds: spawn kills (a side dies within 3 s of its respawn), time from a respawn to
+ * the first sight, and how varied the bots' routes are (distinct paths per spawn).
  *
  * Variants for tuning experiments (nothing is changed in the game):
  *   DUELS_CONFIG='{"weapon":{"damage":25}}'  overrides tunable config values
@@ -56,6 +58,10 @@ const BUCKETS = [5, 10, 15, 20];
 
 interface Result {
   exchanges: number[];
+  spawnKills: number;
+  contacts: number[];
+  routes: Map<string, number>;
+  lives: number;
   kills: number;
   ringOuts: number;
   wins: [number, number];
@@ -71,16 +77,45 @@ function runDuel(a: BotLevel, b: BotLevel, seed: number, out: Result): void {
   });
   const { session, mode } = match;
   const world = session.world;
+  const p = world.entities[0] as EntityState;
+  const q = world.entities[match.botEntity] as EntityState;
   let exchangeStart = -1;
-  mode.onScore = (_side, reason: ScoreReason) => {
+  const spawnedAt = [0, 0];
+  let contactFrom = 0;
+  // Side 1's route after a respawn: its spawn, then where it is after 1.5, 3 and 4.5 s.
+  let route = '';
+  let routeFrom = 0;
+  const waypoints = arena.duel?.waypoints ?? [];
+  const nearest = (e: EntityState): number => {
+    let best = 0;
+    let bestDist = Infinity;
+    waypoints.forEach((w, i) => {
+      const d = Math.hypot(w.pos.x - e.pos.x, w.pos.z - e.pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    });
+    return best;
+  };
+  match.onRespawn = (side) => {
+    spawnedAt[side] = world.tick;
+    contactFrom = world.tick;
+    if (side === 1) {
+      route = `${Math.round(q.pos.x)},${Math.round(q.pos.z)}`;
+      routeFrom = world.tick;
+    }
+  };
+  mode.onScore = (side, reason: ScoreReason) => {
+    // Both a kill and a ring-out score for the side that did not die.
+    const victim = side === 0 ? 1 : 0;
+    if (world.tick - (spawnedAt[victim] as number) < secondsToTicks(3)) out.spawnKills++;
     if (exchangeStart >= 0) out.exchanges.push((world.tick - exchangeStart) / TICK_RATE);
     exchangeStart = -1;
     if (reason === 'kill') out.kills++;
     else out.ringOuts++;
   };
   const idle = createInputCmd();
-  const p = world.entities[0] as EntityState;
-  const q = world.entities[match.botEntity] as EntityState;
   for (let t = 0; t < DUEL_TICKS; t++) {
     match.tick(idle);
     const bothAlive = p.alive && q.alive;
@@ -89,7 +124,20 @@ function runDuel(a: BotLevel, b: BotLevel, seed: number, out: Result): void {
       const sight =
         canSee(p, q, 1.2, world.level.boxes, world.config) ||
         canSee(q, p, 1.2, world.level.boxes, world.config);
-      if (sight) exchangeStart = world.tick;
+      if (sight) {
+        exchangeStart = world.tick;
+        if (contactFrom >= 0) out.contacts.push((world.tick - contactFrom) / TICK_RATE);
+        contactFrom = -1;
+      }
+    }
+    const age = world.tick - routeFrom;
+    if (route && q.alive && (age === 90 || age === 180 || age === 270)) {
+      route += `>${nearest(q)}`;
+      if (age === 270) {
+        out.routes.set(route, (out.routes.get(route) ?? 0) + 1);
+        out.lives++;
+        route = '';
+      }
     }
   }
   const [s0, s1] = mode.scores;
@@ -110,7 +158,18 @@ const all: number[] = [];
 let seed = 1;
 let duels = 0;
 for (const [a, b, count] of PAIRINGS) {
-  const r: Result = { exchanges: [], kills: 0, ringOuts: 0, wins: [0, 0], draws: 0, points: 0 };
+  const r: Result = {
+    exchanges: [],
+    spawnKills: 0,
+    contacts: [],
+    routes: new Map(),
+    lives: 0,
+    kills: 0,
+    ringOuts: 0,
+    wins: [0, 0],
+    draws: 0,
+    points: 0,
+  };
   for (let i = 0; i < count; i++) runDuel(a, b, seed++, r);
   duels += count;
   all.push(...r.exchanges);
@@ -125,6 +184,12 @@ for (const [a, b, count] of PAIRINGS) {
     p10: percentile(sorted, 0.1).toFixed(2),
     p90: percentile(sorted, 0.9).toFixed(2),
     'ring-outs %': ((100 * r.ringOuts) / Math.max(1, r.kills + r.ringOuts)).toFixed(0),
+    'spawn kills %': ((100 * r.spawnKills) / Math.max(1, r.kills + r.ringOuts)).toFixed(0),
+    'contact s (p10-p90)': (() => {
+      const c = [...r.contacts].sort((x, y) => x - y);
+      return `${percentile(c, 0.1).toFixed(1)}-${percentile(c, 0.9).toFixed(1)}`;
+    })(),
+    'distinct routes %': ((100 * r.routes.size) / Math.max(1, r.lives)).toFixed(0),
     'A wins': r.wins[0],
     'B wins': r.wins[1],
     draws: r.draws,

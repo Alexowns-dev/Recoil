@@ -18,7 +18,8 @@
     "duels": "tsx tools/duels.ts",
     "server": "tsx src/server/main.ts",
     "dev:server": "tsx watch src/server/main.ts",
-    "netsim": "tsx tools/netsim.ts"
+    "netsim": "tsx tools/netsim.ts",
+    "spawns": "tsx tools/spawncheck.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

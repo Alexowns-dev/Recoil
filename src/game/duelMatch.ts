@@ -14,6 +14,7 @@ export class DuelMatch {
   readonly bot: Bot;
   readonly playerBot: Bot | null;
   private round = 0;
+  private restarts = 0;
   /** A side respawned facing `yaw` (after the bots were reset). */
   onRespawn: ((side: DuelSide, yaw: number) => void) | null = null;
 
@@ -25,7 +26,7 @@ export class DuelMatch {
     opponent?: { skill: BotDifficulty; seed: number },
   ) {
     const duel = level.duel as DuelDef;
-    this.mode = new DuelMode(duel);
+    this.mode = new DuelMode(duel, seed);
     config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
     this.session = new Session(level, config, this.mode, 1);
     this.bot = new Bot(duel, botSkill, seed);
@@ -56,6 +57,11 @@ export class DuelMatch {
    * round (M21; undefined keeps the free choice); the bot takes one of its own guns.
    */
   restart(playerWeapon?: number): void {
+    // Other spawn rolls every round.
+    this.mode.reseed(this.seed + ++this.restarts * 7919);
+    // A new style per round (rusher, lurker, sniper, jumper).
+    this.bot.newRound();
+    this.playerBot?.newRound();
     this.session.restart();
     if (playerWeapon !== undefined) {
       this.round++;

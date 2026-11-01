@@ -1,4 +1,5 @@
 import type { Box, LevelDef, Material, Waypoint } from '../sim/types';
+import { shelters } from './spawnCover';
 
 function box(
   minX: number,
@@ -39,9 +40,22 @@ const waypoints: Waypoint[] = points.map(([x, z], i) => ({
  * middle (cover below, a recoil jump up), four low covers and two 4 m sniper nests in
  * opposite corners.
  */
+/** Spawn shelters (M22): six along the long edges. */
+const sheltered = shelters(
+  [
+    [-11, 16, 0, -1],
+    [3, 16, 0, -1],
+    [11, -16, 0, 1],
+    [-3, -16, 0, 1],
+    [-18, 16, 0, -1],
+    [18, -16, 0, 1],
+  ],
+  waypoints,
+);
+
 export const duel2: LevelDef = {
   id: 'duel-2',
-  version: 3, // v3 (M21): larger, sniper nests, sunset
+  version: 4, // v4 (M22): spawn shelters
   theme: 'sunset',
   boxes: [
     box(-22, -1, -18, 22, 0, 18, 'floor'),
@@ -62,18 +76,14 @@ export const duel2: LevelDef = {
     // Sniper nests in opposite corners.
     box(15, 0, 12, 20, 4, 16, 'platform'),
     box(-20, 0, -16, -15, 4, -12, 'platform'),
+    ...sheltered.boxes,
   ],
-  spawn: { x: -11, y: 0, z: 14 },
+  spawn: { x: -11, y: 0, z: 16 },
   spawnYaw: 0,
   killY: -20,
   dummies: [],
   duel: {
-    spawns: [
-      { pos: { x: -11, y: 0, z: 14 }, yaw: 0 },
-      { pos: { x: 11, y: 0, z: 14 }, yaw: 0 },
-      { pos: { x: 11, y: 0, z: -14 }, yaw: Math.PI },
-      { pos: { x: -11, y: 0, z: -14 }, yaw: Math.PI },
-    ],
-    waypoints,
+    spawns: sheltered.spawns,
+    waypoints: sheltered.waypoints,
   },
 };

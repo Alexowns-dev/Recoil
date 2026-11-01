@@ -165,6 +165,7 @@ export function createModeSetup(
       const { mode } = duel;
       dh.update(mode.scores, mode.ticksLeft(session.world.tick), session.player.alive);
       hud.setHp(session.player.hp, config.weapon.maxHp);
+      hud.setShield(session.player.alive && session.player.invulnerable);
       session.interpolatedPosition(duel.botEntity, alpha, botPos);
       bar.update(bot.alive, botPos, config.body.height, bot.hp, config.weapon.maxHp, camera);
     };

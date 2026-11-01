@@ -24,6 +24,10 @@ import { activeStyle } from './style';
 
 const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
+/** Spawn protection (M22): the figure pulses toward this while it cannot be hurt. */
+const SHIELD_COLOR = new Color(0x9fe8ff);
+/** s after a respawn in which `invulnerable` shows as the shield shimmer (not dummies). */
+const SHIELD_SHOW_TIME = 2.5;
 /** s a hit flash lasts. */
 const FLASH_TIME = 0.16;
 /** Squash amount at the start of a hit flash. */
@@ -243,6 +247,9 @@ export class EntityView {
     body.material.color
       .copy(f.color)
       .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, Math.max(k, 1 - grow));
+    if (e.invulnerable && (now - f.spawnedAt) / 1000 < SHIELD_SHOW_TIME) {
+      body.material.color.lerp(SHIELD_COLOR, 0.35 + 0.25 * Math.sin(now / 70));
+    }
 
     const beamAge = (now - f.spawnedAt) / 1000;
     f.beam.visible = beamAge < BEAM_TIME;

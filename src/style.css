@@ -685,6 +685,24 @@ body {
   background: #ff5a36;
 }
 
+.hud-hp.shield .hud-hp-label {
+  color: #9fe8ff;
+}
+
+.hud-hp.shield .hud-hp-fill {
+  background: #9fe8ff;
+  animation: shield-pulse 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes shield-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .hud-damage {
   position: absolute;
   left: 50%;

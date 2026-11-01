@@ -55,7 +55,13 @@ describe('bot', () => {
     let fired = 0;
     for (let t = 0; t < 600; t++) {
       match.tick(idle);
-      fired += match.session.world.shotCount;
+      const { shots, shotCount } = match.session.world;
+      // Shots straight down are recoil boosts (movement), not shots at the player.
+      for (let i = 0; i < shotCount; i++) {
+        const s = shots[i]!;
+        const down = s.origin.y - s.end.y > Math.hypot(s.end.x - s.origin.x, s.end.z - s.origin.z);
+        if (!down) fired++;
+      }
     }
     expect(fired).toBe(0);
   });
@@ -80,6 +86,10 @@ describe('bot', () => {
     const idle = createInputCmd();
     const errors: number[] = [];
     for (let t = 0; t < 1200; t++) {
+      // The player stands in the open (out of its spawn shelter), also after a respawn.
+      if (match.session.player.alive && match.session.player.pos.z > 10) {
+        match.session.player.pos.z = 5;
+      }
       match.tick(idle);
       const shot = match.session.world.shots[0];
       if (match.session.world.shotCount === 0 || !shot || shot.shooter !== match.botEntity)

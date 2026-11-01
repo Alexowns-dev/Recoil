@@ -138,6 +138,7 @@ export function createOnlineSetup(
       const opp = net.world.entities[OPP] as EntityState;
       duelHud.update(net.scores, net.ticksLeft, net.player.alive);
       hud.setHp(net.player.hp, net.config.weapon.maxHp);
+      hud.setShield(net.player.alive && net.player.invulnerable);
       net.interpolatedPosition(OPP, 1, oppPos);
       bar.update(
         net.started && opp.alive,

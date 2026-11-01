@@ -151,6 +151,8 @@ export interface RulesConfig {
   duelDuration: number;
   /** s from a kill or ring-out until the respawn. */
   duelRespawnDelay: number;
+  /** s a respawned duelist takes no damage (ends early when it fires; M22). */
+  spawnProtection: number;
 }
 
 export interface GameConfig {
@@ -340,6 +342,7 @@ export const defaultConfig: GameConfig = {
     dummyRespawnDelay: 3,
     duelDuration: 60,
     duelRespawnDelay: 1.5,
+    spawnProtection: 1.5,
   },
 };
 
@@ -384,6 +387,14 @@ export interface BotDifficulty {
   weapons: number[];
   /** Share of its own view kick it pulls back down (0..1). */
   recoilControl: number;
+  /** Hearing range factor for shots, steps and landings (M22; 1 = full range). */
+  awareness: number;
+  /** Share of a big turn a flick lands past the target before it corrects (M22). */
+  overshoot: number;
+  /** deg: hand tremor per tick (M22). */
+  tremor: number;
+  /** How often it plays smart: cover when hurt, flank routes, holding angles (0..1, M22). */
+  tactics: number;
 }
 
 export type BotLevel = 'easy' | 'medium' | 'hard' | 'insane';
@@ -407,6 +418,10 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     slideChance: 0,
     weapons: [WeaponId.pistol],
     recoilControl: 0.5,
+    awareness: 0.5,
+    overshoot: 0.35,
+    tremor: 0.08,
+    tactics: 0.15,
   },
   medium: {
     reaction: 0.48,
@@ -424,6 +439,10 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     slideChance: 0.002,
     weapons: [WeaponId.pistol, WeaponId.smg],
     recoilControl: 0.7,
+    awareness: 0.75,
+    overshoot: 0.25,
+    tremor: 0.06,
+    tactics: 0.45,
   },
   hard: {
     reaction: 0.32,
@@ -441,6 +460,10 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     slideChance: 0.004,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
     recoilControl: 0.85,
+    awareness: 0.95,
+    overshoot: 0.15,
+    tremor: 0.04,
+    tactics: 0.75,
   },
   // M20, user: "hard is beatable", a level above it. Fast, precise, aims for the head,
   // keeps moving, controls its recoil almost fully. Still human limits (reaction, lag).
@@ -460,5 +483,9 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     slideChance: 0.006,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
     recoilControl: 0.95,
+    awareness: 1.1,
+    overshoot: 0.08,
+    tremor: 0.025,
+    tactics: 1.0,
   },
 };

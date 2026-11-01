@@ -39,6 +39,13 @@ export class Hud {
     this.hpEl.hidden = !on;
   }
 
+  /** Spawn protection (M22): the HP bar glows and reads "Protected". */
+  setShield(on: boolean): void {
+    if (this.hpEl.classList.contains('shield') === on) return;
+    this.hpEl.classList.toggle('shield', on);
+    (this.hpEl.querySelector('.hud-hp-label') as HTMLElement).textContent = on ? 'Protected' : 'HP';
+  }
+
   setHp(hp: number, maxHp: number): void {
     if (hp === this.shownHp) return;
     this.shownHp = hp;

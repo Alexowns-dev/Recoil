@@ -1,40 +1,35 @@
-import { secondsToTicks, TICK_DT, WeaponId, type BotDifficulty } from '../sim/config';
+import { secondsToTicks, WeaponId, type BotDifficulty } from '../sim/config';
 import { adsFraction, gunOf } from '../sim/gun';
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import { Prng } from '../sim/prng';
-import { raycastLevel } from '../sim/raycast';
 import {
   Buttons,
   selectWeaponBits,
-  type Box,
   type DuelDef,
   type EntityState,
   type InputCmd,
 } from '../sim/types';
 import type { World } from '../sim/world';
+import { BotAim } from './aim';
+import { Fighter } from './fight';
+import { groundAhead, keepOnGround, moveAxes, safeAround } from './ground';
+import { BotMemory } from './memory';
 import { Navigator } from './navigation';
 import { canSee, eyeOf } from './perception';
+import { pickWeapon, rollPersonality, type Personality } from './personality';
+import { Mode, Tactics } from './tactics';
 
 const DEG = Math.PI / 180;
-const REPLAN_TICKS = 30;
 /** Ticks of target positions kept for the tracking lag. */
 const HISTORY = 40;
 /** Ticks a bot holds crouch for one of its rare slides. */
 const SLIDE_HOLD = 24;
 /** m/s it needs before it slides (slides start at 6.6 m/s, sprint is 7.4). */
 const SLIDE_SPEED = 7;
-/** m: closer than this it takes the SMG, further than this the sniper (if it has them). */
-const SMG_RANGE = 9;
-const SNIPER_RANGE = 15;
 /** Ticks a new weapon choice must hold before it switches (no flip-flopping at a border). */
 const SWITCH_PATIENCE = 30;
-/** Input directions are quantized to 8 sectors: |cos| above this counts as that axis. */
-const AXIS = 0.38;
-
-/** m below the feet that still count as ground ahead (a step down, not the void). */
-const MAX_DROP = 2.5;
-const probe = { x: 0, y: 0, z: 0 };
-const DOWN = { x: 0, y: -1, z: 0 };
+/** Ticks of a recoil boost: jump, look down, fire once in the air. */
+const BOOST_TICKS = 42;
 
 /**
  * m behind the bot that must be ground before it fires a charged shot: the recoil slides
@@ -43,51 +38,39 @@ const DOWN = { x: 0, y: -1, z: 0 };
 const RECOIL_CHECK_GROUND = 3;
 const RECOIL_CHECK_AIR = 9;
 
-/** Is there ground `ahead` m (default: by speed) in the direction (dx, dz)? */
-function groundAhead(
-  boxes: readonly Box[],
-  me: EntityState,
-  dx: number,
-  dz: number,
-  ahead = Math.max(1.2, Math.hypot(me.vel.x, me.vel.z) * 0.25),
-): boolean {
-  const len = Math.hypot(dx, dz);
-  if (len === 0) return true;
-  probe.x = me.pos.x + (dx / len) * ahead;
-  probe.y = me.pos.y + 0.5;
-  probe.z = me.pos.z + (dz / len) * ahead;
-  return raycastLevel(probe, DOWN, boxes, MAX_DROP + 0.5);
-}
-
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
 }
 
 /**
- * A duel bot (SPEC M7). It only reads the world and returns an InputCmd for its entity,
- * exactly like a player's input: same sim, same charges, fire rate and physics. Human-like
- * limits (reaction time, turn speed, aim error) come from its difficulty and a seeded PRNG,
- * so a bot with the same seed always plays the same way.
+ * A duel bot (SPEC M7, rebuilt in M22). It only reads the world and returns an InputCmd
+ * for its entity, exactly like a player's input. It sees only along clear lines, hears
+ * shots and steps, remembers and guesses, flanks, holds angles and falls back when hurt;
+ * its hand flicks, overshoots and corrects. A personality per round decides its style,
+ * the difficulty how well it plays. All randomness comes from a seeded PRNG.
  */
 export class Bot {
   private readonly cmd = createInputCmd();
   private readonly rng: Prng;
-  private readonly nav: Navigator;
+  private nav: Navigator | null = null;
+  private tactics: Tactics | null = null;
+  private readonly memory = new BotMemory();
+  private readonly aim = new BotAim();
+  private personality: Personality;
   private seenTicks = 0;
-  private yaw = 0;
-  private pitch = 0;
-  private errYaw = 0;
-  private errPitch = 0;
-  private errTicks = 0;
-  private strafeDir = 1;
-  private strafeTicks = 0;
-  private replanTicks = 0;
-  private readonly lastSeen = { x: 0, y: 0, z: 0 };
+  private reactTicks = 0;
+  private readonly fighter = new Fighter();
+  private readonly wish = { x: 0, z: 0 };
+  private readonly view = { yaw: 0, pitch: 0 };
+  private glanceYaw = 0;
+  private glanceTicks = 0;
+  private lastHp = -1;
+  private hurtTicks = 0;
+  private boostTicks = 0;
   private readonly aimAt = { x: 0, y: 0, z: 0 };
+  private readonly guess = { x: 0, y: 0, z: 0 };
   /** Middle of the arena (mean of the waypoints): where it backs off to from an edge. */
   private readonly center = { x: 0, z: 0 };
-  /** Reaction rolled per sighting (humans are not equally quick every time). */
-  private reactTicks = 0;
   private slideHold = 0;
   private weapon: number = WeaponId.pistol;
   private wantWeapon: number = WeaponId.pistol;
@@ -97,40 +80,51 @@ export class Bot {
   private historyNext = 0;
 
   constructor(
-    duel: DuelDef,
+    private readonly duel: DuelDef,
     private readonly skill: BotDifficulty,
     seed: number,
   ) {
     this.rng = new Prng(seed);
-    this.nav = new Navigator(duel.waypoints);
+    this.personality = rollPersonality(this.rng, skill.weapons);
     for (const w of duel.waypoints) {
       this.center.x += w.pos.x / duel.waypoints.length;
       this.center.z += w.pos.z / duel.waypoints.length;
     }
   }
 
+  /** Its style this round. */
+  get style(): Personality['name'] {
+    return this.personality.name;
+  }
+
+  /** What it is doing now (for tests and tools). */
+  get mode(): Mode {
+    return this.tactics?.mode ?? Mode.roam;
+  }
+
+  /** A new round: a new personality. */
+  newRound(): void {
+    this.personality = rollPersonality(this.rng, this.skill.weapons);
+    if (this.tactics) this.tactics.personality = this.personality;
+  }
+
   /** Call when the bot (re)spawns. */
   reset(yaw: number): void {
-    this.yaw = yaw;
-    this.pitch = 0;
+    this.aim.reset(yaw);
+    this.memory.reset();
     this.seenTicks = 0;
-    this.replanTicks = 0;
     this.slideHold = 0;
     this.historyCount = 0;
     this.wantTicks = 0;
+    this.lastHp = -1;
+    this.hurtTicks = 0;
+    this.boostTicks = 0;
+    this.tactics?.reset();
   }
 
   /** Picks a gun for the distance to the target, with some patience before switching. */
   private chooseWeapon(distance: number): void {
-    const has = (w: number): boolean => this.skill.weapons.includes(w);
-    const pick =
-      distance < SMG_RANGE && has(WeaponId.smg)
-        ? WeaponId.smg
-        : distance > SNIPER_RANGE && has(WeaponId.sniper)
-          ? WeaponId.sniper
-          : has(WeaponId.pistol)
-            ? WeaponId.pistol
-            : (this.skill.weapons[0] ?? WeaponId.pistol);
+    const pick = pickWeapon(this.skill.weapons, this.personality.prefer, distance);
     if (pick !== this.wantWeapon) {
       this.wantWeapon = pick;
       this.wantTicks = 0;
@@ -162,93 +156,112 @@ export class Bot {
     c.buttons = 0;
     if (!me.alive) {
       this.seenTicks = 0;
+      this.memory.reset();
       return this.output();
     }
-
     const { config, level } = world;
+    if (!this.nav || !this.tactics) {
+      this.nav = new Navigator(this.duel.waypoints, level.boxes, config);
+      this.tactics = new Tactics(this.nav, this.skill, this.memory, this.rng, this.personality);
+      this.tactics.reset();
+    }
+    const nav = this.nav;
+    const tactics = this.tactics;
     const s = this.skill;
+    const p = this.personality;
+    const tick = world.tick;
+    const maxHp = config.weapon.maxHp;
+
+    // Senses: sight (clear line only) and hearing.
     const visible = canSee(me, foe, s.aimHeight, level.boxes, config);
+    this.memory.update(world, me, target, visible, s.awareness, this.rng);
+    if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
+    this.lastHp = me.hp;
+    if (this.hurtTicks > 0) this.hurtTicks--;
+    const stress = Math.min(1, (1 - me.hp / maxHp) * 0.7 + (this.hurtTicks > 0 ? 0.4 : 0));
     if (visible) {
       if (this.seenTicks === 0) {
-        this.reactTicks = secondsToTicks(s.reaction * (0.75 + this.rng.next() * 0.5));
+        // Quicker where it was looking, slower for a flank or its back.
+        const toFoe = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z));
+        const angle = Math.abs(wrapAngle(toFoe - this.aim.yaw));
+        const attention = angle < 35 * DEG ? 0.8 : angle > 100 * DEG ? 1.4 : 1;
+        this.reactTicks = secondsToTicks(s.reaction * attention * (0.75 + this.rng.next() * 0.5));
       }
       this.seenTicks++;
-      this.lastSeen.x = foe.pos.x;
-      this.lastSeen.y = foe.pos.y;
-      this.lastSeen.z = foe.pos.z;
     } else this.seenTicks = 0;
     const reacting = visible && this.seenTicks > this.reactTicks;
     this.lagged(foe, secondsToTicks(s.trackLag), this.aimAt);
-    const seenAt = this.seenTicks > 0 ? foe.pos : this.lastSeen;
-    this.chooseWeapon(Math.hypot(seenAt.x - me.pos.x, seenAt.z - me.pos.z));
+    const mem = this.memory;
+    mem.estimate(tick, this.guess);
+    const guess = this.guess;
+    if (visible || mem.known) {
+      const at = visible ? foe.pos : guess;
+      this.chooseWeapon(Math.hypot(at.x - me.pos.x, at.z - me.pos.z));
+    }
     c.buttons |= selectWeaponBits(this.weapon);
     const gun = gunOf(me, config);
     const scoped = me.weapon === WeaponId.sniper;
 
-    // Movement goal: a spot in range of the target, or where it was last seen.
-    if (--this.replanTicks <= 0) {
-      this.replanTicks = REPLAN_TICKS;
-      const range = this.rng.range(s.rangeMin, s.rangeMax);
-      const goal =
-        this.seenTicks > 0 ? this.nav.atRange(foe.pos, range) : this.nav.nearest(this.lastSeen);
-      this.nav.setGoal(me.pos, goal);
-    }
-    const waypoint = this.nav.steer(me.pos);
-    let wishX = waypoint ? waypoint.x - me.pos.x : 0;
-    let wishZ = waypoint ? waypoint.z - me.pos.z : 0;
+    tactics.decide(reacting, visible, me, maxHp, gun.magazine);
+    // Movement goal per mode; replanned on news, a mode change or every half second.
+    const meNode = nav.nearest(me.pos);
+    tactics.look(meNode, tick);
+    tactics.update(me, foe, meNode, guess, visible);
+    const mode = tactics.mode;
+    const holding = mode === Mode.hold;
+    const waypoint = holding ? null : nav.steer(me.pos);
+    const wish = this.wish;
+    wish.x = waypoint ? waypoint.x - me.pos.x : 0;
+    wish.z = waypoint ? waypoint.z - me.pos.z : 0;
+    const view = this.view;
 
-    // View: at the target (with aim error) once reacting, else along the way.
-    let wantYaw = this.yaw;
+    // View: at the target once reacting; else toward where it expects it, or along the way.
+    const eye = eyeOf(me, config);
+    let wantYaw = this.aim.yaw;
     let wantPitch = 0;
     if (reacting) {
-      if (--this.errTicks <= 0) {
-        this.errTicks = secondsToTicks(this.rng.range(0.35, 0.8));
-        this.errYaw = this.rng.spread(s.aimError * DEG);
-        this.errPitch = this.rng.spread(s.aimError * DEG * 0.6);
-      }
-      const eye = eyeOf(me, config);
-      // Aim where the target was a moment ago: moving targets are harder to hit.
-      const dx = this.aimAt.x - eye.x;
-      const dy = this.aimAt.y + s.aimHeight - eye.y;
-      const dz = this.aimAt.z - eye.z;
-      // Running and gunning is less accurate.
-      const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
-      const spread = 1 + s.moveSpread * own;
-      // The shot goes where the view kick points: pull part of it back down.
-      wantYaw = Math.atan2(-dx, -dz) + this.errYaw * spread - me.punchYaw * s.recoilControl;
-      wantPitch =
-        Math.atan2(dy, Math.hypot(dx, dz)) +
-        this.errPitch * spread -
-        me.punchPitch * s.recoilControl;
+      const far = this.fighter.update(me, this.aimAt, eye, s, p, stress, this.rng, wish, view);
+      wantYaw = view.yaw;
+      wantPitch = view.pitch;
       if (scoped) c.buttons |= Buttons.aim;
-      if (s.strafe) {
-        if (--this.strafeTicks <= 0) {
-          this.strafeTicks = secondsToTicks(this.rng.range(0.4, 1.0));
-          const r = this.rng.next();
-          // Stand still (0) for part of the fight, else side-step left or right.
-          this.strafeDir = r >= s.strafeDuty ? 0 : r < s.strafeDuty / 2 ? -1 : 1;
-        }
-        if (this.strafeDir === 0) {
-          wishX = 0;
-          wishZ = 0;
-        } else {
-          // Side-step across the line to the target, keep some of the path.
-          const len = Math.hypot(dx, dz) || 1;
-          wishX = wishX * 0.4 + (-dz / len) * this.strafeDir * 3;
-          wishZ = wishZ * 0.4 + (dx / len) * this.strafeDir * 3;
-        }
+      // An aggressive bot sprints in (it faces the target, so the push is forward).
+      if (far && p.aggression >= 0.5) c.buttons |= Buttons.sprint;
+      if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;
+    } else if (mem.known && mem.age(tick) < 5) {
+      // Check the angle it expects the opponent from (pre-aim at chest height).
+      const dx = guess.x - eye.x;
+      const dz = guess.z - eye.z;
+      wantYaw = Math.atan2(-dx, -dz);
+      wantPitch = Math.atan2(guess.y + 1.3 - eye.y, Math.hypot(dx, dz));
+      if (holding && scoped && p.name === 'sniper') c.buttons |= Buttons.aim;
+    } else if (wish.x !== 0 || wish.z !== 0) {
+      // Walking: look along the way, with a glance to the side now and then.
+      if (--this.glanceTicks <= 0) {
+        const glance = this.rng.next() < 0.35;
+        this.glanceTicks = secondsToTicks(
+          glance ? this.rng.range(0.4, 0.8) : this.rng.range(1.5, 3),
+        );
+        this.glanceYaw = glance ? this.rng.spread(50 * DEG) : 0;
       }
-      if (this.rng.next() < s.hopChance) c.buttons |= Buttons.jump;
-    } else if (wishX !== 0 || wishZ !== 0) {
-      wantYaw = Math.atan2(-wishX, -wishZ);
+      wantYaw = Math.atan2(-wish.x, -wish.z) + this.glanceYaw;
     }
 
-    const maxTurn = s.turnRate * DEG * TICK_DT;
-    const dYaw = wrapAngle(wantYaw - this.yaw);
-    this.yaw += Math.max(-maxTurn, Math.min(maxTurn, dYaw));
-    this.pitch += Math.max(-maxTurn, Math.min(maxTurn, wantPitch - this.pitch));
+    // A recoil boost: jump, look straight down, fire once in the air (charged guns only).
+    if (this.boostTicks === 0 && !reacting && me.onGround && mode !== Mode.hold) {
+      const roll = this.rng.next() < 0.0025 * p.jumpy * s.tactics;
+      if (roll && gun.usesCharge && me.charges > 0 && safeAround(level.boxes, me, wish.x, wish.z)) {
+        this.boostTicks = BOOST_TICKS;
+      }
+    }
+    if (this.boostTicks > 0) {
+      if (this.boostTicks === BOOST_TICKS) c.buttons |= Buttons.jump;
+      wantPitch = -82 * DEG;
+      this.boostTicks--;
+    }
 
-    const offTarget = Math.hypot(wrapAngle(wantYaw - this.yaw), wantPitch - this.pitch);
+    this.aim.update(wantYaw, wantPitch, s.turnRate, s.overshoot, s.tremor, stress, this.rng);
+    const offTarget = this.aim.offTarget(wantYaw, wantPitch);
+    const yaw = this.aim.yaw;
     // A charged shot throws the shooter backwards: no shot with the back to an edge.
     const recoilSafe =
       !gun.usesCharge ||
@@ -256,60 +269,50 @@ export class Bot {
       groundAhead(
         level.boxes,
         me,
-        Math.sin(this.yaw),
-        Math.cos(this.yaw),
+        Math.sin(yaw),
+        Math.cos(yaw),
         me.onGround ? RECOIL_CHECK_GROUND : RECOIL_CHECK_AIR,
       );
     // A sniper only shoots once fully scoped (like a quickscope).
     const ready = !scoped || adsFraction(me, gun) >= 1;
-    if (reacting && ready && recoilSafe && offTarget < s.fireCone * DEG) c.buttons |= Buttons.fire;
-    // Out of a fight with a half-empty magazine: reload.
-    if (!visible && (me.ammo[me.weapon] as number) < gun.magazine / 2) c.buttons |= Buttons.reload;
+    // A protected (just respawned) opponent is not worth a shot.
+    const target_ok = !foe.invulnerable;
+    if (reacting && ready && recoilSafe && target_ok && offTarget < s.fireCone * DEG) {
+      c.buttons |= Buttons.fire;
+    }
+    if (this.boostTicks > 0 && !me.onGround && this.aim.pitch < -65 * DEG && me.charges > 0) {
+      c.buttons |= Buttons.fire;
+      this.boostTicks = 0;
+    }
+    if (reacting && this.fighter.crouchShoot && Math.hypot(me.vel.x, me.vel.z) < 1.5) {
+      c.buttons |= Buttons.crouch;
+    }
+    // Out of a fight with a half-empty magazine (or falling back): reload.
+    const ammo = me.ammo[me.weapon] as number;
+    if (!visible && (ammo < gun.magazine / 2 || (mode === Mode.retreat && ammo < gun.magazine))) {
+      c.buttons |= Buttons.reload;
+    }
     // Back to the edge while fighting: step toward the middle of the arena first.
     if (reacting && !recoilSafe) {
-      wishX = this.center.x - me.pos.x;
-      wishZ = this.center.z - me.pos.z;
+      wish.x = this.center.x - me.pos.x;
+      wish.z = this.center.z - me.pos.z;
     }
-
-    // Like a human, never step off an edge on purpose: strafe the other way or follow the
-    // path, and stand still if even that has no ground ahead. (Hits can still push it off.)
-    if (!groundAhead(level.boxes, me, wishX, wishZ)) {
-      this.strafeDir = -this.strafeDir;
-      wishX = waypoint ? waypoint.x - me.pos.x : 0;
-      wishZ = waypoint ? waypoint.z - me.pos.z : 0;
-      if (!groundAhead(level.boxes, me, wishX, wishZ)) {
-        wishX = 0;
-        wishZ = 0;
-      }
-    }
-    // Drifting toward an edge (recoil, a hit): push against the motion until it stops.
-    const drift = Math.hypot(me.vel.x, me.vel.z);
-    if (drift > 2 && !groundAhead(level.boxes, me, me.vel.x, me.vel.z, drift * 0.3 + 0.8)) {
-      wishX = -me.vel.x;
-      wishZ = -me.vel.z;
-    }
-
-    // World wish direction -> move axes relative to the current view.
-    const wishLen = Math.hypot(wishX, wishZ);
-    if (wishLen > 0.3) {
-      const sin = Math.sin(this.yaw);
-      const cos = Math.cos(this.yaw);
-      const fwd = (-sin * wishX - cos * wishZ) / wishLen;
-      const right = (cos * wishX - sin * wishZ) / wishLen;
-      c.moveZ = fwd > AXIS ? 1 : fwd < -AXIS ? -1 : 0;
-      c.moveX = right > AXIS ? 1 : right < -AXIS ? -1 : 0;
-    }
+    if (keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
+    moveAxes(c, this.aim.yaw, wish);
     // On its way it sprints like a player holding Shift (and now and then slides); while
-    // fighting it walks, like a player who wants to hit.
-    if (!reacting) {
+    // fighting or holding an angle it walks, like a player who wants to hit.
+    if (!reacting && !holding && mode !== Mode.hunt) c.buttons |= Buttons.sprint;
+    if (mode === Mode.hunt && (mem.age(tick) > 2 || p.aggression > 0.6)) {
       c.buttons |= Buttons.sprint;
+    }
+    if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);
       if (
         this.slideHold === 0 &&
         me.onGround &&
         c.moveZ > 0 &&
         speed >= SLIDE_SPEED &&
-        this.rng.next() < s.slideChance
+        this.rng.next() < s.slideChance * p.jumpy
       ) {
         this.slideHold = SLIDE_HOLD;
       }
@@ -322,8 +325,8 @@ export class Bot {
   }
 
   private output(): InputCmd {
-    this.cmd.yaw = quantizeYaw(this.yaw);
-    this.cmd.pitch = quantizePitch(this.pitch);
+    this.cmd.yaw = quantizeYaw(this.aim.yaw);
+    this.cmd.pitch = quantizePitch(this.aim.pitch);
     return this.cmd;
   }
 }

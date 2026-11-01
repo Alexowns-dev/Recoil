@@ -1,4 +1,5 @@
 import type { Box, LevelDef, Material, Waypoint } from '../sim/types';
+import { shelters } from './spawnCover';
 
 function box(
   minX: number,
@@ -66,6 +67,19 @@ const waypoints: Waypoint[] = points.map(([x, z], i) => ({
   links: links[i] as number[],
 }));
 
+/** Spawn shelters (M22): two on each side island, one under each floating ledge. */
+const sheltered = shelters(
+  [
+    [32.5, 8, -1, 0],
+    [-32.5, -8, 1, 0],
+    [32.5, -8, -1, 0],
+    [-32.5, 8, 1, 0],
+    [0, 28.5, 0, -1],
+    [0, -28.5, 0, 1],
+  ],
+  waypoints,
+);
+
 /**
  * Duel arena 3, "Sky Crown" (M21): the large arena at dusk, about 68 x 60 m. A central
  * island with a tower and a floating crown platform (reached over four 2 m blocks), and
@@ -74,7 +88,7 @@ const waypoints: Waypoint[] = points.map(([x, z], i) => ({
  */
 export const duel3: LevelDef = {
   id: 'duel-3',
-  version: 1,
+  version: 2, // v2 (M22): spawn shelters
   theme: 'dusk',
   boxes: [
     // Central island and its bridges.
@@ -109,18 +123,14 @@ export const duel3: LevelDef = {
     box(4, 0, -28.5, 6, 1.4, -27, 'platform'),
     box(-6, 0, -28.5, -4, 1.4, -27, 'platform'),
     box(-3, 3, -29, 3, 3.5, -26, 'platform'),
+    ...sheltered.boxes,
   ],
-  spawn: { x: 28, y: 0, z: 8 },
+  spawn: { x: 32.5, y: 0, z: 8 },
   spawnYaw: Math.PI / 2,
   killY: -20,
   dummies: [],
   duel: {
-    spawns: [
-      { pos: { x: 28, y: 0, z: 8 }, yaw: Math.PI / 2 },
-      { pos: { x: -28, y: 0, z: -8 }, yaw: -Math.PI / 2 },
-      { pos: { x: 0, y: 0, z: 27 }, yaw: 0 },
-      { pos: { x: 0, y: 0, z: -27 }, yaw: Math.PI },
-    ],
-    waypoints,
+    spawns: sheltered.spawns,
+    waypoints: sheltered.waypoints,
   },
 };

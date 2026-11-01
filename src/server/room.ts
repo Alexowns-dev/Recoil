@@ -73,13 +73,13 @@ export class Room {
     readonly level: LevelDef,
     readonly config: GameConfig,
     readonly botLevel: BotLevel | null = null,
-    botSeed = 1,
+    private readonly botSeed = 1,
   ) {
     const duel = level.duel as NonNullable<LevelDef['duel']>;
-    this.mode = new DuelMode(duel);
+    this.mode = new DuelMode(duel, this.botSeed);
     config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
     this.session = new Session(level, config, this.mode, 1);
-    this.bot = botLevel ? new Bot(duel, botDifficulties[botLevel], botSeed) : null;
+    this.bot = botLevel ? new Bot(duel, botDifficulties[botLevel], this.botSeed) : null;
     this.mode.onRespawn = (side, yaw) => {
       if (side === 1) this.bot?.reset(yaw);
     };
@@ -235,6 +235,9 @@ export class Room {
       Object.assign(slot.cmd, createInputCmd());
       slot.viewTick = -1;
     }
+    // Other spawn rolls every round.
+    this.mode.reseed(this.botSeed + (this.rounds + 1) * 7919);
+    if (this.rounds > 0) this.bot?.newRound();
     this.session.restart();
     // Each side plays the round with its picked weapon; the server bot takes one of its own.
     const { entities } = this.session.world;

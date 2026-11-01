@@ -98,6 +98,8 @@ export interface KickflipTestHook {
   getEntity(index: number): PlayerSnapshot;
   /** Places the player (tests only). Ground state is re-evaluated on the next tick. */
   setPlayer(override: PlayerOverride): PlayerSnapshot;
+  /** Places any entity (tests only, e.g. a bot out of its spawn shelter). */
+  setEntity(index: number, override: PlayerOverride): PlayerSnapshot;
   restart(): void;
   setDebugVisible(on: boolean): void;
   /** Level screenshot cameras (null = normal first-person view). */
@@ -227,6 +229,12 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       if (override.pos) Object.assign(p.pos, override.pos);
       if (override.vel) Object.assign(p.vel, override.vel);
       return snapshot();
+    },
+    setEntity(index, override) {
+      const e = deps.session.world.entities[index] as EntityState;
+      if (override.pos) Object.assign(e.pos, override.pos);
+      if (override.vel) Object.assign(e.vel, override.vel);
+      return snapshotOf(e);
     },
     restart: deps.restart,
     setDebugVisible: deps.setDebugVisible,

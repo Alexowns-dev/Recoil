@@ -1,4 +1,5 @@
 import type { Box, LevelDef, Material, Waypoint } from '../sim/types';
+import { shelters } from './spawnCover';
 
 function box(
   minX: number,
@@ -51,9 +52,20 @@ const waypoints: Waypoint[] = [
  * Duel arena 1 (SPEC M7), the small one: 30 x 30 m over the void, open edges for ring-outs, a 1.5 m center
  * block, two low covers, and a 3 m and a 5 m platform.
  */
+/** Spawn shelters at the four edge midpoints (M22): spawns out of sight of the arena. */
+const sheltered = shelters(
+  [
+    [0, 13, 0, -1],
+    [0, -13, 0, 1],
+    [13, 0, -1, 0],
+    [-13, 0, 1, 0],
+  ],
+  waypoints,
+);
+
 export const duel1: LevelDef = {
   id: 'duel-1',
-  version: 2, // v2 (M15): no kick walls
+  version: 3, // v3 (M22): spawn shelters
   theme: 'noon',
   boxes: [
     box(-15, -1, -15, 15, 0, 15, 'floor'),
@@ -65,18 +77,18 @@ export const duel1: LevelDef = {
     // Raised spots: 3 m (south-west), 5 m floating (north-east).
     box(-14, 0, 9, -8, 3, 14, 'platform'),
     box(8, 4, -14, 14, 5, -8, 'platform'),
+    ...sheltered.boxes,
   ],
-  spawn: { x: 0, y: 0, z: 12 },
+  spawn: { x: 0, y: 0, z: 13 },
   spawnYaw: 0,
   killY: -20,
   dummies: [],
   duel: {
     spawns: [
-      { pos: { x: 0, y: 0, z: 12 }, yaw: 0 },
+      ...sheltered.spawns,
       { pos: { x: 6, y: 0, z: 12 }, yaw: 0 },
-      { pos: { x: 0, y: 0, z: -12 }, yaw: Math.PI },
       { pos: { x: -6, y: 0, z: -12 }, yaw: Math.PI },
     ],
-    waypoints,
+    waypoints: sheltered.waypoints,
   },
 };

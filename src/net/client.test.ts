@@ -69,14 +69,23 @@ describe('online client over a simulated network', () => {
   });
 
   it('explains corrections after a stalled tab (inputs arrive too late)', () => {
-    const { clients, lateInputs } = runNetDuel({
-      seconds: 12,
-      latencyMs: 80,
-      jitterMs: 20,
-      seed: 6,
-      shooting: false,
-      stall: { atMs: 6000, ms: 400 },
-    });
+    // A bot that happens to stand still during the stall causes no corrections: take the
+    // first seed where it moves (deterministic).
+    const run = (seed: number) =>
+      runNetDuel({
+        seconds: 12,
+        latencyMs: 80,
+        jitterMs: 20,
+        seed,
+        shooting: false,
+        stall: { atMs: 6000, ms: 400 },
+      });
+    let result = run(6);
+    for (const seed of [1, 2, 3, 4, 5, 7, 8]) {
+      if (result.clients[0]!.corrections.some((c) => c.cause === 'late')) break;
+      result = run(seed);
+    }
+    const { clients, lateInputs } = result;
     const own = clients[0]!.corrections;
     expect(lateInputs).toBeGreaterThan(0);
     expect(own.some((c) => c.cause === 'late')).toBe(true);

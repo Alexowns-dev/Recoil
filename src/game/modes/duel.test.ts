@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { canSee } from '../../bot/perception';
+import { ARENAS } from '../../levels/arenas';
 import { cloneConfig, defaultConfig, secondsToTicks } from '../../sim/config';
 import { createInputCmd } from '../../sim/input';
 import type { EntityState, LevelDef } from '../../sim/types';
@@ -99,5 +101,89 @@ describe('duel mode', () => {
     session.restart();
     expect(mode.finished).toBe(false);
     expect(mode.ticksLeft(session.world.tick)).toBe(DURATION);
+  });
+
+  it('protects a respawned side until its time runs out or it fires', () => {
+    const { session, mode, bot, tick } = setup();
+    void mode;
+    session.player.pendingDamage = 200;
+    session.player.pendingDamageFrom = session.firstBot;
+    tick(1 + RESPAWN);
+    expect(session.player.alive).toBe(true);
+    expect(session.player.invulnerable).toBe(true);
+    expect(bot.invulnerable).toBe(false);
+    tick(secondsToTicks(defaultConfig.rules.spawnProtection));
+    expect(session.player.invulnerable).toBe(false);
+  });
+
+  it('does not let a protected side be pushed by hits', () => {
+    const { session, bot, tick } = setup();
+    session.player.pendingDamage = 200;
+    session.player.pendingDamageFrom = session.firstBot;
+    tick(1 + RESPAWN);
+    const p = session.player;
+    expect(p.invulnerable).toBe(true);
+    // The bot stands 3 m in front of the player and fires at its chest.
+    bot.pos.x = p.pos.x;
+    bot.pos.z = p.pos.z - 3;
+    const fire = createInputCmd();
+    fire.buttons = 4;
+    fire.yaw = 0x8000; // looks along +Z, at the player
+    session.setCommand(session.firstBot, fire);
+    const x = p.pos.x;
+    const z = p.pos.z;
+    let hits = 0;
+    session.onShot = (shot) => {
+      if (shot.hitEntity === 0) hits++;
+    };
+    tick(3);
+    expect(hits).toBeGreaterThan(0);
+    expect(p.hp).toBe(defaultConfig.weapon.maxHp);
+    expect(Math.hypot(p.pos.x - x, p.pos.z - z)).toBeLessThan(0.01);
+  });
+
+  it('ends the protection with the first own shot', () => {
+    const { session, tick } = setup();
+    session.player.pendingDamage = 200;
+    session.player.pendingDamageFrom = session.firstBot;
+    tick(1 + RESPAWN);
+    expect(session.player.invulnerable).toBe(true);
+    const fire = createInputCmd();
+    fire.buttons = 4; // Buttons.fire
+    session.tick(fire);
+    expect(session.player.invulnerable).toBe(false);
+  });
+});
+
+describe.each(ARENAS.map((a) => a.level))('spawns on $id', (level) => {
+  it('never puts a side where the opponent can see it, and varies the spawn', () => {
+    const duel = level.duel!;
+    const counts = new Map<number, number>();
+    const waypoints = duel.waypoints;
+    const config = cloneConfig(defaultConfig);
+    for (let i = 0; i < 200; i++) {
+      const mode = new DuelMode(duel, i + 1);
+      const session = new Session(level, config, mode, 1);
+      // The opponent (bot) waits somewhere on the bot paths; the player respawns.
+      const bot = session.world.entities[session.firstBot]!;
+      const spot = waypoints[(i * 7) % waypoints.length]!.pos;
+      bot.pos.x = spot.x;
+      bot.pos.y = spot.y;
+      bot.pos.z = spot.z;
+      session.player.pendingDamage = 200;
+      session.player.pendingDamageFrom = session.firstBot;
+      const idle = createInputCmd();
+      for (let t = 0; t <= RESPAWN; t++) {
+        bot.pos.x = spot.x;
+        bot.pos.z = spot.z;
+        session.tick(idle);
+      }
+      const p = session.player;
+      expect(p.alive).toBe(true);
+      expect(canSee(bot, p, 1.6, level.boxes, config)).toBe(false);
+      const index = duel.spawns.findIndex((sp) => sp.pos.x === p.pos.x && sp.pos.z === p.pos.z);
+      counts.set(index, (counts.get(index) ?? 0) + 1);
+    }
+    for (const n of counts.values()) expect(n).toBeLessThanOrEqual(80);
   });
 });
