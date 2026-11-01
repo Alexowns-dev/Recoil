@@ -18,7 +18,7 @@ export class Hud {
     hud.className = 'hud';
     hud.innerHTML = `
       <div class="crosshair"></div>
-      <div class="hit-marker"></div>
+      <div class="hit-marker"><i></i><i></i><i></i><i></i></div>
       <div class="hud-head-burst"></div>
       <div class="hud-charges"></div>
       <div class="hud-damage"></div>

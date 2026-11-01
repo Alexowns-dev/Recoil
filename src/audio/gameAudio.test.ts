@@ -96,3 +96,22 @@ describe('GameAudio', () => {
     expect(f.played.map(([n]) => n)).toEqual(['slide', 'charge']);
   });
 });
+
+describe('3D sound (v2 M26)', () => {
+  it("places other players' shots and steps in the world, own steps in the middle", () => {
+    const at: [SoundName, number, number, number][] = [];
+    const played: SoundName[] = [];
+    const audio = new GameAudio({
+      play: (name) => played.push(name),
+      playAt: (name, _i, x, y, z) => at.push([name, x, y, z]),
+    });
+    audio.onShot(shot({ shooter: 1, origin: { x: 5, y: 1.6, z: -3 }, weapon: 1 }));
+    audio.step(1, 2, 0, 4, 1);
+    audio.step(0, 0, 0, 0, 1);
+    expect(at).toEqual([
+      ['enemySniper', 5, 1.6, -3],
+      ['enemyStep', 2, 0.1, 4],
+    ]);
+    expect(played).toEqual(['step']);
+  });
+});

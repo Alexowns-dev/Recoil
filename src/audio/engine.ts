@@ -49,7 +49,8 @@ export class AudioEngine {
       const room = this.ctx.createConvolver();
       room.buffer = roomImpulse(this.ctx);
       const wet = this.ctx.createGain();
-      wet.gain.value = 0.55;
+      // v2 M26 playtest: less room (the tails summed up to a constant hiss).
+      wet.gain.value = 0.32;
       this.reverb.connect(room);
       room.connect(wet);
       // Rumble below 35 Hz only muddies small speakers.
@@ -78,6 +79,31 @@ export class AudioEngine {
       this.applyVolumes();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /**
+   * The listener for spatial sounds (v2 M26): the camera's position and facing, per
+   * frame. Positions are in world meters, like the game.
+   */
+  listen(x: number, y: number, z: number, fx: number, fy: number, fz: number): void {
+    const l = this.ctx?.listener;
+    if (!l || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setValueAtTime(x, t);
+      l.positionY.setValueAtTime(y, t);
+      l.positionZ.setValueAtTime(z, t);
+      l.forwardX.setValueAtTime(fx, t);
+      l.forwardY.setValueAtTime(fy, t);
+      l.forwardZ.setValueAtTime(fz, t);
+      l.upX.setValueAtTime(0, t);
+      l.upY.setValueAtTime(1, t);
+      l.upZ.setValueAtTime(0, t);
+    } else {
+      // Older browsers (Firefox before 125).
+      l.setPosition(x, y, z);
+      l.setOrientation(fx, fy, fz, 0, 1, 0);
+    }
   }
 
   setVolumes(master: number, sfx: number): void {

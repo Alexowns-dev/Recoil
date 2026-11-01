@@ -3880,3 +3880,151 @@ body {
 .killcam-on .scope {
   visibility: visible;
 }
+
+/* Hit marker v2 M26 (CoD-like): four short ticks around the crosshair. White for a body
+   hit, orange-red and wider for a head hit, a bigger red X that holds for a kill.
+   Overrides the older marker looks above. */
+.hit-marker,
+.hit-marker.head,
+.hit-marker.kill {
+  width: 0;
+  height: 0;
+  margin: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  border-radius: 0;
+  box-shadow: none;
+  --tick: #ffffff;
+  --len: 9px;
+  --gap: 6px;
+  --w: 2px;
+}
+
+.hit-marker i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--len);
+  height: var(--w);
+  margin-top: calc(var(--w) / -2);
+  background: var(--tick);
+  border-radius: 1px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform-origin: 0 50%;
+}
+
+.hit-marker i:nth-child(1) {
+  transform: rotate(45deg) translateX(var(--gap));
+}
+
+.hit-marker i:nth-child(2) {
+  transform: rotate(135deg) translateX(var(--gap));
+}
+
+.hit-marker i:nth-child(3) {
+  transform: rotate(225deg) translateX(var(--gap));
+}
+
+.hit-marker i:nth-child(4) {
+  transform: rotate(315deg) translateX(var(--gap));
+}
+
+.hit-marker.head {
+  --tick: #ff6a3d;
+  --len: 11px;
+  --gap: 7px;
+  --w: 2.5px;
+}
+
+.hit-marker.kill {
+  --tick: #ff3b30;
+  --len: 14px;
+  --gap: 8px;
+  --w: 3px;
+}
+
+.hit-marker.flash {
+  animation: tick-hit 0.24s ease-out;
+}
+
+.hit-marker.kill.flash {
+  animation: tick-kill 0.6s ease-out;
+}
+
+@keyframes tick-hit {
+  0% {
+    opacity: 1;
+    transform: scale(1.35);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes tick-kill {
+  0% {
+    opacity: 1;
+    transform: scale(1.6) rotate(-6deg);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Damage numbers (v2 M26): pop over the target, float up and fade; gold on a head hit. */
+.damage-number {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 1px 0 rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.damage-number.head {
+  color: #ffc94a;
+  font-size: 21px;
+}
+
+.damage-number.pop {
+  animation: damage-pop 0.8s ease-out both;
+}
+
+@keyframes damage-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -30%) scale(0.6);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -60%) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -190%) scale(0.95);
+  }
+}
+
+.killcam-on .damage-number {
+  display: none;
+}

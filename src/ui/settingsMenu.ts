@@ -51,7 +51,8 @@ type ToggleKey =
   | 'crosshairOutline'
   | 'crosshairDynamic'
   | 'dynamicRes'
-  | 'showFps';
+  | 'showFps'
+  | 'damageNumbers';
 
 type Tab = 'controls' | 'crosshair' | 'video' | 'audio';
 const TABS: [Tab, string][] = [
@@ -88,6 +89,7 @@ const TOGGLES: [ToggleKey, string, string, Tab][] = [
   ['viewBob', 'View bob', 'The camera bobs while walking', 'video'],
   ['crosshairOutline', 'Outline', 'A dark edge keeps it visible on bright ground', 'crosshair'],
   ['crosshairDynamic', 'Dynamic', 'The lines open while the gun spreads', 'crosshair'],
+  ['damageNumbers', 'Damage numbers', 'Your hits show their damage over the target', 'crosshair'],
   ['dynamicRes', 'Dynamic resolution', 'Renders fewer pixels when the frame rate drops', 'video'],
   ['showFps', 'Show FPS', 'Frame rate and frame time in a corner', 'video'],
 ];

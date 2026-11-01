@@ -4,8 +4,8 @@ import type { AudioEngine } from './engine';
 const UPDATE_EVERY = 0.1;
 
 /**
- * Wind ambience for the Sky Isles (M12): a looped noise through a band-pass, quiet when
- * standing, rushing louder and brighter with speed. Starts once audio is unlocked.
+ * Wind ambience for the Sky Isles (M12): a looped noise through a low-pass, silent up to
+ * running speed (v2 M26: it hissed all the time), rushing louder and brighter beyond. Starts once audio is unlocked.
  */
 export class WindAmbience {
   private gain: GainNode | null = null;
@@ -24,8 +24,9 @@ export class WindAmbience {
       src.buffer = buffer;
       src.loop = true;
       this.filter = ctx.createBiquadFilter();
-      this.filter.type = 'bandpass';
-      this.filter.Q.value = 0.8;
+      // A soft low-pass rush, not a band of hiss (v2 M26 playtest).
+      this.filter.type = 'lowpass';
+      this.filter.Q.value = 0.5;
       this.gain = ctx.createGain();
       this.gain.gain.value = 0;
       src.connect(this.filter);
@@ -36,9 +37,10 @@ export class WindAmbience {
     this.clock -= dt;
     if (this.clock > 0 || !this.filter) return;
     this.clock = UPDATE_EVERY;
-    const k = Math.min(1, speed / 25);
+    // Silent at running speed; only real speed (recoil jumps, falls) brings the wind.
+    const k = Math.max(0, Math.min(1, (speed - 9) / 16));
     const t = this.gain.context.currentTime;
-    this.gain.gain.setTargetAtTime(0.025 + 0.16 * k * k, t, 0.25);
-    this.filter.frequency.setTargetAtTime(350 + 1400 * k, t, 0.25);
+    this.gain.gain.setTargetAtTime(0.12 * k * k, t, 0.25);
+    this.filter.frequency.setTargetAtTime(400 + 1100 * k, t, 0.25);
   }
 }

@@ -27,7 +27,10 @@ export type SoundName =
   | 'kill'
   | 'shatter'
   | 'slide'
-  | 'charge';
+  | 'charge'
+  /** v2 M26: own footstep (quiet, centered) and another player's (placed in 3D). */
+  | 'step'
+  | 'enemyStep';
 
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
 type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
@@ -246,11 +249,11 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       hiss(o, t, 'lowpass', 900, 150, 0.12 + 0.22 * intensity, 0.08);
       if (intensity > 0.4) hiss(o, t + 0.015, 'bandpass', 2200, 800, 0.14 * intensity, 0.14);
       break;
-    case 'hit': // hit marker: a dry, sharp tick and a short punch (clearly not a shot)
-      hiss(o, t, 'highpass', 8000, 6000, 0.5, 0.02);
-      tone(o, t, 'square', 2600, 2500, 0.16, 0.035);
-      tone(o, t, 'triangle', 1300, 1250, 0.3, 0.05);
-      boom(o, t, 170, 70, 0.5, 0.07);
+    case 'hit': // hit marker (v2 M26): a crisp, dry "tsk" with a little body, never a shot
+      hiss(o, t, 'highpass', 7000, 5000, 0.42, 0.018);
+      tone(o, t, 'triangle', 1900, 1850, 0.26, 0.045);
+      tone(o, t, 'sine', 950, 930, 0.18, 0.05);
+      boom(o, t, 150, 80, 0.28, 0.05);
       break;
     case 'headshot': // the reward: a crack, a metal "ping" that rings out, a heavy punch
       hiss(o, t, 'highpass', 8000, 5500, 0.6, 0.03);
@@ -281,13 +284,12 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       boom(o, t, 90, 40, 0.55, 0.12);
       crunch(o, t, 1100, 0.3, 0.09);
       break;
-    case 'kill': // your shot finished them: a brutal low impact, glass crack, a bright stinger
-      boom(o, t, 120, 26, 0.9, 0.5, 0.3);
-      crunch(o, t, 2200, 0.4, 0.16, 0.4);
-      hiss(o, t, 'highpass', 6000, 3000, 0.3, 0.06);
-      [988, 1480, 1976].forEach((f, i) =>
-        tone(o, t + 0.05 + i * 0.04, 'triangle', f, f * 1.01, 0.22, 0.3, 0.3),
-      );
+    case 'kill': // you finished them (v2 M26): a meaty thunk, a deep drop, a clean ding
+      crunch(o, t, 3000, 0.5, 0.06, 0.2);
+      boom(o, t, 110, 28, 0.85, 0.38, 0.25);
+      tone(o, t + 0.03, 'sine', 1975, 1970, 0.22, 0.4, 0.3);
+      tone(o, t + 0.03, 'sine', 2960, 2955, 0.09, 0.28);
+      tone(o, t + 0.03, 'triangle', 988, 985, 0.1, 0.25);
       break;
     case 'shatter': // a robot breaks apart: stone cracks and rattling pieces
       hiss(o, t, 'highpass', 3500, 1200, 0.35, 0.12);
@@ -300,9 +302,55 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
     case 'slide': // soft rush of sand under the feet
       hiss(o, t, 'lowpass', 900, 250, 0.22, 0.45);
       break;
+    case 'step': {
+      // A boot on stone: a soft low knock, a short grit, varied a little every step.
+      const v = 0.9 + Math.random() * 0.2;
+      boom(o, t, 125 * v, 70, 0.11 * intensity, 0.045);
+      hiss(o, t, 'lowpass', 1500 * v, 350, 0.06 * intensity, 0.05);
+      hiss(o, t + 0.005, 'highpass', 4200 * v, 3000, 0.018 * intensity, 0.02);
+      break;
+    }
+    case 'enemyStep': {
+      // The same boot, a little louder and brighter: you hear where they run.
+      const v = 0.9 + Math.random() * 0.2;
+      boom(o, t, 120 * v, 65, 0.32 * intensity, 0.05, 0.15);
+      hiss(o, t, 'lowpass', 1900 * v, 400, 0.16 * intensity, 0.06, 0.15);
+      hiss(o, t + 0.005, 'highpass', 4500 * v, 3000, 0.05 * intensity, 0.025);
+      break;
+    }
     case 'charge': // a charge is back: a short rising hum
       tone(o, t, 'sine', 220, 330, 0.09, 0.16);
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
   }
+}
+
+/**
+ * Plays `name` at a world position (v2 M26): HRTF panning (left, right, front and behind)
+ * and distance falloff, heard from the listener set by `AudioEngine.listen`.
+ */
+export function playSoundAt(
+  target: Out,
+  name: SoundName,
+  intensity: number,
+  x: number,
+  y: number,
+  z: number,
+): void {
+  const ctx = target.ctx;
+  const p = ctx.createPanner();
+  p.panningModel = 'HRTF';
+  p.distanceModel = 'inverse';
+  p.refDistance = 3;
+  p.rolloffFactor = 1.1;
+  p.maxDistance = 120;
+  if (p.positionX) {
+    p.positionX.value = x;
+    p.positionY.value = y;
+    p.positionZ.value = z;
+  } else p.setPosition(x, y, z);
+  p.connect(target.destination);
+  playSound({ ctx, destination: p, reverb: target.reverb }, name, intensity);
+  // The panner outlives its sound by a little, then lets go (no node piles up).
+  setTimeout(() => p.disconnect(), 2500);
 }

@@ -45,6 +45,8 @@ export interface Settings {
   /** Lower the resolution a little when the frame rate drops. */
   dynamicRes: boolean;
   showFps: boolean;
+  /** Own hits show their damage over the target (v2 M26). */
+  damageNumbers: boolean;
   bindings: Bindings;
 }
 
@@ -80,6 +82,7 @@ export const defaultSettings: Settings = {
   quality: 'auto',
   dynamicRes: false,
   showFps: false,
+  damageNumbers: true,
   bindings: defaultBindings,
 };
 
@@ -129,6 +132,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     quality: isQualitySetting(r.quality) ? r.quality : d.quality,
     dynamicRes: v3 ? bool(r.dynamicRes, d.dynamicRes) : d.dynamicRes,
     showFps: bool(r.showFps, d.showFps),
+    damageNumbers: bool(r.damageNumbers, d.damageNumbers),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

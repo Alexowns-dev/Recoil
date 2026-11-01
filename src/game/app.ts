@@ -8,7 +8,9 @@ import { adsFraction, gunOf, gunSpread } from '../sim/gun';
 import { Buttons, type InputCmd, type LevelDef } from '../sim/types';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
-import { playSound } from '../audio/synth';
+import { playSound, playSoundAt } from '../audio/synth';
+import { Footsteps } from './footsteps';
+import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
 import { boundCodes } from '../input/bindings';
 import { InputSampler } from '../input/inputSampler';
@@ -99,9 +101,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
   const audio = new GameAudio({
-    play: (name, intensity) => {
+    play: (name, intensity, pan) => {
       const out = audioEngine.output;
-      if (out) playSound(out, name, intensity);
+      if (out) playSound(out, name, intensity, pan);
+    },
+    playAt: (name, intensity, x, y, z) => {
+      const out = audioEngine.output;
+      if (out) playSoundAt(out, name, intensity, x, y, z);
     },
   });
   const botParam = new URLSearchParams(window.location.search).get('bot');
@@ -134,6 +140,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
   const cameraMotion = new CameraMotion();
+  const damageNumbers = new DamageNumbers(root);
   const feedback = new FeedbackController({
     session,
     camera,
@@ -144,8 +151,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weapon: weaponView,
     hud,
     landing,
+    damage: damageNumbers,
   });
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
+  const footsteps = new Footsteps(session, audio);
+  const earDir = new Vector3();
   // The final kill cam (v2 M26): the round's last kill from the killer's eyes, before the
   // result screen; duels and Brawls, offline and online. Made after the feedback, so it
   // can listen to the shots too.
@@ -207,6 +217,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     applyCrosshair(hudEl, s);
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
     monitor.configure(s.dynamicRes, s.showFps);
+    damageNumbers.enabled = s.damageNumbers;
     saveSettings(s);
   };
   const monitor = new FrameMonitor(ctx, hudEl, settings.quality, isTestMode());
@@ -425,6 +436,16 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();
     if (!replaying) killCam?.record(now, alpha, camera);
+    // The ears follow the camera (3D sound, v2 M26).
+    camera.getWorldDirection(earDir);
+    audioEngine.listen(
+      camera.position.x,
+      camera.position.y,
+      camera.position.z,
+      earDir.x,
+      earDir.y,
+      earDir.z,
+    );
     modes.update(alpha, camera);
     ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
@@ -620,6 +641,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     }
     weaponView.update(dt, weaponMotion);
     wind?.update(audioEngine, speed, dt);
+    if (!killCam?.cam.playing && !paused) footsteps.update(dt, frameAlpha);
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
     lastCharges = p.charges;
     hud.setSpeed(speed);

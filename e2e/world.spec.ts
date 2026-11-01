@@ -64,6 +64,8 @@ test('sky isles: arena, robot, break-apart on a kill, playground, course', async
     return !hook.getEntity(botIndex).alive;
   });
   expect(killed).toBe(true);
+  // v2 M26: the hits showed their damage over the robot.
+  await expect(page.locator('.damage-number.pop').first()).toBeAttached();
   calls.push(await shot(page, 'artifacts/m11-break.png', 250));
 
   // Arena 2 from in front of a spawn shelter, looking across the bridge.

@@ -1,4 +1,5 @@
 import { Vector3, type Camera } from 'three';
+import type { DamageNumbers } from '../ui/damageNumbers';
 import { WeaponId } from '../sim/config';
 import { SimEventKind, type EntityState, type ShotEvent, type SimEvent } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
@@ -25,6 +26,8 @@ export interface FeedbackDeps {
   weapon: WeaponView;
   hud: Hud;
   landing: LandingDip;
+  /** v2 M26: optional numbers over hit targets. */
+  damage?: DamageNumbers;
 }
 
 /**
@@ -38,6 +41,7 @@ const MARK_SIZE = [0.28, 0.42, 0.2, 0];
 export class FeedbackController {
   private readonly muzzle = new Vector3();
   private readonly dir = new Vector3();
+  private readonly head = new Vector3();
   private lastOwnHead = false;
   /** Own shots and whether they hit (and the head): round stats of the duel flow (M21). */
   onOwnShot: ((hit: boolean, head: boolean) => void) | null = null;
@@ -117,6 +121,11 @@ export class FeedbackController {
 
   private onEvent(event: Readonly<SimEvent>): void {
     const { d } = this;
+    if (event.kind === SimEventKind.damage && event.other === 0 && event.entity !== 0) {
+      const e = d.session.world.entities[event.entity] as EntityState;
+      this.head.set(e.pos.x, e.pos.y + 2.05, e.pos.z);
+      d.damage?.show(this.head, event.value, this.lastOwnHead, d.camera);
+    }
     d.audio.onSimEvent(event);
     if (event.kind === SimEventKind.land && event.entity === 0) d.landing.kick(event.value);
     const e = d.session.world.entities[event.entity];

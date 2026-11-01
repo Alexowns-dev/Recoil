@@ -5,6 +5,8 @@ import type { SoundName } from './synth';
 /** Anything that can play a named sound (the synth, or a fake in tests). */
 export interface SoundPlayer {
   play(name: SoundName, intensity?: number, pan?: number): void;
+  /** v2 M26: a sound at a world position (3D: left, right, front, behind, distance). */
+  playAt?(name: SoundName, intensity: number, x: number, y: number, z: number): void;
 }
 
 /** Own and enemy shot sounds by `WeaponId` (M16). */
@@ -17,8 +19,8 @@ const QUIET_LANDING = 3;
 const HARD_LANDING = 18;
 
 /**
- * Decides which sounds game events make (SPEC M6). Only the local player's own actions
- * and hits are audible for now; positional sound for other players comes with bots (M7).
+ * Decides which sounds game events make (SPEC M6). Own actions play in the middle; other
+ * players' shots and steps play where they happen, in 3D (v2 M26).
  */
 export class GameAudio {
   constructor(
@@ -57,13 +59,22 @@ export class GameAudio {
   onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0): void {
     if (shot.shooter !== this.localEntity) {
       const name = ENEMY_SHOT[shot.weapon] ?? 'enemyShot';
-      this.player.play(name, Math.max(0.25, 1 - distance / 40), pan);
+      // Placed where it was fired: the distance falloff happens in 3D.
+      if (this.player.playAt) {
+        this.player.playAt(name, 1, shot.origin.x, shot.origin.y, shot.origin.z);
+      } else this.player.play(name, Math.max(0.25, 1 - distance / 40), pan);
       return;
     }
     this.player.play(OWN_SHOT[shot.weapon] ?? 'shot');
     // The whoosh of a spent kick charge (the SMG's small pushes make none).
     if (shot.recoil && shot.weapon !== WeaponId.smg) this.player.play('recoil');
     if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');
+  }
+
+  /** A footstep (v2 M26): own ones quiet in the middle, others' placed where they run. */
+  step(entity: number, x: number, y: number, z: number, intensity: number): void {
+    if (entity === this.localEntity) this.player.play('step', intensity);
+    else if (this.player.playAt) this.player.playAt('enemyStep', intensity, x, y + 0.1, z);
   }
 
   /** Online: hit sound once the server confirms an own hit. */

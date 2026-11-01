@@ -726,6 +726,22 @@
     `e2e/sweep.spec.ts` (every level and mode with movement, shots and switches, every
     menu screen; no console errors).
 
+- **v2 M26 sound and hit feedback (playtest):**
+  - The constant hiss is gone: the wind loop is silent up to 9 m/s (was always on at a
+    low level, band-passed noise) and soft above; the room reverb is lower (wet 0.55 ->
+    0.32).
+  - 3D sound: other players' shots and steps play where they happen through an HRTF
+    panner (left, right, front, behind, distance falloff); the listener follows the
+    camera every frame. Before, enemy shots were not even panned (the pan got lost).
+  - Footsteps (`src/game/footsteps.ts`): one per stride (1.65 m walking, 2.15 m
+    sprinting), louder the faster; silent below 2.2 m/s, crouched or sliding. Own steps
+    quiet in the middle, others' louder and placed in 3D, their landings thump.
+  - New kill sound (thunk, deep drop, clean ding) and hit sound (crisp tick).
+  - Hit marker like CoD: four ticks, white on a body hit, orange-red and wider on a head
+    hit, a bigger red X that holds on a kill.
+  - Damage numbers (setting, on by default, Crosshair tab): own hits pop up over the
+    target, gold on a head hit.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
