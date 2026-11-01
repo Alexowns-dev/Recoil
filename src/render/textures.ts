@@ -1,0 +1,269 @@
+import {
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  UnsignedByteType,
+} from 'three';
+import { Prng } from '../sim/prng';
+
+/**
+ * Procedural surface textures (v2 M23), generated once at load, no downloads. Each layer
+ * tiles over `TEXTURE_METERS` of world space. `detail` holds per texel: R albedo (0.5 =
+ * the surface's own color), G roughness, B cavity (small-scale occlusion: grout, seams,
+ * pores); `normal` the tangent-space normal from the layer's height.
+ */
+export const TEXTURE_METERS = 4;
+
+export const SurfaceLayer = {
+  /** Floors seen from above: 1 m stone tiles with grout. */
+  tiles: 0,
+  /** Walls: 2 x 1 m concrete panels with seams and tie holes. */
+  concrete: 1,
+  /** Sides of floors and platforms: staggered 1 x 0.5 m stone blocks. */
+  blocks: 2,
+  /** Platform tops: moss and grass clumps. */
+  moss: 3,
+} as const;
+const LAYERS = 4;
+
+export interface SurfaceTextures {
+  detail: DataArrayTexture;
+  normal: DataArrayTexture;
+}
+
+/** Tileable value noise: lattice of `period` cells over the unit square. */
+class TileNoise {
+  private readonly grid: Float32Array;
+
+  constructor(
+    rng: Prng,
+    private readonly period: number,
+  ) {
+    this.grid = new Float32Array(period * period);
+    for (let i = 0; i < this.grid.length; i++) this.grid[i] = rng.next();
+  }
+
+  /** u, v in [0, 1): smooth noise in [0, 1]. */
+  at(u: number, v: number): number {
+    const p = this.period;
+    const x = u * p;
+    const y = v * p;
+    const xi = Math.floor(x);
+    const yi = Math.floor(y);
+    const fx = x - xi;
+    const fy = y - yi;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const g = this.grid;
+    const i0 = ((xi % p) + p) % p;
+    const j0 = ((yi % p) + p) % p;
+    const i1 = (i0 + 1) % p;
+    const j1 = (j0 + 1) % p;
+    const a = g[j0 * p + i0] as number;
+    const b = g[j0 * p + i1] as number;
+    const c = g[j1 * p + i0] as number;
+    const d = g[j1 * p + i1] as number;
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  }
+}
+
+/** Several octaves of tileable noise (periods 4, 8, 16, ...). */
+class Fbm {
+  private readonly octaves: TileNoise[] = [];
+
+  constructor(rng: Prng, base: number, count: number) {
+    for (let i = 0; i < count; i++) this.octaves.push(new TileNoise(rng, base << i));
+  }
+
+  at(u: number, v: number): number {
+    let sum = 0;
+    let amp = 0.5;
+    let norm = 0;
+    for (const o of this.octaves) {
+      sum += o.at(u, v) * amp;
+      norm += amp;
+      amp *= 0.5;
+    }
+    return sum / norm;
+  }
+}
+
+/** One texel of a layer: albedo, roughness, cavity (0..1 each) and height (0..1). */
+interface Texel {
+  albedo: number;
+  rough: number;
+  cavity: number;
+  height: number;
+}
+
+type Painter = (u: number, v: number, out: Texel) => void;
+
+/** Distance (in cell units) to the nearest cell border of a brick pattern, and the cell id. */
+function bricks(
+  u: number,
+  v: number,
+  cols: number,
+  rows: number,
+  stagger: boolean,
+): { edge: number; id: number } {
+  const y = v * rows;
+  const row = Math.floor(y);
+  const shift = stagger && row % 2 === 1 ? 0.5 : 0;
+  const x = u * cols + shift;
+  const col = Math.floor(x);
+  const fx = x - col;
+  const fy = y - row;
+  const edge = Math.min(fx, 1 - fx, (fy * cols) / rows, ((1 - fy) * cols) / rows);
+  return { edge, id: (((col % cols) + cols) % cols) * 131 + row * 17 };
+}
+
+function hash(n: number): number {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+function painters(rng: Prng): Painter[] {
+  const fine = new Fbm(rng, 16, 4);
+  const coarse = new Fbm(rng, 4, 3);
+  const pores = new Fbm(rng, 64, 2);
+  const clumps = new Fbm(rng, 8, 4);
+  const blades = new Fbm(rng, 128, 2);
+  // Grout widths are fractions of a cell (cells are 1 m tiles, 1 m blocks, 2 m panels).
+  const tiles: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS, false);
+    const grout = 1 - smooth(0.015, 0.035, edge);
+    const tint = 0.42 + hash(id) * 0.16 + (fine.at(u, v) - 0.5) * 0.18;
+    const wear = coarse.at(u, v);
+    t.albedo = mix(tint + (wear - 0.5) * 0.1, 0.28, grout);
+    t.rough = mix(0.62 + pores.at(u, v) * 0.2, 0.95, grout);
+    t.cavity = 1 - grout * 0.65 - (1 - pores.at(u, v)) * 0.08;
+    // Tiles rounded at their rims, a little uneven.
+    t.height = (1 - grout) * (0.75 + smooth(0, 0.08, edge) * 0.25) + (fine.at(u, v) - 0.5) * 0.05;
+  };
+  const concrete: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS / 2, TEXTURE_METERS, false);
+    const seam = 1 - smooth(0.006, 0.016, edge);
+    // Tie holes near the panel corners.
+    const px = (u * (TEXTURE_METERS / 2)) % 1;
+    const py = (v * TEXTURE_METERS) % 1;
+    let hole = 0;
+    for (const [hx, hy] of [
+      [0.18, 0.25],
+      [0.82, 0.25],
+      [0.18, 0.75],
+      [0.82, 0.75],
+    ] as const) {
+      const d = Math.hypot((px - hx) * 2, py - hy);
+      hole = Math.max(hole, 1 - smooth(0.018, 0.03, d));
+    }
+    const stain = coarse.at(u * 0.5 + 0.3, v);
+    const tint = 0.5 + (hash(id) - 0.5) * 0.08 + (fine.at(u, v) - 0.5) * 0.1 - (stain - 0.5) * 0.12;
+    t.albedo = mix(mix(tint, 0.32, seam), 0.22, hole);
+    t.rough = 0.78 + pores.at(u, v) * 0.15;
+    t.cavity = 1 - seam * 0.5 - hole * 0.6 - (1 - pores.at(u, v)) * 0.1;
+    t.height = 1 - seam * 0.6 - hole * 0.5 + (pores.at(u, v) - 0.5) * 0.06;
+  };
+  const blocks: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS * 2, true);
+    const joint = 1 - smooth(0.02, 0.05, edge);
+    const chip = fine.at(u, v);
+    const tint = 0.44 + hash(id) * 0.14 + (chip - 0.5) * 0.2;
+    t.albedo = mix(tint, 0.26, joint);
+    t.rough = mix(0.8, 0.95, joint);
+    t.cavity = 1 - joint * 0.6 - (1 - chip) * 0.12;
+    t.height = (1 - joint) * (0.7 + smooth(0, 0.12, edge) * 0.3) + (chip - 0.5) * 0.12;
+  };
+  const moss: Painter = (u, v, t) => {
+    const c = clumps.at(u, v);
+    const b = blades.at(u, v);
+    t.albedo = 0.38 + c * 0.22 + (b - 0.5) * 0.14;
+    t.rough = 0.9;
+    t.cavity = 0.8 + c * 0.2 - (1 - b) * 0.1;
+    t.height = c * 0.6 + b * 0.4;
+  };
+  return [tiles, concrete, blocks, moss];
+}
+
+function smooth(e0: number, e1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+  return t * t * (3 - 2 * t);
+}
+
+function mix(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+function arrayTexture(data: Uint8Array, size: number, anisotropy: number): DataArrayTexture {
+  const tex = new DataArrayTexture(data, size, size, LAYERS);
+  tex.format = RGBAFormat;
+  tex.type = UnsignedByteType;
+  tex.wrapS = RepeatWrapping;
+  tex.wrapT = RepeatWrapping;
+  tex.magFilter = LinearFilter;
+  tex.minFilter = LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = anisotropy;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+let cache: { key: string; textures: SurfaceTextures } | null = null;
+
+/** The surface textures at `size` x `size` per layer (cached per size). */
+export function surfaceTextures(size: number, anisotropy: number): SurfaceTextures {
+  const key = `${size}:${anisotropy}`;
+  if (cache?.key === key) return cache.textures;
+  const rng = new Prng(4242);
+  const paint = painters(rng);
+  const detail = new Uint8Array(size * size * LAYERS * 4);
+  const normal = new Uint8Array(size * size * LAYERS * 4);
+  const height = new Float32Array(size * size);
+  const t: Texel = { albedo: 0, rough: 0, cavity: 0, height: 0 };
+  // Height differences per texel -> normal slope; stronger for coarse surfaces.
+  const bump = [5, 3, 6, 2.5];
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const painter = paint[layer] as Painter;
+    const base = layer * size * size * 4;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        painter((x + 0.5) / size, (y + 0.5) / size, t);
+        const o = base + (y * size + x) * 4;
+        detail[o] = clamp255(t.albedo);
+        detail[o + 1] = clamp255(t.rough);
+        detail[o + 2] = clamp255(t.cavity);
+        detail[o + 3] = 255;
+        height[y * size + x] = t.height;
+      }
+    }
+    // Normals from the height field (wrapping, so they tile too).
+    const k = ((bump[layer] as number) * size) / 512;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const l = height[y * size + ((x - 1 + size) % size)] as number;
+        const r = height[y * size + ((x + 1) % size)] as number;
+        const d = height[((y - 1 + size) % size) * size + x] as number;
+        const u = height[((y + 1) % size) * size + x] as number;
+        const nx = (l - r) * k;
+        const ny = (d - u) * k;
+        const len = Math.hypot(nx, ny, 1);
+        const o = base + (y * size + x) * 4;
+        normal[o] = clamp255((nx / len) * 0.5 + 0.5);
+        normal[o + 1] = clamp255((ny / len) * 0.5 + 0.5);
+        normal[o + 2] = clamp255((1 / len) * 0.5 + 0.5);
+        normal[o + 3] = 255;
+      }
+    }
+  }
+  const textures = {
+    detail: arrayTexture(detail, size, anisotropy),
+    normal: arrayTexture(normal, size, anisotropy),
+  };
+  cache = { key, textures };
+  return textures;
+}
+
+function clamp255(v: number): number {
+  return Math.max(0, Math.min(255, Math.round(v * 255)));
+}

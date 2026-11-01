@@ -1,46 +1,64 @@
-import { BufferAttribute, BufferGeometry, Color, Mesh, type ShaderMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3, type ShaderMaterial } from 'three';
 import type { Box, LevelDef, Material } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
+import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
 import { activeStyle } from './style';
+import { SurfaceLayer } from './textures';
 
 // Per face: outward normal, then the two in-plane axes (u, v) as axis indices.
-const FACES: readonly { n: [number, number, number]; u: number; v: number }[] = [
-  { n: [1, 0, 0], u: 2, v: 1 },
-  { n: [-1, 0, 0], u: 2, v: 1 },
-  { n: [0, 1, 0], u: 0, v: 2 },
-  { n: [0, -1, 0], u: 0, v: 2 },
-  { n: [0, 0, 1], u: 0, v: 1 },
-  { n: [0, 0, -1], u: 0, v: 1 },
-];
+const FACES = FACE_AXES;
 
-/** A box with its colors: `top` for the upward face (moss, sand), `side` for the rest. */
+/**
+ * A box with its colors: `top` for the upward face (moss, sand), `side` for the rest, and
+ * the surface texture layers (`SurfaceLayer`, default: stone blocks).
+ */
 export interface ColoredBox {
   min: { x: number; y: number; z: number };
   max: { x: number; y: number; z: number };
   side: Color;
   top: Color;
+  layerTop?: number;
+  layerSide?: number;
 }
+
+/** Texture layers per level material (v2 M23). */
+const LAYERS: Record<Material, { top: number; side: number }> = {
+  floor: { top: SurfaceLayer.tiles, side: SurfaceLayer.blocks },
+  wall: { top: SurfaceLayer.concrete, side: SurfaceLayer.concrete },
+  platform: { top: SurfaceLayer.moss, side: SurfaceLayer.blocks },
+};
 
 function axisValue(b: ColoredBox | Box, which: 'min' | 'max', axis: number): number {
   const p = b[which];
   return axis === 0 ? p.x : axis === 1 ? p.y : p.z;
 }
 
-/** Merges boxes into one geometry with the attributes of the level shader. */
-export function buildBoxGeometry(boxes: readonly ColoredBox[]): BufferGeometry {
+/**
+ * Merges boxes into one geometry with the attributes of the level shader; `bake` (for the
+ * same boxes, in order) maps every face into the baked light atlas.
+ */
+export function buildBoxGeometry(
+  boxes: readonly ColoredBox[],
+  bake: LightBake | null = null,
+): BufferGeometry {
   const faceCount = boxes.length * FACES.length;
   const positions = new Float32Array(faceCount * 4 * 3);
   const normals = new Float32Array(faceCount * 4 * 3);
   const colors = new Float32Array(faceCount * 4 * 3);
   const faceUv = new Float32Array(faceCount * 4 * 2);
   const faceSize = new Float32Array(faceCount * 4 * 2);
+  const lightUv = new Float32Array(faceCount * 4 * 2).fill(-1);
+  const layers = new Float32Array(faceCount * 4);
   const indices = new Uint32Array(faceCount * 6);
 
   let vert = 0;
   let idx = 0;
+  let faceIndex = 0;
   for (const b of boxes) {
     for (const face of FACES) {
-      const color = face.n[1] === 1 ? b.top : b.side;
+      const isTop = face.n[1] === 1;
+      const color = isTop ? b.top : b.side;
+      const layer = (isTop ? b.layerTop : b.layerSide) ?? SurfaceLayer.blocks;
       const normalAxis = face.n.findIndex((c) => c !== 0);
       const side = face.n[normalAxis] === 1 ? 'max' : 'min';
       const fixed = axisValue(b, side, normalAxis);
@@ -74,8 +92,18 @@ export function buildBoxGeometry(boxes: readonly ColoredBox[]): BufferGeometry {
         colors.set([color.r, color.g, color.b], vert * 3);
         faceUv.set([u - u0, v - v0], vert * 2);
         faceSize.set([u1 - u0, v1 - v0], vert * 2);
+        layers[vert] = layer;
+        if (bake) {
+          // Texel centers sit at (i + 0.5) * size: the face edge maps to the rect's edge.
+          const r = faceIndex * 4;
+          const tu = bake.texelSize[faceIndex * 2] as number;
+          const tv = bake.texelSize[faceIndex * 2 + 1] as number;
+          lightUv[vert * 2] = ((bake.rects[r] as number) + (u - u0) / tu) / bake.width;
+          lightUv[vert * 2 + 1] = ((bake.rects[r + 1] as number) + (v - v0) / tv) / bake.height;
+        }
         vert++;
       }
+      faceIndex++;
       const base = vert - 4;
       indices.set([base, base + 1, base + 2, base, base + 2, base + 3], idx);
       idx += 6;
@@ -88,32 +116,48 @@ export function buildBoxGeometry(boxes: readonly ColoredBox[]): BufferGeometry {
   geometry.setAttribute('aColor', new BufferAttribute(colors, 3));
   geometry.setAttribute('aFaceUv', new BufferAttribute(faceUv, 2));
   geometry.setAttribute('aFaceSize', new BufferAttribute(faceSize, 2));
+  geometry.setAttribute('aLightUv', new BufferAttribute(lightUv, 2));
+  geometry.setAttribute('aLayer', new BufferAttribute(layers, 1));
   geometry.setIndex(new BufferAttribute(indices, 1));
   geometry.computeBoundingSphere();
   return geometry;
 }
 
 /** One static mesh of boxes (a single draw call). */
-export function createBoxMesh(boxes: readonly ColoredBox[], material: ShaderMaterial): Mesh {
-  const mesh = new Mesh(buildBoxGeometry(boxes), material);
+export function createBoxMesh(
+  boxes: readonly ColoredBox[],
+  material: ShaderMaterial,
+  bake: LightBake | null = null,
+): Mesh {
+  const mesh = new Mesh(buildBoxGeometry(boxes, bake), material);
   mesh.matrixAutoUpdate = false;
   return mesh;
 }
 
 /**
- * Merges all level boxes into one mesh, so static geometry costs a single draw call.
- * `decoration` (rock bases) joins the same mesh; it is visual only, never collides.
+ * Merges all level boxes into one mesh, so static geometry costs a single draw call, with
+ * sun shadows and ambient occlusion baked at `lightTexel` m per texel (0: no bake).
+ * `decoration` joins the same mesh (lit, not baked); it is visual only, never collides.
  */
-export function createLevelMesh(level: LevelDef, decoration: readonly ColoredBox[] = []): Mesh {
+export function createLevelMesh(
+  level: LevelDef,
+  lightTexel = 0,
+  decoration: readonly ColoredBox[] = [],
+): Mesh {
   // Floors, walls and platforms differ in brightness, not only in hue (docs/DESIGN.md).
   const style = activeStyle();
   const colorOf = (m: Material, top: boolean): Color =>
     new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
-  const boxes = level.boxes.map((b) => ({
+  const boxes: ColoredBox[] = level.boxes.map((b) => ({
     min: b.min,
     max: b.max,
     side: colorOf(b.material, false),
     top: colorOf(b.material, true),
+    layerTop: LAYERS[b.material].top,
+    layerSide: LAYERS[b.material].side,
   }));
-  return createBoxMesh([...boxes, ...decoration], createLevelMaterial());
+  const all = [...boxes, ...decoration];
+  const sun = new Vector3(...(style.world?.sunDir ?? [0.45, 1.0, 0.3]));
+  const bake = lightTexel > 0 ? bakeLight(all, level.boxes, sun, lightTexel) : null;
+  return createBoxMesh(all, createLevelMaterial(undefined, bake?.texture ?? null), bake);
 }

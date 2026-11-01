@@ -5,7 +5,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
+  MeshStandardMaterial,
   OctahedronGeometry,
   Vector3,
   type Material,
@@ -36,7 +36,7 @@ export interface GunModel {
   /** Melee: a shot is a slash (swing), not a kick back. */
   slash?: boolean;
   /** Its materials (an animated skin recolors them every frame). */
-  parts: { stone: MeshLambertMaterial; dark: MeshLambertMaterial; metal: MeshLambertMaterial };
+  parts: { stone: MeshStandardMaterial; dark: MeshStandardMaterial; metal: MeshStandardMaterial };
 }
 
 const tmp = new Color();
@@ -60,9 +60,9 @@ export function animateSkin(model: GunModel, seconds: number): Color {
 }
 
 interface Parts {
-  stone: MeshLambertMaterial;
-  dark: MeshLambertMaterial;
-  metal: MeshLambertMaterial;
+  stone: MeshStandardMaterial;
+  dark: MeshStandardMaterial;
+  metal: MeshStandardMaterial;
   core: MeshBasicMaterial;
   /** First-person hands on the gun (not in the locker preview). */
   arms: boolean;
@@ -262,9 +262,9 @@ function knife(p: Parts, core: Color): GunModel {
 export function createGunModels(colors: GunColors, arms = true): GunModel[] {
   const core = new Color(colors.core);
   const make = (): Parts => ({
-    stone: new MeshLambertMaterial({ color: colors.light }),
-    dark: new MeshLambertMaterial({ color: colors.dark }),
-    metal: new MeshLambertMaterial({ color: colors.metal }),
+    stone: new MeshStandardMaterial({ color: colors.light, roughness: 0.75, metalness: 0 }),
+    dark: new MeshStandardMaterial({ color: colors.dark, roughness: 0.42, metalness: 0.35 }),
+    metal: new MeshStandardMaterial({ color: colors.metal, roughness: 0.32, metalness: 0.9 }),
     core: new MeshBasicMaterial({ color: core.clone() }),
     arms,
   });

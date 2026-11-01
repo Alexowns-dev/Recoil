@@ -1,6 +1,7 @@
 import { cloneBindings, defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { DEFAULT_SENSITIVITY } from '../input/mouseLook';
 import { DEFAULT_FOV_H_DEG, MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
+import { isQualitySetting, type QualitySetting } from '../render/quality';
 import {
   isCrosshairColor,
   isCrosshairStyle,
@@ -36,6 +37,11 @@ export interface Settings {
   crosshairOpacity: number;
   crosshairOutline: boolean;
   crosshairDynamic: boolean;
+  /** Graphics preset (v2 M23); applies when a map loads. */
+  quality: QualitySetting;
+  /** Lower the resolution a little when the frame rate drops. */
+  dynamicRes: boolean;
+  showFps: boolean;
   bindings: Bindings;
 }
 
@@ -68,6 +74,9 @@ export const defaultSettings: Settings = {
   crosshairOpacity: 1,
   crosshairOutline: true,
   crosshairDynamic: true,
+  quality: 'auto',
+  dynamicRes: true,
+  showFps: false,
   bindings: defaultBindings,
 };
 
@@ -113,6 +122,9 @@ export function sanitizeSettings(raw: unknown): Settings {
     crosshairOpacity: num(r.crosshairOpacity, d.crosshairOpacity, ...CROSSHAIR_OPACITY_RANGE),
     crosshairOutline: bool(r.crosshairOutline, d.crosshairOutline),
     crosshairDynamic: bool(r.crosshairDynamic, d.crosshairDynamic),
+    quality: isQualitySetting(r.quality) ? r.quality : d.quality,
+    dynamicRes: bool(r.dynamicRes, d.dynamicRes),
+    showFps: bool(r.showFps, d.showFps),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

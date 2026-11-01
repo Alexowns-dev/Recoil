@@ -41,6 +41,7 @@ const rockFragment = /* glsl */ `
     vec3 light = mix(uShade, vec3(1.0), max(dot(n, uLightDir), 0.0));
     vec3 c = vColor * light;
     gl_FragColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDepth)), 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;

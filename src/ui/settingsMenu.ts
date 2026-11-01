@@ -1,3 +1,4 @@
+import { isQualitySetting, QUALITY_IDS, QUALITY_LABELS } from '../render/quality';
 import {
   ACTION_LABELS,
   ACTIONS,
@@ -47,7 +48,9 @@ type ToggleKey =
   | 'landingDip'
   | 'viewBob'
   | 'crosshairOutline'
-  | 'crosshairDynamic';
+  | 'crosshairDynamic'
+  | 'dynamicRes'
+  | 'showFps';
 
 type Tab = 'controls' | 'crosshair' | 'video' | 'audio';
 const TABS: [Tab, string][] = [
@@ -84,6 +87,8 @@ const TOGGLES: [ToggleKey, string, string, Tab][] = [
   ['viewBob', 'View bob', 'The camera bobs while walking', 'video'],
   ['crosshairOutline', 'Outline', 'A dark edge keeps it visible on bright ground', 'crosshair'],
   ['crosshairDynamic', 'Dynamic', 'The lines open while the gun spreads', 'crosshair'],
+  ['dynamicRes', 'Dynamic resolution', 'Renders fewer pixels when the frame rate drops', 'video'],
+  ['showFps', 'Show FPS', 'Frame rate and frame time in a corner', 'video'],
 ];
 
 function format(key: NumberKey, v: number): string {
@@ -135,6 +140,8 @@ export class SettingsMenu {
       } else if (what === 'reset') this.update({ ...defaultSettings }, true);
       else if (what === 'chstyle' && isCrosshairStyle(el.dataset.value)) {
         this.update({ crosshairStyle: el.dataset.value }, true);
+      } else if (what === 'quality' && isQualitySetting(el.dataset.value)) {
+        this.update({ quality: el.dataset.value }, true);
       } else if (what === 'chcolor' && isCrosshairColor(el.dataset.value)) {
         this.update({ crosshairColor: el.dataset.value }, true);
       } else if (what === 'bind') {
@@ -199,6 +206,19 @@ export class SettingsMenu {
       <div class="set-row"><span class="set-label">Color</span><span class="chip-row">${colors}</span></div>`;
   }
 
+  /** Video tab: the graphics preset (applies when the next map loads). */
+  private qualityPicker(): string {
+    const s = this.settings;
+    const chips = (['auto', ...QUALITY_IDS] as const)
+      .map(
+        (id) =>
+          `<button class="chip${id === s.quality ? ' active' : ''}" data-click="quality" data-value="${id}">${QUALITY_LABELS[id]}</button>`,
+      )
+      .join('');
+    return `
+      <div class="set-row"><span class="set-label">Graphics<small>Applies when the next map loads</small></span><span class="chip-row">${chips}</span></div>`;
+  }
+
   private refreshValues(): void {
     for (const [key] of SLIDERS) {
       const out = this.root.querySelector(`[data-value="${key}"]`);
@@ -259,7 +279,7 @@ export class SettingsMenu {
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <nav class="set-tabs">${tabs}</nav>
-        <div class="set-body">${tab === 'crosshair' ? this.crosshairPicker() : ''}${sliders}${toggles}${keys}</div>
+        <div class="set-body">${tab === 'crosshair' ? this.crosshairPicker() : ''}${tab === 'video' ? this.qualityPicker() : ''}${sliders}${toggles}${keys}</div>
         <div class="set-footer">
           <button class="menu-link" data-click="reset">Reset all to defaults</button>
           <span class="set-credits">${CREDITS}</span>

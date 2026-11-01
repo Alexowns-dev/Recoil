@@ -538,6 +538,32 @@
     5.2 / 7.5 s, Twin Spires 5.3 / 7.9 s, Sky Crown 4.2 / 10.1 s (before the fixes 5.2 /
     3.3 / 2.8). Insane vs hard 37:3, 35:4, 32:4; hard vs medium 35:3, 27:6, 27:7.
 
+- **v2 M23 part 1 (graphics: light, materials, quality) done.** `check` (269 tests), `build`
+  and `test:e2e` (40 tests) green.
+  - Quality presets Low / Medium / High / Ultra (`src/render/quality.ts`), setting
+    `quality` (default Auto), `dynamicRes` (on), `showFps` (off) in Settings -> Video.
+    Auto: GPU name (software -> Low, integrated -> Medium, else High) and one step down
+    for the next map when the first seconds run under 45 FPS. Dynamic resolution renders
+    60-100 % of the pixels to hold ~58 FPS. Test mode runs Low (`?quality=` overrides).
+  - Baked light (`lightmap.ts`): per face texels of sun visibility (4 rays across the
+    sun) and ambient occlusion (12 rays, 2.5 m) from the sim's ray casts at load, 0.5 /
+    0.35 / 0.25 / 0.2 m per texel; 25-210 ms per map. Runtime cost: one texture lookup.
+  - Procedural PBR-like surfaces (`textures.ts`, a 4-layer texture array, 256-1024 px):
+    stone tiles (floors), concrete panels with tie holes (walls), staggered blocks (sides),
+    moss (platform tops), each with roughness, cavity and a normal map; the level shader
+    adds rounded edges, a sun highlight and a sky sheen; Low uses a lite variant (no
+    normal maps, highlights, bevels). The style palettes stay (shade + sun split kept).
+  - Neutral tone mapping everywhere (custom shaders include it); Medium+ render through a
+    post chain (`post.ts`): HDR target (MSAA 4x on High/Ultra, FXAA on Medium), bloom on
+    High/Ultra, grading per arena mood, vignette.
+  - Robots, guns and hands are standard (PBR) materials lit by a prefiltered sky
+    environment per arena (`environment.ts`, 64-256 px PMREM).
+  - Noon sun a little lower (y 0.55 -> 0.42) so walls cast readable shadows.
+  - Draw calls: Low 40, High 55 (budget 100 / 150). Software WebGL: duel-1 Low 16.7 FPS
+    (was 19), load +0.2-0.5 s. e2e: 3 workers (was 4), 60 s timeout (was 45).
+  - Decision: procedural textures only for now (no CC0 download; KTX2 conversion would
+    need an external tool); revisit if the look is not enough.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -679,7 +705,8 @@
 
 ## Next step
 
-- v2 M23 (graphics 2.0) after the user's OK and playtest of the bots; plan in the v2 roadmap.
+- v2 M23 part 2: detail geometry (trims, railings, props), better robot and gun models,
+  impact decals, sky polish; after the user's look at part 1 (real GPU FPS per preset).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

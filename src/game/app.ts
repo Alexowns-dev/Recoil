@@ -1,4 +1,4 @@
-import { Vector3, type Camera } from 'three';
+import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
 import { adsFraction, gunOf, gunSpread } from '../sim/gun';
 import { Buttons, type InputCmd, type LevelDef } from '../sim/types';
@@ -19,7 +19,7 @@ import { LandingDip } from '../render/landingDip';
 import { CameraMotion } from '../render/cameraMotion';
 import { speedFovDeg, sprintFovExtraDeg } from '../render/fov';
 import { HitBurst } from '../render/hitBurst';
-import { createRenderContext } from '../render/scene';
+import { createGameRenderContext, FrameMonitor } from './graphics';
 import { SpeedLines } from '../render/speedLines';
 import { VelocityArrow } from '../render/velocityArrow';
 import { WeaponView, type WeaponMotion } from '../render/weaponView';
@@ -73,7 +73,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   canvas.className = 'game-canvas';
   root.appendChild(canvas);
 
-  const ctx = createRenderContext(canvas, level);
+  const ctx = createGameRenderContext(canvas, level, loadSettings().quality, isTestMode());
   const { camera, renderer, scene } = ctx;
   const config = cloneConfig(defaultConfig);
   const keyboard = new Keyboard(window);
@@ -115,6 +115,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const skin = activeSkin(loadProgress());
   const weaponView = new WeaponView(skin.colors ?? undefined, skin.animated ?? false);
   weaponView.setAspect(camera.aspect);
+  weaponView.setEnvironment(ctx.environment);
   const sparks = new HitBurst(scene);
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
@@ -145,8 +146,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     keyboard.setGameKeys(boundCodes(s.bindings));
     applyCrosshair(hudEl, s);
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
+    monitor.configure(s.dynamicRes, s.showFps);
     saveSettings(s);
   };
+  const monitor = new FrameMonitor(ctx, hudEl, settings.quality, isTestMode());
   applySettings(settings);
 
   const testMode = isTestMode();
@@ -298,6 +301,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   });
 
   let debugCamera: Camera | null = null;
+  // The weapon and speed lines over the world (inside the post chain when there is one).
+  const overlays = [
+    (r: WebGLRenderer): void => weaponView.render(r),
+    (r: WebGLRenderer): void => speedLines.render(r),
+  ];
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
@@ -316,14 +324,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
     ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
-    renderer.clear();
     if (debugCamera) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
       renderer.render(scene, debugCamera);
       return;
     }
-    renderer.render(scene, camera);
-    weaponView.render(renderer);
-    speedLines.render(renderer);
+    ctx.render(overlays);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -422,6 +429,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const frame = (now: number): void => {
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
+    monitor.frame(now - last);
     last = now;
     flow?.update(now);
     if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);

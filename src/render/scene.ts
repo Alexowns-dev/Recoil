@@ -1,8 +1,20 @@
-import { Color, PerspectiveCamera, Scene, WebGLRenderer, type ShaderMaterial } from 'three';
+import {
+  Color,
+  NeutralToneMapping,
+  PerspectiveCamera,
+  Scene,
+  WebGLRenderer,
+  type ShaderMaterial,
+  type Texture,
+} from 'three';
+import { createEnvironment } from './environment';
 import { createIslesScenery } from './skyIsles';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
+import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
 import { createLevelMesh } from './levelMesh';
+import { PostChain, type Overlay } from './post';
+import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 
 export interface RenderContext {
@@ -10,31 +22,66 @@ export interface RenderContext {
   scene: Scene;
   camera: PerspectiveCamera;
   fovHorizontalDeg: number;
+  quality: QualityPreset;
+  /** Prefiltered sky light for standard materials (figures, the weapon). */
+  environment: Texture;
   resize(): void;
   /** Distance fog of the level shader; level screenshots switch it off. */
   setFog(near: number, far: number): void;
   /** Sets the horizontal FOV (degrees) and updates the projection. */
   setFov(horizontalDeg: number): void;
+  /** Share of the full resolution rendered (dynamic resolution, 0.6..1). */
+  setRenderScale(scale: number): void;
   /** Per frame before rendering: sky and clouds follow the camera, clouds drift. */
   updateScenery(seconds: number): void;
+  /** Clears and draws the world with `camera`, then the overlays (weapon, speed lines). */
+  render(overlays: readonly Overlay[], camera?: PerspectiveCamera): void;
+  dispose(): void;
 }
 
-export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef): RenderContext {
+export interface RenderOptions {
+  quality?: QualityPreset;
+  /** Post-processing off even if the preset has it (menu backdrop). */
+  noPost?: boolean;
+}
+
+export function createRenderContext(
+  canvas: HTMLCanvasElement,
+  level: LevelDef,
+  options: RenderOptions = {},
+): RenderContext {
+  const quality = options.quality ?? QUALITY.low;
   const renderer = new WebGLRenderer({
     canvas,
-    antialias: true,
+    // The post chain anti-aliases itself (MSAA target or FXAA).
+    antialias: !quality.post || options.noPost === true,
     powerPreference: 'high-performance',
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const basePixelRatio = Math.min(window.devicePixelRatio, quality.maxPixelRatio);
+  let renderScale = 1;
+  renderer.setPixelRatio(basePixelRatio);
   // Frames are cleared manually: the weapon renders in a second pass on top.
   renderer.autoClear = false;
   renderer.info.autoReset = false;
+  // Neutral tone mapping keeps the palette's colors and only rolls off highlights.
+  renderer.toneMapping = NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
 
+  setSurfaceSetup({
+    textureSize: quality.textureSize,
+    anisotropy: Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy()),
+    lite: quality.lite,
+  });
   const scene = new Scene();
+  const environment = createEnvironment(
+    renderer,
+    quality.lite ? 64 : quality.post && quality.bloom ? 256 : 128,
+  );
+  scene.environment = environment;
   const style = activeStyle();
   scene.background = new Color(style.sky);
   const world = style.world;
-  const levelMesh = createLevelMesh(level);
+  const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0);
   scene.add(levelMesh);
   const scenery = world ? createIslesScenery(level, style, world) : null;
   if (scenery) scene.add(...scenery.meshes);
@@ -43,32 +90,63 @@ export function createRenderContext(canvas: HTMLCanvasElement, level: LevelDef):
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
   camera.rotation.order = 'YXZ';
+  const post =
+    quality.post && !options.noPost
+      ? new PostChain(renderer, scene, camera, quality, level.theme ?? 'noon')
+      : null;
 
   const ctx: RenderContext = {
     renderer,
     scene,
     camera,
     fovHorizontalDeg: DEFAULT_FOV_H_DEG,
+    quality,
+    environment,
     resize() {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
+      renderer.setPixelRatio(basePixelRatio * renderScale);
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
+      if (post) {
+        const px = renderer.getPixelRatio();
+        post.setSize(Math.round(w * px), Math.round(h * px));
+      }
     },
     setFov(horizontalDeg) {
       ctx.fovHorizontalDeg = horizontalDeg;
       camera.fov = horizontalToVerticalFovDeg(horizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
     },
+    setRenderScale(scale) {
+      if (Math.abs(scale - renderScale) < 1e-3) return;
+      renderScale = scale;
+      ctx.resize();
+    },
     updateScenery(seconds) {
       scenery?.update(camera, seconds);
+      updateLevelMaterial(levelMaterial, camera.position);
     },
     setFog(near, far) {
       const u = levelMaterial.uniforms;
       if (u.uFogNear) u.uFogNear.value = near;
       if (u.uFogFar) u.uFogFar.value = far;
+    },
+    render(overlays, view = camera) {
+      if (post && view === camera) {
+        post.render(overlays);
+        return;
+      }
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(scene, view);
+      for (const draw of overlays) draw(renderer);
+    },
+    dispose() {
+      post?.dispose();
+      renderer.dispose();
     },
   };
   ctx.resize();

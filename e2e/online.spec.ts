@@ -28,7 +28,7 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
   }
 
   // Both side-step out of their spawn shelters (v2 M22: open to the sides) until they are
-  // 3 m out, then stand. Position-based: software-rendered pages run few frames.
+  // 4.5 m out (past the end of the wall), then stand. Position-based: software-rendered pages run few frames.
   await Promise.all(
     [a, b].map((page) =>
       page.evaluate(async () => {
@@ -42,7 +42,7 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
           if (Math.hypot(p.pos.x - last.x, p.pos.z - last.z) > 2) start = p;
           last = p.pos;
           hook.holdInput({ yaw: start.yaw, pitch: 0, moveX: 1 });
-          if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 3) break;
+          if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 4.5) break;
           await new Promise((r) => setTimeout(r, 30));
         }
         hook.holdInput(null);
@@ -74,7 +74,7 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
     let check = performance.now();
     let last = hook.getPlayer().pos;
     let sideUntil = 0;
-    let side = 1;
+    const side = 1;
     for (const end = performance.now() + 45_000; performance.now() < end;) {
       const me = hook.getPlayer();
       const opp = hook.getEntity(1);
@@ -85,8 +85,7 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
       const now = performance.now();
       if (now - check > 1000) {
         if (Math.hypot(me.pos.x - last.x, me.pos.z - last.z) < 0.5 && Math.hypot(dx, dz) > 6) {
-          sideUntil = now + 700;
-          side = -side;
+          sideUntil = now + 1200;
         }
         check = now;
         last = me.pos;
@@ -162,7 +161,7 @@ test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', 
       if (Math.hypot(p.pos.x - last.x, p.pos.z - last.z) > 2) start = p;
       last = p.pos;
       hook.holdInput({ yaw: start.yaw, pitch: 0, moveX: 1 });
-      if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 3) break;
+      if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 4.5) break;
       await new Promise((r) => setTimeout(r, 30));
     }
     hook.holdInput(null);

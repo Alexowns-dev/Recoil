@@ -1,15 +1,20 @@
-import { Color, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { Color, ShaderMaterial, Vector2, Vector3, type DataTexture } from 'three';
 import { activeStyle } from './style';
+import { surfaceTextures, TEXTURE_METERS } from './textures';
 
 const vertexShader = /* glsl */ `
   attribute vec3 aColor;
   attribute vec2 aFaceUv;
   attribute vec2 aFaceSize;
+  attribute vec2 aLightUv;
+  attribute float aLayer;
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec3 vColor;
   varying vec2 vFaceUv;
   varying vec2 vFaceSize;
+  varying vec2 vLightUv;
+  varying float vLayer;
   varying float vDepth;
 
   void main() {
@@ -20,13 +25,18 @@ const vertexShader = /* glsl */ `
     vColor = aColor;
     vFaceUv = aFaceUv;
     vFaceSize = aFaceSize;
+    vLightUv = aLightUv;
+    vLayer = aLayer;
     vDepth = -view.z;
     gl_Position = projectionMatrix * view;
   }
 `;
 
 const fragmentShader = /* glsl */ `
+  precision highp sampler2DArray;
   uniform vec3 uLightDir;
+  uniform vec3 uSunColor;
+  uniform vec3 uSkyLight;
   uniform vec3 uFogColor;
   uniform vec3 uGridColor;
   uniform vec2 uGrid;
@@ -37,14 +47,22 @@ const fragmentShader = /* glsl */ `
   uniform float uNoise;
   uniform float uFogNear;
   uniform float uFogFar;
+  uniform float uDetail;
+  uniform float uBaked;
+  uniform vec3 uCamera;
+  uniform sampler2DArray uDetailTex;
+  uniform sampler2DArray uNormalTex;
+  uniform sampler2D uLightMap;
   varying vec3 vWorld;
   varying vec3 vNormal;
   varying vec3 vColor;
   varying vec2 vFaceUv;
   varying vec2 vFaceSize;
+  varying vec2 vLightUv;
+  varying float vLayer;
   varying float vDepth;
 
-  // Anti-aliased grid lines in world meters.
+  // Anti-aliased grid lines in world meters (classic look).
   float grid(vec2 p, float spacing) {
     vec2 c = p / spacing;
     vec2 g = abs(fract(c - 0.5) - 0.5) / fwidth(c);
@@ -55,7 +73,6 @@ const fragmentShader = /* glsl */ `
     return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
   }
 
-  // Smooth value noise: cheap procedural stone without textures.
   float vnoise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
@@ -69,51 +86,145 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     vec3 n = normalize(vNormal);
-    vec2 plane = abs(n.y) > 0.5 ? vWorld.xz : (abs(n.x) > 0.5 ? vWorld.zy : vWorld.xy);
+    // Faces are axis-aligned: the plane's two axes are the tangent frame.
+    vec3 tu = abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : (abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
+    vec3 tv = abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    vec2 plane = vec2(dot(vWorld, tu), dot(vWorld, tv));
 
-    // Sun side full light, the other sides the style's (cool) shade.
-    vec3 light = mix(uShade, vec3(1.0), max(dot(n, uLightDir), 0.0));
-    vec3 color = vColor * light;
+    // Surface detail: albedo, roughness, cavity and the normal from the texture layer.
+    vec2 tuv = plane / ${TEXTURE_METERS.toFixed(1)};
+    vec4 detail = texture(uDetailTex, vec3(tuv, vLayer));
+    vec2 toMin = vFaceUv;
+    vec2 toMax = vFaceSize - vFaceUv;
+    #ifdef SURFACE_LITE
+    vec3 N = n;
+    #else
+    vec3 tn = texture(uNormalTex, vec3(tuv, vLayer)).xyz * 2.0 - 1.0;
+    vec3 N = normalize(n + (tu * tn.x + tv * tn.y) * uDetail);
+
+    // Rounded edges: near a face border the normal leans outward (a soft bevel).
+    float bevel = 0.045;
+    vec2 lean = vec2(
+      (1.0 - smoothstep(0.0, bevel, toMax.x)) - (1.0 - smoothstep(0.0, bevel, toMin.x)),
+      (1.0 - smoothstep(0.0, bevel, toMax.y)) - (1.0 - smoothstep(0.0, bevel, toMin.y))
+    );
+    N = normalize(N + (tu * lean.x + tv * lean.y) * 0.8 * uDetail);
+    #endif
+
+    vec3 base = vColor * mix(1.0, detail.r * 2.0, uDetail);
     if (uNoise > 0.0) {
       float stone = 0.6 * vnoise(plane * 0.9) + 0.4 * vnoise(plane * 3.7);
-      color *= 1.0 + uNoise * (stone - 0.5) * 2.0;
+      base *= 1.0 + uNoise * (stone - 0.5) * 2.0;
     }
+
+    // Baked light: R sun visibility, G ambient occlusion.
+    vec2 baked = uBaked > 0.5 && vLightUv.x >= 0.0 ? texture2D(uLightMap, vLightUv).rg : vec2(1.0);
+    float sunVis = mix(1.0, baked.r, uBaked);
+    // The bake's occlusion is gentle; a curve makes contact lines and corners read.
+    float ao = mix(1.0, pow(baked.g, 1.8), uBaked) * mix(1.0, detail.b, uDetail);
+
+    // The style's palette: shade is the light on faces away from the sun; the sun adds the
+    // rest. Ambient comes a little more from the sky above than from the ground.
+    float ndl = max(dot(N, uLightDir), 0.0);
+    float sky = 0.82 + 0.28 * (N.y * 0.5 + 0.5);
+    vec3 ambient = uShade * uSkyLight * sky * ao;
+    vec3 direct = (vec3(1.0) - uShade) * uSunColor * ndl * sunVis;
+    vec3 color = base * (ambient + direct);
+
+    #ifndef SURFACE_LITE
+    // Sun highlight (Blinn-Phong, rougher surfaces spread and dim it).
+    vec3 V = normalize(uCamera - vWorld);
+    vec3 H = normalize(uLightDir + V);
+    float rough = mix(0.85, detail.g, uDetail);
+    float shininess = mix(90.0, 6.0, rough);
+    float spec = pow(max(dot(N, H), 0.0), shininess) * (1.0 - rough) * 0.9;
+    color += uSunColor * spec * sunVis * ndl * uDetail;
+    // A faint sky sheen at grazing angles.
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    color += uSkyLight * fres * 0.08 * (1.0 - rough) * ao * uDetail;
+    #endif
 
     // Lines blend toward the style's grid and edge colors (dark outlines or glow lines).
     float lines = uGrid.x * grid(plane, 1.0) + uGrid.y * grid(plane, 4.0);
-    color = mix(color, uGridColor, lines);
+    color = mix(color, uGridColor * (ambient + direct), lines);
 
-    vec2 toEdge = min(vFaceUv, vFaceSize - vFaceUv);
-    float d = min(toEdge.x, toEdge.y);
+    float d = min(min(toMin.x, toMax.x), min(toMin.y, toMax.y));
     float edge = 1.0 - smoothstep(uEdgeWidth, uEdgeWidth + 1.5 * fwidth(d), d);
-    color = mix(color, uEdgeColor, uEdgeAmount * edge);
+    color = mix(color, uEdgeColor * (ambient + direct + 0.25), uEdgeAmount * edge);
 
     float fog = smoothstep(uFogNear, uFogFar, vDepth);
     gl_FragColor = vec4(mix(color, uFogColor, fog), 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
 
-/** The level surface shader; `fog` overrides the distance fog (far decorations). */
-export function createLevelMaterial(fog?: { near: number; far: number }): ShaderMaterial {
+/** What the level shader gets beyond the style: textures and the baked light. */
+export interface SurfaceSetup {
+  textureSize: number;
+  anisotropy: number;
+  /** Cheaper shading (Low): no normal maps, highlights or rounded edges. */
+  lite?: boolean;
+}
+
+let surface: SurfaceSetup = { textureSize: 256, anisotropy: 1 };
+
+/** Texture size and filtering for level materials made from now on (per quality preset). */
+export function setSurfaceSetup(setup: SurfaceSetup): void {
+  surface = setup;
+}
+
+/**
+ * The level surface shader; `fog` overrides the distance fog (far decorations), `lightMap`
+ * is the level's baked light (none: fully lit, no occlusion).
+ */
+export function createLevelMaterial(
+  fog?: { near: number; far: number },
+  lightMap: DataTexture | null = null,
+): ShaderMaterial {
   const style = activeStyle();
   const sun = style.world?.sunDir ?? [0.45, 1.0, 0.3];
+  const textures = surfaceTextures(surface.textureSize, surface.anisotropy);
+  // The Sky Isles look gets the textures at full strength; the classic look stays flat.
+  const detail = style.world ? 1 : 0;
   return new ShaderMaterial({
+    defines: surface.lite ? { SURFACE_LITE: '' } : {},
     vertexShader,
     fragmentShader,
     uniforms: {
       uLightDir: { value: new Vector3(...sun).normalize() },
+      uSunColor: {
+        value: new Color(style.world ? 0xffffff : 0xffffff).lerp(
+          new Color(style.world?.sunColor ?? 0xffffff),
+          0.35,
+        ),
+      },
+      uSkyLight: {
+        value: new Color(0xffffff).lerp(new Color(style.world?.skyTop ?? 0xffffff), 0.12),
+      },
       uFogColor: { value: new Color(style.sky) },
       uGridColor: { value: new Color(style.gridColor) },
-      uGrid: { value: new Vector2(...style.grid) },
+      uGrid: { value: new Vector2(...style.grid).multiplyScalar(1 - detail * 0.85) },
       uEdgeColor: { value: new Color(style.edgeColor) },
-      uEdgeAmount: { value: style.edgeAmount },
+      uEdgeAmount: { value: style.edgeAmount * (1 - detail * 0.6) },
       // Isles: wider, soft light bevels; classic: thin dark outlines.
       uEdgeWidth: { value: style.world ? 0.05 : 0.025 },
       uShade: { value: new Vector3(...style.shade) },
-      uNoise: { value: style.noise },
+      uNoise: { value: style.noise * (1 - detail * 0.6) },
       uFogNear: { value: fog?.near ?? 40 },
       uFogFar: { value: fog?.far ?? 140 },
+      uDetail: { value: detail },
+      uBaked: { value: lightMap ? 1 : 0 },
+      uCamera: { value: new Vector3() },
+      uDetailTex: { value: textures.detail },
+      uNormalTex: { value: textures.normal },
+      uLightMap: { value: lightMap },
     },
   });
+}
+
+/** Per frame: the camera position for the sun highlight. */
+export function updateLevelMaterial(material: ShaderMaterial, camera: Vector3): void {
+  const u = material.uniforms.uCamera;
+  if (u) (u.value as Vector3).copy(camera);
 }

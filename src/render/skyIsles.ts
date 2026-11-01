@@ -41,6 +41,7 @@ const skyFragment = /* glsl */ `
     float s = max(dot(d, uSunDir), 0.0);
     c += uSun * (pow(s, 900.0) * 1.6 + pow(s, 14.0) * 0.32);
     gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
@@ -94,6 +95,7 @@ const cloudFragment = /* glsl */ `
     float dist = length(vWorld.xz - uCamera.xz);
     c = mix(c, uHorizon, smoothstep(120.0, 700.0, dist));
     gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;

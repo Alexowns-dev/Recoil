@@ -5,6 +5,7 @@ import {
   type Material,
   type MeshBasicMaterial,
   type MeshLambertMaterial,
+  type MeshStandardMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { FigureKind } from './style';
@@ -247,7 +248,7 @@ const poseShader = /* glsl */ `
  * Makes a standard material pose its figure from `pose` (vertex animation: one draw call
  * per mesh however many parts move). `width`/`height` as in createFigure.
  */
-export function posable<M extends MeshLambertMaterial | MeshBasicMaterial>(
+export function posable<M extends MeshLambertMaterial | MeshStandardMaterial | MeshBasicMaterial>(
   material: M,
   pose: Pose,
   height: number,

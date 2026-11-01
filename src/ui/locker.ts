@@ -3,6 +3,7 @@ import {
   HemisphereLight,
   PerspectiveCamera,
   Scene,
+  NeutralToneMapping,
   WebGLRenderer,
   type Group,
 } from 'three';
@@ -15,6 +16,7 @@ import {
   type Progress,
   type Skin,
 } from '../game/skins';
+import { createEnvironment } from '../render/environment';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from '../render/gunModels';
 import { activeStyle } from '../render/style';
 import { GUN_NAMES } from './weaponHud';
@@ -69,7 +71,7 @@ export class Locker {
       </div>`;
     parent.appendChild(this.root);
     this.canvas = this.root.querySelector('canvas') as HTMLCanvasElement;
-    this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 2.4));
+    this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 1.2));
     const key = new DirectionalLight(0xffffff, 1.6);
     key.position.set(-1, 1.5, 1.2);
     this.scene.add(key);
@@ -123,6 +125,9 @@ export class Locker {
     if (!this.renderer) {
       try {
         this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
+        this.renderer.toneMapping = NeutralToneMapping;
+        // The guns' metal reflects the sky (standard materials since v2 M23).
+        this.scene.environment = createEnvironment(this.renderer);
       } catch {
         return; // no preview without WebGL
       }

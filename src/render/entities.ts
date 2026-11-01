@@ -6,7 +6,7 @@ import {
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   ShaderMaterial,
   Vector3,
@@ -72,7 +72,7 @@ function createShadow(): Mesh<PlaneGeometry, ShaderMaterial> {
 }
 
 interface Figure {
-  body: Mesh<BufferGeometry, MeshLambertMaterial>;
+  body: Mesh<BufferGeometry, MeshStandardMaterial>;
   beam: Mesh<BoxGeometry, MeshBasicMaterial>;
   pose: Pose;
   animator: FigureAnimator;
@@ -125,8 +125,9 @@ export class EntityView {
   ) {
     // Lights only affect the standard materials (figures, weapon); the level shader lights itself.
     const style = activeStyle();
-    scene.add(new HemisphereLight(0xfff6e6, 0x7c828c, 1.8));
-    const sun = new DirectionalLight(style.world?.sunColor ?? 0xffffff, 1.5);
+    // v2 M23: the sky environment (scene.environment) adds the ambient; less hemisphere.
+    scene.add(new HemisphereLight(0xfff6e6, 0x7c828c, 0.9));
+    const sun = new DirectionalLight(style.world?.sunColor ?? 0xffffff, 1.9);
     sun.position.set(...(style.world?.sunDir ?? [0.45, 1, 0.3]));
     scene.add(sun);
 
@@ -149,7 +150,7 @@ export class EntityView {
       const pose = createPose();
       // Own materials per figure: each flashes and poses on its own.
       const material = posable(
-        new MeshLambertMaterial({ color, vertexColors: true }),
+        new MeshStandardMaterial({ color, vertexColors: true, roughness: 0.5, metalness: 0.15 }),
         pose,
         height,
       );

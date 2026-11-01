@@ -39,6 +39,7 @@ const fragment = /* glsl */ `
     float glow = (1.0 - d) * (1.0 - d) * 0.55;
     vec3 c = (vColor * glow + vec3(1.0, 0.97, 0.9) * core) * vSide.y;
     gl_FragColor = vec4(c, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;

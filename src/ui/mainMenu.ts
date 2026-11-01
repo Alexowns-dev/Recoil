@@ -1,6 +1,7 @@
 import { TICK_RATE } from '../sim/config';
 import type { LevelDef } from '../sim/types';
-import { createRenderContext, type RenderContext } from '../render/scene';
+import type { RenderContext } from '../render/scene';
+import { createGameRenderContext } from '../game/graphics';
 import { useLevelTheme } from '../render/style';
 import { levels } from '../levels';
 import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
@@ -178,7 +179,7 @@ export function startMainMenu(root: HTMLElement): void {
     const next = document.createElement('canvas');
     next.className = 'game-canvas menu-canvas';
     root.insertBefore(next, root.firstChild);
-    const nextCtx = createRenderContext(next, a.level);
+    const nextCtx = createGameRenderContext(next, a.level, loadSettings().quality, false);
     nextCtx.setFog(90, 320);
     if (ctx && canvas) {
       const old = canvas;
@@ -187,7 +188,7 @@ export function startMainMenu(root: HTMLElement): void {
       root.appendChild(old); // fades out on top of the new one
       root.appendChild(menu);
       setTimeout(() => {
-        oldCtx.renderer.dispose();
+        oldCtx.dispose();
         old.remove();
       }, 700);
     }
@@ -264,7 +265,7 @@ export function startMainMenu(root: HTMLElement): void {
   const start = performance.now();
   const frame = (now: number): void => {
     if (ctx) {
-      const { camera, renderer, scene } = ctx;
+      const { camera } = ctx;
       const a = ((now - start) / 1000) * 0.05;
       const fly = Math.max(0, 1 - (now - shownAt) / 1800);
       const ease = fly * fly * (3 - 2 * fly);
@@ -275,8 +276,7 @@ export function startMainMenu(root: HTMLElement): void {
       const shift = radius * 0.32;
       camera.lookAt(-Math.cos(a) * shift, 2, Math.sin(a) * shift);
       ctx.updateScenery(now / 1000);
-      renderer.clear();
-      renderer.render(scene, camera);
+      ctx.render([]);
     }
     requestAnimationFrame(frame);
   };

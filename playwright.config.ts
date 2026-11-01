@@ -12,9 +12,11 @@ export default defineConfig({
   outputDir: 'test-results',
   fullyParallel: false,
   // Software WebGL is CPU-heavy; more parallel pages made timing-based tests flaky (M9).
-  workers: 4,
+  // v2 M23: 4 -> 3, the textured level shader made software WebGL busier.
+  workers: 3,
   // Software WebGL renders the sky and clouds slowly under parallel load (M14: 34 tests).
-  timeout: 45_000,
+  // v2 M23: the textured level shader is slower in software WebGL: 45 -> 60 s.
+  timeout: 60_000,
   reporter: 'list',
   use: {
     baseURL: 'http://localhost:5173',

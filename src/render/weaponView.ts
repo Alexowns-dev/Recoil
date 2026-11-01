@@ -14,6 +14,7 @@ import {
   type OctahedronGeometry,
   type MeshBasicMaterial,
   type WebGLRenderer,
+  type Texture,
 } from 'three';
 import { WeaponId } from '../sim/config';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
@@ -60,6 +61,7 @@ const flashFragment = /* glsl */ `
     float star = max(0.0, 1.0 - abs(p.x * p.y) * 18.0) * (1.0 - r);
     float a = (max(0.0, 1.0 - r) * 0.7 + star) * uAlpha;
     gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.5) * a, a);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;
@@ -146,8 +148,9 @@ export class WeaponView {
 
     this.root.scale.setScalar(SCALE);
     this.scene.add(this.root);
-    this.scene.add(new HemisphereLight(0xfff4e0, 0x6b6157, 2.2));
-    const key = new DirectionalLight(0xffffff, 1.2);
+    // v2 M23: the sky environment (setEnvironment) lights it too; less hemisphere.
+    this.scene.add(new HemisphereLight(0xfff4e0, 0x6b6157, 1.0));
+    const key = new DirectionalLight(0xffffff, 1.7);
     key.position.set(-0.5, 1, 0.8);
     this.scene.add(key);
   }
@@ -300,6 +303,11 @@ export class WeaponView {
     const alpha = this.flash.material.uniforms.uAlpha;
     if (alpha) alpha.value = flash;
     this.flash.scale.setScalar((0.7 + 0.6 * flash) * (0.6 + 0.4 * model.kick));
+  }
+
+  /** The arena's prefiltered sky light (reflections on metal, colored ambient). */
+  setEnvironment(texture: Texture): void {
+    this.scene.environment = texture;
   }
 
   render(renderer: WebGLRenderer): void {

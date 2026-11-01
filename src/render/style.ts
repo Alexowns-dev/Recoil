@@ -75,7 +75,8 @@ export const STYLES: Record<StyleId, StyleDef> = {
     edgeAmount: 0.3,
     world: {
       skyTop: 0x5f97d6,
-      sunDir: [0.45, 0.55, 0.3],
+      // v2 M23: a little lower (was y 0.55) so walls cast readable baked shadows.
+      sunDir: [0.45, 0.42, 0.3],
       sunColor: 0xffe2a8,
       cloudLight: 0xfff8ee,
       cloudShadow: 0xd8c3a6,

@@ -37,6 +37,7 @@ const fragment = /* glsl */ `
     float a = vAlpha * (1.0 - smoothstep(0.25, 1.0, d));
     if (a <= 0.003) discard;
     gl_FragColor = vec4(vColor * a, a);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
 `;

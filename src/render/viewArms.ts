@@ -3,7 +3,7 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
+  MeshStandardMaterial,
   Quaternion,
   Vector3,
   type Material,
@@ -80,8 +80,8 @@ export function addViewArms(
   left: ArmPose | null,
   glowColor: number,
 ): void {
-  const plate = new MeshLambertMaterial({ color: PLATE });
-  const frame = new MeshLambertMaterial({ color: FRAME });
+  const plate = new MeshStandardMaterial({ color: PLATE, roughness: 0.6, metalness: 0.1 });
+  const frame = new MeshStandardMaterial({ color: FRAME, roughness: 0.45, metalness: 0.5 });
   const glow = new MeshBasicMaterial({ color: glowColor });
   gun.add(arm(right, plate, frame, glow));
   if (left) gun.add(arm(left, plate, frame, glow));

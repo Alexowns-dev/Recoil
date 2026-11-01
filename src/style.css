@@ -3072,3 +3072,38 @@ body {
     background-position: 300% 0;
   }
 }
+
+/* v2 M23: frame rate counter and graphics notice */
+.fps-counter {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(10, 12, 16, 0.55);
+  color: #d8f5c8;
+  font:
+    600 12px/1.4 ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  pointer-events: none;
+}
+
+.graphics-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(10, 12, 16, 0.7);
+  color: #f3e6c8;
+  font-size: 14px;
+  pointer-events: none;
+}
+
+.fps-counter[hidden],
+.graphics-notice[hidden] {
+  display: none;
+}
