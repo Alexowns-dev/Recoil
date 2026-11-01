@@ -3,7 +3,7 @@ import type { Camera, Scene } from 'three';
 import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, InputCmd, LevelDef } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
-import { HpBar } from '../render/hpBar';
+import { EnemyBar } from '../ui/enemyBar';
 import { vec3 } from '../sim/vec';
 import { DuelHud } from '../ui/duelHud';
 import type { Hud } from '../ui/hud';
@@ -139,7 +139,7 @@ export function createModeSetup(
   if (duel) {
     const dh = new DuelHud(root, `BOT · ${botLevel}`);
     duelHud = dh;
-    const bar = new HpBar(scene);
+    const bar = new EnemyBar(root);
     const bot = session.world.entities[duel.botEntity] as EntityState;
     duel.onRespawn = (side, yaw) => {
       if (side === 0) setup.onPlayerFacing?.(yaw);
@@ -167,7 +167,15 @@ export function createModeSetup(
       hud.setHp(session.player.hp, config.weapon.maxHp);
       hud.setShield(session.player.alive && session.player.invulnerable);
       session.interpolatedPosition(duel.botEntity, alpha, botPos);
-      bar.update(bot.alive, botPos, config.body.height, bot.hp, config.weapon.maxHp, camera);
+      bar.update(
+        bot.alive,
+        botPos,
+        config.body.height,
+        bot.hp,
+        config.weapon.maxHp,
+        camera,
+        level.boxes,
+      );
     };
   }
   return setup;

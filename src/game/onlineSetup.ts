@@ -7,7 +7,7 @@ import { NetClient, OPP } from '../net/client/netClient';
 import { gameServerUrl } from '../net/client/serverUrl';
 import type { ClientMsg, ServerMsg } from '../net/protocol';
 import type { BotLevel } from '../sim/config';
-import { HpBar } from '../render/hpBar';
+import { EnemyBar } from '../ui/enemyBar';
 import type { EntityState, InputCmd } from '../sim/types';
 import { vec3 } from '../sim/vec';
 import { DuelHud } from '../ui/duelHud';
@@ -31,7 +31,7 @@ const BOT_ROOMS: Record<string, BotLevel> = {
  */
 export function createOnlineSetup(
   room: string,
-  scene: Scene,
+  _scene: Scene,
   root: HTMLElement,
   hud: Hud,
   _audio: GameAudio,
@@ -57,7 +57,7 @@ export function createOnlineSetup(
   const onlineHud = new OnlineHud(root);
   if (lag) onlineHud.pingNote = ` (simulated +${lag.lagMs}±${lag.jitterMs} each way)`;
   const duelHud = new DuelHud(root, botLevel ? `BOT · ${botLevel.toUpperCase()}` : 'OPPONENT');
-  const bar = new HpBar(scene);
+  const bar = new EnemyBar(root);
   const oppPos = vec3();
   const idle: InputCmd = { tick: 0, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons: 0 };
   let lastPing = 0;
@@ -147,6 +147,7 @@ export function createOnlineSetup(
         opp.hp,
         net.config.weapon.maxHp,
         camera,
+        net.world.level.boxes,
       );
       onlineHud.setPing(net.clock.rttMs);
       if (net.finished && !shownEnd) duelHud.showEnd(net.scores, endHint());

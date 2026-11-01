@@ -3107,3 +3107,55 @@ body {
 .graphics-notice[hidden] {
   display: none;
 }
+
+/* v2 M23: the opponent's health bar, in screen space over its head */
+.enemy-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 6px;
+  padding: 1px;
+  border-radius: 3px;
+  background: rgba(8, 10, 14, 0.62);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.enemy-bar.on {
+  opacity: 1;
+}
+
+.enemy-bar-fill,
+.enemy-bar-chip {
+  position: absolute;
+  inset: 1px;
+  border-radius: 2px;
+  transform-origin: left center;
+}
+
+.enemy-bar-chip {
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.enemy-bar-fill {
+  background: #ff5d4a;
+}
+
+.enemy-bar[data-level='mid'] .enemy-bar-fill {
+  background: #ff8a3a;
+}
+
+.enemy-bar[data-level='low'] .enemy-bar-fill {
+  background: #ff3b3b;
+}
+
+/* v2 M23: soft vignette over the 3D picture (no GPU pass) */
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 12, 4, 0.32) 100%);
+}

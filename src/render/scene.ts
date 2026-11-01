@@ -13,6 +13,7 @@ import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
 import { levelTrims } from './decor';
+import { useGrading } from './grading';
 import { createLevelMesh } from './levelMesh';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
@@ -64,9 +65,11 @@ export function createRenderContext(
   // Frames are cleared manually: the weapon renders in a second pass on top.
   renderer.autoClear = false;
   renderer.info.autoReset = false;
-  // Neutral tone mapping keeps the palette's colors and only rolls off highlights.
+  // Neutral tone mapping keeps the palette's colors and only rolls off highlights; the
+  // Sky Isles look grades each arena's mood inside it (no extra pass).
   renderer.toneMapping = NeutralToneMapping;
   renderer.toneMappingExposure = 1;
+  if (activeStyle().world) useGrading(renderer, level.theme ?? 'noon');
 
   setSurfaceSetup({
     textureSize: quality.textureSize,

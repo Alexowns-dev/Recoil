@@ -72,6 +72,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   root.appendChild(canvas);
+  // A soft vignette over the picture (v2 M23): CSS, so it costs the GPU nothing.
+  if (activeStyle().world) {
+    const vignette = document.createElement('div');
+    vignette.className = 'vignette';
+    root.appendChild(vignette);
+  }
 
   const ctx = createGameRenderContext(canvas, level, loadSettings().quality, isTestMode());
   const { camera, renderer, scene } = ctx;

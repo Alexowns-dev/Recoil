@@ -605,6 +605,17 @@
   - Measured on the dev machine (forced frames with read-back, playground, Ultra):
     17.0 -> ~10 ms per frame. Draw calls: Low and High 33.
 
+- **v2 M23 playtest 3 (user, 2026-11-01):** no more lag on Ultra, but it looked less good
+  than with the post chain; the opponent's HP bar glitched behind walls on Sky Crown.
+- **v2 M23 look and HP bar done.** `check` (269 tests), `build`, `test:e2e` (40) green.
+  - Grading per arena mood inside the tone mapping (`grading.ts`: a custom tone mapping
+    with gain, saturation and contrast before three's Neutral): every material gets it,
+    no extra pass. A CSS vignette over the canvas (no GPU cost).
+  - The opponent's HP bar is a screen-space HTML bar (`src/ui/enemyBar.ts`, the 3D plane
+    `hpBar.ts` is gone: it cut into walls and its two planes flickered at distance). It
+    shows only while the camera has a clear line to the opponent's head or chest, fades,
+    shrinks with distance (42-74 px), and a white chip trails each hit.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
