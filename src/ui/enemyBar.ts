@@ -1,10 +1,14 @@
-import { Vector3, type Camera } from 'three';
+import { Vector3, type Camera, type PerspectiveCamera } from 'three';
 import { raycastLevel } from '../sim/raycast';
 import type { Box, Vec3 } from '../sim/types';
 
-/** px: bar width up close and far away (it shrinks with distance, like a name tag). */
-const MAX_WIDTH = 74;
-const MIN_WIDTH = 42;
+/**
+ * The bar is as wide as the opponent looks on screen (its body width, times `WIDTH_K`),
+ * between these limits in px: small far away, larger up close or through the scope.
+ */
+const WIDTH_K = 1.25;
+const MAX_WIDTH = 56;
+const MIN_WIDTH = 14;
 /** m above the head. */
 const ABOVE = 0.32;
 /** s before the white "damage taken" part catches up with the new health. */
@@ -17,8 +21,8 @@ const head = new Vector3();
 /**
  * The opponent's health bar (v2 M23): a crisp screen-space bar over its head, not a 3D
  * plane in the world (that one cut into walls and flickered). It shows only while the
- * opponent is in sight from the camera (head or chest), fades in and out, shrinks with
- * distance, and a white chip trails a hit for a moment.
+ * opponent is in sight from the camera (head or chest), fades in and out, is about as wide
+ * as the opponent looks (zooming in makes it larger), and a white chip trails each hit.
  */
 export class EnemyBar {
   private readonly el: HTMLDivElement;
@@ -79,8 +83,12 @@ export class EnemyBar {
     const parent = this.el.parentElement as HTMLElement;
     const x = (head.x * 0.5 + 0.5) * parent.clientWidth;
     const y = (0.5 - head.y * 0.5) * parent.clientHeight;
-    const dist = eye.distanceTo(dir.set(feet.x, feet.y, feet.z));
-    const width = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, 700 / Math.max(dist, 1))));
+    // On-screen size of the body (0.8 m wide) at this distance, with this field of view.
+    const dist = Math.max(1, eye.distanceTo(dir.set(feet.x, feet.y, feet.z)));
+    const fov = ((camera as PerspectiveCamera).fov ?? 70) * (Math.PI / 180);
+    const focal = parent.clientHeight / 2 / Math.tan(fov / 2);
+    const body = (0.8 * focal) / dist;
+    const width = Math.round(Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, body * WIDTH_K)));
     this.el.style.width = `${width}px`;
     this.el.style.transform = `translate3d(${Math.round(x - width / 2)}px, ${Math.round(y)}px, 0)`;
   }

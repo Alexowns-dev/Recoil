@@ -3113,11 +3113,9 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  height: 6px;
-  padding: 1px;
-  border-radius: 3px;
-  background: rgba(8, 10, 14, 0.62);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(8, 10, 14, 0.55);
   opacity: 0;
   transition: opacity 0.15s ease-out;
   pointer-events: none;
@@ -3131,7 +3129,7 @@ body {
 .enemy-bar-fill,
 .enemy-bar-chip {
   position: absolute;
-  inset: 1px;
+  inset: 0;
   border-radius: 2px;
   transform-origin: left center;
 }
