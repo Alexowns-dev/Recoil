@@ -64,9 +64,8 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m21-menu.png' });
   await page.locator('[data-click="play"]').click();
   await expect(page).toHaveURL(/level=duel-3&bot=insane/);
-  await page.goto('/'); // arena and difficulty are remembered, Continue offers them
-  await expect(page.locator('.continue-text')).toContainText('Sky Crown');
-  await page.locator('button[data-mode="duel"]').click();
+  await page.goto('/'); // mode, arena and difficulty are remembered
+  await expect(page.locator('.play-sub')).toContainText('Sky Crown');
   await expect(page.locator('button[data-arena="duel-3"]')).toHaveClass(/active/);
   await expect(page.locator('button[data-bot="insane"]')).toHaveClass(/active/);
 });

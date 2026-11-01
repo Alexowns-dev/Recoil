@@ -60,13 +60,11 @@ test('sweep: every menu screen opens and closes', async ({ page }) => {
   await page.goto('/');
   for (const mode of ['duel', 'brawl', 'practice']) {
     await page.locator(`button[data-mode="${mode}"]`).click();
-    await page.locator('.menu-view:not([hidden]) button[data-click="back"]').click();
   }
   await page.locator('button[data-mode="duel"]').click();
   for (const id of ['duel-2', 'duel-3', 'foundry', 'random', 'duel-1']) {
     await page.locator(`button[data-arena="${id}"]`).click();
   }
-  await page.locator('.menu-view:not([hidden]) button[data-click="back"]').click();
   for (const name of ['How to play', 'Locker', 'Settings']) {
     await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
     if (name === 'Settings') {

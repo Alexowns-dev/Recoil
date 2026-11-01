@@ -8,7 +8,7 @@ import {
   type Texture,
 } from 'three';
 import { createEnvironment } from './environment';
-import { createIslesScenery } from './skyIsles';
+import { createIslesScenery, type IslesScenery } from './skyIsles';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
@@ -47,6 +47,38 @@ export interface RenderOptions {
   quality?: QualityPreset;
 }
 
+/** A level's world in the active style: level mesh, trims, sky and isles, environment. */
+export interface WorldScene {
+  scene: Scene;
+  environment: Texture;
+  scenery: IslesScenery | null;
+  levelMaterial: ShaderMaterial;
+}
+
+/**
+ * Builds a level's scene for `renderer` in the active style (v2 M27: shared by the game
+ * and the menu preview, which keeps one renderer and switches between scenes).
+ */
+export function buildWorldScene(
+  renderer: WebGLRenderer,
+  level: LevelDef,
+  quality: QualityPreset,
+): WorldScene {
+  const scene = new Scene();
+  const environment = createEnvironment(renderer, quality.lite ? 64 : 128);
+  scene.environment = environment;
+  const style = activeStyle();
+  scene.background = new Color(style.sky);
+  const world = style.world;
+  // Trims along edges and wall feet (Sky Isles look only; the classic look stays plain).
+  const trims = world ? levelTrims(level, style) : [];
+  const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0, trims);
+  scene.add(levelMesh);
+  const scenery = world ? createIslesScenery(level, style, world) : null;
+  if (scenery) scene.add(...scenery.meshes);
+  return { scene, environment, scenery, levelMaterial: levelMesh.material as ShaderMaterial };
+}
+
 export function createRenderContext(
   canvas: HTMLCanvasElement,
   level: LevelDef,
@@ -76,19 +108,7 @@ export function createRenderContext(
     anisotropy: Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy()),
     lite: quality.lite,
   });
-  const scene = new Scene();
-  const environment = createEnvironment(renderer, quality.lite ? 64 : 128);
-  scene.environment = environment;
-  const style = activeStyle();
-  scene.background = new Color(style.sky);
-  const world = style.world;
-  // Trims along edges and wall feet (Sky Isles look only; the classic look stays plain).
-  const trims = world ? levelTrims(level, style) : [];
-  const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0, trims);
-  scene.add(levelMesh);
-  const scenery = world ? createIslesScenery(level, style, world) : null;
-  if (scenery) scene.add(...scenery.meshes);
-  const levelMaterial = levelMesh.material as ShaderMaterial;
+  const { scene, environment, scenery, levelMaterial } = buildWorldScene(renderer, level, quality);
 
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.

@@ -760,9 +760,18 @@
   - Minimap (`src/ui/minimap.ts`): a round radar top left that turns with the view; the
     level drawn once from above (higher = lighter); teammates always (for TDM), enemies
     only for 2 s after they fire. Redraws at 30 Hz. Setting, on by default.
-  - Main menu like CoD/Valorant: home view with a Continue card (last mode, map,
-    difficulty) and mode cards (Duel, Brawl, Practice); a fight mode opens its view with
-    the map tiles plus Random, the difficulty and Play; Practice its own list.
+  - Main menu rebuilt (playtest: the first try with Continue and back buttons did not
+    fit): one page on the live arena, no panel box. A slim top bar (RECOIL, Play /
+    Locker / How to play / Settings, the level badge); the game modes in a left column
+    (Team Deathmatch already listed as "Soon"); the arena's name on the right; along the
+    bottom the map tiles with a top-down picture (`arenaThumb.ts`) plus Random, the
+    difficulty and a big Play button that says what it starts. Practice shows its
+    entries along the bottom instead.
+  - Menu backdrop (`menuPreview.ts`): one renderer for all arenas instead of a new
+    WebGL context per switch (that was the 1 s hang: shaders compiled again). Every
+    arena's scene is built once and compiled in the background (`compileAsync`), with
+    its grade kept by a theme key in the materials' program keys; a switch is a 90 ms
+    dim and an instant swap. It rests while the guide, locker or settings are open.
 
 ## Decisions
 

@@ -1,10 +1,7 @@
 import { defaultConfig, TICK_RATE } from '../sim/config';
 import type { LevelDef } from '../sim/types';
-import type { RenderContext } from '../render/scene';
-import { createGameRenderContext, pickQuality } from '../game/graphics';
-import { prebakeLevel } from '../render/prebake';
+import { pickQuality } from '../game/graphics';
 import { QUALITY } from '../render/quality';
-import { useLevelTheme } from '../render/style';
 import { levels } from '../levels';
 import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
 import { playground } from '../levels/playground';
@@ -16,6 +13,8 @@ import { Guide } from './guide';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
+import { arenaThumb } from './arenaThumb';
+import { MenuPreview } from './menuPreview';
 import { xpBadgeHtml } from './xpLine';
 
 const NAMES: Record<string, string> = {
@@ -122,30 +121,23 @@ function arenaCards(): string {
     const [w, d] = footprint(a.level);
     const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
     return `<button class="arena-card" data-arena="${a.level.id}" style="--mood:${mood}">
+        <img alt="" src="${arenaThumb(a.level, mood)}">
         <b>${a.name}</b><small>${a.size} · ${w}×${d} m</small>
       </button>`;
   });
   cards.push(`<button class="arena-card random" data-arena="${RANDOM}" style="--mood:#c9c2b2">
-      <b>Random</b><small>Surprise me</small>
+      <span class="random-mark">?</span>
+      <b>Random</b><small>Any arena</small>
     </button>`);
   return cards.join('');
 }
 
-/** The mode cards on the home view (v2 M27: modes first, maps on the next view). */
-const MODE_CARDS: { mode: MenuMode; name: string; text: string; color: string }[] = [
-  { mode: 'duel', name: 'Duel', text: '1 vs 1 against a bot · 60 s rounds', color: '#ffc94a' },
-  {
-    mode: 'brawl',
-    name: 'Brawl',
-    text: 'Everyone against everyone · first to 20',
-    color: '#ff6a3d',
-  },
-  {
-    mode: 'practice',
-    name: 'Practice',
-    text: 'Playground · time trials · aim training',
-    color: '#5fb4ff',
-  },
+/** The modes in the left column; Team Deathmatch shows as coming (room for it, v3 M28). */
+const MODE_CARDS: { mode: MenuMode | null; name: string; text: string; color: string }[] = [
+  { mode: 'duel', name: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
+  { mode: 'brawl', name: 'Brawl', text: 'Free for all · first to 20', color: '#ff6a3d' },
+  { mode: null, name: 'Team Deathmatch', text: '4 vs 4', color: '#5fb4ff' },
+  { mode: 'practice', name: 'Practice', text: 'Playground · time trials · aim', color: '#8fe07a' },
 ];
 
 function practicePane(records: RecordStore): string {
@@ -173,49 +165,55 @@ function practicePane(records: RecordStore): string {
 }
 
 /**
- * Main menu (SPEC M6, redesigned in M21, v2 M24 and v2 M27): the selected arena turns
- * slowly behind the menu in its own light. Like CoD and Valorant, modes come first: the
- * home view has a Continue card (last mode and map) and the mode cards; a fight mode opens
- * its own view with the map tiles (and Random), the difficulty and one Play button that
- * says what it starts. How to play / locker / settings as links.
+ * Main menu (SPEC M6; v2 M27 rebuilt like Valorant and CoD): the selected arena turns
+ * slowly behind everything. A slim top bar (brand, Play / Locker / How to play / Settings,
+ * the player's level); the game modes in a column on the left; along the bottom the
+ * selected mode's maps as tiles with a top-down picture (and Random), the difficulty and
+ * one big Play button that says what it starts. Practice lists its entries instead. One
+ * page, no back buttons; new modes and screens get their place in the column and the bar.
  */
 export function startMainMenu(root: HTMLElement): void {
   const records = new RecordStore();
   let arena = load(ARENA_KEY, (v) => ARENAS.some((a) => a.level.id === v), 'duel-1');
   let bot = load(BOT_KEY, (v) => (BOT_LEVELS as readonly string[]).includes(v), 'medium');
   let mode = load(MODE_KEY, (v) => (MODES as readonly string[]).includes(v), 'duel') as MenuMode;
-  /** Which view of the panel shows: the modes, a fight mode's maps, or practice. */
-  let view: 'home' | 'fight' | 'practice' = 'home';
   let random = load(RANDOM_KEY, () => true, '') === '1';
   const kills = defaultConfig.rules.brawlKills;
   const info = (): ArenaInfo =>
     ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
 
+  const canvas = document.createElement('canvas');
+  canvas.className = 'game-canvas menu-canvas';
+  root.insertBefore(canvas, root.firstChild);
   const menu = document.createElement('div');
-  menu.className = 'menu-screen main-menu';
+  menu.className = 'menu-screen main-menu mm';
   menu.innerHTML = `
-    <div class="menu-panel main-panel">
-      <header class="menu-title">
-        ${xpBadgeHtml()}
-        <h1>RECOIL</h1>
-        <p class="menu-tagline">Every shot moves you.</p>
-      </header>
-      <section class="menu-view" data-view="home">
-        <button class="continue-card" data-click="continue"><small>Continue</small><b class="continue-text"></b><span>›</span></button>
-        <h3>Play</h3>
-        <div class="mode-cards">${MODE_CARDS.map(
-          (m) => `<button class="mode-card" data-mode="${m.mode}" style="--mode:${m.color}">
-              <b>${m.name}</b><small>${m.text}</small><span class="menu-chevron">›</span>
-            </button>`,
-        ).join('')}</div>
-      </section>
-      <section class="menu-view" data-view="fight">
-        <header class="view-head">
-          <button class="back-button" data-click="back" aria-label="Back">‹</button>
-          <div><small>Mode</small><b class="view-title"></b></div>
-        </header>
-        <h3>Map</h3>
-        <div class="arena-cards">${arenaCards()}</div>
+    <div class="mm-fade"></div>
+    <div class="mm-shade"></div>
+    <header class="mm-top">
+      <div class="mm-brand"><b>RECOIL</b><small>Every shot moves you.</small></div>
+      <nav class="mm-nav">
+        <button class="mm-tab active" data-click="play-tab">Play</button>
+        <button class="mm-tab" data-click="locker">Locker</button>
+        <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
+        <button class="mm-tab" data-click="settings">Settings</button>
+      </nav>
+      <div class="mm-player">${xpBadgeHtml()}</div>
+    </header>
+    <aside class="mm-side">
+      <h3>Game mode</h3>
+      <div class="mode-cards">${MODE_CARDS.map((m) =>
+        m.mode
+          ? `<button class="mode-card" data-mode="${m.mode}" style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small></button>`
+          : `<button class="mode-card soon" disabled style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small><i>Soon</i></button>`,
+      ).join('')}</div>
+      ${onlineEnabled() ? ONLINE_ROW : ''}
+    </aside>
+    <section class="mm-practice" data-view="practice"><h3>Practice</h3>${practicePane(records)}</section>
+    <aside class="arena-info" data-view="fight"></aside>
+    <footer class="mm-bottom" data-view="fight">
+      <div class="mm-maps"><h3>Map</h3><div class="arena-cards">${arenaCards()}</div></div>
+      <div class="mm-launch">
         <h3>Bot difficulty</h3>
         <div class="segmented bot-levels">${BOT_LEVELS.map(
           (l) =>
@@ -224,92 +222,46 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="menu-button primary play-button" data-click="play">
           <span class="play-main">Play</span><small class="play-sub"></small>
         </button>
-        ${onlineEnabled() ? ONLINE_ROW : ''}
-      </section>
-      <section class="menu-view" data-view="practice">
-        <header class="view-head">
-          <button class="back-button" data-click="back" aria-label="Back">‹</button>
-          <div><small>Mode</small><b>Practice</b></div>
-        </header>
-        ${practicePane(records)}
-      </section>
-      <nav class="menu-links">
-        <button class="menu-link" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
-        <button class="menu-link" data-click="locker">Locker</button>
-        <button class="menu-link" data-click="settings">Settings</button>
-      </nav>
-      <footer class="menu-bottom">
-        <span>Mouse &amp; keyboard · Esc pauses</span>
-        <span class="menu-version">${VERSION}</span>
-      </footer>
-    </div>
-    <aside class="arena-info"></aside>`;
+      </div>
+    </footer>
+    <div class="mm-version">${VERSION}</div>`;
   root.appendChild(menu);
   const infoEl = menu.querySelector('.arena-info') as HTMLElement;
   const playMain = menu.querySelector('.play-main') as HTMLElement;
   const playSub = menu.querySelector('.play-sub') as HTMLElement;
 
-  const modeName = (m: MenuMode): string => MODE_CARDS.find((c) => c.mode === m)?.name ?? m;
-  /** The views, the Continue card and what the Play button starts. */
+  const quality = QUALITY[pickQuality(loadSettings().quality, false)];
+  const preview = new MenuPreview(canvas, menu.querySelector('.mm-fade') as HTMLElement, quality);
+
+  /** Everything that depends on the mode, the arena and the difficulty. */
   const describe = (): void => {
     const a = info();
     const brawl = mode === 'brawl';
-    const where = random ? 'Random map' : a.name;
+    const where = random ? 'Random arena' : a.name;
     playMain.textContent = brawl ? 'Play Brawl' : 'Play Duel';
     playSub.textContent = brawl
-      ? `${where} · ${random ? 'bots by map' : `you + ${a.brawlBots} bots`} · first to ${kills}`
+      ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
       : `${where} · 1 vs 1 · ${title(bot)} bot`;
-    (menu.querySelector('.view-title') as HTMLElement).textContent = modeName(mode);
-    (menu.querySelector('.continue-text') as HTMLElement).textContent =
-      mode === 'practice' ? 'Practice' : `${modeName(mode)} · ${where} · ${title(bot)}`;
+    menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.mode === mode);
+    });
     menu.querySelectorAll<HTMLElement>('[data-view]').forEach((el) => {
-      el.hidden = el.dataset.view !== view;
+      el.hidden = (el.dataset.view === 'practice') !== (mode === 'practice');
     });
     menu.querySelectorAll<HTMLElement>('[data-arena]').forEach((el) => {
-      el.classList.toggle(
-        'active',
-        random ? el.dataset.arena === RANDOM : el.dataset.arena === arena,
-      );
+      const on = random ? el.dataset.arena === RANDOM : el.dataset.arena === arena;
+      el.classList.toggle('active', on);
+    });
+    menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.bot === bot);
     });
     const online = menu.querySelector<HTMLElement>('.online-row');
     if (online) online.hidden = mode !== 'duel';
-    infoEl.hidden = view === 'practice';
   };
-  const play = (): void => {
-    const pool = ARENAS.map((x) => x.level.id);
-    const id = random ? (pool[Math.floor(Math.random() * pool.length)] ?? arena) : arena;
-    goTo(id, bot, undefined, mode === 'brawl' ? 'brawl' : undefined);
-  };
-
-  // The arena preview: a canvas per arena look (its own light), cross-faded on a change.
-  let ctx: RenderContext | null = null;
-  let canvas: HTMLCanvasElement | null = null;
-  let shownAt = performance.now();
-  let radius = 60;
   const showArena = (): void => {
     const a = info();
-    useLevelTheme(a.level);
-    const next = document.createElement('canvas');
-    next.className = 'game-canvas menu-canvas';
-    root.insertBefore(next, root.firstChild);
-    const nextCtx = createGameRenderContext(next, a.level, loadSettings().quality, false);
-    nextCtx.setFog(90, 320);
-    if (ctx && canvas) {
-      const old = canvas;
-      const oldCtx = ctx;
-      old.classList.add('leaving');
-      root.appendChild(old); // fades out on top of the new one
-      root.appendChild(menu);
-      setTimeout(() => {
-        oldCtx.dispose();
-        old.remove();
-      }, 700);
-    }
-    ctx = nextCtx;
-    canvas = next;
-    shownAt = performance.now();
+    preview.show(a.level);
     const [w, d] = footprint(a.level);
-    radius = Math.max(w, d) * 0.62 + 18;
     infoEl.innerHTML = `
       <div class="arena-tag">${a.size} · ${w} × ${d} m · ${a.mood}</div>
       <div class="arena-name">${a.name}</div>
@@ -319,20 +271,16 @@ export function startMainMenu(root: HTMLElement): void {
     infoEl.classList.add('enter');
     describe();
   };
-  const showBot = (): void => {
-    menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
-      el.classList.toggle('active', el.dataset.bot === bot);
-    });
-    describe();
+  const play = (): void => {
+    const pool = ARENAS.map((x) => x.level.id);
+    const id = random ? (pool[Math.floor(Math.random() * pool.length)] ?? arena) : arena;
+    goTo(id, bot, undefined, mode === 'brawl' ? 'brawl' : undefined);
   };
   showArena();
-  showBot();
-  window.addEventListener('resize', () => ctx?.resize());
-  // Meanwhile the other arenas' light bakes in a worker: picking one later shows it at once.
-  const texel = QUALITY[pickQuality(loadSettings().quality, false)].lightTexel;
-  void ARENAS.reduce<Promise<void>>(
-    (chain, a) => chain.then(() => prebakeLevel(a.level, texel)),
-    Promise.resolve(),
+  // Meanwhile every arena gets ready in the background: a later switch is instant.
+  preview.warm(
+    ARENAS.map((a) => a.level),
+    quality.lightTexel,
   );
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
@@ -348,21 +296,12 @@ export function startMainMenu(root: HTMLElement): void {
     menu.hidden = false;
   });
   menu.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLElement>('button');
-    if (!el) return;
+    const el = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    if (!el || el.disabled) return;
     if (el.dataset.mode) {
       mode = el.dataset.mode as MenuMode;
       store(MODE_KEY, mode);
-      view = mode === 'practice' ? 'practice' : 'fight';
       describe();
-    } else if (el.dataset.click === 'back') {
-      view = 'home';
-      describe();
-    } else if (el.dataset.click === 'continue') {
-      if (mode === 'practice') {
-        view = 'practice';
-        describe();
-      } else play();
     } else if (el.dataset.arena === RANDOM) {
       random = true;
       store(RANDOM_KEY, '1');
@@ -370,17 +309,15 @@ export function startMainMenu(root: HTMLElement): void {
     } else if (el.dataset.arena) {
       random = false;
       store(RANDOM_KEY, '');
-      if (el.dataset.arena === arena) {
-        describe();
-        return;
-      }
-      arena = el.dataset.arena;
-      store(ARENA_KEY, arena);
-      showArena();
+      if (el.dataset.arena !== arena) {
+        arena = el.dataset.arena;
+        store(ARENA_KEY, arena);
+        showArena();
+      } else describe();
     } else if (el.dataset.bot) {
       bot = el.dataset.bot;
       store(BOT_KEY, bot);
-      showBot();
+      describe();
     } else if (el.dataset.click === 'play') play();
     else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
     else if (el.dataset.click === 'create') goOnline('create');
@@ -401,23 +338,9 @@ export function startMainMenu(root: HTMLElement): void {
     }
   });
 
-  // A slow cinematic orbit; a new arena flies in from further out and higher up.
-  const start = performance.now();
   const frame = (now: number): void => {
-    if (ctx) {
-      const { camera } = ctx;
-      const a = ((now - start) / 1000) * 0.05;
-      const fly = Math.max(0, 1 - (now - shownAt) / 1800);
-      const ease = fly * fly * (3 - 2 * fly);
-      const r = radius * (1 + 0.6 * ease);
-      const y = radius * 0.36 + 18 * ease + Math.sin(a * 2) * 2;
-      camera.position.set(Math.sin(a) * r, y, Math.cos(a) * r);
-      // Look a little left of the arena: it shows to the right of the menu panel.
-      const shift = radius * 0.32;
-      camera.lookAt(-Math.cos(a) * shift, 2, Math.sin(a) * shift);
-      ctx.updateScenery(now / 1000);
-      ctx.render([]);
-    }
+    // Behind the guide, the locker or the settings the backdrop rests (they have their own).
+    if (!menu.hidden) preview.render(now);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
