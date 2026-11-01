@@ -167,7 +167,7 @@ test('a dummy shot off the arena edge counts as a ring-out', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('real keys: W walks, double-tap W and Shift+W sprint (M10)', async ({ page }) => {
+test('real keys: W walks, double-tap W and Shift+W sprint (M10) @solo', async ({ page }) => {
   await page.goto('/?test=1&level=playground');
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
   const speedAfter = async (keys: () => Promise<void>): Promise<number> => {

@@ -26,6 +26,10 @@ test('sky isles: arena, robot, break-apart on a kill, playground, course', async
   await open(page, '/?test=1&level=duel-1&bot=easy&style=isles');
   await page.evaluate(() => {
     const hook = window.__kickflip!;
+    // Both out of their spawn shelters (v2 M22): the player at the north edge, the robot
+    // south of the center block.
+    hook.setPlayer({ pos: { x: 0, y: 0, z: 9.5 } });
+    hook.setEntity(hook.getDuel()!.botEntity, { pos: { x: 3, y: 0, z: -7 } });
     const me = hook.getPlayer();
     hook.step({ yaw: Math.atan2(me.pos.x, me.pos.z), pitch: -0.05 }, 1);
   });
@@ -62,10 +66,11 @@ test('sky isles: arena, robot, break-apart on a kill, playground, course', async
   expect(killed).toBe(true);
   calls.push(await shot(page, 'artifacts/m11-break.png', 250));
 
-  // Arena 2 from a spawn, looking across the bridge.
+  // Arena 2 from in front of a spawn shelter, looking across the bridge.
   await open(page, '/?test=1&level=duel-2&bot=easy&style=isles');
   await page.evaluate(() => {
     const hook = window.__kickflip!;
+    hook.setPlayer({ pos: { x: -11, y: 0, z: 12.5 } });
     const me = hook.getPlayer();
     hook.step({ yaw: Math.atan2(me.pos.x, me.pos.z), pitch: 0.02 }, 1);
   });

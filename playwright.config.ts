@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const browser = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 1280, height: 720 },
+  // Software WebGL so the canvas renders in headless runs.
+  launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+};
+
 export default defineConfig({
   testDir: 'e2e',
   outputDir: 'test-results',
@@ -16,12 +23,17 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 720 },
-        // Software WebGL so the canvas renders in headless runs.
-        launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
-      },
+      grepInvert: /@solo/,
+      use: browser,
+    },
+    {
+      // Real-time tests that need the machine to themselves (two software-rendered pages
+      // online, real key timing): run after all others, one at a time (v2 M22).
+      name: 'solo',
+      grep: /@solo/,
+      dependencies: ['chromium'],
+      workers: 1,
+      use: browser,
     },
   ],
   webServer: [

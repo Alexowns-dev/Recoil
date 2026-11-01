@@ -14,6 +14,8 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
     const hook = window.__kickflip!;
     hook.setManual(true);
     hook.restart();
+    // Out of the spawn shelter (v2 M22) into the open.
+    hook.setPlayer({ pos: { x: 0, y: 0, z: 6 } });
     for (let t = 0; t < 1800; t++) {
       const p = hook.step({ yaw: Math.PI, pitch: 0 }, 1);
       if (p.hp < 100 || !p.alive || hook.getDuel()!.scores[1]! > 0) return t;
@@ -29,6 +31,9 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
     const hook = window.__kickflip!;
     hook.restart();
     const duel = hook.getDuel()!;
+    // Both out of their spawn shelters, the center block between them.
+    hook.setPlayer({ pos: { x: 0, y: 0, z: 6 } });
+    hook.setEntity(duel.botEntity, { pos: { x: 0, y: 0, z: -6 } });
     for (let shot = 0; shot < 8 && hook.getDuel()!.scores[0]! === 0; shot++) {
       const me = hook.getPlayer();
       const bot = hook.getEntity(duel.botEntity);

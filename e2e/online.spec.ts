@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Online 1v1 (M8): two browsers, one game server (`npm run server`, started by Playwright). */
-test('online: two browsers play a duel through the game server', async ({ browser }) => {
+test('online: two browsers play a duel through the game server @solo', async ({ browser }) => {
   test.setTimeout(120_000); // two software-rendered browsers
   const errors: string[] = [];
   const open = async (url: string): Promise<Page> => {
@@ -27,11 +27,54 @@ test('online: two browsers play a duel through the game server', async ({ browse
     await expect(page.locator('.online-ping')).toHaveText(/ping \d+ ms/);
   }
 
+  // Both side-step out of their spawn shelters (v2 M22: open to the sides) until they are
+  // 3 m out, then stand. Position-based: software-rendered pages run few frames.
+  await Promise.all(
+    [a, b].map((page) =>
+      page.evaluate(async () => {
+        const hook = window.__kickflip!;
+        // The first snapshot may still move the player to its real spawn: a jump of more
+        // than 2 m between two polls restarts the measurement there.
+        let start = hook.getPlayer();
+        let last = start.pos;
+        for (const end = performance.now() + 20_000; performance.now() < end;) {
+          const p = hook.getPlayer();
+          if (Math.hypot(p.pos.x - last.x, p.pos.z - last.z) > 2) start = p;
+          last = p.pos;
+          hook.holdInput({ yaw: start.yaw, pitch: 0, moveX: 1 });
+          if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 3) break;
+          await new Promise((r) => setTimeout(r, 30));
+        }
+        hook.holdInput(null);
+      }),
+    ),
+  );
+
   // A aims at B's head (clears the 1.5 m center block), holds the trigger and walks toward B
   // (else the recoil of every shot pushes A off the arena first); B stands still.
+  // B meanwhile walks toward A until 8 m away (both meet in the open sooner), then stands.
+  const approach = b.evaluate(async () => {
+    const hook = window.__kickflip!;
+    for (const end = performance.now() + 45_000; performance.now() < end;) {
+      const me = hook.getPlayer();
+      const opp = hook.getEntity(1);
+      const dx = opp.pos.x - me.pos.x;
+      const dz = opp.pos.z - me.pos.z;
+      const close = Math.hypot(dx, dz) < 8 || !me.alive || hook.getOnline()!.scores[1]! > 0;
+      if (close) break;
+      hook.holdInput({ yaw: Math.atan2(-dx, -dz), pitch: 0, moveZ: 1 });
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    hook.holdInput(null);
+  });
   const hit = await a.evaluate(async () => {
     const hook = window.__kickflip!;
     // Time-based: under parallel load the software-rendered pages run few frames.
+    // Stuck at a wall (a spawn shelter in the way): side-step a moment, then go on.
+    let check = performance.now();
+    let last = hook.getPlayer().pos;
+    let sideUntil = 0;
+    let side = 1;
     for (const end = performance.now() + 45_000; performance.now() < end;) {
       const me = hook.getPlayer();
       const opp = hook.getEntity(1);
@@ -39,13 +82,27 @@ test('online: two browsers play a duel through the game server', async ({ browse
       const dz = opp.pos.z - me.pos.z;
       const yaw = Math.atan2(-dx, -dz);
       const pitch = Math.atan2(opp.pos.y - me.pos.y, Math.hypot(dx, dz));
-      hook.holdInput({ yaw, pitch, moveZ: 1, buttons: opp.alive ? 4 : 0 });
-      if (hook.getOnline()!.scores[0]! > 0) return true;
+      const now = performance.now();
+      if (now - check > 1000) {
+        if (Math.hypot(me.pos.x - last.x, me.pos.z - last.z) < 0.5 && Math.hypot(dx, dz) > 6) {
+          sideUntil = now + 700;
+          side = -side;
+        }
+        check = now;
+        last = me.pos;
+      }
+      const moveX = now < sideUntil ? side : 0;
+      hook.holdInput({ yaw, pitch, moveZ: 1, moveX, buttons: opp.alive ? 4 : 0 });
+      if (hook.getOnline()!.scores[0]! > 0) return 'hit';
       await new Promise((r) => setTimeout(r, 30));
     }
-    return false;
+    // Where both ended up, for the failure message.
+    const me = hook.getPlayer();
+    const opp = hook.getEntity(1);
+    return JSON.stringify({ frame: hook.frame, me: me.pos, opp: opp.pos, hp: opp.hp });
   });
-  expect(hit).toBe(true);
+  await approach;
+  expect(hit).toBe('hit');
   await a.evaluate(() => window.__kickflip!.holdInput(null));
 
   // Both sides agree on the score once the next snapshot arrived.
@@ -92,7 +149,24 @@ test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', 
   await expect(page.locator('.duel-score')).toContainText('BOT · HARD');
   await expect(page.locator('.online-ping')).toContainText('simulated +80±20');
 
-  // Standing still: the hard bot on the server finds and hits the player.
+  // Out of the spawn shelter, then standing still: the hard bot on the server finds and
+  // hits the player.
+  await page.evaluate(async () => {
+    const hook = window.__kickflip!;
+    // The first snapshot may still move the player to its real spawn: a jump of more
+    // than 2 m between two polls restarts the measurement there.
+    let start = hook.getPlayer();
+    let last = start.pos;
+    for (const end = performance.now() + 20_000; performance.now() < end;) {
+      const p = hook.getPlayer();
+      if (Math.hypot(p.pos.x - last.x, p.pos.z - last.z) > 2) start = p;
+      last = p.pos;
+      hook.holdInput({ yaw: start.yaw, pitch: 0, moveX: 1 });
+      if (Math.hypot(p.pos.x - start.pos.x, p.pos.z - start.pos.z) > 3) break;
+      await new Promise((r) => setTimeout(r, 30));
+    }
+    hook.holdInput(null);
+  });
   await page.waitForFunction(
     () => {
       const h = window.__kickflip!;
