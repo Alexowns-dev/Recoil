@@ -616,6 +616,32 @@
     shows only while the camera has a clear line to the opponent's head or chest, fades,
     shrinks with distance (42-74 px), and a white chip trails each hit.
 
+- **v2 M23 playtest 4 (user):** look good again at 60 FPS on Ultra; the HP bar looked too
+  big far away: it now follows the opponent's on-screen width (14-56 px), 4 px tall.
+- **v2 M24 (Brawl + Foundry) done.** `check` (277 tests), `build`, `test:e2e` (44) green.
+  - Foundry (`levels/foundry.ts`, 80 x 72 m, noon): two factory halls (6 m walls, doors
+    toward the yard and north/south, concrete roofs with an 8 x 8 m skylight, pillars,
+    crates), a yard with three containers and a floating catwalk, a bridge between the
+    roofs, open ground north and south with low walls and crates; 6 edge shelters + 8
+    hall spawns; bot graph on the ground through the doors. `npm run spawns`: from every
+    spot at least 5 spawns are safe (1:1). Also a duel arena ("Huge") in the menu.
+  - Brawl (`modes/brawl.ts`, `brawlMatch.ts`): the player and 6 bots, everyone against
+    everyone; first to 20 kills (`rules.brawlKills`) or the most after 5 min; ring-outs
+    count for whoever hit the faller in the last 5 s, otherwise a death only; respawn
+    after 2 s at a spawn no living opponent sees (crowded: any hidden one, last resort:
+    the one the fewest see), 1.5 s protection. Measured: ~7 % of respawns are seen
+    anyway (along an edge row). Bots pick their own targets: the nearest one in sight
+    (sticky), else whoever hit them, else a shot heard within 45 m, else they keep
+    looking; a target switch clears the bot's memory (no wallhack). 7 medium bots: ~85
+    kills per 5 min, leader 16-20; sim + bots 0.03 ms per tick.
+  - UI: Brawl HUD (your kills, place, leader, clock), killfeed (5 lines, own kills and
+    deaths outlined), multi-kill and spree banners, scoreboard on Tab, Brawl flow (intro,
+    countdown, standings with rematch R / menu M), names and colors per bot, an HP bar
+    over every bot in sight. Menu: Brawl on Foundry or Sky Crown with the chosen
+    difficulty (`?level=foundry&mode=brawl&bot=hard`). All guns and the knife are free.
+  - Legendary skin: fixed to Plaza, Twin Spires and Sky Crown (a new arena must not lock
+    it again).
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -757,7 +783,7 @@
 
 ## Next step
 
-- v2 M24 (Brawl mode + large map "Foundry") after the user's OK; plan in the v2 roadmap.
+- v2 M25 (Parkour 2.0) after the user's playtest of Brawl; plan in the v2 roadmap.
   Railings and crates were left out on purpose: decorations without collision would
   mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.

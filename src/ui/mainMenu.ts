@@ -20,6 +20,7 @@ const NAMES: Record<string, string> = {
   'duel-1': 'Plaza',
   'duel-2': 'Twin Spires',
   'duel-3': 'Sky Crown',
+  foundry: 'Foundry',
   'test-room': 'Test room',
   'aim-range': 'Aim training',
 };
@@ -133,6 +134,16 @@ export function startMainMenu(root: HTMLElement): void {
         ${onlineEnabled() ? ONLINE_ROW : ''}
       </section>
       <section class="menu-section">
+        <h3>Brawl</h3>
+        <div class="menu-row">
+          <div class="menu-row-text"><b>Everyone against everyone</b><small>You and 6 bots, first to 20 kills</small></div>
+          <div class="segmented">
+            <button class="seg-button" data-click="brawl" data-brawl="foundry">Foundry</button>
+            <button class="seg-button" data-click="brawl" data-brawl="duel-3">Sky Crown</button>
+          </div>
+        </div>
+      </section>
+      <section class="menu-section">
         <h3>Practice</h3>
         <button class="menu-row link" data-level="${playground.id}">
           <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
@@ -242,7 +253,9 @@ export function startMainMenu(root: HTMLElement): void {
       store(BOT_KEY, bot);
       showBot();
     } else if (el.dataset.click === 'play') goTo(arena, bot);
-    else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
+    else if (el.dataset.click === 'brawl' && el.dataset.brawl) {
+      window.location.href = `?level=${el.dataset.brawl}&mode=brawl&bot=${encodeURIComponent(bot)}`;
+    } else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
     else if (el.dataset.click === 'create') goOnline('create');
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();

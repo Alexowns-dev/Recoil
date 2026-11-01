@@ -185,6 +185,11 @@ export class EntityView {
     });
   }
 
+  /** A figure's own color (Brawl: every bot looks different). */
+  setColor(index: number, hex: number): void {
+    this.figures[index]?.color.setHex(hex);
+  }
+
   /** Starts the hit flash and squash of entity `index`. */
   flash(index: number, head: boolean): void {
     this.flashAt[index] = performance.now();

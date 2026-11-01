@@ -53,7 +53,7 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
 
 test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.arena-card')).toHaveCount(3);
+  await expect(page.locator('.arena-card')).toHaveCount(4);
   await expect(page.locator('.arena-name')).toHaveText('Plaza');
   await page.locator('button[data-arena="duel-3"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Sky Crown');

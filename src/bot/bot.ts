@@ -58,6 +58,7 @@ export class Bot {
   private readonly aim = new BotAim();
   private personality: Personality;
   private seenTicks = 0;
+  private target = -1;
   private reactTicks = 0;
   private readonly fighter = new Fighter();
   private readonly wish = { x: 0, z: 0 };
@@ -154,6 +155,13 @@ export class Bot {
     c.moveX = 0;
     c.moveZ = 0;
     c.buttons = 0;
+    // A new target (Brawl): what it knew about the old one does not apply.
+    if (target !== this.target) {
+      this.target = target;
+      this.seenTicks = 0;
+      this.memory.reset();
+      this.historyCount = 0;
+    }
     if (!me.alive) {
       this.seenTicks = 0;
       this.memory.reset();

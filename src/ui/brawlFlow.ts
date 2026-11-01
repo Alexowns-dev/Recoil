@@ -1,0 +1,129 @@
+import type { BrawlScore } from '../game/modes/brawl';
+import { emptyRoundStats, type FlowState, type RoundStats } from './duelFlow';
+import type { BrawlNames } from './brawlHud';
+
+export interface BrawlFlowDeps {
+  /** Shown over the title, e.g. "Foundry · vs 6 Hard bots". */
+  subtitle: string;
+  kills: number;
+  names: BrawlNames;
+  startRound: () => void;
+  requestLock: () => void;
+  releaseLock: () => void;
+  mainMenu: () => void;
+}
+
+const ORDINAL = ['1st', '2nd', '3rd'];
+
+/**
+ * The Brawl's round flow (v2 M24), like the duel's: an intro card (all guns, first to N
+ * kills), a 3-2-1 countdown, play, then the standings with a rematch (R) or the menu (M).
+ * While a screen shows the game does not step and the pause menu stays away.
+ */
+export class BrawlFlow {
+  state: FlowState = 'pick';
+  readonly stats: RoundStats = emptyRoundStats();
+  private readonly root: HTMLDivElement;
+  private countdownAt = 0;
+
+  constructor(
+    parent: HTMLElement,
+    private readonly deps: BrawlFlowDeps,
+  ) {
+    this.root = document.createElement('div');
+    this.root.className = 'duel-flow';
+    parent.appendChild(this.root);
+    this.root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const el = (e.target as HTMLElement).closest<HTMLElement>('[data-flow]');
+      if (el?.dataset.flow === 'go') this.go();
+      else if (el?.dataset.flow === 'menu') deps.mainMenu();
+    });
+    window.addEventListener('keydown', (e) => {
+      if (this.state !== 'pick' && this.state !== 'over') return;
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') {
+        e.preventDefault();
+        this.go();
+      } else if (e.code === 'KeyM' && this.state === 'over') deps.mainMenu();
+    });
+  }
+
+  get holding(): boolean {
+    return this.state !== 'playing';
+  }
+
+  get ownsScreen(): boolean {
+    return this.state !== 'playing';
+  }
+
+  start(): void {
+    this.state = 'pick';
+    this.countdownAt = 0;
+    this.root.innerHTML = `
+      <div class="flow-panel">
+        <div class="flow-kicker">${this.deps.subtitle}</div>
+        <h2 class="flow-title">Brawl</h2>
+        <p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>
+        <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button></div>
+      </div>`;
+  }
+
+  finish(ranking: readonly BrawlScore[]): void {
+    this.state = 'over';
+    const place = ranking.findIndex((s) => s.entity === 0);
+    const title = place === 0 ? 'Victory' : `${ORDINAL[place] ?? `${place + 1}th`} place`;
+    const result = place === 0 ? 'win' : place < 3 ? 'draw' : 'loss';
+    const s = this.stats;
+    const accuracy = s.shots > 0 ? `${Math.round((s.hits / s.shots) * 100)} %` : '–';
+    const rows = ranking
+      .map(
+        (r, i) =>
+          `<div class="board-row${r.entity === 0 ? ' me' : ''}"><span>${i + 1}</span><span style="color:${this.deps.names.color(r.entity)}">${this.deps.names.name(r.entity)}</span><span>${r.kills}</span><span>${r.deaths}</span></div>`,
+      )
+      .join('');
+    this.root.innerHTML = `
+      <div class="flow-panel result">
+        <div class="flow-kicker">${this.deps.subtitle}</div>
+        <h2 class="flow-title flow-${result}">${title}</h2>
+        <div class="brawl-board result-board"><div class="board-row head"><span>#</span><span>Player</span><span>Kills</span><span>Deaths</span></div>${rows}</div>
+        <dl class="flow-stats">
+          <div><dt>Ring-outs</dt><dd>${s.ringOuts}</dd></div>
+          <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
+          <div><dt>Headshots</dt><dd>${s.headshots}</dd></div>
+        </dl>
+        <div class="flow-actions">
+          <button class="menu-button primary flow-go" data-flow="go">Rematch <kbd>R</kbd></button>
+          <button class="menu-button flow-menu" data-flow="menu">Main menu <kbd>M</kbd></button>
+        </div>
+      </div>`;
+    this.deps.releaseLock();
+  }
+
+  update(now: number): void {
+    if (this.countdownAt === 0) return;
+    const t = (now - this.countdownAt) / 1000;
+    const step = t < 0.7 ? '3' : t < 1.4 ? '2' : t < 2.1 ? '1' : t < 2.6 ? 'FIGHT' : '';
+    const el = this.root.querySelector<HTMLElement>('.flow-count');
+    if (el && el.dataset.step !== step) {
+      el.dataset.step = step;
+      el.textContent = step;
+      el.classList.remove('pop');
+      void el.offsetWidth;
+      el.classList.add('pop');
+    }
+    if (t >= 2.1 && this.state === 'countdown') this.state = 'playing';
+    if (t >= 2.6 || this.state === 'over') {
+      if (this.state !== 'over') this.root.replaceChildren();
+      this.countdownAt = 0;
+    }
+  }
+
+  private go(): void {
+    Object.assign(this.stats, emptyRoundStats());
+    this.deps.startRound();
+    this.deps.requestLock();
+    this.state = 'countdown';
+    this.countdownAt = performance.now();
+    this.root.innerHTML = '<div class="flow-count"></div>';
+  }
+}

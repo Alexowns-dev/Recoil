@@ -4,6 +4,7 @@ import { course1 } from './course1';
 import { duel1 } from './duel1';
 import { duel2 } from './duel2';
 import { duel3 } from './duel3';
+import { foundry } from './foundry';
 import { playground } from './playground';
 import { testRoom } from './testRoom';
 
@@ -14,6 +15,7 @@ export const levels: Readonly<Record<string, LevelDef>> = {
   [duel1.id]: duel1,
   [duel2.id]: duel2,
   [duel3.id]: duel3,
+  [foundry.id]: foundry,
   [testRoom.id]: testRoom,
   [aimRange.id]: aimRange,
 };

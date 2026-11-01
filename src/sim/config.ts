@@ -153,6 +153,10 @@ export interface RulesConfig {
   duelRespawnDelay: number;
   /** s a respawned duelist takes no damage (ends early when it fires; M22). */
   spawnProtection: number;
+  /** Brawl (v2 M24): kills that win, its time limit (s), the respawn delay (s). */
+  brawlKills: number;
+  brawlDuration: number;
+  brawlRespawnDelay: number;
 }
 
 export interface GameConfig {
@@ -343,6 +347,9 @@ export const defaultConfig: GameConfig = {
     duelDuration: 60,
     duelRespawnDelay: 1.5,
     spawnProtection: 1.5,
+    brawlKills: 20,
+    brawlDuration: 300,
+    brawlRespawnDelay: 2,
   },
 };
 

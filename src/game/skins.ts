@@ -4,7 +4,6 @@ import type { GunColors } from '../render/gunModels';
 import { loadAimBest } from './modes/aimTraining';
 import { loadProfile, type Profile } from './profile';
 import { medalFor, RecordStore } from './records';
-import { ARENAS } from '../levels/arenas';
 
 /** Everything unlocks are checked against (M17). */
 export interface Progress {
@@ -102,15 +101,21 @@ export const SKINS: readonly Skin[] = [
     colors: { light: 0x1c1330, dark: 0x0b0716, metal: 0xff4fd8, core: 0x40f0ff },
     animated: true,
     unlock: {
-      label: 'Beat Insane on every arena',
-      progress: (p) => [insaneArenas(p), ARENAS.length],
+      label: 'Beat Insane on Plaza, Twin Spires and Sky Crown',
+      progress: (p) => [insaneArenas(p), LEGENDARY_ARENAS.length],
     },
   },
 ];
 
-/** Arenas where Insane was beaten (only current arenas count). */
+/**
+ * The three duel arenas of the legendary skin (fixed in v2 M24: a new arena must not take
+ * an unlocked skin away again).
+ */
+const LEGENDARY_ARENAS = ['duel-1', 'duel-2', 'duel-3'];
+
+/** Arenas of the legendary skin where Insane was beaten. */
 function insaneArenas(p: Progress): number {
-  return ARENAS.filter((a) => p.profile.insaneArenas.includes(a.level.id)).length;
+  return LEGENDARY_ARENAS.filter((id) => p.profile.insaneArenas.includes(id)).length;
 }
 
 export function isUnlocked(skin: Skin, p: Progress): boolean {

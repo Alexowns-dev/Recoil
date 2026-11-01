@@ -1,0 +1,108 @@
+import type { Camera } from 'three';
+import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
+import type { EntityState, LevelDef } from '../sim/types';
+import { vec3 } from '../sim/vec';
+import { BrawlHud, type BrawlNames } from '../ui/brawlHud';
+import { EnemyBar } from '../ui/enemyBar';
+import type { Hud } from '../ui/hud';
+import { GUN_NAMES } from '../ui/weaponHud';
+import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
+import type { ModeSetup } from './modeSetup';
+
+/** Bots in a Brawl (the player makes seven). */
+export const BRAWL_BOTS = 6;
+
+/** Figure colors per bot (hex) and the same as CSS for names. */
+const COLORS = [0xd8423f, 0x3f7fd8, 0x4caf50, 0x9b59d8, 0xe08a2e, 0x2ec4c4, 0xe05aa0, 0xd8c23f];
+
+function css(hex: number): string {
+  return `#${hex.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * Everything a Brawl needs around the match (v2 M24): names and colors per bot, a health
+ * bar over each one in sight, the Brawl HUD. Returns a ModeSetup like the other modes.
+ */
+export function createBrawlSetup(
+  level: LevelDef,
+  config: GameConfig,
+  root: HTMLElement,
+  hud: Hud,
+  botLevel: BotLevel,
+): ModeSetup {
+  const match = new BrawlMatch(
+    level,
+    config,
+    botDifficulties[botLevel],
+    BRAWL_BOTS,
+    (Math.random() * 1e9) >>> 0,
+  );
+  const session = match.session;
+  const first = session.firstBot;
+  const names: BrawlNames = {
+    name: (e) => (e === 0 ? 'You' : (BRAWL_NAMES[e - first] ?? `Bot ${e}`)),
+    color: (e) => (e === 0 ? '#ffc94a' : css(COLORS[(e - first) % COLORS.length] as number)),
+  };
+  const brawlHud = new BrawlHud(root, names, config.rules.brawlKills);
+  const bars = Array.from({ length: BRAWL_BOTS }, () => new EnemyBar(root));
+  const figureColors = new Map<number, number>();
+  for (let i = 0; i < BRAWL_BOTS; i++) {
+    figureColors.set(first + i, COLORS[i % COLORS.length] as number);
+  }
+
+  const setup: ModeSetup = {
+    session,
+    playMode: null,
+    trialMode: null,
+    trial: null,
+    duel: null,
+    aim: null,
+    brawl: match,
+    brawlNames: names,
+    figureColors,
+    step: (cmd) => match.tick(cmd),
+    restart: () => {
+      match.restart();
+      brawlHud.reset();
+    },
+    update: () => undefined,
+    onPlayerFacing: null,
+  };
+
+  hud.showRingOuts(false);
+  hud.showHp(true);
+  root.classList.add('duel-mode');
+  match.onRespawn = (entity, yaw) => {
+    if (entity === 0) setup.onPlayerFacing?.(yaw);
+  };
+  match.mode.onScore = (killer, victim, reason) => {
+    const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
+    brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
+    setup.onBrawlScore?.(killer, victim, reason);
+  };
+  match.mode.onFinish = (ranking) => setup.onBrawlFinish?.(ranking);
+
+  const pos = vec3();
+  setup.update = (alpha: number, camera: Camera) => {
+    const { mode } = match;
+    const player = session.player;
+    brawlHud.update(mode.ranking(), mode.ticksLeft(session.world.tick), player.alive);
+    hud.setHp(player.hp, config.weapon.maxHp);
+    hud.setShield(player.alive && player.invulnerable);
+    for (let i = 0; i < BRAWL_BOTS; i++) {
+      const e = first + i;
+      const bot = session.world.entities[e] as EntityState;
+      session.interpolatedPosition(e, alpha, pos);
+      (bars[i] as EnemyBar).update(
+        bot.alive,
+        pos,
+        config.body.height,
+        bot.hp,
+        config.weapon.maxHp,
+        camera,
+        level.boxes,
+      );
+    }
+  };
+  return setup;
+}

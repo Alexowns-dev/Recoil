@@ -29,6 +29,7 @@ import { Hud } from '../ui/hud';
 import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
 import { applyCrosshair } from '../ui/crosshair';
+import { BrawlFlow } from '../ui/brawlFlow';
 import { DuelFlow } from '../ui/duelFlow';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
@@ -111,11 +112,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         audio,
         parseBotLevel(botParam),
         parseAimMode(new URLSearchParams(window.location.search).get('aim')),
+        new URLSearchParams(window.location.search).get('mode') === 'brawl',
       );
   const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
   const entityView = new EntityView(scene, session, config);
+  for (const [entity, color] of modes.figureColors ?? []) entityView.setColor(entity, color);
   const effects = new Effects(scene, level);
   // The equipped skin (M17); the default skin keeps the style's own colors.
   const skin = activeSkin(loadProgress());
@@ -175,7 +178,24 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   // Duels against a bot (M21): pick a weapon, count down, a result screen with a rematch.
   // Test mode keeps the old direct start unless `flow=1` asks for it.
   const flowWanted = !testMode || new URLSearchParams(window.location.search).get('flow') === '1';
-  const flow =
+  const brawlFlow =
+    modes.brawl && modes.brawlNames && flowWanted
+      ? new BrawlFlow(root, {
+          subtitle: `${levelName(level)} · vs ${modes.brawl.botCount} ${botLabel(parseBotLevel(botParam))} bots`,
+          kills: config.rules.brawlKills,
+          names: modes.brawlNames,
+          startRound: () => restart(),
+          requestLock: () => {
+            audioEngine.unlock();
+            if (!testMode) void lock.request();
+          },
+          releaseLock: () => document.exitPointerLock?.(),
+          mainMenu: () => {
+            window.location.href = window.location.pathname;
+          },
+        })
+      : null;
+  const duelFlow =
     modes.duel && !online && flowWanted
       ? new DuelFlow(root, {
           subtitle: `${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
@@ -192,19 +212,31 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           },
         })
       : null;
-  if (flow) {
-    modes.onDuelScore = (side, reason) => {
-      if (side === 0 && reason === 'kill') flow.stats.kills++;
-      else if (side === 0) flow.stats.ringOuts++;
-      else flow.stats.deaths++;
+  const flow = duelFlow ?? brawlFlow;
+  if (brawlFlow) {
+    modes.onBrawlScore = (killer, victim, reason) => {
+      if (killer === 0 && reason === 'kill') brawlFlow.stats.kills++;
+      else if (killer === 0) brawlFlow.stats.ringOuts++;
+      if (victim === 0) brawlFlow.stats.deaths++;
     };
-    modes.onDuelFinish = (scores) => flow.finish(scores);
+    modes.onBrawlFinish = (ranking) => brawlFlow.finish(ranking);
+  }
+  if (flow) {
     feedback.onOwnShot = (hit, head) => {
       if (flow.state !== 'playing') return;
       flow.stats.shots++;
       if (hit) flow.stats.hits++;
       if (head) flow.stats.headshots++;
     };
+  }
+  if (duelFlow) {
+    const flow = duelFlow;
+    modes.onDuelScore = (side, reason) => {
+      if (side === 0 && reason === 'kill') flow.stats.kills++;
+      else if (side === 0) flow.stats.ringOuts++;
+      else flow.stats.deaths++;
+    };
+    modes.onDuelFinish = (scores) => flow.finish(scores);
   }
   // After a fall or a duel respawn, face the direction of the respawn point.
   modes.onPlayerFacing = (yaw) => {
@@ -248,7 +280,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   });
   const pauseMenu = new PauseMenu(
     root,
-    online ? `Online duel · ${levelName(level)}` : levelName(level),
+    online
+      ? `Online duel · ${levelName(level)}`
+      : modes.brawl
+        ? `Brawl · ${levelName(level)}`
+        : levelName(level),
     {
       resume: () => {
         audioEngine.unlock(); // browsers only allow audio after a user gesture

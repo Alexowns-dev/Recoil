@@ -8,6 +8,10 @@ import { vec3 } from '../sim/vec';
 import { DuelHud } from '../ui/duelHud';
 import type { Hud } from '../ui/hud';
 import { DuelMatch } from './duelMatch';
+import type { BrawlMatch } from './brawlMatch';
+import { createBrawlSetup } from './brawlSetup';
+import type { BrawlReason, BrawlScore } from './modes/brawl';
+import type { BrawlNames } from '../ui/brawlHud';
 import { PlaygroundMode } from './modes/playground';
 import { TimeTrialMode } from './modes/timeTrial';
 import { AimTrainingMode, loadAimBest, saveAimBest, type AimMode } from './modes/aimTraining';
@@ -30,6 +34,13 @@ export interface ModeSetup {
   trial: TimeTrialController | null;
   duel: DuelMatch | null;
   aim: AimTrainingMode | null;
+  /** Brawl (v2 M24): everyone against everyone. */
+  brawl?: BrawlMatch | null;
+  brawlNames?: BrawlNames;
+  /** Own figure colors per entity (Brawl bots). */
+  figureColors?: ReadonlyMap<number, number>;
+  onBrawlScore?: ((killer: number, victim: number, reason: BrawlReason) => void) | null;
+  onBrawlFinish?: ((ranking: readonly BrawlScore[]) => void) | null;
   /** Steps the world once with the player's command (bots decide first in duels). */
   step(cmd: InputCmd): void;
   /** `weapon`: a duel round's only gun (M21); undefined keeps the free choice. */
@@ -58,7 +69,9 @@ export function createModeSetup(
   audio: GameAudio,
   botLevel: BotLevel,
   aimMode: AimMode = 'flick',
+  brawl = false,
 ): ModeSetup {
+  if (brawl && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
   const duel = level.duel
     ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
     : null;

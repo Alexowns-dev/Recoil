@@ -2,12 +2,13 @@ import type { LevelDef } from '../sim/types';
 import { duel1 } from './duel1';
 import { duel2 } from './duel2';
 import { duel3 } from './duel3';
+import { foundry } from './foundry';
 
 /** Menu facts about a duel arena (M21). */
 export interface ArenaInfo {
   level: LevelDef;
   name: string;
-  size: 'Small' | 'Medium' | 'Large';
+  size: 'Small' | 'Medium' | 'Large' | 'Huge';
   mood: string;
   blurb: string;
 }
@@ -33,6 +34,13 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Large',
     mood: 'Dusk',
     blurb: 'Five islands, a floating crown in the middle. Recoil-jump the gaps.',
+  },
+  {
+    level: foundry,
+    name: 'Foundry',
+    size: 'Huge',
+    mood: 'Noon',
+    blurb: 'Two factory halls, a container yard and a bridge between the roofs. Made for Brawl.',
   },
 ];
 
