@@ -53,7 +53,9 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
 
 test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.goto('/');
-  await expect(page.locator('.arena-card')).toHaveCount(4);
+  // v2 M27: modes first, then the mode's maps (four arenas and Random).
+  await page.locator('button[data-mode="duel"]').click();
+  await expect(page.locator('.arena-card')).toHaveCount(5);
   await expect(page.locator('.arena-name')).toHaveText('Plaza');
   await page.locator('button[data-arena="duel-3"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Sky Crown');
@@ -62,7 +64,9 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m21-menu.png' });
   await page.locator('[data-click="play"]').click();
   await expect(page).toHaveURL(/level=duel-3&bot=insane/);
-  await page.goto('/'); // arena and difficulty are remembered
+  await page.goto('/'); // arena and difficulty are remembered, Continue offers them
+  await expect(page.locator('.continue-text')).toContainText('Sky Crown');
+  await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('button[data-arena="duel-3"]')).toHaveClass(/active/);
   await expect(page.locator('button[data-bot="insane"]')).toHaveClass(/active/);
 });
@@ -88,8 +92,8 @@ test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)
   expect(p.weapon).toBe(1);
   // Play out the round (60 s) and get the result screen.
   await page.evaluate(() => window.__kickflip!.step({}, 3700));
-  // The final kill cam (v2 M26) plays first, a few seconds.
-  await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/, { timeout: 15_000 });
+  // The final kill cam (v2 M26) plays first, about 7 s (longer at a low test frame rate).
+  await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/, { timeout: 30_000 });
   await expect(page.locator('.flow-stats')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m21-result.png' });
   await page.keyboard.press('Digit3');

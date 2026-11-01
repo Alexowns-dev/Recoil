@@ -1,0 +1,167 @@
+import type { EntityState, LevelDef, ShotEvent } from '../sim/types';
+
+/** px of the radar on screen, m it shows from the middle to the edge. */
+const SIZE = 168;
+const RANGE = 34;
+/** px per m of the pre-drawn map image. */
+const IMAGE_SCALE = 6;
+/** s a shot shows its shooter on the radar (CoD-like: silent players stay hidden). */
+const PING_TIME = 2;
+/** Radar updates per second (enough for a radar, cheap). */
+const FPS = 30;
+
+/**
+ * The minimap (v2 M27, CoD/Valo-like): a round radar top left that turns with the view.
+ * The level is drawn once from above (higher surfaces lighter); each update only turns
+ * and moves that image and draws the dots: you in the middle, teammates always, enemies
+ * only for a moment after they fired.
+ */
+export class Minimap {
+  enabled = true;
+  private readonly canvas: HTMLCanvasElement;
+  private readonly g: CanvasRenderingContext2D;
+  private readonly map: HTMLCanvasElement;
+  private readonly minX: number;
+  private readonly minZ: number;
+  private readonly pingAt: number[] = [];
+  private readonly pingX: number[] = [];
+  private readonly pingZ: number[] = [];
+  private last = -Infinity;
+
+  constructor(
+    parent: HTMLElement,
+    level: LevelDef,
+    private readonly isTeammate: (entity: number) => boolean = () => false,
+  ) {
+    this.canvas = document.createElement('canvas');
+    this.canvas.className = 'minimap';
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.canvas.width = SIZE * dpr;
+    this.canvas.height = SIZE * dpr;
+    parent.appendChild(this.canvas);
+    this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
+    this.g.scale(dpr, dpr);
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const b of level.boxes) {
+      minX = Math.min(minX, b.min.x);
+      maxX = Math.max(maxX, b.max.x);
+      minZ = Math.min(minZ, b.min.z);
+      maxZ = Math.max(maxZ, b.max.z);
+      minY = Math.min(minY, b.max.y);
+      maxY = Math.max(maxY, b.max.y);
+    }
+    this.minX = minX;
+    this.minZ = minZ;
+    this.map = document.createElement('canvas');
+    this.map.width = Math.ceil((maxX - minX) * IMAGE_SCALE);
+    this.map.height = Math.ceil((maxZ - minZ) * IMAGE_SCALE);
+    const m = this.map.getContext('2d') as CanvasRenderingContext2D;
+    // Lowest tops first, so higher surfaces cover them; brightness by height.
+    const sorted = [...level.boxes].sort((a, b) => a.max.y - b.max.y);
+    for (const b of sorted) {
+      const k = maxY > minY ? (b.max.y - minY) / (maxY - minY) : 0.5;
+      const light = Math.round(70 + 120 * k);
+      m.fillStyle =
+        b.material === 'wall'
+          ? `rgb(${light + 30},${light + 30},${light + 34})`
+          : `rgb(${light},${light + 4},${light + 10})`;
+      const x = (b.min.x - minX) * IMAGE_SCALE;
+      const z = (b.min.z - minZ) * IMAGE_SCALE;
+      const w = (b.max.x - b.min.x) * IMAGE_SCALE;
+      const h = (b.max.z - b.min.z) * IMAGE_SCALE;
+      m.fillRect(x, z, w, h);
+      m.strokeStyle = 'rgba(0,0,0,0.35)';
+      m.lineWidth = 1;
+      m.strokeRect(x + 0.5, z + 0.5, w - 1, h - 1);
+    }
+  }
+
+  /** Every shot: the shooter shows on the radar for a moment. */
+  noteShot(shot: Readonly<ShotEvent>, now: number): void {
+    this.pingAt[shot.shooter] = now;
+    this.pingX[shot.shooter] = shot.origin.x;
+    this.pingZ[shot.shooter] = shot.origin.z;
+  }
+
+  /** Per frame; redraws at `FPS`. `yaw` is the view's, `me` the local player. */
+  update(
+    now: number,
+    yaw: number,
+    me: Readonly<EntityState>,
+    entities: readonly EntityState[],
+  ): void {
+    this.canvas.hidden = !this.enabled;
+    if (!this.enabled || now - this.last < 1000 / FPS) return;
+    this.last = now;
+    const g = this.g;
+    const r = SIZE / 2;
+    const scale = r / RANGE; // px per m on the radar
+    g.clearRect(0, 0, SIZE, SIZE);
+    g.save();
+    g.beginPath();
+    g.arc(r, r, r - 1, 0, Math.PI * 2);
+    g.clip();
+    g.fillStyle = 'rgba(12, 14, 18, 0.72)';
+    g.fillRect(0, 0, SIZE, SIZE);
+    // The map turns so the view points up.
+    g.save();
+    g.translate(r, r);
+    g.rotate(yaw);
+    g.scale(scale / IMAGE_SCALE, scale / IMAGE_SCALE);
+    g.translate(-(me.pos.x - this.minX) * IMAGE_SCALE, -(me.pos.z - this.minZ) * IMAGE_SCALE);
+    g.globalAlpha = 0.9;
+    g.drawImage(this.map, 0, 0);
+    g.globalAlpha = 1;
+    g.restore();
+    // Dots: teammates always, enemies while their shot is fresh.
+    const cos = Math.cos(yaw);
+    const sin = Math.sin(yaw);
+    const dot = (x: number, z: number, color: string, size: number, alpha: number): void => {
+      const dx = (x - me.pos.x) * scale;
+      const dz = (z - me.pos.z) * scale;
+      const sx = r + dx * cos - dz * sin;
+      const sy = r + dx * sin + dz * cos;
+      g.globalAlpha = alpha;
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(sx, sy, size, 0, Math.PI * 2);
+      g.fill();
+    };
+    for (let i = 1; i < entities.length; i++) {
+      const e = entities[i] as EntityState;
+      if (!e.alive) continue;
+      if (this.isTeammate(i)) {
+        dot(e.pos.x, e.pos.z, '#5fb4ff', 4, 1);
+        continue;
+      }
+      const age = (now - (this.pingAt[i] ?? -Infinity)) / 1000;
+      if (age < PING_TIME) {
+        const fade = 1 - age / PING_TIME;
+        dot(this.pingX[i] as number, this.pingZ[i] as number, '#ff4a3d', 4.5, 0.35 + 0.65 * fade);
+      }
+    }
+    g.globalAlpha = 1;
+    // You: an arrow in the middle, pointing up (where you look).
+    g.fillStyle = '#ffc94a';
+    g.beginPath();
+    g.moveTo(r, r - 7);
+    g.lineTo(r + 5, r + 5);
+    g.lineTo(r, r + 2);
+    g.lineTo(r - 5, r + 5);
+    g.closePath();
+    g.fill();
+    g.restore();
+    // Rim.
+    g.strokeStyle = 'rgba(255, 236, 200, 0.35)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(r, r, r - 1, 0, Math.PI * 2);
+    g.stroke();
+  }
+}

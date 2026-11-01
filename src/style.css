@@ -4028,3 +4028,185 @@ body {
 .killcam-on .damage-number {
   display: none;
 }
+
+/* Minimap (v2 M27): a round radar top left. */
+.minimap {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.minimap[hidden] {
+  display: none;
+}
+
+/* Main menu v2 M27 (CoD/Valo-like): a Continue card and mode cards first, then a view per
+   mode with its maps (and Random), the difficulty and Play. */
+.menu-view[hidden] {
+  display: none;
+}
+
+.menu-view {
+  margin-bottom: 18px;
+  animation: pane-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.main-panel .menu-view h3 {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.continue-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 18px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffd978, var(--gold-deep, #e0a33c));
+  color: var(--ink, #1b1712);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 6px 22px rgba(255, 180, 60, 0.3);
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+}
+
+.continue-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(255, 180, 60, 0.45);
+}
+
+.continue-card small {
+  grid-column: 1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.continue-card b {
+  grid-column: 1;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.continue-card span {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.mode-cards {
+  display: grid;
+  gap: 8px;
+}
+
+.mode-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 14px 16px 14px 20px;
+  overflow: hidden;
+  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+.mode-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--mode, #ffc94a);
+}
+
+.mode-card:hover {
+  border-color: var(--mode, #ffc94a);
+  background: color-mix(in srgb, var(--mode, #ffc94a) 12%, transparent);
+  transform: translateX(3px);
+}
+
+.mode-card b {
+  grid-column: 1;
+  font-size: 20px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mode-card small {
+  grid-column: 1;
+  font-size: 12.5px;
+  opacity: 0.7;
+}
+
+.mode-card .menu-chevron {
+  grid-column: 2;
+  grid-row: 1 / 3;
+}
+
+.view-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.view-head small {
+  display: block;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.view-head b {
+  font-size: 22px;
+  font-weight: 850;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.back-button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.18));
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font: inherit;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.back-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.main-panel .arena-card.random {
+  border-style: dashed;
+}

@@ -15,7 +15,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
-import { addViewArms } from './viewArms';
+import { addViewArms, type ArmPose } from './viewArms';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -377,6 +377,9 @@ function smg(p: Parts, core: Color): GunModel {
   };
 }
 
+/** Where the right hand holds the knife (model space). */
+const KNIFE_HAND: ArmPose = { hand: [0.02, -0.03, 0.05], elbow: [0.22, -0.47, 0.43] };
+
 /** A tanto blade profile (x along the blade, y up), extruded thin with a small bevel. */
 function bladeGeometry(): ExtrudeGeometry {
   const shape = new Shape();
@@ -420,8 +423,20 @@ function knife(p: Parts, core: Color): GunModel {
   // Knife and grip turn around the fist (the wrist bends): the blade angles up and toward
   // the middle of the view, so it reads as a blade, not a stub pointing away.
   const held = new Group();
-  held.position.set(0, -0.012, 0.065);
-  held.rotation.set(0.5, 0.42, 0.15);
+  // Held like a real knife (v2 M27): the grip runs across the fist, through the curled
+  // fingers, and the blade comes out at the index finger, angled up and forward. The
+  // frame is the arm's (see viewArms.ts): along the forearm, across it, up.
+  const hand = new Vector3(...KNIFE_HAND.hand);
+  const along = new Vector3(...KNIFE_HAND.elbow).sub(hand).normalize();
+  const across = new Vector3().crossVectors(along, new Vector3(0, 1, 0)).normalize();
+  const up = new Vector3().crossVectors(across, along).normalize();
+  held.position.copy(hand).addScaledVector(along, -0.026).addScaledVector(up, -0.012);
+  const bladeDir = across
+    .clone()
+    .addScaledVector(up, 0.55)
+    .addScaledVector(along, -0.35)
+    .normalize();
+  held.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), bladeDir);
   const inHand = new Group();
   inHand.position.set(0, 0.012, -0.065);
   inHand.add(
@@ -436,7 +451,7 @@ function knife(p: Parts, core: Color): GunModel {
   held.add(inHand);
   g.add(held);
   if (p.arms) {
-    addViewArms(g, { hand: [0, -0.012, 0.065], elbow: [0.2, -0.46, 0.44] }, null, core.getHex());
+    addViewArms(g, KNIFE_HAND, null, core.getHex());
   }
   return {
     group: g,

@@ -47,6 +47,8 @@ export interface Settings {
   showFps: boolean;
   /** Own hits show their damage over the target (v2 M26). */
   damageNumbers: boolean;
+  /** Radar top left in duels, Brawl and TDM (v2 M27). */
+  minimap: boolean;
   bindings: Bindings;
 }
 
@@ -83,6 +85,7 @@ export const defaultSettings: Settings = {
   dynamicRes: false,
   showFps: false,
   damageNumbers: true,
+  minimap: true,
   bindings: defaultBindings,
 };
 
@@ -133,6 +136,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     dynamicRes: v3 ? bool(r.dynamicRes, d.dynamicRes) : d.dynamicRes,
     showFps: bool(r.showFps, d.showFps),
     damageNumbers: bool(r.damageNumbers, d.damageNumbers),
+    minimap: bool(r.minimap, d.minimap),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

@@ -751,6 +751,19 @@
   grip, pommel ring, angled up into view, x1.2; the slash has a wind-up, a fast cut with
   push and roll, and an eased follow-through (0.38 s).
 
+- **v2 M27 (hands, minimap, menu) done.**
+  - Arms rebuilt round (RoundedBoxGeometry, tubes): a gloved fist with four curled
+    fingers and a thumb around the grip, a knuckle plate, cuff with a glowing seam and a
+    round sleeve; non-indexed so they merge (4 draw calls for both arms). The knife is
+    held like a real knife: the grip across the fist through the fingers, the blade out
+    at the index finger, angled up into view.
+  - Minimap (`src/ui/minimap.ts`): a round radar top left that turns with the view; the
+    level drawn once from above (higher = lighter); teammates always (for TDM), enemies
+    only for 2 s after they fire. Redraws at 30 Hz. Setting, on by default.
+  - Main menu like CoD/Valorant: home view with a Continue card (last mode, map,
+    difficulty) and mode cards (Duel, Brawl, Practice); a fight mode opens its view with
+    the map tiles plus Random, the difficulty and Play; Practice its own list.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -905,8 +918,13 @@
 
 ## Next step
 
-- User playtest of M26 (kill cam, XP, guns, skins), then v2 M27 (fifth map + polish).
-  Best-of-3 duels and challenges from the roadmap were left out (user: keep it small).
+- v3 roadmap (agreed with the user): M28 Team Deathmatch 4 vs 4 (bot teammates, team
+  spawns with flips, team scoreboard) on big maps (new 100 x 100 m "Harbor" with three
+  lanes, Foundry); M29 match flow (kill cam, scoreboard and XP, map vote of three with a
+  timer, next match automatically, Quick Play rotation); M30 long-term motivation
+  (weapon levels and camos, three daily tasks, first-win bonus, single-player bot rank
+  Bronze..Champion, player card with title and emblem, in-match medals); M31 sixth map
+  and balance.
   Railings and crates were left out on purpose: decorations without collision would
   mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.

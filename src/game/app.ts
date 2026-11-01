@@ -10,6 +10,7 @@ import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
 import { playSound, playSoundAt } from '../audio/synth';
 import { Footsteps } from './footsteps';
+import { Minimap } from '../ui/minimap';
 import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
 import { boundCodes } from '../input/bindings';
@@ -155,6 +156,15 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   });
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const footsteps = new Footsteps(session, audio);
+  // The radar (v2 M27) in fights: duels, Brawl, online.
+  const minimap = modes.duel || modes.brawl || online ? new Minimap(hudEl, level) : null;
+  if (minimap) {
+    const before = session.onShot;
+    session.onShot = (shot) => {
+      before?.(shot);
+      minimap.noteShot(shot, performance.now());
+    };
+  }
   const earDir = new Vector3();
   // The final kill cam (v2 M26): the round's last kill from the killer's eyes, before the
   // result screen; duels and Brawls, offline and online. Made after the feedback, so it
@@ -218,6 +228,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     audioEngine.setVolumes(s.masterVolume, s.sfxVolume);
     monitor.configure(s.dynamicRes, s.showFps);
     damageNumbers.enabled = s.damageNumbers;
+    if (minimap) minimap.enabled = s.minimap;
     saveSettings(s);
   };
   const monitor = new FrameMonitor(ctx, hudEl, settings.quality, isTestMode());
@@ -642,6 +653,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponView.update(dt, weaponMotion);
     wind?.update(audioEngine, speed, dt);
     if (!killCam?.cam.playing && !paused) footsteps.update(dt, frameAlpha);
+    minimap?.update(now, camera.rotation.y, p, session.world.entities);
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
     lastCharges = p.charges;
     hud.setSpeed(speed);
