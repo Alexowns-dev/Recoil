@@ -3,6 +3,7 @@ import { secondsToTicks, type GunConfig } from './config';
 import { bodyExtents } from './crouch';
 import { gunSpread, hash01, kickView } from './gun';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
+import { hitSolid } from './dynamic';
 import {
   Buttons,
   ImpulseKind,
@@ -124,7 +125,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
   viewDirection(yaw, pitch, dir);
 
-  raycastLevel(origin, dir, world.level.boxes, gun.range ?? w.range);
+  raycastLevel(origin, dir, world.dynamic.solids, gun.range ?? w.range);
   const { entities } = world;
   for (let i = 0; i < entities.length; i++) {
     if (i === index) continue;
@@ -148,7 +149,7 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     target.pendingImpulse.x += dir.x * gun.impactImpulse;
     target.pendingImpulse.y += dir.y * gun.impactImpulse + gun.impactUp;
     target.pendingImpulse.z += dir.z * gun.impactImpulse;
-  }
+  } else if (rayHit.hit && rayHit.box >= 0) hitSolid(world, rayHit.box);
 
   // Charged guns push only with a charge left; the others push a little on every shot.
   const recoil = gun.recoilImpulse > 0 && (!gun.usesCharge || e.charges > 0);

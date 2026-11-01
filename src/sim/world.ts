@@ -1,4 +1,5 @@
-import { WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
+import { TICK_RATE, WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
+import { createDynamicState, type DynamicState } from './dynamicState';
 import type { EntityState, LevelDef, ShotEvent, SimEvent, Vec3 } from './types';
 import { vec3 } from './vec';
 
@@ -20,6 +21,8 @@ export interface World {
    * the current position. Only shot evaluation uses it; nothing moves.
    */
   hitPosition: ((shooter: number, target: number) => Readonly<Vec3> | null) | null;
+  /** Collision boxes with movers and gates (v2 M25): `dynamic.solids` is what moves hit. */
+  dynamic: DynamicState;
 }
 
 const MAX_SHOTS_PER_TICK = 64;
@@ -67,6 +70,7 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
     events,
     eventCount: 0,
     hitPosition: null,
+    dynamic: createDynamicState(level, TICK_RATE),
   };
 }
 

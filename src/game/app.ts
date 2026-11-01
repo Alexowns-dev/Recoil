@@ -1,3 +1,4 @@
+import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
 import { adsFraction, gunOf, gunSpread } from '../sim/gun';
@@ -120,6 +121,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const entityView = new EntityView(scene, session, config);
   for (const [entity, color] of modes.figureColors ?? []) entityView.setColor(entity, color);
   const effects = new Effects(scene, level);
+  const dynamicView = new DynamicView(scene, level);
   // The equipped skin (M17); the default skin keeps the style's own colors.
   const skin = activeSkin(loadProgress());
   const weaponView = new WeaponView(skin.colors ?? undefined, skin.animated ?? false);
@@ -352,6 +354,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const renderFrame = (alpha: number): void => {
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
+    dynamicView.update(session.world, alpha, performance.now() / 1000);
     trial?.update(alpha);
     modes.update(alpha, camera);
     arrow.update(debug.isVisible, eye, session.player.vel);

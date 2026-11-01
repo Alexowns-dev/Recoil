@@ -1,4 +1,5 @@
-import type { GameConfig } from '../sim/config';
+import { TICK_RATE, type GameConfig } from '../sim/config';
+import { resetDynamicState } from '../sim/dynamicState';
 import { stepWorld } from '../sim/step';
 import type { EntityState, InputCmd, LevelDef, ShotEvent, SimEvent, Vec3 } from '../sim/types';
 import { addEntity, createWorld, resetEntity, type World } from '../sim/world';
@@ -68,6 +69,7 @@ export class Session {
   restart(): void {
     for (let i = 0; i < this.world.entities.length; i++) this.respawn(i);
     this.world.tick = 0;
+    resetDynamicState(this.world.dynamic, this.level, TICK_RATE);
     this.recorder.clear();
     this.mode?.reset(this);
   }

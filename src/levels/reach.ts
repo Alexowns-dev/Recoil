@@ -15,6 +15,8 @@ export interface ReachLimits {
   jumpHeight: number;
   /** m of gap a running jump clears with a shot backwards (no extra height). */
   maxBoostGap: number;
+  /** m/s^2, for jump pad arcs (v2 M25). */
+  gravity: number;
 }
 
 function tap(s: Scenario, buttons: number): void {
@@ -44,6 +46,7 @@ export function computeReachLimits(config: GameConfig): ReachLimits {
     maxGap: jump.distance,
     jumpHeight: jump.height,
     maxBoostGap: boost.distance,
+    gravity: config.movement.gravity,
   };
 }
 
@@ -76,6 +79,10 @@ interface Surface {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** The other end of a moving platform (riding it gets there), v2 M25. */
+  twin?: Surface;
+  /** A jump pad on this surface: extra rise and gap from its launch (v2 M25). */
+  pad?: { rise: number; gap: number };
 }
 
 function gapBetween(a: Surface, b: Surface): number {
@@ -87,6 +94,7 @@ function gapBetween(a: Surface, b: Surface): number {
 function canReach(from: Surface, to: Surface, limits: ReachLimits): boolean {
   const rise = to.y - from.y;
   const gap = gapBetween(from, to);
+  if (from.pad && rise <= from.pad.rise && gap <= from.pad.gap) return true;
   if (rise <= limits.maxRise && gap <= limits.maxGap) return true;
   // Recoil long jump: a shot backwards trades the climb for distance.
   return rise <= limits.jumpHeight && gap <= limits.maxBoostGap;
@@ -108,6 +116,40 @@ export function findUnreachable(level: LevelDef, limits: ReachLimits): string[] 
     minZ: b.min.z,
     maxZ: b.max.z,
   }));
+  // Moving platforms: both ends are surfaces, linked to each other (v2 M25).
+  (level.movers ?? []).forEach((m, i) => {
+    const at = (k: number): Surface => ({
+      name: `mover ${i}${k === 0 ? '' : ' (far end)'}`,
+      walkable: true,
+      y: m.max.y + m.travel.y * k,
+      minX: m.min.x + m.travel.x * k,
+      maxX: m.max.x + m.travel.x * k,
+      minZ: m.min.z + m.travel.z * k,
+      maxZ: m.max.z + m.travel.z * k,
+    });
+    const a = at(0);
+    const b = at(1);
+    a.twin = b;
+    b.twin = a;
+    surfaces.push(a, b);
+  });
+  // Jump pads: a surface of the pad's footprint with the launch's reach.
+  for (const [i, p] of (level.pads ?? []).entries()) {
+    const up = p.launch.y;
+    const air = (2 * up) / limits.gravity;
+    const speed = Math.max(Math.hypot(p.launch.x, p.launch.z), limits.maxGap / 0.63);
+    surfaces.push({
+      name: `pad ${i}`,
+      walkable: false,
+      y: p.min.y,
+      minX: p.min.x,
+      maxX: p.max.x,
+      minZ: p.min.z,
+      maxZ: p.max.z,
+      // Shots at the top add height; the arc is conservative for the distance.
+      pad: { rise: (up * up) / (2 * limits.gravity) + 1.5, gap: speed * air * 0.8 },
+    });
+  }
   const all = surfaces;
   const s = level.spawn;
   const reached = new Set<Surface>(
@@ -123,6 +165,10 @@ export function findUnreachable(level: LevelDef, limits: ReachLimits): string[] 
   const queue = [...reached];
   while (queue.length > 0) {
     const from = queue.shift() as Surface;
+    if (from.twin && !reached.has(from.twin)) {
+      reached.add(from.twin);
+      queue.push(from.twin);
+    }
     for (const to of all) {
       if (reached.has(to) || !canReach(from, to, limits)) continue;
       reached.add(to);

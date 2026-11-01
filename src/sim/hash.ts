@@ -57,5 +57,6 @@ export function hashWorld(world: World): number {
     mix(e.pendingDamage);
     mix(e.pendingDamageFrom);
   }
+  for (const at of world.dynamic.gateOpenedAt) mix(at);
   return h;
 }

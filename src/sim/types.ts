@@ -31,6 +31,40 @@ export interface CourseDef {
   medalsProvisional: boolean;
 }
 
+/**
+ * A moving platform (v2 M25): a box that travels from its place to `travel` further and
+ * back, eased at both ends. It carries whoever stands on it. Position is a function of
+ * the world tick, so it is the same in every replay.
+ */
+export interface MoverDef {
+  min: Vec3;
+  max: Vec3;
+  /** m from the start position to the far end. */
+  travel: Vec3;
+  /** s for a full round trip. */
+  period: number;
+  /** Share of the period (0..1) it is ahead at tick 0. */
+  phase?: number;
+}
+
+/** A jump pad (v2 M25): standing in its volume sets the velocity to `launch` (m/s). */
+export interface PadDef {
+  min: Vec3;
+  max: Vec3;
+  /** Launch velocity; a zero horizontal part keeps the current horizontal speed. */
+  launch: Vec3;
+}
+
+/**
+ * A shoot-to-open gate (v2 M25): a solid door that sinks into the floor once its target
+ * (a small solid box, usually beside or above it) is shot.
+ */
+export interface GateDef {
+  min: Vec3;
+  max: Vec3;
+  target: { min: Vec3; max: Vec3 };
+}
+
 export interface SpawnPoint {
   pos: Vec3;
   yaw: number;
@@ -70,6 +104,12 @@ export interface LevelDef {
   duel?: DuelDef;
   /** Present for the aim-training range (M13): targets float in front of the spawn. */
   aim?: AimRangeDef;
+  /** Moving platforms, jump pads and shoot-to-open gates (v2 M25). */
+  movers?: readonly MoverDef[];
+  pads?: readonly PadDef[];
+  gates?: readonly GateDef[];
+  /** Name in the menu and HUD (courses). */
+  name?: string;
 }
 
 /** Aim training: where targets appear, relative to the player's eye at the spawn. */
@@ -216,6 +256,10 @@ export const SimEventKind = {
   slideStart: 4,
   damage: 5,
   kill: 6,
+  /** v2 M25: a jump pad launched the entity. */
+  pad: 7,
+  /** v2 M25: a target was hit; `value` is the gate index. */
+  gateOpen: 8,
 } as const;
 
 /** Something that happened to an entity in the last tick (sounds, effects, later netcode). */

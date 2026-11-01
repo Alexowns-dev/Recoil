@@ -657,6 +657,33 @@
   - Brawl top HUD: three big numbers (place, your kills, leader's kills or your lead), a
     bar toward the kill target, the clock.
 
+- **v2 M24 playtest 2:** graphics presets in one row (Ultra wrapped), the version reads
+  v2.0 everywhere (`src/ui/version.ts`). Brawl Insane about 10 % easier
+  (`brawlInsane` in config: reaction 0.2 -> 0.22 s, aim error 2.2 -> 2.4 deg, turn
+  520 -> 470 deg/s, settle 0.28 -> 0.31 s, tremor 0.025 -> 0.028 deg). Smoother Brawl
+  frames: enemy bars read the view size once per resize and write styles only on change
+  (was a layout read per bar per frame), the ranking is sorted only after a score change.
+  Measured (Foundry, 7 fighters, Ultra, app pane 1536 x 1152): CPU 0.9 ms per frame
+  median, 1.4 ms p95; GPU 4.3 ms median.
+- **v2 M25 (Parkour 2.0) done.** `check` (289 tests), `build`, `test:e2e` (49) green.
+  - Sim (`src/sim/dynamic.ts`, `dynamicState.ts`): moving platforms (position from the
+    tick, eased out and back; riders carried, moved before a rising and after a sinking
+    box so neither starts inside the other; anyone run into is pushed out), jump pads
+    (set the velocity, refill charges, event `pad`), shoot-to-open gates (a solid door
+    that sinks in 0.5 s once its target box is shot, event `gateOpen`). Everything
+    collides with `world.dynamic.solids` (static boxes + movers + gates + targets);
+    `rayHit.box` tells which box a shot hit. Session restart resets them.
+  - Render (`src/render/dynamicView.ts`): movers interpolated between ticks (glide at any
+    frame rate), translucent gate fields that sink, red targets (green once hit),
+    pulsing pads. Sounds: pad whoosh, gate signal.
+  - Courses: **Spire Run** (vertical to 24 m: recoil climb, pad, lift, gliding platform,
+    gate, long jump, pad to the summit) and **Rooftops** (~200 m: gaps, two vents to
+    slide under, a platform over the street, pad onto the tall block, gate, long jump,
+    chimneys). Medal times provisional (Spire 26/34/45 s, Rooftops 30/38/50 s).
+  - Reachability knows movers (both ends, linked) and pads (launch arc); every pad is
+    also flown in the real sim in a test and must land on a surface.
+  - Menu, Practice tab: every course by name with best time, medal and the gold time.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -753,6 +780,12 @@
 
 ## Known issues
 
+- v2 M25: mover phase runs from the session start (tick 0), not from the start gate, so a
+  ghost's run saw the platforms in a slightly different phase. Movers carry riders but do
+  not hand their speed over on a jump (slow platforms, max ~5 m/s). Gates and movers are
+  not part of the online snapshot (courses are offline only). No bot has completed the
+  new courses; only reachability, pad flights and the lift were checked in the sim.
+
 - `e2e/world.spec.ts` (robot break-apart) failed once under full-suite load and passes
   alone, with and without the v2 M24 polish: a flaky timing, watch it.
 
@@ -801,7 +834,8 @@
 
 ## Next step
 
-- v2 M25 (Parkour 2.0) after the user's playtest of Brawl; plan in the v2 roadmap.
+- User playtest of M25 (Spire Run, Rooftops: can every part be done, medal times), then
+  v2 M26 (progression: XP, challenges, skins, kill cam, best-of-3).
   Railings and crates were left out on purpose: decorations without collision would
   mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.

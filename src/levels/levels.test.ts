@@ -4,6 +4,7 @@ import type { LevelDef } from '../sim/types';
 import { levels } from './index';
 import { computeReachLimits, findUnreachable } from './reach';
 import { validateLevel } from './validate';
+import { createScenario, runUntil } from '../sim/scenario';
 
 const limits = computeReachLimits(defaultConfig);
 
@@ -74,5 +75,25 @@ describe('reachability check', () => {
       ],
     };
     expect(findUnreachable(level, limits)).toEqual(['box 1 (top 0 m)']);
+  });
+});
+
+describe('jump pads land on something (v2 M25, real sim)', () => {
+  const withPads = Object.values(levels).flatMap((level) =>
+    (level.pads ?? []).map((pad, i) => ({ level, pad, i })),
+  );
+  it.each(withPads)('$level.id pad $i', ({ level, pad }) => {
+    const s = createScenario({
+      ...level,
+      spawn: { x: (pad.min.x + pad.max.x) / 2, y: pad.min.y, z: (pad.min.z + pad.max.z) / 2 },
+    });
+    let left = false;
+    runUntil(s, () => {
+      if (!s.player.onGround) left = true;
+      return left && s.player.onGround;
+    });
+    // Landed well above the pad, not in the void.
+    expect(s.player.onGround).toBe(true);
+    expect(s.player.pos.y).toBeGreaterThan(pad.min.y + 3);
   });
 });

@@ -6,12 +6,16 @@ import { duel2 } from './duel2';
 import { duel3 } from './duel3';
 import { foundry } from './foundry';
 import { playground } from './playground';
+import { rooftops } from './rooftops';
+import { spireRun } from './spireRun';
 import { testRoom } from './testRoom';
 
 /** All levels by id. Selected with `?level=<id>` until the menu exists (M6). */
 export const levels: Readonly<Record<string, LevelDef>> = {
   [playground.id]: playground,
   [course1.id]: course1,
+  [spireRun.id]: spireRun,
+  [rooftops.id]: rooftops,
   [duel1.id]: duel1,
   [duel2.id]: duel2,
   [duel3.id]: duel3,

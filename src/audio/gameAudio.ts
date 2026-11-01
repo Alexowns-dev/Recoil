@@ -32,7 +32,16 @@ export class GameAudio {
       this.player.play('shatter');
       return;
     }
+    // v2 M25: a gate's target was hit (anyone's shot opens it for everyone).
+    if (e.kind === SimEventKind.gateOpen) {
+      this.player.play('checkpoint');
+      return;
+    }
     if (e.entity !== this.localEntity) return;
+    if (e.kind === SimEventKind.pad) {
+      this.player.play('recoil', 1);
+      return;
+    }
     if (e.kind === SimEventKind.damage) {
       this.player.play('hurt');
       return;

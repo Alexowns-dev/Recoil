@@ -9,6 +9,7 @@ import {
 import { TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
+import { stepDynamic, stepPads } from './dynamic';
 import { adsSpeedFactor, updateGun } from './gun';
 import { applyHorizontal, tryJump } from './movement';
 import { SimEventKind, type EntityState, type InputCmd } from './types';
@@ -28,10 +29,13 @@ const extents: BodyExtents = { halfWidth: 0, height: 0 };
 export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): void {
   const { entities, config } = world;
   const m = config.movement;
-  const boxes = world.level.boxes;
+  const boxes = world.dynamic.solids;
 
   world.shotCount = 0;
   world.eventCount = 0;
+
+  // Step 0 (v2 M25): movers carry their riders, gates sink.
+  stepDynamic(world);
 
   // Step 1: impact impulses collected in the previous tick.
   for (let i = 0; i < entities.length; i++) applyPending(world, i);
@@ -63,13 +67,14 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
     if (e.alive) integrate(world, i, e, cmd);
     e.prevButtons = cmd.buttons;
   }
+  stepPads(world);
 
   world.tick++;
 }
 
 function integrate(world: World, index: number, e: EntityState, cmd: Readonly<InputCmd>): void {
   const m = world.config.movement;
-  const boxes = world.level.boxes;
+  const boxes = world.dynamic.solids;
   bodyExtents(e, world.config, extents);
 
   applyHorizontal(e, cmd, m, e.onGround, adsSpeedFactor(e, world.config));

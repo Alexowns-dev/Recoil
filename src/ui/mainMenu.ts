@@ -29,7 +29,7 @@ const NAMES: Record<string, string> = {
 };
 
 export function levelName(level: LevelDef): string {
-  return NAMES[level.id] ?? level.id;
+  return NAMES[level.id] ?? level.name ?? level.id;
 }
 
 function goTo(levelId: string, bot?: string, aim?: string, mode?: string): void {
@@ -99,11 +99,14 @@ const ONLINE_ROW = `
   </div>`;
 
 function courseMeta(level: LevelDef, records: RecordStore): string {
+  const course = level.course;
+  if (!course) return '';
   const best = records.load(level);
-  if (!best || !level.course) return `${levelName(level)} · no time yet`;
-  const medal = medalFor(best.ticks / TICK_RATE, level.course.medals);
+  const gold = `gold ${course.medals.gold} s`;
+  if (!best) return `Time trial · no time yet · ${gold}`;
+  const medal = medalFor(best.ticks / TICK_RATE, course.medals);
   const badge = medal ? ` <span class="medal-badge ${medal}">${medal}</span>` : '';
-  return `${levelName(level)} · best ${formatTicks(best.ticks)}${badge}`;
+  return `Time trial · best ${formatTicks(best.ticks)}${badge} · ${gold}`;
 }
 
 function title(level: string): string {
@@ -130,7 +133,7 @@ function practicePane(records: RecordStore): string {
     ${courses
       .map(
         (l) => `<button class="menu-row link" data-level="${l.id}">
-          <span class="menu-row-text"><b>Time trial</b><small>${courseMeta(l, records)}</small></span>
+          <span class="menu-row-text"><b>${levelName(l)}</b><small>${courseMeta(l, records)}</small></span>
           <span class="menu-chevron">›</span>
         </button>`,
       )

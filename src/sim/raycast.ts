@@ -3,7 +3,7 @@ import type { Box, Vec3 } from './types';
 import { vec3 } from './vec';
 
 /** Result of the last `raycast*` call, reused (no allocations). Normal points out of the hit surface. */
-export const rayHit = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, entity: -1 };
+export const rayHit = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, entity: -1, box: -1 };
 
 // Scratch for one slab test.
 const slab = { t: 0, axis: -1, sign: 0 };
@@ -55,8 +55,9 @@ function rayVsBox(
   return true;
 }
 
-function take(entity: number, d: Readonly<Vec3>): void {
+function take(entity: number, d: Readonly<Vec3>, box = -1): void {
   rayHit.hit = true;
+  rayHit.box = box;
   rayHit.t = slab.t;
   rayHit.entity = entity;
   if (slab.axis < 0) {
@@ -81,9 +82,10 @@ export function raycastLevel(
   rayHit.hit = false;
   rayHit.t = maxT;
   rayHit.entity = -1;
+  rayHit.box = -1;
   for (let i = 0; i < boxes.length; i++) {
     const b = boxes[i] as Box;
-    if (rayVsBox(o, d, b.min, b.max, rayHit.t)) take(-1, d);
+    if (rayVsBox(o, d, b.min, b.max, rayHit.t)) take(-1, d, i);
   }
   return rayHit.hit;
 }
