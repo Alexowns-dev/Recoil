@@ -46,7 +46,7 @@ export interface GunModel {
 const tmp = new Color();
 
 /**
- * The animated skin (M22, "Ascendant"): the core runs through the spectrum, the brass
+ * The animated skin (M22, "Aurora", id `ascendant`): the core runs through the spectrum, the brass
  * follows a third of a turn behind and glows with it, the stone shimmers deep violet.
  * `seconds` is any running clock. Returns the core color (for crystals and the flash).
  */

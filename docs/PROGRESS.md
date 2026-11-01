@@ -697,17 +697,27 @@
     round 10. Level 1 needs 100 XP, each level 50 more. A small LV badge with a bar in
     the menu header, "+N XP" on duel/Brawl results, a toast after a time trial or aim
     round. No achievements screen on purpose.
-  - Kill cam (`src/game/killCam.ts`, `killCamSetup.ts`): every tick's entity states and
-    shots in a 2.2 s ring buffer; on the player's death (offline duel and Brawl) the
-    figures replay from the killer's eyes in real time, with tracers and sparks, letterbox
-    bars, a KILLCAM tag and "Killed by <name> · <gun>". The player gets a figure (accent
-    color) seen only there. Respawn delays for room: duel 1.5 -> 2.5 s, Brawl 2 -> 2.5 s.
+  - Final kill cam (`src/game/killCam.ts`, `killCamSetup.ts`; reworked after the playtest:
+    it jumped and showed after every death). Records every rendered frame with its time
+    (positions as drawn, aims, guns, ADS, shots), offline and online alike. Each scoring
+    kill or ring-out marks the tape; 1 s later (or when the round ends on it) the last
+    4 s are frozen. When the round ends, that clip plays once from the killer's eyes with
+    their gun in view and its recoil, tracers and sparks, FINAL KILLCAM tag and
+    "<killer> eliminated <victim> · <gun>", then the result screen. Played back by time
+    with interpolated positions and angles: smooth at any frame rate. (The jumping came
+    from the old tick ring being overwritten while it played.) Respawn delays back to
+    1.5 s (duel) and 2 s (Brawl).
   - Guns: pistol x0.88, sniper x1.12, SMG x1 (aimed position corrected by the sights'
     height); more details (hammer, trim lines, fluted barrel, scope rail and lens rings,
     SMG rail), all merged (no extra draw calls); smoother body material. Default look
     graphite with gold trim.
   - Skins redone: Standard, Carbon (free), Arctic, Toxic, Oni, Circuit (level 5), Neon
-    Pulse, Phantom, Prime, Solar (level 10), Dragonfire, Ascendant (animated legendary).
+    Pulse, Nightshade, Regal, Solar (level 10), Dragonfire, Aurora (animated legendary).
+    Names close to another game's (Oni, Prime, Phantom, Ascendant) renamed after the
+    playtest; ids stayed, so stored choices keep working.
+  - Bug sweep: `npm run brawls` (a full headless Brawl per arena and difficulty) and
+    `e2e/sweep.spec.ts` (every level and mode with movement, shots and switches, every
+    menu screen; no console errors).
 
 ## Decisions
 
@@ -805,9 +815,9 @@
 
 ## Known issues
 
-- v2 M26: the kill cam is offline only (online duels just wait the longer respawn). It
-  replays positions, not the killer's gun or recoil. No e2e test covers it yet (checked
-  by hand in the browser).
+- v2 M26: the final kill cam online is untested end to end (the online e2e does not play
+  a round to the end). It shows the killer with the local player's weapon skin. A round
+  that ends on a kill continues for 1 s (the clip's after-part) before the kill cam.
 
 - v2 M25: mover phase runs from the session start (tick 0), not from the start gate, so a
   ghost's run saw the platforms in a slightly different phase. Movers carry riders but do

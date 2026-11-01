@@ -345,13 +345,11 @@ export const defaultConfig: GameConfig = {
   rules: {
     dummyRespawnDelay: 3,
     duelDuration: 60,
-    // v2 M26: 1.5 -> 2.5 s, room for the 2.2 s kill cam before the respawn.
-    duelRespawnDelay: 2.5,
+    duelRespawnDelay: 1.5,
     spawnProtection: 1.5,
     brawlKills: 20,
     brawlDuration: 300,
-    // v2 M26: 2 -> 2.5 s (kill cam).
-    brawlRespawnDelay: 2.5,
+    brawlRespawnDelay: 2,
   },
 };
 

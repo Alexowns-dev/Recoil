@@ -5,24 +5,33 @@ import type { Effects } from '../render/effects';
 import type { HitBurst } from '../render/hitBurst';
 import { KillCamHud } from '../ui/killCamHud';
 import { GUN_NAMES } from '../ui/weaponHud';
-import { KillCam } from './killCam';
+import { KillCam, type KillCamShot } from './killCam';
 import type { ViewSession } from './viewSession';
 
 /** Tracer weight per `WeaponId` (as in feedback.ts; the knife leaves none). */
 const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
 
+export interface KillCamNames {
+  name(e: number): string;
+  color(e: number): string;
+}
+
 export interface KillCamControl {
-  /** After every live tick. */
-  afterTick(): void;
-  /** Per frame before drawing: true while the replay owns the camera and the figures. */
+  readonly cam: KillCam;
+  /** Per frame before drawing: true while the final kill cam owns the camera. */
   frame(now: number, camera: PerspectiveCamera): boolean;
-  /** Blend for the figures this frame (replay or live). */
-  alpha(live: number): number;
+  /** Per frame after the live camera is set: what the player saw. */
+  record(now: number, alpha: number, camera: PerspectiveCamera): void;
+  noteKill(killer: number, victim: number): void;
+  /** The round ended: the final kill cam, then `done`. */
+  playFinal(done: () => void): void;
+  reset(): void;
 }
 
 /**
- * Wires the kill cam (v2 M26) into a duel or Brawl: records every tick, and on the
- * player's death swaps the figures to the replay, draws its tracers and shows the frame.
+ * Wires the final kill cam (v2 M26) into a duel or Brawl, offline or online: records every
+ * frame and shot, swaps the figures to the clip while it plays, draws its tracers and the
+ * killer's recoil, and shows the frame around it.
  */
 export function createKillCam(
   session: ViewSession,
@@ -31,15 +40,23 @@ export function createKillCam(
   view: EntityView,
   effects: Effects,
   sparks: HitBurst,
-  names: { name(e: number): string; color(e: number): string },
+  names: KillCamNames,
+  ownShot: (shot: Readonly<KillCamShot>, weight: number) => void,
 ): KillCamControl {
   const cam = new KillCam(session, config);
   const hud = new KillCamHud(root);
   const dir = new Vector3();
   let replaying = false;
+  const previous = session.onShot;
+  session.onShot = (shot) => {
+    previous?.(shot);
+    if (!cam.playing) cam.noteShot(shot, performance.now());
+  };
   cam.onReplayShot = (shot) => {
     const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
-    if (weight > 0) effects.shot(shot.origin, shot.end, false, weight);
+    // The killer's own shots come out of the gun in view, with its kick.
+    if (shot.shooter === cam.killer) ownShot(shot, weight);
+    else if (weight > 0) effects.shot(shot.origin, shot.end, false, weight);
     if (shot.hitEntity >= 0) {
       dir.set(shot.end.x - shot.origin.x, shot.end.y - shot.origin.y, shot.end.z - shot.origin.z);
       sparks.spawn(shot.end, dir.normalize(), shot.headshot);
@@ -47,11 +64,9 @@ export function createKillCam(
     }
   };
   return {
-    afterTick: () => {
-      cam.record();
-    },
+    cam,
     frame: (now, camera) => {
-      const on = cam.active && cam.frame(now, camera);
+      const on = cam.frame(now, camera);
       if (on !== replaying) {
         replaying = on;
         if (on) {
@@ -59,7 +74,8 @@ export function createKillCam(
           hud.show(
             names.name(cam.killer),
             names.color(cam.killer),
-            GUN_NAMES[cam.killerWeapon] ?? '',
+            names.name(cam.victim),
+            GUN_NAMES[cam.weapon] ?? '',
           );
         } else {
           view.setView(session, 0);
@@ -68,6 +84,11 @@ export function createKillCam(
       }
       return on;
     },
-    alpha: (live) => (replaying ? cam.alpha : live),
+    record: (now, alpha, camera) => {
+      if (!cam.playing) cam.record(now, alpha, camera.rotation.y, camera.rotation.x);
+    },
+    noteKill: (killer, victim) => cam.noteKill(killer, victim, performance.now()),
+    playFinal: (done) => cam.playFinal(performance.now(), done),
+    reset: () => cam.reset(),
   };
 }

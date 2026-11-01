@@ -129,14 +129,6 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   weaponView.setAspect(camera.aspect);
   weaponView.setEnvironment(ctx.environment);
   const sparks = new HitBurst(scene);
-  // The kill cam (v2 M26): offline duels and Brawls, replaying from the killer's eyes.
-  const killCam =
-    !online && (modes.duel || modes.brawl)
-      ? createKillCam(session, config, root, entityView, effects, sparks, {
-          name: (e) => modes.brawlNames?.name(e) ?? 'Bot',
-          color: (e) => modes.brawlNames?.color(e) ?? activeStyle().opponentText,
-        })
-      : null;
   const speedLines = new SpeedLines();
   const landing = new LandingDip();
   const cameraMotion = new CameraMotion();
@@ -152,6 +144,39 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     landing,
   });
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
+  // The final kill cam (v2 M26): the round's last kill from the killer's eyes, before the
+  // result screen; duels and Brawls, offline and online. Made after the feedback, so it
+  // can listen to the shots too.
+  const muzzle = new Vector3();
+  const killCam =
+    modes.duel || modes.brawl || online
+      ? createKillCam(
+          session,
+          session.world.config,
+          root,
+          entityView,
+          effects,
+          sparks,
+          {
+            name: (e) =>
+              e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot')),
+            color: (e) =>
+              e === 0
+                ? activeStyle().accent
+                : (modes.brawlNames?.color(e) ?? activeStyle().opponentText),
+          },
+          (shot, weight) => {
+            weaponView.onFire();
+            if (weight > 0)
+              effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
+          },
+        )
+      : null;
+  if (killCam) {
+    modes.onKill = (killer, victim) => killCam.noteKill(killer, victim);
+    modes.beforeFinish = (done) => killCam.playFinal(done);
+    modes.onRematch = () => killCam.reset();
+  }
 
   let settings: Settings = loadSettings();
   let fovNow = settings.fovDeg;
@@ -178,6 +203,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
 
   const restart = (weapon?: number): void => {
     modes.restart(weapon);
+    killCam?.reset();
     look.yaw = session.player.yaw;
     look.pitch = 0;
     loop.reset();
@@ -359,11 +385,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     (r: WebGLRenderer): void => weaponView.render(r),
     (r: WebGLRenderer): void => speedLines.render(r),
   ];
+  const killCamOverlays = [(r: WebGLRenderer): void => weaponView.render(r)];
   const eye = new Vector3();
   const renderFrame = (alpha: number): void => {
-    const replaying = killCam?.frame(performance.now(), camera) ?? false;
+    const now = performance.now();
+    const replaying = killCam?.frame(now, camera) ?? false;
     session.interpolatedPosition(0, alpha, eye);
-    entityView.update(killCam?.alpha(alpha) ?? alpha);
+    entityView.update(alpha);
     dynamicView.update(session.world, alpha, performance.now() / 1000);
     trial?.update(alpha);
     arrow.update(debug.isVisible, eye, session.player.vel);
@@ -381,6 +409,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // Mode overlays (enemy health bars) test sight lines from this frame's camera: with
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();
+    if (!replaying) killCam?.record(now, alpha, camera);
     modes.update(alpha, camera);
     ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
@@ -390,7 +419,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       renderer.render(scene, debugCamera);
       return;
     }
-    ctx.render(replaying ? [] : overlays);
+    // The kill cam shows the killer's gun, without speed lines.
+    ctx.render(replaying ? killCamOverlays : overlays);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -453,10 +483,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       setHeldInput: (cmd) => {
         heldInput = cmd;
       },
-      step: (cmd) => {
-        modes.step(cmd);
-        killCam?.afterTick();
-      },
+      step: (cmd) => modes.step(cmd),
     });
   }
 
@@ -496,12 +523,9 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     last = now;
     flow?.update(now);
     if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
-    else if (!paused && !manual && !flow?.holding) {
+    else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing) {
       const ticks = loop.advance(dt);
-      for (let i = 0; i < ticks; i++) {
-        modes.step(sampler.sample());
-        killCam?.afterTick();
-      }
+      for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
     }
     const p = session.player;
     const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
@@ -563,6 +587,18 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     weaponMotion.scoped = scoped;
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
     weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
+    if (killCam?.cam.playing) {
+      // The killer's gun in the kill cam: its weapon and aim, no sway or reload.
+      const kc = killCam.cam;
+      weaponMotion.weapon = kc.weapon;
+      weaponMotion.ads = kc.weapon === WeaponId.sniper ? 0 : kc.ads;
+      weaponMotion.scoped = false;
+      weaponMotion.switching = 0;
+      weaponMotion.reloading = 0;
+      weaponMotion.sprinting = false;
+      weaponMotion.yaw = camera.rotation.y;
+      weaponMotion.pitch = camera.rotation.x;
+    }
     weaponView.update(dt, weaponMotion);
     wind?.update(audioEngine, speed, dt);
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();

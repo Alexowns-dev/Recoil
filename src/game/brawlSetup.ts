@@ -80,11 +80,14 @@ export function createBrawlSetup(
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
     brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
     setup.onBrawlScore?.(killer, victim, reason);
+    if (killer >= 0) setup.onKill?.(killer, victim);
   };
   match.mode.onFinish = (ranking) => {
     const place = ranking.findIndex((r) => r.entity === 0);
     addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
-    setup.onBrawlFinish?.(ranking);
+    const show = (): void => setup.onBrawlFinish?.(ranking);
+    if (setup.beforeFinish) setup.beforeFinish(show);
+    else show();
   };
 
   const pos = vec3();

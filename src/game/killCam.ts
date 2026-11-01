@@ -1,18 +1,20 @@
 import type { PerspectiveCamera } from 'three';
-import { TICK_RATE, type GameConfig } from '../sim/config';
-import { SimEventKind, type EntityState, type ShotEvent, type Vec3 } from '../sim/types';
+import type { GameConfig } from '../sim/config';
+import { adsFraction, gunOf } from '../sim/gun';
+import type { EntityState, ShotEvent, Vec3 } from '../sim/types';
 import { createEntity, type World } from '../sim/world';
 import type { ViewSession } from './viewSession';
 
-/** s of history the kill cam replays: it ends on the kill, before the respawn. */
-export const KILLCAM_LENGTH = 2.2;
-const TICKS = Math.round(KILLCAM_LENGTH * TICK_RATE);
-const CAP = TICKS + 2;
-/** Per entity per tick: pos 3, vel 3, yaw, pitch, flags, weapon. */
-const FIELDS = 10;
-const SHOTS_PER_TICK = 4;
-/** Per shot: shooter, origin 3, end 3, hit entity, headshot, weapon. */
-const SHOT_FIELDS = 10;
+/** s before the final kill the clip starts, and how long it runs on after it. */
+const BEFORE = 3;
+const AFTER = 1;
+/** Frames kept: the clip at up to 300 frames per second. */
+const CAP = Math.ceil((BEFORE + AFTER + 0.5) * 300);
+/** Per entity per frame: pos 3, vel 3, yaw, pitch, flags, weapon, ads. */
+const FIELDS = 11;
+const MAX_SHOTS = 96;
+/** Per shot: time, shooter, origin 3, end 3, hit entity, headshot, weapon. */
+const SHOT_FIELDS = 11;
 
 const ALIVE = 1;
 const GROUND = 2;
@@ -21,6 +23,7 @@ const SLIDE = 8;
 const SHIELD = 16;
 
 export interface KillCamShot {
+  shooter: number;
   origin: Vec3;
   end: Vec3;
   hitEntity: number;
@@ -28,11 +31,48 @@ export interface KillCamShot {
   weapon: number;
 }
 
+/** A frame recording (live ring, or the frozen clip of the final kill). */
+class Tape {
+  readonly time: Float64Array;
+  readonly states: Float64Array;
+  readonly shots = new Float64Array(MAX_SHOTS * SHOT_FIELDS);
+  frames = 0;
+  head = 0;
+  shotCount = 0;
+  shotHead = 0;
+
+  constructor(readonly n: number) {
+    this.time = new Float64Array(CAP);
+    this.states = new Float64Array(CAP * n * FIELDS);
+  }
+
+  /** Slot of the `i`-th oldest frame. */
+  slot(i: number): number {
+    return (this.head - this.frames + i + CAP * 2) % CAP;
+  }
+
+  shotSlot(i: number): number {
+    return (this.shotHead - this.shotCount + i + MAX_SHOTS * 2) % MAX_SHOTS;
+  }
+
+  copyFrom(t: Tape): void {
+    this.time.set(t.time);
+    this.states.set(t.states);
+    this.shots.set(t.shots);
+    this.frames = t.frames;
+    this.head = t.head;
+    this.shotCount = t.shotCount;
+    this.shotHead = t.shotHead;
+  }
+}
+
 /**
- * The kill cam (v2 M26, like CoD): the last ticks of every entity are kept in a ring
- * buffer; when the player is killed, they play back from the killer's eyes, in real time,
- * ending on the kill. A replay is a `ViewSession`, so the figures draw it like the live
- * game. Render side only: the sim runs on, the respawn comes after the replay.
+ * The final kill cam (v2 M26, reworked after the playtest: only the round's last kill,
+ * like CoD). Every rendered frame, what the player saw is kept with its time: positions
+ * as drawn, aims, guns, shots. Each kill marks the tape; one second later (or when the
+ * round ends) the last 4 s are frozen. When the round ends, that clip plays back once from
+ * the killer's eyes, smooth at any frame rate. It records the view, not the sim, so it
+ * works offline and online alike. It is a `ViewSession`: the figures draw it like live.
  */
 export class KillCam implements ViewSession {
   readonly world: World;
@@ -41,26 +81,41 @@ export class KillCam implements ViewSession {
   readonly firstBot: number;
   onShot: ((shot: Readonly<ShotEvent>) => void) | null = null;
   onEvent: null = null;
-  /** Each recorded shot as the replay passes it (tracers, sparks). */
+  /** Each shot of the clip as playback passes it (tracers, sparks, the killer's recoil). */
   onReplayShot: ((shot: Readonly<KillCamShot>) => void) | null = null;
 
+  /** The killer of the clip while it plays, else -1. */
   killer = -1;
-  /** Blend between the last two replayed ticks this frame (for the figures). */
-  alpha = 1;
-  private readonly eye: Vec3 = { x: 0, y: 0, z: 0 };
-  private readonly states: Float64Array;
-  private readonly shots: Float64Array;
-  private readonly shotCount: Uint8Array;
+  victim = -1;
+  /** Blend for the figures this frame (positions are already blended). */
+  readonly alpha = 1;
+  /** The killer's gun and aim at this moment of the clip. */
+  weapon = 0;
+  ads = 0;
+  private readonly live: Tape;
+  private readonly clip: Tape;
   private readonly n: number;
-  private head = 0;
-  private recorded = 0;
-  private first = 0;
-  private frames = 0;
-  private startedAt = 0;
-  private shown = -1;
-  private prev = 0;
-  private cur = 0;
+  /** Kill waiting to be frozen: its time, killer, victim. */
+  private markAt = -1;
+  private markKiller = -1;
+  private markVictim = -1;
+  private clipKiller = -1;
+  private clipVictim = -1;
+  private hasClip = false;
+  private playStart = 0;
+  private clipStart = 0;
+  private clipEnd = 0;
+  private cursor = 0;
+  private shotCursor = 0;
+  private done: (() => void) | null = null;
+  /** The round ended right on a kill: play once the second after it is on tape. */
+  private waiting: (() => void) | null = null;
+  private readonly pos: Vec3 = { x: 0, y: 0, z: 0 };
+  private a = 0;
+  private b = 0;
+  private k = 0;
   private readonly shot: KillCamShot = {
+    shooter: -1,
     origin: { x: 0, y: 0, z: 0 },
     end: { x: 0, y: 0, z: 0 },
     hitEntity: -1,
@@ -69,42 +124,57 @@ export class KillCam implements ViewSession {
   };
 
   constructor(
-    private readonly live: ViewSession,
+    private readonly session: ViewSession,
     private readonly config: GameConfig,
   ) {
-    this.n = live.world.entities.length;
-    this.states = new Float64Array(CAP * this.n * FIELDS);
-    this.shots = new Float64Array(CAP * SHOTS_PER_TICK * SHOT_FIELDS);
-    this.shotCount = new Uint8Array(CAP);
-    const entities = live.world.entities.map((e, i) =>
+    this.n = session.world.entities.length;
+    this.live = new Tape(this.n);
+    this.clip = new Tape(this.n);
+    const entities = session.world.entities.map((e, i) =>
       createEntity(i, e.pos, e.yaw, 0, config.weapon.maxHp, config.guns),
     );
-    this.world = { ...live.world, entities };
+    this.world = { ...session.world, entities };
     this.player = entities[0] as EntityState;
-    this.level = live.level;
-    this.firstBot = live.firstBot;
+    this.level = session.level;
+    this.firstBot = session.firstBot;
   }
 
-  get active(): boolean {
+  get playing(): boolean {
     return this.killer >= 0;
   }
 
-  /** After every live tick: keep it; returns true when the player was just killed. */
-  record(): boolean {
-    const { entities, shots } = this.live.world;
-    const base = this.head * this.n * FIELDS;
+  /** A new round: forget the last one's kill. */
+  reset(): void {
+    this.markAt = -1;
+    this.waiting = null;
+    this.killer = -1;
+    this.hasClip = false;
+    this.live.frames = 0;
+    this.live.shotCount = 0;
+  }
+
+  /**
+   * Per rendered frame (not while playing): what was drawn. `ownYaw`/`ownPitch` are the
+   * player's view as rendered (smoother than the sim's per tick angles).
+   */
+  record(now: number, alpha: number, ownYaw: number, ownPitch: number): void {
+    const t = this.live;
+    const slot = t.head;
+    t.time[slot] = now;
+    const entities = this.session.world.entities;
     for (let i = 0; i < this.n; i++) {
       const e = entities[i] as EntityState;
-      const o = base + i * FIELDS;
-      const s = this.states;
-      s[o] = e.pos.x;
-      s[o + 1] = e.pos.y;
-      s[o + 2] = e.pos.z;
+      const o = (slot * this.n + i) * FIELDS;
+      const s = t.states;
+      this.session.interpolatedPosition(i, alpha, this.pos);
+      s[o] = this.pos.x;
+      s[o + 1] = this.pos.y;
+      s[o + 2] = this.pos.z;
       s[o + 3] = e.vel.x;
       s[o + 4] = e.vel.y;
       s[o + 5] = e.vel.z;
-      s[o + 6] = e.yaw;
-      s[o + 7] = e.pitch;
+      s[o + 6] = i === 0 ? ownYaw : e.yaw;
+      s[o + 7] = i === 0 ? ownPitch : e.pitch;
       s[o + 8] =
         (e.alive ? ALIVE : 0) |
         (e.onGround ? GROUND : 0) |
@@ -112,104 +182,157 @@ export class KillCam implements ViewSession {
         (e.slideTicks > 0 ? SLIDE : 0) |
         (e.invulnerable ? SHIELD : 0);
       s[o + 9] = e.weapon;
+      s[o + 10] = adsFraction(e, gunOf(e, this.config));
     }
-    const count = Math.min(SHOTS_PER_TICK, this.live.world.shotCount);
-    this.shotCount[this.head] = count;
-    for (let k = 0; k < count; k++) {
-      const shot = shots[k] as ShotEvent;
-      const o = (this.head * SHOTS_PER_TICK + k) * SHOT_FIELDS;
-      const t = this.shots;
-      t[o] = shot.shooter;
-      t[o + 1] = shot.origin.x;
-      t[o + 2] = shot.origin.y;
-      t[o + 3] = shot.origin.z;
-      t[o + 4] = shot.end.x;
-      t[o + 5] = shot.end.y;
-      t[o + 6] = shot.end.z;
-      t[o + 7] = shot.hitEntity;
-      t[o + 8] = shot.headshot ? 1 : 0;
-      t[o + 9] = shot.weapon;
+    t.head = (t.head + 1) % CAP;
+    t.frames = Math.min(CAP, t.frames + 1);
+    if (this.markAt >= 0 && now - this.markAt >= AFTER * 1000) {
+      this.freeze();
+      // The round ended on this kill: its clip was waiting for the second after it.
+      const waiting = this.waiting;
+      this.waiting = null;
+      if (waiting) this.playFinal(now, waiting);
     }
-    this.head = (this.head + 1) % CAP;
-    this.recorded++;
-    const world = this.live.world;
-    for (let i = 0; i < world.eventCount; i++) {
-      const ev = world.events[i];
-      if (ev && ev.kind === SimEventKind.kill && ev.entity === 0 && ev.other > 0) {
-        if (!this.active) this.begin(ev.other);
-        return true;
-      }
-    }
-    return false;
   }
 
-  private begin(killer: number): void {
-    this.killer = killer;
-    this.frames = Math.min(this.recorded, TICKS + 1);
-    this.first = (this.head - this.frames + CAP * 2) % CAP;
-    this.startedAt = performance.now();
-    this.shown = -1;
+  /** Every shot as it is shown live. */
+  noteShot(shot: Readonly<ShotEvent>, now: number): void {
+    const t = this.live;
+    const o = t.shotHead * SHOT_FIELDS;
+    const s = t.shots;
+    s[o] = now;
+    s[o + 1] = shot.shooter;
+    s[o + 2] = shot.origin.x;
+    s[o + 3] = shot.origin.y;
+    s[o + 4] = shot.origin.z;
+    s[o + 5] = shot.end.x;
+    s[o + 6] = shot.end.y;
+    s[o + 7] = shot.end.z;
+    s[o + 8] = shot.hitEntity;
+    s[o + 9] = shot.headshot ? 1 : 0;
+    s[o + 10] = shot.weapon;
+    t.shotHead = (t.shotHead + 1) % MAX_SHOTS;
+    t.shotCount = Math.min(MAX_SHOTS, t.shotCount + 1);
   }
 
-  /** Weapon the killer held at the kill. */
-  get killerWeapon(): number {
-    const last = (this.first + this.frames - 1) % CAP;
-    return this.states[(last * this.n + this.killer) * FIELDS + 9] ?? 0;
+  /** A kill or ring-out that scored (`killer` got the point for `victim`). */
+  noteKill(killer: number, victim: number, now: number): void {
+    if (killer < 0 || killer === victim) return;
+    this.markAt = now;
+    this.markKiller = killer;
+    this.markVictim = victim;
+  }
+
+  private freeze(): void {
+    this.clip.copyFrom(this.live);
+    this.clipKiller = this.markKiller;
+    this.clipVictim = this.markVictim;
+    this.clipEnd = Math.min(this.markAt + AFTER * 1000, this.lastTime(this.clip));
+    this.clipStart = Math.max(this.markAt - BEFORE * 1000, this.clip.time[this.clip.slot(0)] ?? 0);
+    this.markAt = -1;
+    this.hasClip = true;
+  }
+
+  private lastTime(t: Tape): number {
+    return t.time[t.slot(t.frames - 1)] ?? 0;
   }
 
   /**
-   * Per frame while active: fills the replay states for `now` and puts the camera in the
-   * killer's eyes. Returns false once the replay is over (the caller goes back to live).
+   * The round is over: plays the clip of its last kill, then `done`. Without a kill this
+   * round, `done` runs at once.
+   */
+  playFinal(now: number, done: () => void): void {
+    if (this.markAt >= 0) {
+      this.waiting = done;
+      return;
+    }
+    if (!this.hasClip || this.clip.frames < 2 || this.clipEnd - this.clipStart < 200) {
+      done();
+      return;
+    }
+    this.hasClip = false;
+    this.killer = this.clipKiller;
+    this.victim = this.clipVictim;
+    this.done = done;
+    this.playStart = now;
+    this.cursor = 0;
+    this.shotCursor = 0;
+    // Shots before the clip's start are not replayed.
+    while (
+      this.shotCursor < this.clip.shotCount &&
+      (this.clip.shots[this.clip.shotSlot(this.shotCursor) * SHOT_FIELDS] as number) <
+        this.clipStart
+    ) {
+      this.shotCursor++;
+    }
+  }
+
+  /**
+   * Per frame while playing: the clip's states for `now`, the camera in the killer's eyes.
+   * Returns false once it is over (and calls `done`).
    */
   frame(now: number, camera: PerspectiveCamera): boolean {
-    const f = ((now - this.startedAt) / 1000) * TICK_RATE;
-    if (f > this.frames + 6) {
+    if (!this.playing) return false;
+    const t = this.clipStart + (now - this.playStart);
+    if (t > this.clipEnd + 250) {
       this.killer = -1;
+      const done = this.done;
+      this.done = null;
+      done?.();
       return false;
     }
-    const k = Math.min(this.frames - 1, Math.floor(f));
-    const alpha = Math.min(1, f - k);
-    this.prev = (this.first + Math.max(0, k - 1)) % CAP;
-    this.cur = (this.first + k) % CAP;
-    for (let i = 0; i < this.n; i++) this.unpack(i, this.cur);
-    for (let t = this.shown + 1; t <= k; t++) this.emitShots((this.first + t) % CAP);
-    this.shown = Math.max(this.shown, k);
+    const clip = this.clip;
+    const at = Math.min(t, this.clipEnd);
+    // Frames bracketing `at` (the cursor only moves forward).
+    while (this.cursor < clip.frames - 2 && (clip.time[clip.slot(this.cursor + 1)] ?? 0) <= at) {
+      this.cursor++;
+    }
+    this.a = clip.slot(this.cursor);
+    this.b = clip.slot(Math.min(clip.frames - 1, this.cursor + 1));
+    const ta = clip.time[this.a] ?? 0;
+    const tb = clip.time[this.b] ?? 0;
+    this.k = tb > ta ? Math.min(1, Math.max(0, (at - ta) / (tb - ta))) : 1;
+    for (let i = 0; i < this.n; i++) this.unpack(i);
+    this.emitShots(at);
 
-    this.alpha = k >= this.frames - 1 ? 1 : alpha;
-    const eye = this.interpolatedPosition(this.killer, this.alpha, this.eye);
     const killer = this.world.entities[this.killer] as EntityState;
     const body = this.config.body;
+    this.interpolatedPosition(this.killer, 1, this.pos);
     camera.position.set(
-      eye.x,
-      eye.y + (killer.crouched ? body.crouchEyeHeight : body.eyeHeight),
-      eye.z,
+      this.pos.x,
+      this.pos.y + (killer.crouched ? body.crouchEyeHeight : body.eyeHeight),
+      this.pos.z,
     );
     camera.rotation.set(killer.pitch, killer.yaw, 0);
+    this.weapon = killer.weapon;
+    const o = (this.b * this.n + this.killer) * FIELDS;
+    this.ads = clip.states[o + 10] as number;
     return true;
   }
 
-  interpolatedPosition(index: number, alpha: number, out: Vec3): Vec3 {
-    const s = this.states;
-    const a = (this.prev * this.n + index) * FIELDS;
-    const b = (this.cur * this.n + index) * FIELDS;
-    out.x = (s[a] as number) + ((s[b] as number) - (s[a] as number)) * alpha;
-    out.y = (s[a + 1] as number) + ((s[b + 1] as number) - (s[a + 1] as number)) * alpha;
-    out.z = (s[a + 2] as number) + ((s[b + 2] as number) - (s[a + 2] as number)) * alpha;
+  /** Clip position, already blended between the two frames around this moment. */
+  interpolatedPosition(index: number, _alpha: number, out: Vec3): Vec3 {
+    const s = this.clip.states;
+    const a = (this.a * this.n + index) * FIELDS;
+    const b = (this.b * this.n + index) * FIELDS;
+    const k = this.k;
+    out.x = (s[a] as number) + ((s[b] as number) - (s[a] as number)) * k;
+    out.y = (s[a + 1] as number) + ((s[b + 1] as number) - (s[a + 1] as number)) * k;
+    out.z = (s[a + 2] as number) + ((s[b + 2] as number) - (s[a + 2] as number)) * k;
     return out;
   }
 
-  private unpack(i: number, slot: number): void {
-    const s = this.states;
-    const o = (slot * this.n + i) * FIELDS;
+  private unpack(i: number): void {
+    const s = this.clip.states;
+    const a = (this.a * this.n + i) * FIELDS;
+    const o = (this.b * this.n + i) * FIELDS;
     const e = this.world.entities[i] as EntityState;
-    e.pos.x = s[o] as number;
-    e.pos.y = s[o + 1] as number;
-    e.pos.z = s[o + 2] as number;
+    this.interpolatedPosition(i, 1, e.pos);
     e.vel.x = s[o + 3] as number;
     e.vel.y = s[o + 4] as number;
     e.vel.z = s[o + 5] as number;
-    e.yaw = s[o + 6] as number;
-    e.pitch = s[o + 7] as number;
+    e.yaw = lerpAngle(s[a + 6] as number, s[o + 6] as number, this.k);
+    e.pitch = (s[a + 7] as number) + ((s[o + 7] as number) - (s[a + 7] as number)) * this.k;
     const flags = s[o + 8] as number;
     e.alive = (flags & ALIVE) !== 0;
     e.onGround = (flags & GROUND) !== 0;
@@ -219,22 +342,33 @@ export class KillCam implements ViewSession {
     e.weapon = s[o + 9] as number;
   }
 
-  private emitShots(slot: number): void {
-    const count = this.shotCount[slot] as number;
-    for (let k = 0; k < count; k++) {
-      const o = (slot * SHOTS_PER_TICK + k) * SHOT_FIELDS;
-      const t = this.shots;
+  private emitShots(upTo: number): void {
+    const clip = this.clip;
+    while (this.shotCursor < clip.shotCount) {
+      const o = clip.shotSlot(this.shotCursor) * SHOT_FIELDS;
+      const s = clip.shots;
+      if ((s[o] as number) > upTo) return;
+      this.shotCursor++;
       const shot = this.shot;
-      shot.origin.x = t[o + 1] as number;
-      shot.origin.y = t[o + 2] as number;
-      shot.origin.z = t[o + 3] as number;
-      shot.end.x = t[o + 4] as number;
-      shot.end.y = t[o + 5] as number;
-      shot.end.z = t[o + 6] as number;
-      shot.hitEntity = t[o + 7] as number;
-      shot.headshot = t[o + 8] === 1;
-      shot.weapon = t[o + 9] as number;
+      shot.shooter = s[o + 1] as number;
+      shot.origin.x = s[o + 2] as number;
+      shot.origin.y = s[o + 3] as number;
+      shot.origin.z = s[o + 4] as number;
+      shot.end.x = s[o + 5] as number;
+      shot.end.y = s[o + 6] as number;
+      shot.end.z = s[o + 7] as number;
+      shot.hitEntity = s[o + 8] as number;
+      shot.headshot = s[o + 9] === 1;
+      shot.weapon = s[o + 10] as number;
       this.onReplayShot?.(shot);
     }
   }
+}
+
+/** Shortest way from angle `a` to `b`. */
+function lerpAngle(a: number, b: number, k: number): number {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
 }

@@ -61,6 +61,8 @@ export function createOnlineSetup(
   const oppPos = vec3();
   const idle: InputCmd = { tick: 0, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons: 0 };
   let lastPing = 0;
+  const lastScores: [number, number] = [0, 0];
+  let ending = false;
   let shownEnd = false;
   hud.showHp(true);
   root.classList.add('duel-mode');
@@ -150,9 +152,26 @@ export function createOnlineSetup(
         net.world.level.boxes,
       );
       onlineHud.setPing(net.clock.rttMs);
-      if (net.finished && !shownEnd) duelHud.showEnd(net.scores, endHint());
-      if (!net.finished && shownEnd) duelHud.hideEnd();
-      shownEnd = net.finished;
+      // A point for a side (v2 M26): the final kill cam marks it.
+      if (net.scores[0] > lastScores[0]) setup.onKill?.(0, OPP);
+      if (net.scores[1] > lastScores[1]) setup.onKill?.(OPP, 0);
+      lastScores[0] = net.scores[0];
+      lastScores[1] = net.scores[1];
+      if (net.finished && !shownEnd && !ending) {
+        ending = true;
+        const show = (): void => {
+          ending = false;
+          shownEnd = true;
+          if (net.finished) duelHud.showEnd(net.scores, endHint());
+        };
+        if (setup.beforeFinish) setup.beforeFinish(show);
+        else show();
+      }
+      if (!net.finished && shownEnd) {
+        duelHud.hideEnd();
+        shownEnd = false;
+        setup.onRematch?.();
+      }
     },
     drive: (dt, sample, paused) => {
       const now = performance.now();

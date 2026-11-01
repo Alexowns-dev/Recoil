@@ -43,7 +43,7 @@ const wonAtLeast = (p: Progress, from: 'medium' | 'hard' | 'insane'): number => 
 };
 
 /**
- * Weapon skins (redone in v2 M26, Valorant-like: a clean body, a contrasting trim and a
+ * Weapon skins (redone in v2 M26, clean: a body, a contrasting trim and a
  * glowing core): colors for body, frame, trim and core of every gun. `sandstone` stays
  * the id of the default so stored choices keep working.
  */
@@ -69,7 +69,7 @@ export const SKINS: readonly Skin[] = [
   },
   {
     id: 'oni',
-    name: 'Oni',
+    name: 'Bloodmoon',
     colors: { light: 0xb3262c, dark: 0x1a1214, metal: 0xf0ece4, core: 0xff3b3b },
     unlock: { label: 'Land 25 headshots', progress: (p) => [p.profile.headshots, 25] },
   },
@@ -87,7 +87,7 @@ export const SKINS: readonly Skin[] = [
   },
   {
     id: 'phantom',
-    name: 'Phantom',
+    name: 'Nightshade',
     colors: { light: 0x1a1420, dark: 0x0c090f, metal: 0xc8ccd8, core: 0xa45cff },
     unlock: {
       label: 'Earn a gold medal in a time trial',
@@ -96,7 +96,7 @@ export const SKINS: readonly Skin[] = [
   },
   {
     id: 'prime',
-    name: 'Prime',
+    name: 'Regal',
     colors: { light: 0xf2efe8, dark: 0x2a2620, metal: 0xe2b448, core: 0xffd36b },
     unlock: { label: 'Win a duel against Hard', progress: (p) => [wonAtLeast(p, 'hard'), 1] },
   },
@@ -114,7 +114,7 @@ export const SKINS: readonly Skin[] = [
   },
   {
     id: 'ascendant',
-    name: 'Ascendant',
+    name: 'Aurora',
     colors: { light: 0x1c1330, dark: 0x0b0716, metal: 0xff4fd8, core: 0x40f0ff },
     animated: true,
     unlock: {

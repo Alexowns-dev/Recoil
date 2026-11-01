@@ -1,6 +1,6 @@
 /**
- * The kill cam's frame (v2 M26): a small KILLCAM tag at the top, thin letterbox bars and
- * who killed you with what at the bottom. The rest of the HUD hides meanwhile.
+ * The final kill cam's frame (v2 M26): thin letterbox bars, a FINAL KILLCAM tag and who
+ * took out whom with what. The rest of the HUD hides meanwhile.
  */
 export class KillCamHud {
   private readonly el: HTMLDivElement;
@@ -12,12 +12,12 @@ export class KillCamHud {
     root.appendChild(this.el);
   }
 
-  show(name: string, color: string, weapon: string): void {
+  show(killer: string, color: string, victim: string, weapon: string): void {
     this.el.innerHTML = `
       <div class="killcam-bar top"></div>
       <div class="killcam-bar bottom"></div>
-      <div class="killcam-tag">Killcam</div>
-      <div class="killcam-by"><small>Killed by</small><b style="color:${color}">${name}</b><span>${weapon}</span></div>`;
+      <div class="killcam-tag">Final killcam</div>
+      <div class="killcam-by"><b style="color:${color}">${killer}</b><small>eliminated</small><b>${victim}</b><span>${weapon}</span></div>`;
     this.el.hidden = false;
     this.root.classList.add('killcam-on');
   }

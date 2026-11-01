@@ -88,7 +88,8 @@ test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)
   expect(p.weapon).toBe(1);
   // Play out the round (60 s) and get the result screen.
   await page.evaluate(() => window.__kickflip!.step({}, 3700));
-  await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/);
+  // The final kill cam (v2 M26) plays first, a few seconds.
+  await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/, { timeout: 15_000 });
   await expect(page.locator('.flow-stats')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m21-result.png' });
   await page.keyboard.press('Digit3');

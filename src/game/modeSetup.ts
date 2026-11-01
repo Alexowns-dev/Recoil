@@ -50,6 +50,12 @@ export interface ModeSetup {
   /** Duels with the round flow (M21): scores and the end go there instead of the HUD. */
   onDuelScore?: ((side: 0 | 1, reason: 'kill' | 'ringOut') => void) | null;
   onDuelFinish?: ((scores: readonly [number, number]) => void) | null;
+  /** v2 M26 (final kill cam): a point scored, `killer` entity over `victim` entity. */
+  onKill?: ((killer: number, victim: number) => void) | null;
+  /** v2 M26: runs before the result screen (the final kill cam), then `done`. */
+  beforeFinish?: ((done: () => void) => void) | null;
+  /** v2 M26: a new round started (online rematch; offline rounds go through restart). */
+  onRematch?: (() => void) | null;
   /** Per frame, after the world state for this frame is final. */
   update(alpha: number, camera: Camera): void;
   /** Called when the player respawns somewhere and should face `yaw`. */
@@ -164,6 +170,8 @@ export function createModeSetup(
     duel.mode.onScore = (side, reason) => {
       dh.flashScore(side);
       setup.onDuelScore?.(side, reason);
+      const scorer = side === 0 ? 0 : duel.botEntity;
+      setup.onKill?.(scorer, scorer === 0 ? duel.botEntity : 0);
     };
     duel.mode.onFinish = (scores) => {
       // Progress first: the result screen shows the XP it brought.
@@ -176,8 +184,12 @@ export function createModeSetup(
           p.insaneArenas.push(level.id);
         }
       });
-      if (setup.onDuelFinish) setup.onDuelFinish(scores);
-      else dh.showEnd(scores);
+      const show = (): void => {
+        if (setup.onDuelFinish) setup.onDuelFinish(scores);
+        else dh.showEnd(scores);
+      };
+      if (setup.beforeFinish) setup.beforeFinish(show);
+      else show();
     };
     const botPos = vec3();
     setup.update = (alpha, camera) => {
