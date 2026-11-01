@@ -91,7 +91,8 @@ const cloudFragment = /* glsl */ `
     float d = fbm(p);
     float puff = smoothstep(0.32, 0.72, d);
     // Puffs lit from above, the gaps between them a deeper haze.
-    vec3 c = mix(uShadow, uLight, puff * (0.75 + 0.25 * fbm(p * 2.7 + 3.0)));
+    // Fine detail from one more noise lookup (a second fbm cost 4 more; v2 M23 perf).
+    vec3 c = mix(uShadow, uLight, puff * (0.75 + 0.25 * vnoise(p * 5.3 + 3.0)));
     float dist = length(vWorld.xz - uCamera.xz);
     c = mix(c, uHorizon, smoothstep(120.0, 700.0, dist));
     gl_FragColor = vec4(c, 1.0);
@@ -194,7 +195,9 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
       depthWrite: false,
     }),
   );
-  sky.renderOrder = -1;
+  // Drawn after the level (v2 M23 perf): the depth test skips every pixel the level
+  // already covers, instead of shading the whole screen first.
+  sky.renderOrder = 2;
   sky.frustumCulled = false;
 
   const cloudUniforms = {
@@ -213,6 +216,8 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
     }),
   );
   clouds.rotation.x = -Math.PI / 2;
+  // Like the sky: after the level, so pixels under the floor are never shaded.
+  clouds.renderOrder = 1;
   clouds.position.y = level.killY + CLOUD_ABOVE_KILL;
   clouds.frustumCulled = false;
 

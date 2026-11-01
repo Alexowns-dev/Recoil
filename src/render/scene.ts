@@ -14,7 +14,6 @@ import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
 import { levelTrims } from './decor';
 import { createLevelMesh } from './levelMesh';
-import { PostChain, type Overlay } from './post';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 
@@ -31,7 +30,7 @@ export interface RenderContext {
   setFog(near: number, far: number): void;
   /** Sets the horizontal FOV (degrees) and updates the projection. */
   setFov(horizontalDeg: number): void;
-  /** Share of the full resolution rendered (dynamic resolution, 0.6..1). */
+  /** Share of the full resolution rendered (dynamic resolution, 0.75..1). */
   setRenderScale(scale: number): void;
   /** Per frame before rendering: sky and clouds follow the camera, clouds drift. */
   updateScenery(seconds: number): void;
@@ -40,10 +39,11 @@ export interface RenderContext {
   dispose(): void;
 }
 
+/** Something drawn over the world into the same picture (the weapon, speed lines). */
+export type Overlay = (renderer: WebGLRenderer) => void;
+
 export interface RenderOptions {
   quality?: QualityPreset;
-  /** Post-processing off even if the preset has it (menu backdrop). */
-  noPost?: boolean;
 }
 
 export function createRenderContext(
@@ -54,8 +54,8 @@ export function createRenderContext(
   const quality = options.quality ?? QUALITY.low;
   const renderer = new WebGLRenderer({
     canvas,
-    // The post chain anti-aliases itself (MSAA target or FXAA).
-    antialias: !quality.post || options.noPost === true,
+    // The browser's MSAA on the screen: sharp and cheap (no post-processing pass).
+    antialias: true,
     powerPreference: 'high-performance',
   });
   const basePixelRatio = Math.min(window.devicePixelRatio, quality.maxPixelRatio);
@@ -74,10 +74,7 @@ export function createRenderContext(
     lite: quality.lite,
   });
   const scene = new Scene();
-  const environment = createEnvironment(
-    renderer,
-    quality.lite ? 64 : quality.post && quality.bloom ? 256 : 128,
-  );
+  const environment = createEnvironment(renderer, quality.lite ? 64 : 128);
   scene.environment = environment;
   const style = activeStyle();
   scene.background = new Color(style.sky);
@@ -93,10 +90,6 @@ export function createRenderContext(
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
   camera.rotation.order = 'YXZ';
-  const post =
-    quality.post && !options.noPost
-      ? new PostChain(renderer, scene, camera, quality, level.theme ?? 'noon')
-      : null;
 
   const ctx: RenderContext = {
     renderer,
@@ -113,10 +106,6 @@ export function createRenderContext(
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
-      if (post) {
-        const px = renderer.getPixelRatio();
-        post.setSize(Math.round(w * px), Math.round(h * px));
-      }
     },
     setFov(horizontalDeg) {
       ctx.fovHorizontalDeg = horizontalDeg;
@@ -138,17 +127,12 @@ export function createRenderContext(
       if (u.uFogFar) u.uFogFar.value = far;
     },
     render(overlays, view = camera) {
-      if (post && view === camera) {
-        post.render(overlays);
-        return;
-      }
       renderer.setRenderTarget(null);
       renderer.clear();
       renderer.render(scene, view);
       for (const draw of overlays) draw(renderer);
     },
     dispose() {
-      post?.dispose();
       renderer.dispose();
     },
   };

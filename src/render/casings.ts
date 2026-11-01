@@ -45,6 +45,11 @@ export class Casings {
     c.mesh.visible = true;
   }
 
+  /** Shows or hides the whole pool (only for compiling shaders up front). */
+  setVisible(on: boolean): void {
+    for (const c of this.casings) c.mesh.visible = on;
+  }
+
   update(dt: number): void {
     for (const c of this.casings) {
       if (c.age >= LIFE) continue;

@@ -10,7 +10,8 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
   await page.getByRole('button', { name: /^Playground/ }).click();
   await expect(page).toHaveURL(/\?level=playground/);
-  await expect(page.locator('.pause-overlay')).toBeVisible();
+  // Software WebGL compiles every shader up front (v2 M23): the page needs a moment.
+  await expect(page.locator('.pause-overlay')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.pause-level')).toHaveText('Playground');
   await page.screenshot({ path: 'artifacts/m6-pause-menu.png' });
 });

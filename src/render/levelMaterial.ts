@@ -210,7 +210,8 @@ export function createLevelMaterial(
       // Isles: wider, soft light bevels; classic: thin dark outlines.
       uEdgeWidth: { value: style.world ? 0.05 : 0.025 },
       uShade: { value: new Vector3(...style.shade) },
-      uNoise: { value: style.noise * (1 - detail * 0.6) },
+      // The textures carry the variation: no extra value noise (8 sin per pixel).
+      uNoise: { value: style.noise * (1 - detail) },
       uFogNear: { value: fog?.near ?? 40 },
       uFogFar: { value: fog?.far ?? 140 },
       uDetail: { value: detail },

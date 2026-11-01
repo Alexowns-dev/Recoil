@@ -1,7 +1,9 @@
 /**
  * Graphics quality (v2 M23). A preset decides what the renderer spends: resolution, the
- * baked light's detail, texture size, post-processing. `auto` picks one from the GPU and
- * steps down once if the first seconds run slow; dynamic resolution keeps the frame rate.
+ * baked light's detail, texture size and shading detail. Every preset renders straight to
+ * the screen with the browser's own anti-aliasing (MSAA): a post-processing chain cost a
+ * lot of GPU time for little visible gain (M23 playtest: drops to 40-50 FPS on Ultra).
+ * `auto` picks one from the GPU and steps down once if the first seconds run slow.
  */
 export const QUALITY_IDS = ['low', 'medium', 'high', 'ultra'] as const;
 export type QualityId = (typeof QUALITY_IDS)[number];
@@ -15,12 +17,6 @@ export interface QualityPreset {
   lightTexel: number;
   /** Size of the procedural surface textures (square, per layer). */
   textureSize: number;
-  /** Post-processing (tone mapping in a final pass, grading, anti-aliasing). */
-  post: boolean;
-  /** Glow around bright things (needs `post`). */
-  bloom: boolean;
-  /** MSAA samples of the post target (0: FXAA instead). */
-  samples: number;
   /** Anisotropic filtering of the surface textures. */
   anisotropy: number;
   /** Cheaper surface shading: no normal maps, highlights or rounded edges. */
@@ -28,47 +24,37 @@ export interface QualityPreset {
 }
 
 export const QUALITY: Record<QualityId, QualityPreset> = {
+  // Low: weak or software GPUs. Medium and up get the full look; above that mostly more
+  // pixels on high-density screens and finer textures and light.
   low: {
     id: 'low',
     maxPixelRatio: 1,
-    lightTexel: 0.5,
-    textureSize: 256,
-    post: false,
-    bloom: false,
-    samples: 0,
-    anisotropy: 1,
+    lightTexel: 0.4,
+    textureSize: 512,
+    anisotropy: 4,
     lite: true,
   },
   medium: {
     id: 'medium',
     maxPixelRatio: 1,
-    lightTexel: 0.35,
+    lightTexel: 0.25,
     textureSize: 512,
-    post: true,
-    bloom: false,
-    samples: 0,
-    anisotropy: 4,
+    anisotropy: 8,
     lite: false,
   },
   high: {
     id: 'high',
-    maxPixelRatio: 1.5,
-    lightTexel: 0.25,
-    textureSize: 512,
-    post: true,
-    bloom: true,
-    samples: 4,
-    anisotropy: 8,
+    maxPixelRatio: 1.25,
+    lightTexel: 0.2,
+    textureSize: 1024,
+    anisotropy: 16,
     lite: false,
   },
   ultra: {
     id: 'ultra',
     maxPixelRatio: 2,
-    lightTexel: 0.2,
+    lightTexel: 0.15,
     textureSize: 1024,
-    post: true,
-    bloom: true,
-    samples: 4,
     anisotropy: 16,
     lite: false,
   },
@@ -147,30 +133,42 @@ export function resolveQuality(setting: QualitySetting, gpu: string, testMode: b
 }
 
 /**
- * Dynamic resolution: watches frame times and scales the rendered pixels between 60 % and
- * 100 % to hold the target (a little under the display's refresh). Pure, testable logic.
+ * Dynamic resolution (optional, off by default): when frames run clearly slow for a while
+ * it renders fewer pixels (down to 75 %), and back up as soon as frames are on time again.
+ * "On time" must hold on a screen locked to 60 Hz too (v2 M23 bug: it never recovered
+ * there and stayed blurry). Pure, testable logic.
  */
 export class DynamicResolution {
   scale = 1;
   private sum = 0;
   private frames = 0;
+  private slow = 0;
+  private fast = 0;
 
   constructor(
     private readonly targetMs = 1000 / 58,
-    private readonly minScale = 0.6,
+    private readonly minScale = 0.75,
   ) {}
 
   /** Feed one frame's duration (ms). Returns true when the scale changed. */
   sample(ms: number): boolean {
-    this.sum += Math.min(ms, 100);
+    this.sum += Math.min(ms, 50);
     this.frames++;
-    if (this.frames < 45) return false;
+    if (this.frames < 60) return false;
     const avg = this.sum / this.frames;
     this.sum = 0;
     this.frames = 0;
+    // Two slow windows in a row (not one hitch) step down; two on-time ones step up.
+    this.slow = avg > this.targetMs * 1.2 ? this.slow + 1 : 0;
+    this.fast = avg < this.targetMs * 1.05 ? this.fast + 1 : 0;
     const before = this.scale;
-    if (avg > this.targetMs * 1.12) this.scale = Math.max(this.minScale, this.scale - 0.1);
-    else if (avg < this.targetMs * 0.75) this.scale = Math.min(1, this.scale + 0.05);
+    if (this.slow >= 2) {
+      this.scale = Math.max(this.minScale, this.scale - 0.125);
+      this.slow = 0;
+    } else if (this.fast >= 2 && this.scale < 1) {
+      this.scale = Math.min(1, this.scale + 0.125);
+      this.fast = 0;
+    }
     return this.scale !== before;
   }
 }

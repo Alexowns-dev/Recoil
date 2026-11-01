@@ -10,13 +10,17 @@ describe('graphics quality (v2 M23)', () => {
     expect(guessQuality('')).toBe('high');
   });
 
-  it('lowers the resolution when frames are slow and raises it again when fast', () => {
+  it('lowers the resolution only when frames stay slow, and recovers at a locked 60 Hz', () => {
     const d = new DynamicResolution(1000 / 58);
-    for (let i = 0; i < 45; i++) d.sample(30);
-    expect(d.scale).toBeCloseTo(0.9, 5);
-    for (let i = 0; i < 45 * 10; i++) d.sample(30);
-    expect(d.scale).toBeCloseTo(0.6, 5); // never below the minimum
-    for (let i = 0; i < 45 * 20; i++) d.sample(8);
+    // One slow window (a hitch) changes nothing; two in a row step down.
+    for (let i = 0; i < 60; i++) d.sample(30);
+    expect(d.scale).toBe(1);
+    for (let i = 0; i < 60; i++) d.sample(30);
+    expect(d.scale).toBeCloseTo(0.875, 5);
+    for (let i = 0; i < 60 * 20; i++) d.sample(30);
+    expect(d.scale).toBeCloseTo(0.75, 5); // never below the minimum
+    // Frames on time at 60 Hz (16.7 ms): back to full resolution.
+    for (let i = 0; i < 60 * 8; i++) d.sample(1000 / 60);
     expect(d.scale).toBe(1);
   });
 
@@ -25,5 +29,8 @@ describe('graphics quality (v2 M23)', () => {
     expect(isQualitySetting('extreme')).toBe(false);
     expect(sanitizeSettings({ quality: 'extreme' }).quality).toBe('auto');
     expect(sanitizeSettings({ quality: 'low', showFps: true }).showFps).toBe(true);
+    // Version 3: dynamic resolution off once for everyone, then the stored choice counts.
+    expect(sanitizeSettings({ version: 2, dynamicRes: true }).dynamicRes).toBe(false);
+    expect(sanitizeSettings({ version: 3, dynamicRes: true }).dynamicRes).toBe(true);
   });
 });

@@ -583,6 +583,28 @@
     SMG 0.2 m, knife none).
   - Spent casings (`casings.ts`) fly from each gun's ejection port in first person.
 
+- **v2 M23 playtest 2 (user, 2026-11-01):** marks, casings and robots good; but Ultra
+  dropped to 40-50 FPS in game, it felt laggy and not clean, sometimes blurry (a smeared
+  wall in the playground). Smooth play first, top graphics for everyone.
+- **v2 M23 performance pass done.** `check` (269 tests), `build`, `test:e2e` (40) green.
+  - Cause of the blur and hitches: dynamic resolution stepped down after one slow window
+    and could never step up on a 60 Hz screen (it wanted < 12.9 ms frames, vsync gives
+    16.7); every step reallocated the post chain's HDR/MSAA targets (another hitch).
+    Bloom also smeared bright sunlit walls. Fixes: dynamic resolution off by default
+    (settings v3 turns it off once), min 75 %, two slow windows to step down, recovers at
+    60 Hz.
+  - The post chain is gone (post.ts deleted): every preset renders straight to the screen
+    with the browser's MSAA and tone-maps in the materials. Presets now differ mainly in
+    pixel density: Medium and up get the full look (textures, normal maps, baked light).
+    Low 0.4 m light / 512 px lite, Medium 0.25 / 512, High 0.2 / 1024 at up to 1.25x
+    pixels, Ultra 0.15 / 1024 at up to 2x.
+  - Sky and cloud sea draw after the level (depth test skips covered pixels); clouds use
+    one fbm instead of two; the level shader drops the old value noise when textured.
+  - All shaders compile at load (`renderer.compile`, `WeaponView.precompile`): no stall
+    on the first shot, casing, weapon switch or kill.
+  - Measured on the dev machine (forced frames with read-back, playground, Ultra):
+    17.0 -> ~10 ms per frame. Draw calls: Low and High 33.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

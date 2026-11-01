@@ -11,7 +11,10 @@ import {
 
 /** Player settings (SPEC M6), stored per browser. Not part of the sim config except autoHop. */
 export interface Settings {
-  /** Format version: 2 (M15) turned auto-hop off by default, once for everyone. */
+  /**
+   * Format version: 2 (M15) turned auto-hop off by default, once for everyone; 3 (v2 M23)
+   * turned dynamic resolution off (it made the picture blurry).
+   */
   version: number;
   sensitivity: number;
   fovDeg: number;
@@ -51,7 +54,7 @@ export const CROSSHAIR_THICKNESS_RANGE = [1, 4] as const;
 export const CROSSHAIR_GAP_RANGE = [0, 12] as const;
 export const CROSSHAIR_OPACITY_RANGE = [0.3, 1] as const;
 
-const SETTINGS_VERSION = 2;
+const SETTINGS_VERSION = 3;
 
 export const defaultSettings: Settings = {
   version: SETTINGS_VERSION,
@@ -75,7 +78,7 @@ export const defaultSettings: Settings = {
   crosshairOutline: true,
   crosshairDynamic: true,
   quality: 'auto',
-  dynamicRes: true,
+  dynamicRes: false,
   showFps: false,
   bindings: defaultBindings,
 };
@@ -96,7 +99,8 @@ export function sanitizeSettings(raw: unknown): Settings {
   const r = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {};
   const d = defaultSettings;
   // Before version 2 auto-hop defaulted to on and was saved for everyone: reset it once.
-  const current = typeof r.version === 'number' && r.version >= SETTINGS_VERSION;
+  const current = typeof r.version === 'number' && r.version >= 2;
+  const v3 = typeof r.version === 'number' && r.version >= 3;
   return {
     version: SETTINGS_VERSION,
     sensitivity: num(r.sensitivity, d.sensitivity, ...SENSITIVITY_RANGE),
@@ -123,7 +127,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     crosshairOutline: bool(r.crosshairOutline, d.crosshairOutline),
     crosshairDynamic: bool(r.crosshairDynamic, d.crosshairDynamic),
     quality: isQualitySetting(r.quality) ? r.quality : d.quality,
-    dynamicRes: bool(r.dynamicRes, d.dynamicRes),
+    dynamicRes: v3 ? bool(r.dynamicRes, d.dynamicRes) : d.dynamicRes,
     showFps: bool(r.showFps, d.showFps),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };

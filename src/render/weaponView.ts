@@ -316,6 +316,21 @@ export class WeaponView {
     this.flash.scale.setScalar((0.7 + 0.6 * flash) * (0.6 + 0.4 * model.kick));
   }
 
+  /**
+   * Compiles every gun's shaders now (v2 M23): otherwise the first shot, casing or weapon
+   * switch stalls a frame while the GPU builds the program.
+   */
+  precompile(renderer: WebGLRenderer): void {
+    const held = this.model;
+    for (const model of this.models) if (model !== held) this.root.add(model.group);
+    this.casings.setVisible(true);
+    this.flash.visible = true;
+    renderer.compile(this.scene, this.camera);
+    for (const model of this.models) if (model !== held) this.root.remove(model.group);
+    this.casings.setVisible(false);
+    this.flash.visible = false;
+  }
+
   /** The arena's prefiltered sky light (reflections on metal, colored ambient). */
   setEnvironment(texture: Texture): void {
     this.scene.environment = texture;
