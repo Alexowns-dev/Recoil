@@ -12,6 +12,7 @@ import { createIslesScenery } from './skyIsles';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
+import { levelTrims } from './decor';
 import { createLevelMesh } from './levelMesh';
 import { PostChain, type Overlay } from './post';
 import { QUALITY, type QualityPreset } from './quality';
@@ -81,7 +82,9 @@ export function createRenderContext(
   const style = activeStyle();
   scene.background = new Color(style.sky);
   const world = style.world;
-  const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0);
+  // Trims along edges and wall feet (Sky Isles look only; the classic look stays plain).
+  const trims = world ? levelTrims(level, style) : [];
+  const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0, trims);
   scene.add(levelMesh);
   const scenery = world ? createIslesScenery(level, style, world) : null;
   if (scenery) scene.add(...scenery.meshes);

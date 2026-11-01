@@ -12,6 +12,7 @@ import {
 } from 'three';
 import type { EntityState, LevelDef, Vec3 } from '../sim/types';
 import { Beams } from './beams';
+import { Decals } from './decals';
 import { createDustPool, createLightPool, type EmitOptions, type ParticlePool } from './particles';
 import { activeStyle } from './style';
 
@@ -30,6 +31,7 @@ const CLOUD_ABOVE_KILL = 5;
  */
 export class Effects {
   private readonly beams: Beams;
+  private readonly decals: Decals;
   private readonly dust: ParticlePool;
   private readonly light: ParticlePool;
   private readonly rings: InstancedMesh;
@@ -59,6 +61,7 @@ export class Effects {
   constructor(scene: Scene, level: LevelDef) {
     const style = activeStyle();
     this.beams = new Beams(scene);
+    this.decals = new Decals(scene, new Color(style.weapon.core));
     this.dust = createDustPool(scene);
     this.light = createLightPool(scene);
     // Dust is unlit: a little darker than the sunlit floor, so it does not glow.
@@ -137,8 +140,12 @@ export class Effects {
     }
   }
 
-  /** A shot hits the level: a dust puff out of the surface and a few sparks. */
-  impact(point: Readonly<Vec3>, normal: Readonly<Vec3>): void {
+  /**
+   * A shot hits the level: a dust puff out of the surface, a few sparks and a bullet mark
+   * of `mark` m (0: none).
+   */
+  impact(point: Readonly<Vec3>, normal: Readonly<Vec3>, mark = 0.14): void {
+    if (mark > 0) this.decals.add(point, normal, mark);
     for (let n = 0; n < 7; n++) {
       const out = 1.5 + Math.random() * 2.5;
       this.emit(
@@ -326,6 +333,7 @@ export class Effects {
 
   update(dt: number, camera: Camera): void {
     this.beams.update(dt, camera);
+    this.decals.update(dt);
     this.dust.update(dt, camera);
     this.light.update(dt, camera);
     for (let i = 0; i < MAX_RINGS; i++) {

@@ -564,6 +564,25 @@
   - Decision: procedural textures only for now (no CC0 download; KTX2 conversion would
     need an external tool); revisit if the look is not enough.
 
+- **v2 M23 playtest (user, 2026-11-01):** "much better"; High and Ultra run at a locked
+  60 FPS on the user's machine; bots fair and better; spawn view good.
+- **v2 M23 part 2 (details) done.** `check` (269 tests), `build` and `test:e2e` (40 tests)
+  green.
+  - Level trims (`decor.ts`, Sky Isles look): a light cornice band 3 cm under every top
+    edge facing open air and a darker plinth at the foot of walls and platforms standing
+    on something; 5-6 cm deep, visual only (no collision), baked with the level.
+  - Guns: slide serrations, ejection port, trigger and guard, under-barrel rail, base
+    plate, muzzle crown (pistol); bolt with knob, scope turrets and eyepiece, slotted
+    muzzle brake, folded bipod, cheek rest, butt pad (sniper); shroud vents, magazine
+    ribs, charging handle, ported compensator (SMG). Static parts of one material are
+    merged per gun: draw calls went down (Low 40 -> 33, High 55 -> 48).
+  - Robots: chest plate, backpack with vents and a glowing core, shoulder pads, belt,
+    knee caps, forearm plates, visor frame, ear pods with lights; still inside the hit box.
+  - Bullet marks (`decals.ts`): ragged hole, scorch and chips, glowing hot for 0.6 s,
+    fading after 10 s; 96 in one instanced mesh; size per gun (pistol 0.28, sniper 0.42,
+    SMG 0.2 m, knife none).
+  - Spent casings (`casings.ts`) fly from each gun's ejection port in first person.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -705,8 +724,9 @@
 
 ## Next step
 
-- v2 M23 part 2: detail geometry (trims, railings, props), better robot and gun models,
-  impact decals, sky polish; after the user's look at part 1 (real GPU FPS per preset).
+- v2 M24 (Brawl mode + large map "Foundry") after the user's OK; plan in the v2 roadmap.
+  Railings and crates were left out on purpose: decorations without collision would
+  mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

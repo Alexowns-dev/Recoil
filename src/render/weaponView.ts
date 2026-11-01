@@ -17,6 +17,7 @@ import {
   type Texture,
 } from 'three';
 import { WeaponId } from '../sim/config';
+import { Casings } from './casings';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
 
@@ -98,6 +99,8 @@ export interface WeaponMotion {
  */
 export class WeaponView {
   private readonly scene = new Scene();
+  private readonly casings: Casings;
+  private readonly portAt = new Vector3();
   private readonly camera = new PerspectiveCamera(60, 1, 0.01, 5);
   private readonly root = new Group();
   private models: GunModel[];
@@ -148,6 +151,7 @@ export class WeaponView {
 
     this.root.scale.setScalar(SCALE);
     this.scene.add(this.root);
+    this.casings = new Casings(this.scene, SCALE);
     // v2 M23: the sky environment (setEnvironment) lights it too; less hemisphere.
     this.scene.add(new HemisphereLight(0xfff4e0, 0x6b6157, 1.0));
     const key = new DirectionalLight(0xffffff, 1.7);
@@ -189,6 +193,12 @@ export class WeaponView {
     }
     this.kick = Math.min(2, this.kick + this.model.kick);
     this.heat = Math.min(1, this.heat + 0.06);
+    const port = this.model.port;
+    if (port) {
+      this.portAt.copy(port);
+      this.model.group.localToWorld(this.portAt);
+      this.casings.eject(this.portAt, this.model.kick > 1.5 ? 1.3 : 1);
+    }
     this.flashAge = 0;
     this.flash.rotation.z = Math.random() * Math.PI;
   }
@@ -198,6 +208,7 @@ export class WeaponView {
     if (next && next !== this.model) this.show(next);
     const model = this.model;
     this.time += dt;
+    this.casings.update(dt);
     if (this.animated) {
       this.coreFull.copy(animateSkin(model, this.time));
       const uColor = this.flash.material.uniforms.uColor;

@@ -31,6 +31,9 @@ export interface FeedbackDeps {
  * dust, movement dust and sparks, kill flashes, the weapon kick, hit markers, figure
  * flashes and sounds.
  */
+/** m: size of the bullet mark per `WeaponId` (the knife leaves none). */
+const MARK_SIZE = [0.28, 0.42, 0.2, 0];
+
 export class FeedbackController {
   private readonly muzzle = new Vector3();
   private readonly dir = new Vector3();
@@ -90,7 +93,9 @@ export class FeedbackController {
     if (blast && (!own || this.dir.y < -0.5)) d.effects.recoilBlast(from, this.dir);
     // Dust and sparks only on level surfaces: on a figure they would hang in the air once
     // it flies off. Entity hits get sparks, a flash and the HUD marker instead.
-    if (shot.hitSomething && shot.hitEntity < 0) d.effects.impact(shot.end, shot.normal);
+    if (shot.hitSomething && shot.hitEntity < 0) {
+      d.effects.impact(shot.end, shot.normal, MARK_SIZE[shot.weapon] ?? 0.14);
+    }
     if (shot.hitEntity >= 0) {
       d.sparks.spawn(shot.end, this.dir, shot.headshot);
       d.entities.flash(shot.hitEntity, shot.headshot);

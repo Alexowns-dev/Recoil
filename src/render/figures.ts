@@ -112,6 +112,22 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
       [Part.armL, 0.16, 0.32, 0.2, -0.36, 0.95, -0.02, 1],
       [Part.armR, 0.12, 0.3, 0.14, 0.36, 1.27, 0, FRAME],
       [Part.armR, 0.16, 0.32, 0.2, 0.36, 0.95, -0.02, 1],
+      // v2 M23 armor details: chest plate, backpack with vents, shoulder pads, belt, knee
+      // caps, forearm plates, a visor frame and ear pods (with glowing lights).
+      [Part.torso, 0.46, 0.2, 0.04, 0, 1.3, -0.265, 1.12],
+      [Part.torso, 0.4, 0.3, 0.12, 0, 1.32, 0.3, FRAME],
+      [Part.torso, 0.3, 0.035, 0.02, 0, 1.42, 0.37, 0.6],
+      [Part.torso, 0.3, 0.035, 0.02, 0, 1.24, 0.37, 0.6],
+      [Part.torso, 0.2, 0.05, 0.36, -0.36, 1.56, 0, 1.12],
+      [Part.torso, 0.2, 0.05, 0.36, 0.36, 1.56, 0, 1.12],
+      [Part.fixed, 0.48, 0.05, 0.34, 0, 0.98, 0, 0.55],
+      [Part.shinL, 0.2, 0.1, 0.05, -0.15, 0.4, -0.185, 1.12],
+      [Part.shinR, 0.2, 0.1, 0.05, 0.15, 0.4, -0.185, 1.12],
+      [Part.armL, 0.17, 0.14, 0.04, -0.36, 0.98, -0.13, 1.12],
+      [Part.armR, 0.17, 0.14, 0.04, 0.36, 0.98, -0.13, 1.12],
+      [Part.head, 0.34, 0.09, 0.03, 0, 1.7, -0.185, FRAME],
+      [Part.head, 0.05, 0.12, 0.14, -0.2, 1.68, 0, FRAME],
+      [Part.head, 0.05, 0.12, 0.14, 0.2, 1.68, 0, FRAME],
       // Guns, held along the forearm: they point forward when the arm aims (-Z in this
       // rest pose is up when aiming, +Z is down).
       [Part.gunPistol, 0.08, 0.34, 0.11, 0.36, 0.63, -0.04, FRAME],
@@ -125,7 +141,12 @@ const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
     ],
     glow: [
       [Part.head, 0.26, 0.05, 0.02, 0, 1.7, -0.19, 1],
-      [Part.torso, 0.14, 0.14, 0.03, 0, 1.34, -0.26, 1],
+      [Part.torso, 0.14, 0.14, 0.03, 0, 1.3, -0.29, 1],
+      [Part.torso, 0.12, 0.1, 0.02, 0, 1.33, 0.37, 1],
+      [Part.torso, 0.06, 0.02, 0.02, -0.36, 1.5, -0.18, 1],
+      [Part.torso, 0.06, 0.02, 0.02, 0.36, 1.5, -0.18, 1],
+      [Part.head, 0.012, 0.05, 0.05, 0.226, 1.68, 0, 1],
+      [Part.head, 0.012, 0.05, 0.05, -0.226, 1.68, 0, 1],
       [Part.gunPistol, 0.03, 0.22, 0.012, 0.36, 0.6, -0.1, 1],
       [Part.gunSniper, 0.04, 0.02, 0.05, 0.36, 0.5, -0.13, 1],
       [Part.gunSniper, 0.025, 0.5, 0.012, 0.36, 0.4, -0.085, 1],

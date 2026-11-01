@@ -7,9 +7,11 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   OctahedronGeometry,
+  SphereGeometry,
   Vector3,
   type Material,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
 import { addViewArms } from './viewArms';
 
@@ -35,6 +37,8 @@ export interface GunModel {
   adsOffset: Vector3;
   /** Melee: a shot is a slash (swing), not a kick back. */
   slash?: boolean;
+  /** Ejection port in model space: spent casings fly out here (v2 M23; none: no casings). */
+  port?: Vector3;
   /** Its materials (an animated skin recolors them every frame). */
   parts: { stone: MeshStandardMaterial; dark: MeshStandardMaterial; metal: MeshStandardMaterial };
 }
@@ -97,6 +101,56 @@ function crystals(
   });
 }
 
+/** Grooves across a side: thin dark ribs from z0 to z1 (grip serrations, vents). */
+function ribs(
+  m: Material,
+  count: number,
+  x: number,
+  y: number,
+  z0: number,
+  z1: number,
+  h: number,
+  w = 0.004,
+): Mesh[] {
+  const out: Mesh[] = [];
+  for (let i = 0; i < count; i++) {
+    const z = z0 + ((z1 - z0) * (i + 0.5)) / count;
+    out.push(box(m, w, h, 0.006, x, y, z));
+  }
+  return out;
+}
+
+/**
+ * Merges the gun's static meshes of one material into one mesh each (v2 M23: details
+ * without more draw calls). Groups (arms, the knife's blade) and crystals stay as they are.
+ */
+function mergeStatic(g: Group, keep: readonly Mesh[]): void {
+  const byMaterial = new Map<Material, Mesh[]>();
+  for (const child of [...g.children]) {
+    if (!(child instanceof Mesh) || keep.includes(child)) continue;
+    const m = child.material as Material;
+    const list = byMaterial.get(m) ?? [];
+    list.push(child);
+    byMaterial.set(m, list);
+  }
+  for (const [material, meshes] of byMaterial) {
+    if (meshes.length < 2) continue;
+    const geometries = meshes.map((mesh) => {
+      mesh.updateMatrix();
+      const geo = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      geo.deleteAttribute('uv');
+      return geo.applyMatrix4(mesh.matrix);
+    });
+    const merged = mergeGeometries(geometries);
+    if (!merged) continue;
+    for (const mesh of meshes) {
+      g.remove(mesh);
+      mesh.geometry.dispose();
+    }
+    g.add(new Mesh(merged, material));
+  }
+}
+
 /** The artifact pistol (pre-M16 weapon): stone body, brass rings, a glowing core. */
 function pistol(p: Parts, core: Color): GunModel {
   const g = new Group();
@@ -110,6 +164,24 @@ function pistol(p: Parts, core: Color): GunModel {
   );
   for (const z of [-0.21, -0.3, -0.39]) g.add(tube(p.metal, 0.046, 0.022, 0, 0.012, z));
   for (const x of [-0.049, 0.049]) g.add(box(p.core, 0.004, 0.03, 0.22, x, 0, -0.01));
+  // v2 M23 details: slide serrations, ejection port, trigger guard and trigger, a rail
+  // under the barrel, the magazine's base plate, a muzzle crown.
+  for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 6, x, 0.07, 0.09, 0.17, 0.028));
+  const guard = box(p.dark, 0.012, 0.012, 0.075, 0, -0.088, -0.015);
+  const trigger = box(p.metal, 0.008, 0.035, 0.008, 0, -0.07, 0.012);
+  trigger.rotation.x = 0.3;
+  const plate = box(p.metal, 0.066, 0.014, 0.078, 0, -0.178, 0.12);
+  plate.rotation.x = -0.25;
+  g.add(
+    box(p.metal, 0.003, 0.022, 0.07, 0.051, 0.07, 0.0),
+    guard,
+    box(p.dark, 0.012, 0.03, 0.012, 0, -0.072, -0.052),
+    trigger,
+    box(p.dark, 0.05, 0.016, 0.16, 0, -0.064, -0.13),
+    ...ribs(p.metal, 4, 0, -0.074, -0.2, -0.06, 0.006, 0.052),
+    plate,
+    tube(p.metal, 0.041, 0.012, 0, 0.012, -0.445),
+  );
   // Sights: a notch at the back, a glowing post at the front (what you aim with).
   g.add(
     box(p.metal, 0.018, 0.022, 0.02, -0.022, 0.098, 0.15),
@@ -122,6 +194,7 @@ function pistol(p: Parts, core: Color): GunModel {
     [-0.06, 0.035, -0.04],
   ]);
   g.add(...cr);
+  mergeStatic(g, cr);
   // Both hands on the grip: the left one cups the right from below.
   if (p.arms)
     addViewArms(
@@ -136,6 +209,7 @@ function pistol(p: Parts, core: Color): GunModel {
     parts: p,
     crystals: cr,
     muzzle: new Vector3(0, 0.012, -0.46),
+    port: new Vector3(0.055, 0.07, 0.0),
     kick: 1,
     adsOffset: new Vector3(0, -0.074, -0.64),
   };
@@ -159,11 +233,35 @@ function sniper(p: Parts, core: Color): GunModel {
   for (const z of [-0.36, -0.62]) g.add(tube(p.metal, 0.03, 0.02, 0, 0.012, z));
   g.add(tube(p.core, 0.028, 0.006, 0, 0.1, -0.226));
   for (const x of [-0.044, 0.044]) g.add(box(p.core, 0.004, 0.026, 0.3, x, 0, 0));
+  // v2 M23 details: bolt handle with its knob, scope turrets and eyepiece, a muzzle
+  // brake with slots, a folded bipod, a cheek rest and a butt pad, trigger and guard.
+  const knob = new Mesh(new SphereGeometry(0.014, 10, 8), p.metal);
+  knob.position.set(0.075, 0.02, 0.15);
+  const bolt = tube(p.metal, 0.007, 0.06, 0.05, 0.02, 0.15);
+  bolt.rotation.set(0, 0, Math.PI / 2);
+  const guard = box(p.dark, 0.012, 0.012, 0.08, 0, -0.08, 0.06);
+  g.add(
+    bolt,
+    knob,
+    box(p.metal, 0.024, 0.02, 0.024, 0, 0.14, -0.04),
+    tube(p.metal, 0.012, 0.02, 0.04, 0.1, -0.04),
+    tube(p.dark, 0.038, 0.04, 0, 0.1, 0.12),
+    box(p.dark, 0.05, 0.05, 0.08, 0, 0.012, -0.85),
+    ...ribs(p.metal, 3, 0.0255, 0.012, -0.88, -0.82, 0.03),
+    ...ribs(p.metal, 3, -0.0255, 0.012, -0.88, -0.82, 0.03),
+    box(p.metal, 0.014, 0.012, 0.2, -0.02, -0.06, -0.3),
+    box(p.metal, 0.014, 0.012, 0.2, 0.02, -0.06, -0.3),
+    box(p.stone, 0.074, 0.03, 0.14, 0, 0.055, 0.29),
+    box(p.metal, 0.074, 0.13, 0.016, 0, -0.02, 0.405),
+    guard,
+    box(p.metal, 0.008, 0.03, 0.008, 0, -0.065, 0.075),
+  );
   const cr = crystals(core, [
     [0, -0.08, -0.12],
     [0, -0.08, -0.2],
   ]);
   g.add(...cr);
+  mergeStatic(g, cr);
   // Right hand on the grip, left hand under the fore-end.
   if (p.arms)
     addViewArms(
@@ -178,6 +276,7 @@ function sniper(p: Parts, core: Color): GunModel {
     parts: p,
     crystals: cr,
     muzzle: new Vector3(0, 0.012, -0.84),
+    port: new Vector3(0.05, 0.03, 0.12),
     kick: 1.8,
     adsOffset: new Vector3(0, -0.07, -0.34),
   };
@@ -200,6 +299,23 @@ function smg(p: Parts, core: Color): GunModel {
   );
   g.add(tube(p.metal, 0.04, 0.022, 0, 0.015, -0.21));
   for (const x of [-0.051, 0.051]) g.add(box(p.core, 0.004, 0.035, 0.24, x, 0, -0.02));
+  // v2 M23 details: vents along the shroud, magazine ribs, charging handle, a compensator
+  // with ports, trigger and guard.
+  for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 7, x, 0.035, -0.17, 0.06, 0.012));
+  const magRibs = ribs(p.dark, 4, 0.0255, -0.14, -0.13, -0.07, 0.15);
+  for (const r of magRibs) {
+    r.rotation.x = 0.25;
+    r.position.y -= (r.position.z + 0.1) * 0.25;
+  }
+  g.add(
+    ...magRibs,
+    box(p.metal, 0.03, 0.014, 0.02, 0.06, 0.05, 0.08),
+    box(p.dark, 0.044, 0.044, 0.07, 0, 0.015, -0.355),
+    ...ribs(p.metal, 2, 0.0225, 0.02, -0.38, -0.34, 0.02),
+    ...ribs(p.metal, 2, -0.0225, 0.02, -0.38, -0.34, 0.02),
+    box(p.dark, 0.012, 0.012, 0.07, 0, -0.085, 0.03),
+    box(p.metal, 0.008, 0.03, 0.008, 0, -0.07, 0.045),
+  );
   // Open sights on the rail: a notch of two thin posts at the back and a glowing post at
   // the front whose tip sits exactly on the line of sight (nothing covers the target).
   g.add(
@@ -207,6 +323,7 @@ function smg(p: Parts, core: Color): GunModel {
     box(p.metal, 0.012, 0.024, 0.016, 0.022, 0.1, 0.1),
     box(p.core, 0.007, 0.03, 0.01, 0, 0.1, -0.14),
   );
+  mergeStatic(g, []);
   // Right hand on the grip, left hand on the front grip.
   if (p.arms)
     addViewArms(
@@ -221,6 +338,7 @@ function smg(p: Parts, core: Color): GunModel {
     parts: p,
     crystals: [],
     muzzle: new Vector3(0, 0.015, -0.34),
+    port: new Vector3(0.055, 0.06, 0.04),
     kick: 0.45,
     adsOffset: new Vector3(0, -0.076, -0.58),
   };
