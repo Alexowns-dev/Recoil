@@ -3896,9 +3896,9 @@ body {
   border-radius: 0;
   box-shadow: none;
   --tick: #ffffff;
-  --len: 9px;
-  --gap: 6px;
-  --w: 2px;
+  --len: 6px;
+  --gap: 5px;
+  --w: 1.5px;
 }
 
 .hit-marker i {
@@ -3932,16 +3932,16 @@ body {
 
 .hit-marker.head {
   --tick: #ff6a3d;
-  --len: 11px;
-  --gap: 7px;
-  --w: 2.5px;
+  --len: 7.5px;
+  --gap: 5.5px;
+  --w: 2px;
 }
 
 .hit-marker.kill {
   --tick: #ff3b30;
-  --len: 14px;
-  --gap: 8px;
-  --w: 3px;
+  --len: 9px;
+  --gap: 6px;
+  --w: 2.5px;
 }
 
 .hit-marker.flash {
@@ -3991,7 +3991,7 @@ body {
   top: 0;
   opacity: 0;
   color: #ffffff;
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   text-shadow:
@@ -4003,7 +4003,7 @@ body {
 
 .damage-number.head {
   color: #ffc94a;
-  font-size: 21px;
+  font-size: 15px;
 }
 
 .damage-number.pop {

@@ -742,6 +742,15 @@
   - Damage numbers (setting, on by default, Crosshair tab): own hits pop up over the
     target, gold on a head hit.
 
+- **v2 M26 playtest 3:** replay camera smoothed (turn 45 ms, eye height 90 ms: bots aim
+  per tick with a tremor and the eye snapped on crouches); damage numbers 17 -> 13 px
+  (head 21 -> 15) and hit marker ticks smaller; harder gun sounds (extra crack and sub
+  layers, longer tails); pistol x0.88 -> x0.78; arms as dark tactical gloves with thumb,
+  knuckle plate and cuff, merged per material (3 draw calls for both arms instead of 12);
+  knife: a beveled tanto blade (extruded shape) with a glowing edge and fuller, wrapped
+  grip, pommel ring, angled up into view, x1.2; the slash has a wind-up, a fast cut with
+  push and roll, and an eased follow-through (0.38 s).
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

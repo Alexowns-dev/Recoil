@@ -42,7 +42,7 @@ const LOWER_TAU = 0.12;
 /** s for the SMG's heat core to cool down. */
 const HEAT_TAU = 0.5;
 /** s of a knife slash. */
-const SLASH_TIME = 0.3;
+const SLASH_TIME = 0.38;
 
 const flashVertex = /* glsl */ `
   varying vec2 vUv;
@@ -216,10 +216,10 @@ export class WeaponView {
     }
     this.kick *= Math.exp(-dt / KICK_TAU);
     this.slashAge += dt;
-    // Knife slash: a fast sweep across the view and back (0.3 s).
+    // Knife slash (v2 M26 playtest): a short wind-up to the side, a fast cut across the
+    // view with a forward push and a roll, then an eased follow-through back to rest.
     const st = Math.min(1, this.slashAge / SLASH_TIME);
-    const slash = st < 1 ? Math.sin(st * Math.PI) : 0;
-    const sweep = st < 1 ? Math.cos(st * Math.PI) * this.slashSide : 0;
+    const { sweep, slash } = slashPose(st, this.slashSide);
     this.heat *= Math.exp(-dt / HEAT_TAU);
 
     // Sway: the weapon trails the view a little when turning (less while aiming).
@@ -275,11 +275,12 @@ export class WeaponView {
         raise * 0.9 -
         reload * 0.35 -
         slash * 0.5,
-      this.lower * 0.25 + HIP_YAW * hip + sweep * slash * 0.9,
-      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * slash * 1.1,
+      this.lower * 0.25 + HIP_YAW * hip + sweep * 0.75,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * 0.95,
     );
-    this.root.position.x -= sweep * slash * 0.14;
-    this.root.position.z -= slash * 0.12;
+    this.root.position.x -= sweep * 0.13;
+    this.root.position.y += slash * 0.02;
+    this.root.position.z -= slash * 0.15;
     // A fully scoped sniper is the scope overlay, not a model.
     this.root.visible = !m.scoped;
 
@@ -357,4 +358,28 @@ export class WeaponView {
     this.ray.subVectors(out, eye).normalize();
     return out.copy(eye).addScaledVector(this.ray, MUZZLE_DISTANCE);
   }
+}
+
+const slashOut = { sweep: 0, slash: 0 };
+
+/**
+ * The knife's slash at `t` (0..1) toward `side`: `sweep` across the view (+side at the
+ * wind-up, -side at the end of the cut), `slash` the forward push of the cut.
+ */
+function slashPose(t: number, side: number): { sweep: number; slash: number } {
+  if (t >= 1) {
+    slashOut.sweep = 0;
+    slashOut.slash = 0;
+    return slashOut;
+  }
+  const smooth = (x: number): number => x * x * (3 - 2 * x);
+  let across: number;
+  if (t < 0.18) across = 0.55 * smooth(t / 0.18);
+  else if (t < 0.45) {
+    const q = (t - 0.18) / 0.27;
+    across = 0.55 - 1.55 * (1 - (1 - q) * (1 - q) * (1 - q));
+  } else across = -1 * (1 - smooth((t - 0.45) / 0.55));
+  slashOut.sweep = across * side;
+  slashOut.slash = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.1) / 0.5)));
+  return slashOut;
 }

@@ -181,26 +181,30 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
   }
   const t = o.ctx.currentTime;
   switch (name) {
-    case 'shot': // four layers: a click, a distorted crack, a falling thump, a room tail
-      hiss(o, t, 'highpass', 7000, 5000, 0.5, 0.012);
-      crunch(o, t, 3200, 0.55, 0.08, 0.35);
-      boom(o, t, 150, 42, 0.75, 0.16, 0.2);
-      hiss(o, t + 0.015, 'lowpass', 2400, 300, 0.22, 0.28, 0.9);
-      tone(o, t, 'triangle', 520, 505, 0.07, 0.14); // the artifact's ring, quiet
+    case 'shot': // v2 M26: harder: a sharp click, a fat crack, a body thump, sub, a tail
+      hiss(o, t, 'highpass', 7500, 5000, 0.6, 0.012);
+      crunch(o, t, 3800, 0.7, 0.09, 0.35);
+      crunch(o, t, 1200, 0.45, 0.06);
+      boom(o, t, 160, 45, 0.85, 0.17, 0.2);
+      tone(o, t, 'sine', 70, 38, 0.5, 0.22); // sub you feel more than hear
+      hiss(o, t + 0.015, 'lowpass', 2600, 260, 0.26, 0.38, 0.9);
       break;
-    case 'sniperShot': // a huge crack, a deep slam and a long tail across the islands
-      hiss(o, t, 'highpass', 6000, 3500, 0.7, 0.02);
-      crunch(o, t, 4500, 0.75, 0.14, 0.4);
-      boom(o, t, 120, 30, 0.95, 0.32, 0.35);
-      hiss(o, t + 0.02, 'lowpass', 3000, 160, 0.3, 0.7, 1);
+    case 'sniperShot': // a huge crack, a deep slam, sub, and a long tail across the islands
+      hiss(o, t, 'highpass', 6500, 3500, 0.85, 0.022);
+      crunch(o, t, 5000, 0.9, 0.16, 0.45);
+      crunch(o, t, 1400, 0.55, 0.1);
+      boom(o, t, 125, 28, 1, 0.36, 0.35);
+      tone(o, t, 'sine', 60, 30, 0.6, 0.4);
+      hiss(o, t + 0.02, 'lowpass', 3200, 140, 0.34, 1.0, 1);
       tone(o, t + 0.25, 'square', 900, 700, 0.05, 0.04); // the bolt
       tone(o, t + 0.36, 'square', 650, 500, 0.05, 0.05);
       break;
-    case 'smgShot': // short, tight and dry: many of them in a row must not turn to mush
-      hiss(o, t, 'highpass', 7500, 5000, 0.32, 0.008);
-      crunch(o, t, 2600, 0.36, 0.045, 0.15);
-      boom(o, t, 170, 60, 0.4, 0.06);
-      hiss(o, t + 0.008, 'lowpass', 2000, 400, 0.08, 0.1, 0.5);
+    case 'smgShot': // short, tight and punchy: many in a row must not turn to mush
+      hiss(o, t, 'highpass', 8000, 5000, 0.4, 0.008);
+      crunch(o, t, 3000, 0.48, 0.045, 0.15);
+      boom(o, t, 180, 60, 0.55, 0.065);
+      tone(o, t, 'sine', 80, 50, 0.25, 0.08);
+      hiss(o, t + 0.008, 'lowpass', 2200, 400, 0.1, 0.12, 0.5);
       break;
     case 'enemySniper':
       crunch(o, t, 2200, 0.55 * intensity, 0.12, 0.7);

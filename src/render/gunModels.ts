@@ -2,11 +2,13 @@ import {
   BoxGeometry,
   Color,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   OctahedronGeometry,
+  Shape,
   SphereGeometry,
   Vector3,
   type Material,
@@ -375,32 +377,73 @@ function smg(p: Parts, core: Color): GunModel {
   };
 }
 
-/** The knife (M22): a stone grip, a brass guard and a dark blade with a glowing edge. */
+/** A tanto blade profile (x along the blade, y up), extruded thin with a small bevel. */
+function bladeGeometry(): ExtrudeGeometry {
+  const shape = new Shape();
+  shape.moveTo(0, -0.016);
+  shape.lineTo(0.17, -0.019);
+  shape.lineTo(0.235, 0.003); // the tanto point
+  shape.lineTo(0.205, 0.015);
+  shape.lineTo(0.03, 0.019);
+  shape.lineTo(0, 0.015);
+  shape.closePath();
+  const geo = new ExtrudeGeometry(shape, {
+    depth: 0.005,
+    bevelEnabled: true,
+    bevelThickness: 0.0016,
+    bevelSize: 0.0016,
+    bevelSegments: 1,
+  });
+  geo.translate(0, 0, -0.0025);
+  geo.rotateY(Math.PI / 2); // the blade points along -Z, its flat faces left and right
+  return geo;
+}
+
+/**
+ * The knife (v2 M26 playtest: cooler): a beveled tanto blade with a glowing edge and a
+ * fuller line, a slim guard, a wrapped grip and a pommel with a core ring. Held reverse
+ * of a gun: low and to the right, edge forward.
+ */
 function knife(p: Parts, core: Color): GunModel {
   const g = new Group();
   const blade = new Group();
+  const steel = new Mesh(bladeGeometry(), p.dark);
+  steel.position.z = -0.02;
   blade.add(
-    box(p.dark, 0.012, 0.05, 0.24, 0, 0.004, -0.14),
-    box(p.core, 0.014, 0.008, 0.22, 0, -0.023, -0.14),
-    box(p.dark, 0.012, 0.03, 0.04, 0, 0.012, -0.27),
+    steel,
+    // The glowing edge along the bottom and a fuller groove on both faces.
+    box(p.core, 0.003, 0.004, 0.16, 0, -0.0185, -0.1),
+    box(p.core, 0.0085, 0.003, 0.12, 0, 0.004, -0.1),
   );
-  // Tilted up a little, edge down: ready to slash.
-  blade.rotation.x = 0.18;
-  g.add(
-    box(p.stone, 0.036, 0.042, 0.13, 0, -0.02, 0.06),
-    box(p.metal, 0.075, 0.024, 0.02, 0, -0.008, -0.01),
-    box(p.metal, 0.042, 0.046, 0.025, 0, -0.02, 0.135),
+  // Edge down, tipped up a little: ready to cut.
+  blade.rotation.x = 0.12;
+  // Knife and grip turn around the fist (the wrist bends): the blade angles up and toward
+  // the middle of the view, so it reads as a blade, not a stub pointing away.
+  const held = new Group();
+  held.position.set(0, -0.012, 0.065);
+  held.rotation.set(0.5, 0.42, 0.15);
+  const inHand = new Group();
+  inHand.position.set(0, 0.012, -0.065);
+  inHand.add(
+    // Grip with dark wraps, the guard, the pommel and its core ring.
+    box(p.stone, 0.03, 0.036, 0.12, 0, -0.012, 0.065),
+    ...ribs(p.dark, 4, 0, -0.012, 0.02, 0.11, 0.038, 0.032),
+    box(p.metal, 0.05, 0.012, 0.014, 0, -0.006, 0.0),
+    box(p.metal, 0.034, 0.04, 0.02, 0, -0.012, 0.132),
+    tube(p.core, 0.016, 0.004, 0, -0.012, 0.143),
     blade,
   );
+  held.add(inHand);
+  g.add(held);
   if (p.arms) {
-    addViewArms(g, { hand: [0, -0.02, 0.06], elbow: [0.2, -0.46, 0.44] }, null, core.getHex());
+    addViewArms(g, { hand: [0, -0.012, 0.065], elbow: [0.2, -0.46, 0.44] }, null, core.getHex());
   }
   return {
     group: g,
     coreMaterial: p.core,
     parts: p,
     crystals: [],
-    muzzle: new Vector3(0, 0, -0.28),
+    muzzle: new Vector3(0, 0, -0.26),
     kick: 0.3,
     adsOffset: new Vector3(0.19, -0.165, -0.55),
     slash: true,
@@ -408,7 +451,8 @@ function knife(p: Parts, core: Color): GunModel {
 }
 
 /**
- * Sizes per gun (v2 M26: pistol smaller, sniper bigger, SMG in between). The model scales
+ * Sizes per gun (v2 M26: pistol smaller (0.78 after the second playtest), sniper bigger,
+ * SMG in between). The model scales
  * around its origin; the aimed position moves by the sights' height so they still line up.
  */
 function sized(model: GunModel, scale: number, sightY: number): GunModel {
@@ -429,9 +473,9 @@ export function createGunModels(colors: GunColors, arms = true): GunModel[] {
     arms,
   });
   const models: GunModel[] = [];
-  models[WeaponId.pistol] = sized(pistol(make(), core), 0.88, 0.1);
+  models[WeaponId.pistol] = sized(pistol(make(), core), 0.78, 0.1);
   models[WeaponId.sniper] = sized(sniper(make(), core), 1.12, 0.1);
   models[WeaponId.smg] = smg(make(), core);
-  models[WeaponId.knife] = knife(make(), core);
+  models[WeaponId.knife] = sized(knife(make(), core), 1.2, 0);
   return models;
 }

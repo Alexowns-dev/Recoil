@@ -16,6 +16,9 @@ const SLOW_FROM = 0.65;
 const SLOW_TO = 0.25;
 const SLOW_SPEED = 0.3;
 const SLOW_EASE = 0.15;
+/** ms: smoothing of the replay camera's turn and of its eye height. */
+const CAM_TURN_TAU = 45;
+const CAM_EYE_TAU = 90;
 /** s of real time the picture fades out at the end. */
 export const KILLCAM_FADE = 0.45;
 /** Frames kept: the clip at up to 300 frames per second. */
@@ -113,6 +116,11 @@ export class KillCam implements ViewSession {
   private clipVictim = -1;
   private hasClip = false;
   private lastNow = 0;
+  /** The smoothed camera of the replay (yaw, pitch, eye height), and a first-frame flag. */
+  private camYaw = 0;
+  private camPitch = 0;
+  private camEye = 0;
+  private fresh = true;
   /** Where playback is in the clip (ms, tape time), and the kill's moment on the tape. */
   private clipT = 0;
   private clipKill = 0;
@@ -274,6 +282,7 @@ export class KillCam implements ViewSession {
     this.done = done;
     this.lastNow = now;
     this.clipT = this.clipStart;
+    this.fresh = true;
     this.cursor = 0;
     this.shotCursor = 0;
     // Shots before the clip's start are not replayed.
@@ -322,12 +331,22 @@ export class KillCam implements ViewSession {
     const killer = this.world.entities[this.killer] as EntityState;
     const body = this.config.body;
     this.interpolatedPosition(this.killer, 1, this.pos);
-    camera.position.set(
-      this.pos.x,
-      this.pos.y + (killer.crouched ? body.crouchEyeHeight : body.eyeHeight),
-      this.pos.z,
-    );
-    camera.rotation.set(killer.pitch, killer.yaw, 0);
+    // A steady camera (playtest: it stuttered): bots aim per tick with a tremor and the
+    // eye height snaps on a crouch; a short smoothing irons both out, like a camera rig.
+    const eye = killer.crouched ? body.crouchEyeHeight : body.eyeHeight;
+    if (this.fresh) {
+      this.fresh = false;
+      this.camYaw = killer.yaw;
+      this.camPitch = killer.pitch;
+      this.camEye = eye;
+    } else {
+      const kr = 1 - Math.exp(-dt / CAM_TURN_TAU);
+      this.camYaw = lerpAngle(this.camYaw, killer.yaw, kr);
+      this.camPitch += (killer.pitch - this.camPitch) * kr;
+      this.camEye += (eye - this.camEye) * (1 - Math.exp(-dt / CAM_EYE_TAU));
+    }
+    camera.position.set(this.pos.x, this.pos.y + this.camEye, this.pos.z);
+    camera.rotation.set(this.camPitch, this.camYaw, 0);
     this.weapon = killer.weapon;
     const o = (this.b * this.n + this.killer) * FIELDS;
     this.ads = clip.states[o + 10] as number;
