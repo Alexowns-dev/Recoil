@@ -9,6 +9,7 @@ const vertexShader = /* glsl */ `
   attribute vec2 aLightUv;
   attribute float aLayer;
   varying vec3 vWorld;
+  varying vec3 vLocal;
   varying vec3 vNormal;
   varying vec3 vColor;
   varying vec2 vFaceUv;
@@ -18,6 +19,10 @@ const vertexShader = /* glsl */ `
   varying float vDepth;
 
   void main() {
+    // Surfaces are textured in the mesh's own space: a moving platform carries its
+    // texture along instead of sliding through it (v2 M25 playtest). Static level
+    // meshes have no transform, so for them it is the world position.
+    vLocal = position;
     vec4 world = modelMatrix * vec4(position, 1.0);
     vec4 view = viewMatrix * world;
     vWorld = world.xyz;
@@ -54,6 +59,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2DArray uNormalTex;
   uniform sampler2D uLightMap;
   varying vec3 vWorld;
+  varying vec3 vLocal;
   varying vec3 vNormal;
   varying vec3 vColor;
   varying vec2 vFaceUv;
@@ -89,7 +95,7 @@ const fragmentShader = /* glsl */ `
     // Faces are axis-aligned: the plane's two axes are the tangent frame.
     vec3 tu = abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : (abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
     vec3 tv = abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
-    vec2 plane = vec2(dot(vWorld, tu), dot(vWorld, tv));
+    vec2 plane = vec2(dot(vLocal, tu), dot(vLocal, tv));
 
     // Surface detail: albedo, roughness, cavity and the normal from the texture layer.
     vec2 tuv = plane / ${TEXTURE_METERS.toFixed(1)};

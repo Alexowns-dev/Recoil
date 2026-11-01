@@ -3117,13 +3117,14 @@ body {
   border-radius: 2px;
   background: rgba(8, 10, 14, 0.55);
   opacity: 0;
-  transition: opacity 0.15s ease-out;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
+/* Fades in, but is gone at once behind a wall (no fading bar through it). */
 .enemy-bar.on {
   opacity: 1;
+  transition: opacity 0.15s ease-out;
 }
 
 .enemy-bar-fill,

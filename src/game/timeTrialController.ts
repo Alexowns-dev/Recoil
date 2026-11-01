@@ -22,6 +22,7 @@ export class TimeTrialController {
   private readonly ghostView: GhostView;
   private readonly hud: RaceHud;
   private readonly ghostPos = vec3();
+  private readonly playerPos = vec3();
   private best: RunRecord | null;
   private bestGhost: GhostTrack | null = null;
   private tuned = false;
@@ -63,7 +64,8 @@ export class TimeTrialController {
     // The rendered player sits between the last two ticks; keep the ghost in step.
     const ghostTicks = mode.started && !mode.finished ? Math.max(0, elapsed - 1 + alpha) : elapsed;
     const hasGhost = this.bestGhost?.sample(ghostTicks, this.ghostPos) ?? false;
-    this.ghostView.update(hasGhost, this.ghostPos);
+    session.interpolatedPosition(0, alpha, this.playerPos);
+    this.ghostView.update(hasGhost, this.ghostPos, this.playerPos);
     const total = this.course.checkpoints.length - 1;
     this.hud.update(elapsed, Math.max(0, mode.next - 1), total, performance.now());
   }

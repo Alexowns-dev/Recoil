@@ -356,7 +356,6 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     entityView.update(alpha);
     dynamicView.update(session.world, alpha, performance.now() / 1000);
     trial?.update(alpha);
-    modes.update(alpha, camera);
     arrow.update(debug.isVisible, eye, session.player.vel);
     // The landing dip is left out in manual test mode (screenshots must not depend on timing).
     const dip = manual ? 0 : landing.offset + cameraMotion.bob;
@@ -367,6 +366,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       const p = session.player;
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
     } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
+    // Mode overlays (enemy health bars) test sight lines from this frame's camera: with
+    // last frame's, a bar showed through walls for a moment after a respawn teleport.
+    camera.updateMatrixWorld();
+    modes.update(alpha, camera);
     ctx.updateScenery(performance.now() / 1000);
     renderer.info.reset();
     if (debugCamera) {
