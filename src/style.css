@@ -4979,3 +4979,16 @@ body {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 236, 200, 0.25) transparent;
 }
+
+/* Playtest: a hovered tile lifts 3 px; the grid keeps room for it (it was cut off). */
+.mm .picker-grid.maps {
+  padding: 6px 6px 8px;
+  margin: -6px -6px 0;
+}
+
+/* The chosen map's picture sits inside the card with a small margin, rounded. */
+.map-pick img {
+  width: calc(100% - 12px);
+  margin: 6px 6px 10px;
+  border-radius: 4px;
+}
