@@ -2,7 +2,7 @@ import { defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { pickQuality } from '../game/graphics';
 import { QUALITY } from '../render/quality';
-import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
+import { ARENAS, arenasFor, footprint, type ArenaInfo, type ArenaMode } from '../levels/arenas';
 import { RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
@@ -101,8 +101,15 @@ export function startMainMenu(root: HTMLElement): void {
   let mode = load(MODE_KEY, (v) => (MODES as readonly string[]).includes(v), 'duel') as MenuMode;
   let random = load(RANDOM_KEY, () => true, '') === '1';
   const kills = defaultConfig.rules.brawlKills;
-  const info = (): ArenaInfo =>
-    ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
+  // The maps of the chosen fight (practice keeps the duel maps behind it).
+  const fightOf = (m: MenuMode): ArenaMode => (m === 'practice' ? 'duel' : m);
+  const pool = (): ArenaInfo[] => arenasFor(fightOf(mode));
+  // Without a fitting choice: the first map, for Team Deathmatch the newest (Harbor).
+  const info = (): ArenaInfo => {
+    const maps = pool();
+    const fallback = mode === 'tdm' ? maps[maps.length - 1] : maps[0];
+    return maps.find((a) => a.level.id === arena) ?? (fallback as ArenaInfo);
+  };
   // Preview pictures arrive as the backdrop renders each arena once (see below).
   const thumbs = new Map<string, string>();
 
@@ -193,6 +200,7 @@ export function startMainMenu(root: HTMLElement): void {
   const describe = (): void => {
     const a = info();
     const brawl = mode === 'brawl';
+    const tdm = mode === 'tdm';
     const card = MODE_CARDS.find((m) => m.mode === mode);
     const where = random ? 'Random arena' : a.name;
     q('.lobby-mode').textContent = card?.name ?? mode;
@@ -207,10 +215,12 @@ export function startMainMenu(root: HTMLElement): void {
     img.hidden = random;
     if (!random) img.src = thumbs.get(a.level.id) ?? '';
     img.classList.toggle('loading', !thumbs.has(a.level.id));
-    playMain.textContent = brawl ? 'Play Brawl' : 'Play Duel';
+    playMain.textContent = brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel';
     playSub.textContent = brawl
       ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
-      : `${where} · 1 vs 1 · ${title(bot)} bot`;
+      : tdm
+        ? `${where} · 4 vs 4 · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
+        : `${where} · 1 vs 1 · ${title(bot)} bot`;
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
       el.classList.toggle('active', el.dataset.mode === mode);
     });
@@ -218,8 +228,9 @@ export function startMainMenu(root: HTMLElement): void {
       el.hidden = (el.dataset.view === 'practice') !== (mode === 'practice');
     });
     menu.querySelectorAll<HTMLElement>('[data-arena]').forEach((el) => {
-      const on = random ? el.dataset.arena === RANDOM : el.dataset.arena === arena;
+      const on = random ? el.dataset.arena === RANDOM : el.dataset.arena === a.level.id;
       el.classList.toggle('active', on);
+      if (el.dataset.modes) el.hidden = !el.dataset.modes.split(' ').includes(fightOf(mode));
     });
     menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
       el.classList.toggle('active', el.dataset.bot === bot);
@@ -241,9 +252,9 @@ export function startMainMenu(root: HTMLElement): void {
     describe();
   };
   const play = (): void => {
-    const pool = ARENAS.map((x) => x.level.id);
-    const id = random ? (pool[Math.floor(Math.random() * pool.length)] ?? arena) : arena;
-    goTo(id, bot, undefined, mode === 'brawl' ? 'brawl' : undefined);
+    const ids = pool().map((x) => x.level.id);
+    const id = random ? (ids[Math.floor(Math.random() * ids.length)] ?? arena) : info().level.id;
+    goTo(id, bot, undefined, mode === 'brawl' || mode === 'tdm' ? mode : undefined);
   };
   showArena();
   // Meanwhile every arena gets ready in the background: a later switch is instant.
@@ -289,7 +300,11 @@ export function startMainMenu(root: HTMLElement): void {
       mode = el.dataset.mode as MenuMode;
       store(MODE_KEY, mode);
       openPicker(null);
-      describe();
+      // A map the new mode does not play on gives way to its first map.
+      if (info().level.id !== arena) {
+        arena = info().level.id;
+        showArena();
+      } else describe();
     } else if (el.dataset.arena === RANDOM) {
       random = true;
       store(RANDOM_KEY, '1');

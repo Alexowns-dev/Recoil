@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canSee } from '../../bot/perception';
-import { ARENAS } from '../../levels/arenas';
+import { arenasFor } from '../../levels/arenas';
 import { cloneConfig, defaultConfig, secondsToTicks } from '../../sim/config';
 import { createInputCmd } from '../../sim/input';
 import type { EntityState, LevelDef } from '../../sim/types';
@@ -155,7 +155,7 @@ describe('duel mode', () => {
   });
 });
 
-describe.each(ARENAS.map((a) => a.level))('spawns on $id', (level) => {
+describe.each(arenasFor('duel').map((a) => a.level))('spawns on $id', (level) => {
   it('never puts a side where the opponent can see it, and varies the spawn', () => {
     const duel = level.duel!;
     const counts = new Map<number, number>();

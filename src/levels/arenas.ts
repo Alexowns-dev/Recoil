@@ -3,6 +3,10 @@ import { duel1 } from './duel1';
 import { duel2 } from './duel2';
 import { duel3 } from './duel3';
 import { foundry } from './foundry';
+import { harbor } from './harbor';
+
+/** The fights a map is made for (v3 M28: the big ones host Team Deathmatch). */
+export type ArenaMode = 'duel' | 'brawl' | 'tdm';
 
 /** Menu facts about a duel arena (M21). */
 export interface ArenaInfo {
@@ -13,6 +17,7 @@ export interface ArenaInfo {
   blurb: string;
   /** Bots in a Brawl here (v2 M24 playtest: fewer on the smaller maps). */
   brawlBots: number;
+  modes: readonly ArenaMode[];
 }
 
 export const ARENAS: readonly ArenaInfo[] = [
@@ -23,6 +28,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Noon',
     blurb: 'Tight and fast. Open edges everywhere: every hit can be a ring-out.',
     brawlBots: 4,
+    modes: ['duel', 'brawl'],
   },
   {
     level: duel2,
@@ -31,6 +37,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Sunset',
     blurb: 'Terraces, a bridge between two spires and sniper nests in the corners.',
     brawlBots: 5,
+    modes: ['duel', 'brawl'],
   },
   {
     level: duel3,
@@ -39,6 +46,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Dusk',
     blurb: 'Five islands, a floating crown in the middle. Recoil-jump the gaps.',
     brawlBots: 5,
+    modes: ['duel', 'brawl'],
   },
   {
     level: foundry,
@@ -47,8 +55,24 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Haze',
     blurb: 'Two factory halls, a container yard and a bridge between the roofs. Made for Brawl.',
     brawlBots: 6,
+    modes: ['duel', 'brawl', 'tdm'],
+  },
+  {
+    level: harbor,
+    name: 'Harbor',
+    size: 'Huge',
+    mood: 'Morning',
+    blurb:
+      'A container port at sunrise. Three lanes: the open quay, the yard under the crane, the fish hall. Water all around.',
+    brawlBots: 7,
+    modes: ['tdm'],
   },
 ];
+
+/** The arenas made for `mode`. */
+export function arenasFor(mode: ArenaMode): ArenaInfo[] {
+  return ARENAS.filter((a) => a.modes.includes(mode));
+}
 
 /** Bots in a Brawl on `levelId` (6 on a level without menu facts). */
 export function brawlBotsFor(levelId: string): number {

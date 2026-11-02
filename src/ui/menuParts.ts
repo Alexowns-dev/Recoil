@@ -12,7 +12,7 @@ import { formatTicks } from './raceHud';
  */
 
 export const RANDOM = 'random';
-export const MODES = ['duel', 'brawl', 'practice'] as const;
+export const MODES = ['duel', 'brawl', 'tdm', 'practice'] as const;
 export type MenuMode = (typeof MODES)[number];
 
 /** Map card accent per arena mood. */
@@ -21,6 +21,7 @@ export const MOOD_COLORS: Record<string, string> = {
   Sunset: '#ff8a4a',
   Dusk: '#8aa4ff',
   Haze: '#9fc0d0',
+  Morning: '#5fd0c4',
 };
 
 export const ONLINE_ROW = `
@@ -52,7 +53,7 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
   const cards = ARENAS.map((a) => {
     const [w, d] = footprint(a.level);
     const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
-    return `<button class="arena-card" data-arena="${a.level.id}" style="--mood:${mood}">
+    return `<button class="arena-card" data-arena="${a.level.id}" data-modes="${a.modes.join(' ')}" style="--mood:${mood}">
         <img alt="" class="loading" src="${thumbs.get(a.level.id) ?? ''}">
         <b>${a.name}</b><small>${a.size} · ${w}×${d} m · ${a.mood}</small>
       </button>`;
@@ -64,11 +65,11 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
   return cards.join('');
 }
 
-/** The game modes of the mode picker; Team Deathmatch shows as coming (v3 M28). */
+/** The game modes of the mode picker. */
 export const MODE_CARDS: { mode: MenuMode | null; name: string; text: string; color: string }[] = [
   { mode: 'duel', name: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
   { mode: 'brawl', name: 'Brawl', text: 'Free for all · first to 20', color: '#ff6a3d' },
-  { mode: null, name: 'Team Deathmatch', text: '4 vs 4 with bot teammates', color: '#5fb4ff' },
+  { mode: 'tdm', name: 'Team Deathmatch', text: '4 vs 4 · first to 50', color: '#5fb4ff' },
   { mode: 'practice', name: 'Practice', text: 'Playground · time trials · aim', color: '#8fe07a' },
 ];
 

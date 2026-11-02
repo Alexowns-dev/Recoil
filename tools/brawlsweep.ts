@@ -1,10 +1,10 @@
 import { BrawlMatch } from '../src/game/brawlMatch';
-import { ARENAS } from '../src/levels/arenas';
+import { arenasFor } from '../src/levels/arenas';
 import { botDifficulties, cloneConfig, defaultConfig, secondsToTicks } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
 
 // Bug sweep (v2 M26 playtest): a full Brawl on every arena with every difficulty.
-for (const a of ARENAS) {
+for (const a of arenasFor('brawl')) {
   for (const level of ['easy', 'insane'] as const) {
     const skill = botDifficulties[level];
     const m = new BrawlMatch(a.level, cloneConfig(defaultConfig), skill, a.brawlBots, 7, skill);

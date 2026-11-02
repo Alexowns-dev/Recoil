@@ -105,6 +105,8 @@ add(7.5, 8.6, -1.5, 9, 9.6, 1.5, 'platform', 0x3a3f45);
 
 // --- East lane, the fish hall: rooms, counters, a mezzanine; close quarters. ---
 const HALL = 0xd6d0c2;
+/** Standing-seam roof, blue-gray metal. */
+const ROOF = 0x5f7682;
 add(45.4, 0, -26, 46, HALL_H, 26, 'wall', HALL);
 both(18, 0, 1.5, 18.6, HALL_H, 13.5, 'wall', HALL);
 both(18, 0, 16.5, 18.6, HALL_H, 25.4, 'wall', HALL);
@@ -114,7 +116,7 @@ both(18, 0, 25.4, 29, HALL_H, 26, 'wall', HALL);
 both(35, 0, 25.4, 46, HALL_H, 26, 'wall', HALL);
 both(29, 4, 25.4, 35, HALL_H, 26, 'wall', HALL);
 // Roof with two skylights per half.
-add(18, HALL_H, -4, 46, HALL_H + 0.5, 4, 'wall');
+add(18, HALL_H, -4, 46, HALL_H + 0.5, 4, 'wall', HALL, ROOF);
 for (const [z0, z1, open] of [
   [4, 8, false],
   [8, 12, true],
@@ -122,12 +124,17 @@ for (const [z0, z1, open] of [
   [18, 22, true],
   [22, 26, false],
 ] as const) {
-  if (!open) both(18, HALL_H, z0, 46, HALL_H + 0.5, z1, 'wall');
+  if (!open) both(18, HALL_H, z0, 46, HALL_H + 0.5, z1, 'wall', HALL, ROOF);
   else {
-    both(18, HALL_H, z0, 28, HALL_H + 0.5, z1, 'wall');
-    both(36, HALL_H, z0, 46, HALL_H + 0.5, z1, 'wall');
+    both(18, HALL_H, z0, 28, HALL_H + 0.5, z1, 'wall', HALL, ROOF);
+    both(36, HALL_H, z0, 46, HALL_H + 0.5, z1, 'wall', HALL, ROOF);
   }
 }
+// On the roof: vents and a plant room (only seen from the crane and from afar).
+both(21, HALL_H + 0.5, 15, 24, HALL_H + 1.6, 17, 'wall', 0x9aa0a6);
+both(40, HALL_H + 0.5, 6, 44, HALL_H + 2.4, 10, 'wall', 0xcfc8b8, 0x6c7378);
+add(22, HALL_H + 0.5, -1, 25, HALL_H + 1.4, 1, 'wall', 0x9aa0a6);
+
 // Partitions at z = +-12 with two doorways each.
 for (const [x0, x1] of [
   [18.6, 22],

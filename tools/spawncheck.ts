@@ -1,7 +1,7 @@
 import { canSee } from '../src/bot/perception';
 import { defaultConfig } from '../src/sim/config';
 import type { EntityState, LevelDef } from '../src/sim/types';
-import { ARENAS } from '../src/levels/arenas';
+import { arenasFor } from '../src/levels/arenas';
 
 /** For each arena: from sampled opponent spots, how many spawns are safe (hidden, >= 12 m)? */
 function check(level: LevelDef): void {
@@ -55,4 +55,4 @@ function check(level: LevelDef): void {
     hist.map((h) => ((h / n) * 100).toFixed(0) + '%').join(' '),
   );
 }
-for (const a of ARENAS) check(a.level);
+for (const a of arenasFor('duel')) check(a.level);
