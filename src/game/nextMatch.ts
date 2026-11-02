@@ -12,9 +12,8 @@ export interface NextMatch {
 }
 
 /**
- * The way to the next match (v3 M29): after a Brawl or a Team Deathmatch, and after every
- * match of the Quick Play playlist, a map vote under the result; the winner loads with
- * the same difficulty (and the playlist). `?vote=<s>` shortens the vote (tests).
+ * The way to the next match (v3 M29): after a Brawl or a Team Deathmatch a map vote under
+ * the result; the winner loads with the same difficulty (duels keep their rematch). `?vote=<s>` shortens the vote (tests).
  */
 export function createNextMatch(
   root: HTMLElement,
@@ -23,9 +22,8 @@ export function createNextMatch(
   bots: number,
 ): NextMatch {
   const params = new URLSearchParams(window.location.search);
-  const quick = params.get('playlist') === 'quick';
   const seconds = Number(params.get('vote')) || VOTE_SECONDS;
-  const wanted = mode !== null && (mode !== 'duel' || quick);
+  const wanted = mode === 'brawl' || mode === 'tdm';
   let vote: MatchVote | null = null;
 
   const go = (o: VoteOption): void => {
@@ -33,7 +31,6 @@ export function createNextMatch(
     next.set('level', o.level);
     if (o.mode !== 'duel') next.set('mode', o.mode);
     next.set('bot', params.get('bot') ?? 'medium');
-    if (quick) next.set('playlist', 'quick');
     // Tests keep their switches.
     for (const key of ['test', 'flow', 'vote']) {
       const v = params.get(key);
@@ -48,7 +45,7 @@ export function createNextMatch(
       vote?.cancel();
       const panel = root.querySelector<HTMLElement>('.duel-flow .flow-panel.result');
       if (!panel) return;
-      vote = new MatchVote(voteOptions(levelId, mode, quick), bots, seconds, go, quick);
+      vote = new MatchVote(voteOptions(levelId, mode), bots, seconds, go);
       const actions = panel.querySelector('.flow-actions');
       if (actions) actions.before(vote.el);
       else panel.appendChild(vote.el);

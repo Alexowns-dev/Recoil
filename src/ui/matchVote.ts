@@ -26,21 +26,17 @@ function shuffled<T>(list: readonly T[]): T[] {
   return out;
 }
 
-/**
- * The matches a vote can offer: the mode's maps, or in Quick Play every map in every mode
- * it is made for (v3 M29).
- */
-export function playlist(mode: ArenaMode, quick: boolean): VoteOption[] {
-  if (!quick) return arenasFor(mode).map((a) => ({ level: a.level.id, mode, random: false }));
-  return ARENAS.flatMap((a) => a.modes.map((m) => ({ level: a.level.id, mode: m, random: false })));
+/** The matches a vote can offer: the mode's maps (v3 M29). */
+export function playlist(mode: ArenaMode): VoteOption[] {
+  return arenasFor(mode).map((a) => ({ level: a.level.id, mode, random: false }));
 }
 
 /**
  * Two matches and Random, like CoD's vote. The match just played is offered only when
  * there is nothing else (Team Deathmatch has two maps so far).
  */
-export function voteOptions(current: string, mode: ArenaMode, quick: boolean): VoteOption[] {
-  const pool = playlist(mode, quick);
+export function voteOptions(current: string, mode: ArenaMode): VoteOption[] {
+  const pool = playlist(mode);
   const others = shuffled(pool.filter((o) => !(o.level === current && o.mode === mode)));
   const picks = others.slice(0, 2);
   if (picks.length < 2) picks.push({ level: current, mode, random: false });
@@ -48,12 +44,8 @@ export function voteOptions(current: string, mode: ArenaMode, quick: boolean): V
 }
 
 /** The match a won Random option stands for (any match of the playlist but the shown ones). */
-export function resolveRandom(
-  options: readonly VoteOption[],
-  mode: ArenaMode,
-  quick: boolean,
-): VoteOption {
-  const pool = playlist(mode, quick);
+export function resolveRandom(options: readonly VoteOption[], mode: ArenaMode): VoteOption {
+  const pool = playlist(mode);
   const fresh = pool.filter((o) => !options.some((s) => s.level === o.level && s.mode === o.mode));
   const from = fresh.length > 0 ? fresh : pool;
   return from[Math.floor(Math.random() * from.length)] ?? (pool[0] as VoteOption);
@@ -83,7 +75,6 @@ export class MatchVote {
     bots: number,
     private readonly seconds: number,
     private readonly onPicked: (option: VoteOption) => void,
-    private readonly quick: boolean,
   ) {
     this.votes = options.map(() => 0);
     // Each bot votes once, at a random moment in the first two thirds, Random less often.
@@ -116,7 +107,7 @@ export class MatchVote {
   private card(o: VoteOption, i: number): string {
     if (o.random) {
       return `<button class="vote-card random" data-vote="${i}" style="--mood:#c9c2b2">
-        <b>Random</b><small>${this.quick ? 'Any match' : 'Any map'}</small><span class="vote-dots"></span></button>`;
+        <b>Random</b><small>Any map</small><span class="vote-dots"></span></button>`;
     }
     const a = arena(o.level);
     const mood = MOOD_COLORS[a?.mood ?? ''] ?? '#ffc94a';
@@ -165,7 +156,7 @@ export class MatchVote {
     const tied = totals.map((v, i) => (v === best ? i : -1)).filter((i) => i >= 0);
     const won = tied[Math.floor(Math.random() * tied.length)] ?? 0;
     let pick = this.options[won] as VoteOption;
-    if (pick.random) pick = resolveRandom(this.options, pick.mode, this.quick);
+    if (pick.random) pick = resolveRandom(this.options, pick.mode);
     const a = arena(pick.level);
     this.el.querySelectorAll<HTMLElement>('[data-vote]').forEach((card) => {
       card.classList.toggle('won', Number(card.dataset.vote) === won);
