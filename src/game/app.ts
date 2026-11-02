@@ -28,6 +28,7 @@ import { CameraMotion } from '../render/cameraMotion';
 import { speedFovDeg, sprintFovExtraDeg } from '../render/fov';
 import { HitBurst } from '../render/hitBurst';
 import { createGameRenderContext, FrameMonitor } from './graphics';
+import { bootDone } from '../ui/boot';
 import { SpeedLines } from '../render/speedLines';
 import { VelocityArrow } from '../render/velocityArrow';
 import { WeaponView, type WeaponMotion } from '../render/weaponView';
@@ -677,7 +678,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     session.interpolatedPosition(i, frameAlpha, out);
     return out;
   };
+  let drawn = false;
   const frame = (now: number): void => {
+    if (!drawn) {
+      drawn = true;
+      // The loading screen leaves once this first frame is drawn.
+      requestAnimationFrame(bootDone);
+    }
     // Clamp huge gaps (debugger, tab switch); FixedLoop caps ticks per frame anyway.
     const dt = Math.min((now - last) / 1000, 0.25);
     monitor.frame(now - last);

@@ -1,6 +1,7 @@
 import type { LevelDef, Vec3 } from '../sim/types';
 import type { BakeRequest } from './bakeWorker';
 import { levelTrims } from './decor';
+import { loadBake, saveBake } from './bakeStore';
 import { lightTexture, type LightBake } from './lightmap';
 import { themedStyle, type StyleDef } from './style';
 
@@ -13,8 +14,55 @@ export const bakeCache = new Map<string, LightBake>();
 
 const DEFAULT_SUN: [number, number, number] = [0.45, 1.0, 0.3];
 
+/** Bump when the bake itself changes: stored bakes of an older version are not used. */
+const BAKE_VERSION = 1;
+
+/**
+ * Names a bake. Bakes are kept across page loads, so the key also hashes the geometry:
+ * a moved box must not pick up an old bake whose atlas no longer fits.
+ */
 export function bakeKey(level: LevelDef, texel: number, style: StyleDef, decor: number): string {
-  return `${level.id}:${texel}:${(style.world?.sunDir ?? DEFAULT_SUN).join()}:${decor}`;
+  let hash = 2166136261;
+  for (const b of level.boxes) {
+    for (const v of [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z]) {
+      hash = Math.imul(hash ^ Math.round(v * 1000), 16777619);
+    }
+  }
+  const sun = (style.world?.sunDir ?? DEFAULT_SUN).join();
+  return `v${BAKE_VERSION}:${level.id}:${texel}:${sun}:${decor}:${(hash >>> 0).toString(36)}`;
+}
+
+/** The key `createLevelMesh` will look up for `level` at `texel` (null: no bake). */
+function levelKey(level: LevelDef, texel: number): string | null {
+  const style = themedStyle(level);
+  if (texel <= 0 || !style.world) return null;
+  return bakeKey(level, texel, style, levelTrims(level, style).length);
+}
+
+/** Keeps a new bake for the next page load too (see bakeStore.ts). */
+export function rememberBake(key: string, bake: LightBake): void {
+  bakeCache.set(key, bake);
+  void saveBake(key, bake);
+}
+
+/**
+ * Loads `level`'s bake from the browser storage into the cache, if an earlier visit kept
+ * it. Resolves true when the level needs no bake now.
+ */
+export async function restoreBake(level: LevelDef, texel: number): Promise<boolean> {
+  const key = levelKey(level, texel);
+  if (key === null || bakeCache.has(key)) return true;
+  const stored = await loadBake(key);
+  if (!stored) return false;
+  const { data, rects, texelSize, width, height } = stored;
+  bakeCache.set(key, {
+    texture: lightTexture(data, width, height),
+    rects,
+    texelSize,
+    width,
+    height,
+  });
+  return true;
 }
 
 let worker: Worker | null = null;
@@ -36,10 +84,10 @@ interface BakeReply {
  * support it resolves at once and the bake happens when the level is built.
  */
 export function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
+  const key = levelKey(level, texel);
+  if (key === null || typeof Worker === 'undefined') return Promise.resolve();
   const style = themedStyle(level);
-  if (texel <= 0 || !style.world || typeof Worker === 'undefined') return Promise.resolve();
   const trims = levelTrims(level, style);
-  const key = bakeKey(level, texel, style, trims.length);
   if (bakeCache.has(key)) return Promise.resolve();
   const running = pending.get(key);
   if (running) return running;
@@ -48,7 +96,7 @@ export function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
     worker.onmessage = (e: MessageEvent<BakeReply>) => {
       const { key: done, data, rects, texelSize, width, height } = e.data;
       const texture = lightTexture(data, width, height);
-      bakeCache.set(done, { texture, rects, texelSize, width, height });
+      rememberBake(done, { texture, rects, texelSize, width, height });
       pending.delete(done);
       resolvers.get(done)?.();
       resolvers.delete(done);
@@ -62,7 +110,7 @@ export function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
     key,
     boxes: [...level.boxes, ...trims].map(plain),
     occluders: level.boxes.map((b) => ({ ...b, min: { ...b.min }, max: { ...b.max } })),
-    sun: style.world.sunDir,
+    sun: style.world?.sunDir ?? DEFAULT_SUN,
     texel,
   };
   const promise = new Promise<void>((resolve) => resolvers.set(key, resolve));

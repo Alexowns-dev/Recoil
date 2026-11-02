@@ -253,23 +253,53 @@ function arrayTexture(data: Uint8Array, size: number, anisotropy: number): DataA
   return tex;
 }
 
+export const SURFACE_LAYERS = LAYERS;
+/** Bump when a painter changes: browsers keep painted surfaces (surfacePrep.ts). */
+export const SURFACE_VERSION = 1;
+
+/** Painted texels of some layers (RGBA, layer-major), as a worker hands them back. */
+export interface SurfacePixels {
+  detail: Uint8Array;
+  normal: Uint8Array;
+}
+
 let cache: { key: string; textures: SurfaceTextures } | null = null;
+/** Pixels painted ahead by `prepareSurfaces` (surfacePrep.ts), per size. */
+const painted = new Map<number, SurfacePixels>();
+
+export function providePaintedSurfaces(size: number, pixels: SurfacePixels): void {
+  painted.set(size, pixels);
+}
 
 /** The surface textures at `size` x `size` per layer (cached per size). */
 export function surfaceTextures(size: number, anisotropy: number): SurfaceTextures {
   const key = `${size}:${anisotropy}`;
   if (cache?.key === key) return cache.textures;
+  const { detail, normal } = painted.get(size) ?? paintLayers(size, 0, LAYERS);
+  const textures = {
+    detail: arrayTexture(detail, size, anisotropy),
+    normal: arrayTexture(normal, size, anisotropy),
+  };
+  cache = { key, textures };
+  return textures;
+}
+
+/**
+ * Paints layers `from`..`to`-1 (the noise is seeded once, so any range paints the same
+ * texels as all at once: workers can share the work).
+ */
+export function paintLayers(size: number, from: number, to: number): SurfacePixels {
   const rng = new Prng(4242);
   const paint = painters(rng);
-  const detail = new Uint8Array(size * size * LAYERS * 4);
-  const normal = new Uint8Array(size * size * LAYERS * 4);
+  const detail = new Uint8Array(size * size * (to - from) * 4);
+  const normal = new Uint8Array(size * size * (to - from) * 4);
   const height = new Float32Array(size * size);
   const t: Texel = { albedo: 0, rough: 0, cavity: 0, height: 0 };
   // Height differences per texel -> normal slope; stronger for coarse surfaces.
   const bump = [5, 3, 6, 2.5, 4, 3.5];
-  for (let layer = 0; layer < LAYERS; layer++) {
+  for (let layer = from; layer < to; layer++) {
     const painter = paint[layer] as Painter;
-    const base = layer * size * size * 4;
+    const base = (layer - from) * size * size * 4;
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         painter((x + 0.5) / size, (y + 0.5) / size, t);
@@ -300,12 +330,7 @@ export function surfaceTextures(size: number, anisotropy: number): SurfaceTextur
       }
     }
   }
-  const textures = {
-    detail: arrayTexture(detail, size, anisotropy),
-    normal: arrayTexture(normal, size, anisotropy),
-  };
-  cache = { key, textures };
-  return textures;
+  return { detail, normal };
 }
 
 function clamp255(v: number): number {

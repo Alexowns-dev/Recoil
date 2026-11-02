@@ -1,3 +1,4 @@
+import { bootDone } from './boot';
 import { defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { pickQuality } from '../game/graphics';
@@ -348,4 +349,5 @@ export function startMainMenu(root: HTMLElement): void {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+  requestAnimationFrame(() => requestAnimationFrame(bootDone));
 }

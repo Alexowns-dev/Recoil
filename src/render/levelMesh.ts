@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3, type ShaderMater
 import type { Box, LevelDef, Material } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
-import { bakeCache, bakeKey } from './prebake';
+import { bakeCache, bakeKey, rememberBake } from './prebake';
 import { activeStyle } from './style';
 import { SurfaceLayer } from './textures';
 
@@ -170,7 +170,7 @@ export function createLevelMesh(
   let bake = lightTexel > 0 ? (bakeCache.get(key) ?? null) : null;
   if (lightTexel > 0 && !bake) {
     bake = bakeLight(all, level.boxes, sun, lightTexel);
-    bakeCache.set(key, bake);
+    rememberBake(key, bake);
   }
   return createBoxMesh(all, createLevelMaterial(undefined, bake?.texture ?? null), bake);
 }

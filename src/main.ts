@@ -5,6 +5,14 @@ import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
 import { blockMouseNavigation } from './input/mouseNav';
 import { activeStyle, useLevelTheme } from './render/style';
+import { prebakeLevel, restoreBake } from './render/prebake';
+import { prepareSurfaces } from './render/surfacePrep';
+import { QUALITY } from './render/quality';
+import { pickQuality } from './game/graphics';
+import { loadSettings } from './game/settings';
+import { bootProgress, bootTitle } from './ui/boot';
+import { ARENAS } from './levels/arenas';
+import type { LevelDef } from './sim/types';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
@@ -17,13 +25,40 @@ const levelParam = params.get('level');
 const online = params.get('online');
 // Side mouse buttons may be bound to actions: they must not page back (v3 M29).
 blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
+/**
+ * The light bake before the game (v3 M29 playtest: "Play takes a while"): from the browser
+ * storage when an earlier visit or the menu kept it, else in the worker while the loading
+ * screen moves (the page stays responsive), instead of 2-4 s frozen on the main thread.
+ */
+async function play(level: LevelDef, code: string | null): Promise<void> {
+  useLevelTheme(level);
+  bootTitle(ARENAS.find((a) => a.level.id === level.id)?.name ?? level.name ?? '');
+  const quality = QUALITY[pickQuality(loadSettings().quality, isTestMode())];
+  const texel = quality.lightTexel;
+  bootProgress(0.2, 'Loading map');
+  // Surfaces and light at the same time, each off the main thread.
+  const surfaces = prepareSurfaces(quality.textureSize).then(() => bootProgress(0.6));
+  const light = restoreBake(level, texel).then(async (had) => {
+    if (had) return;
+    bootProgress(0.3, 'Baking light (first time only)');
+    await prebakeLevel(level, texel);
+  });
+  await Promise.all([surfaces, light]);
+  bootProgress(0.8, 'Building scene');
+  // One frame for the bar to show its state before the build blocks.
+  // (A hidden tab runs no frames: the timeout keeps it from waiting forever.)
+  await new Promise((resolve) => {
+    requestAnimationFrame(resolve);
+    setTimeout(resolve, 50);
+  });
+  startApp(root as HTMLElement, level, code);
+}
+
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
-if (online) {
-  useLevelTheme(levelById('duel-1'));
-  startApp(root, levelById('duel-1'), online);
-} else if (levelParam === null && !isTestMode()) startMainMenu(root);
-else {
-  useLevelTheme(levelById(levelParam));
-  startApp(root, levelById(levelParam));
-}
+if (online) void play(levelById('duel-1'), online);
+else if (levelParam === null && !isTestMode()) {
+  // The menu paints the same surfaces for its arena backdrop: ready (or kept) first.
+  const size = QUALITY[pickQuality(loadSettings().quality, false)].textureSize;
+  void prepareSurfaces(size).then(() => startMainMenu(root));
+} else void play(levelById(levelParam), null);

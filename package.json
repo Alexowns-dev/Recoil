@@ -21,6 +21,7 @@
     "netsim": "tsx tools/netsim.ts",
     "brawls": "tsx tools/brawlsweep.ts",
     "tdms": "tsx tools/tdmsweep.ts",
+    "loadtime": "tsx tools/loadtime.ts",
     "spawns": "tsx tools/spawncheck.ts",
     "accuracy": "tsx tools/accuracy.ts"
   },
