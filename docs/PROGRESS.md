@@ -782,6 +782,40 @@
     its grade kept by a theme key in the materials' program keys; a switch is a 90 ms
     dim and an instant swap. It rests while the guide, locker or settings are open.
 
+- **v3 M28 (Team Deathmatch, Harbor) done.** `check` (304 tests), `build` and `test:e2e`
+  (73 tests; the online two-browser test failed once under full load, passed on rerun) green.
+  - Sim: `EntityState.team` (-1 none). Shots pass through teammates: no damage, no push.
+    Not in online snapshots (TDM is offline).
+  - Rules like CoD's TDM (`src/game/modes/tdm.ts`): 4 vs 4 (player + 3 bots on Blue),
+    first to 50 team kills or the lead after 8 min, a tie is a draw; respawn 2.5 s with
+    the 1.5 s protection; ring-outs count for the enemy who last hit; assists for damage
+    in the last 5 s. Spawns: each team starts in its base; later every spawn is scored
+    (no enemy sees it or stands within 16 m, near teammates, own half, a small roll), so
+    a team pushed out of its half spawns elsewhere (flip).
+  - Bots (`tdmMatch.ts`): targets only on the other team; callouts (what a team's bots
+    see is shared every 6 ticks, fresh for 0.75 s, a little blurred); a lane per life
+    (`Tactics.pull`: roaming prefers spots near the lane's front, 30 % into the enemy half).
+  - Harbor (`src/levels/harbor.ts`, ~100 x 100 m, mirrored north/south): quay (west, long
+    sight lines, bollards, a fishing boat with a wheelhouse perch), container yard under
+    a gantry crane (middle, girder at 8.6 m, recoil-climb from the containers), fish hall
+    (east, rooms, doorways, counters, cold rooms, mezzanine). Canal bridges and the hall's
+    west doors connect the lanes at a third. Water all around (killY -2.8). New
+    render-only fields: `Box.color` / `topColor` (painted containers), `LevelDef.water`;
+    theme `harbor` (morning sun from the east, turquoise water); water shader (four
+    analytic waves that fade with distance, Fresnel sky, sun glitter) and a far port
+    (ships, cranes, breakwater with lighthouse, skyline) instead of clouds and islands.
+  - UI: TDM HUD (team scores around the clock with bars, killfeed in team colors,
+    banners incl. Assist, both team tables on Tab), teammate name tags through walls,
+    enemy health bars only in sight, minimap with teammates; flow: intro card, countdown,
+    Victory / Defeat / Draw with the score, tables, XP (25 played, +60 win, 5 per assist),
+    final kill cam. Menu: Team Deathmatch is a real mode; the map picker shows only the
+    maps a mode plays on (`ArenaInfo.modes`): Harbor (TDM only) and Foundry.
+  - `npm run tdms [matches]`: bot-only matches per TDM map. 10 each (medium):
+    Foundry 5:5 wins, 316 s, 88 kills, spawn deaths < 3 s 0.1 %, flips 0.3 per match;
+    Harbor 6:4, 371 s, 94 kills, first kill 8.1 s, spawn deaths 0.1 %, lanes used evenly
+    (8117/8140/7655). Tick with 8 fighters and 7 bots: 0.059 ms (Harbor). Draw calls on
+    Harbor 24.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -878,6 +912,10 @@
 
 ## Known issues
 
+- v3 M28: TDM is offline only. Teammate tags overlap when teammates stand together. Bots
+  on Harbor often pick the sniper at range (many sniper kills on the quay). Harbor's
+  real-GPU frame time is not measured by me (the app's browser pane was hidden).
+
 - v2 M26: the final kill cam online is untested end to end (the online e2e does not play
   a round to the end). It shows the killer with the local player's weapon skin. A round
   that ends on a kill continues for 1 s (the clip's after-part) before the kill cam.
@@ -936,9 +974,7 @@
 
 ## Next step
 
-- v3 roadmap (agreed with the user): M28 Team Deathmatch 4 vs 4 (bot teammates, team
-  spawns with flips, team scoreboard) on big maps (new 100 x 100 m "Harbor" with three
-  lanes, Foundry); M29 match flow (kill cam, scoreboard and XP, map vote of three with a
+- v3 roadmap (agreed with the user): M28 Team Deathmatch done; M29 match flow (kill cam, scoreboard and XP, map vote of three with a
   timer, next match automatically, Quick Play rotation); M30 long-term motivation
   (weapon levels and camos, three daily tasks, first-win bonus, single-player bot rank
   Bronze..Champion, player card with title and emblem, in-match medals); M31 sixth map
