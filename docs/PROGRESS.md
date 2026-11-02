@@ -856,6 +856,38 @@
     17 % / Sniper 27 % (before the roles: Sniper 53-58 %), per bot and minute 2.9 slides,
     1.3 boosts, 2.4 lane changes; tick 0.108 ms.
 
+- **v3 M29 second playtest pass (movement, slide, bots, classes, death, menu) done.**
+  - Movement (tuning agreed in the plan): air wish cap 0.8 -> 3.5 m/s, air accel 8 -> 11;
+    air steering never makes you faster than before the tick or than the air speed (no
+    Quake strafe-hop gain: 5 ideal hops 7.3 m/s, was 6.7; without the cap it was 11.3).
+    Landing: friction 3 for 0.15 s while a move key is held. Landing dip 14 -> 5 cm,
+    spring twice as fast.
+  - Slide like Neon's (Valorant): crouch while sprinting (Shift held, then any WASD
+    direction) or faster than sprint: an 11 m/s burst along the move keys, held 0.2 s,
+    eased to 4.5 m/s by 0.55 s (~5 m); committed (runs its course), straight; a jump
+    carries its speed; two charges, each back in 3 s; a crouch while walking stays a
+    crouch. Camera leans into its side (4 deg), +6 deg FOV rush; SLIDE bars in the HUD.
+    New entity fields (slide charges, recharge, direction, landing ticks): protocol 10,
+    records physics version 6 (old times hidden).
+  - Bots: if only the head shows (on a deck behind a rail) they see and aim at the head
+    (playtest: from the Freighter deck you could snipe without being hit); reactions
+    slow with distance (+1/60 per m, at most +80 %); a target in the air or above 9 m/s:
+    aim error x2, tracking lag x1.5; a sniper fires only after 0.25 s fully scoped.
+    `npm run duels`: hard vs medium 34:3, insane vs hard 35:2, exchange mean 7.05 s
+    (47 % within 5-15 s). TDM Freighter (12 matches): blue 4, red 8 (watch it).
+  - Classes: `loadout` is the gun next to the pistol (pistol and knife always come
+    along). Duels pick Marksman (pistol + sniper) or Rusher (pistol + SMG), online too
+    (the server bot takes a class its difficulty knows); practice and parkour have the
+    pistol only (the gun made for jumping); Brawl and TDM keep every gun.
+  - Weapon switch: the old gun drops away (0.1 s, render only), the new one swings up
+    from below and settles with a small overshoot (`render/switchPose.ts`).
+  - Death and respawn: the view sinks and tips over (alternating sides), the picture
+    drains of color behind a red vignette, a card names the killer, its gun and its HP
+    left (or "You fell"); gun and crosshair hidden. Respawn: fade in from black, the
+    view rises from a crouch, the gun is drawn.
+  - Menus grow on big screens with CSS zoom: x1.25 from 1800 x 950, x1.5 from 2400 x 1300
+    CSS px; laptops unchanged.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

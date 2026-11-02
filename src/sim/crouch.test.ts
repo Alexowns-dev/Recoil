@@ -153,6 +153,17 @@ describe('slide (v3 M29, like Neon)', () => {
     expect(s.player.slideTicks).toBe(0);
   });
 
+  it('starts on landing with crouch held at speed (slide out of a jump)', () => {
+    const s = onGroundAt(9);
+    placeInAir(s, 1);
+    s.player.vel.x = 9;
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = Buttons.crouch;
+    runUntil(s, () => s.player.onGround, 200);
+    run(s, 1);
+    expect(s.player.slideTicks).toBeGreaterThan(0);
+  });
+
   it('does not start in the air', () => {
     const s = onGroundAt(10);
     placeInAir(s, 5);

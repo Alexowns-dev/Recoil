@@ -55,7 +55,8 @@ export function updateCrouch(
     if (!e.onGround) endSlide(e, m);
   } else if (
     wants &&
-    (e.prevButtons & Buttons.crouch) === 0 &&
+    // A fresh press, or crouch held through a landing (slide out of a jump).
+    ((e.prevButtons & Buttons.crouch) === 0 || e.landTicks >= secondsToTicks(m.landingTime) - 1) &&
     e.onGround &&
     e.slideCooldownTicks === 0 &&
     e.slideCharges > 0
