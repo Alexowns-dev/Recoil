@@ -100,6 +100,20 @@ export class BotMemory {
     }
   }
 
+  /**
+   * A teammate sees the opponent at (x, y, z) (v3 M28 callouts, like a ping on the
+   * minimap): known about as well as a near sound. Its own recent sighting wins. Plans
+   * change only when the news is fresh, not on every repeated callout.
+   */
+  tell(x: number, y: number, z: number, tick: number, rng: Prng): void {
+    if (this.sighted && this.known && tick - this.infoTick < secondsToTicks(1.5)) return;
+    const stale = !this.known || tick - this.infoTick > secondsToTicks(2);
+    if (stale) this.version++;
+    this.set(x + rng.spread(2), y, z + rng.spread(2), tick, false);
+    this.vel.x = 0;
+    this.vel.z = 0;
+  }
+
   /** A sound at (x, y, z): known only roughly, the further the rougher. */
   private hear(
     x: number,

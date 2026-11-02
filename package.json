@@ -20,6 +20,7 @@
     "dev:server": "tsx watch src/server/main.ts",
     "netsim": "tsx tools/netsim.ts",
     "brawls": "tsx tools/brawlsweep.ts",
+    "tdms": "tsx tools/tdmsweep.ts",
     "spawns": "tsx tools/spawncheck.ts",
     "accuracy": "tsx tools/accuracy.ts"
   },

@@ -157,6 +157,10 @@ export interface RulesConfig {
   brawlKills: number;
   brawlDuration: number;
   brawlRespawnDelay: number;
+  /** Team Deathmatch (v3 M28): team kills that win, its time limit (s), the respawn delay (s). */
+  tdmKills: number;
+  tdmDuration: number;
+  tdmRespawnDelay: number;
 }
 
 export interface GameConfig {
@@ -350,6 +354,9 @@ export const defaultConfig: GameConfig = {
     brawlKills: 20,
     brawlDuration: 300,
     brawlRespawnDelay: 2,
+    tdmKills: 50,
+    tdmDuration: 480,
+    tdmRespawnDelay: 2.5,
   },
 };
 

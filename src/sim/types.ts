@@ -80,6 +80,15 @@ export interface DuelDef {
   /** Player and bot spawn here; after a death, at the spawn farthest from the opponent. */
   spawns: readonly SpawnPoint[];
   waypoints: readonly Waypoint[];
+  /**
+   * Team Deathmatch (v3 M28): each team's base spawns (where it starts). Without them the
+   * spawns at the two ends of the arena's long side are the bases.
+   */
+  teamSpawns?: readonly [readonly SpawnPoint[], readonly SpawnPoint[]];
+  /** Team Deathmatch: x (or z, see `laneAxis`) of the lanes bots spread over. */
+  lanes?: readonly number[];
+  /** Axis the lanes run along: 'z' (bases north and south) or 'x'. Default: the long side. */
+  laneAxis?: 'x' | 'z';
 }
 
 /** Time of day / palette of a level's look (render only, M21). */

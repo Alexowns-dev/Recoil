@@ -76,6 +76,7 @@ export class Bot {
   private weapon: number = WeaponId.pistol;
   private wantWeapon: number = WeaponId.pistol;
   private wantTicks = 0;
+  private pull: { x: number; z: number } | null = null;
   private readonly history = new Float64Array(HISTORY * 3);
   private historyCount = 0;
   private historyNext = 0;
@@ -123,6 +124,12 @@ export class Bot {
     this.tactics?.reset();
   }
 
+  /** Team Deathmatch (v3 M28): roam toward (x, z), its lane's front; null roams freely. */
+  setPull(x: number | null, z = 0): void {
+    this.pull = x === null ? null : { x, z };
+    if (this.tactics) this.tactics.pull = this.pull;
+  }
+
   /** Picks a gun for the distance to the target, with some patience before switching. */
   private chooseWeapon(distance: number): void {
     const pick = pickWeapon(this.skill.weapons, this.personality.prefer, distance);
@@ -147,8 +154,16 @@ export class Bot {
     out.z = this.history[i * 3 + 2] as number;
   }
 
-  /** Decides this tick's input for entity `self` against entity `target`. Read-only. */
-  think(world: World, self: number, target: number): InputCmd {
+  /**
+   * Decides this tick's input for entity `self` against entity `target`. Read-only.
+   * `hint`: where a teammate sees the target (Team Deathmatch callouts).
+   */
+  think(
+    world: World,
+    self: number,
+    target: number,
+    hint: Readonly<{ x: number; y: number; z: number }> | null = null,
+  ): InputCmd {
     const me = world.entities[self] as EntityState;
     const foe = world.entities[target] as EntityState;
     const c = this.cmd;
@@ -171,6 +186,7 @@ export class Bot {
     if (!this.nav || !this.tactics) {
       this.nav = new Navigator(this.duel.waypoints, level.boxes, config);
       this.tactics = new Tactics(this.nav, this.skill, this.memory, this.rng, this.personality);
+      this.tactics.pull = this.pull;
       this.tactics.reset();
     }
     const nav = this.nav;
@@ -183,6 +199,7 @@ export class Bot {
     // Senses: sight (clear line only) and hearing.
     const visible = canSee(me, foe, s.aimHeight, level.boxes, config);
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
+    if (hint && !visible) this.memory.tell(hint.x, hint.y, hint.z, world.tick, this.rng);
     if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
     this.lastHp = me.hp;
     if (this.hurtTicks > 0) this.hurtTicks--;

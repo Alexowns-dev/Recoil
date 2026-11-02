@@ -1,0 +1,302 @@
+import { Bot } from '../bot/bot';
+import { canSee } from '../bot/perception';
+import type { BotDifficulty, GameConfig } from '../sim/config';
+import {
+  SimEventKind,
+  type DuelDef,
+  type EntityState,
+  type InputCmd,
+  type LevelDef,
+  type ShotEvent,
+  type SimEvent,
+} from '../sim/types';
+import { TdmMode } from './modes/tdm';
+import { Session } from './session';
+
+/** Ticks between two target choices of a bot (and at once when its target falls). */
+const RETARGET = 15;
+/** Ticks between two team sight checks (who sees which enemy, for callouts). */
+const SPOT_TICKS = 6;
+/** Ticks a callout stays fresh. */
+const SPOT_FRESH = 45;
+/** m: a shot this close tells a bot without a visible target where to go. */
+const HEAR_SHOT = 45;
+/** s: a bot keeps hunting whoever hit it this long ago. */
+const GRUDGE = 3;
+/** How deep into the enemy half a lane's front lies (0 middle, 1 enemy base). */
+const FRONT_DEPTH = 0.3;
+const MAX_ENTITIES = 32;
+
+/** Bot names (v3 M28): the player's teammates first, then the enemy team. */
+export const TDM_NAMES = ['Kilo', 'Nova', 'Rook', 'Vex', 'Juno', 'Ash', 'Zed', 'Mako', 'Echo'];
+
+/**
+ * A Team Deathmatch (v3 M28): the player and `teamSize - 1` bots against `teamSize` bots.
+ * Bots pick targets only on the other team: the nearest enemy they see, whoever just hit
+ * them, a shot they heard, or an enemy a teammate sees (a callout: the team shares what
+ * its bots see, like pings on a minimap; still no wallhack). Each life a bot takes a lane
+ * and roams toward its front, so a team spreads over the lanes. With `playerBot` set a
+ * bot plays the player's seat too (headless runs).
+ */
+export class TdmMatch {
+  readonly session: Session;
+  readonly mode: TdmMode;
+  readonly bots: Bot[] = [];
+  readonly playerBot: Bot | null;
+  readonly botCount: number;
+  /** Lane coordinates across the base axis. */
+  readonly lanes: number[];
+  /** Lane of each entity's current life (tools and tests). */
+  readonly laneOf: number[] = [];
+  private readonly targets: number[] = [];
+  private readonly lastAttacker: number[] = [];
+  private readonly lastHitTick: number[] = [];
+  private readonly lives: number[] = [];
+  /** Per team and enemy: tick of the last sighting and where (x, y, z). */
+  private readonly spotTick = [
+    new Float64Array(MAX_ENTITIES).fill(-1e9),
+    new Float64Array(MAX_ENTITIES).fill(-1e9),
+  ];
+  private readonly spotPos = [
+    new Float64Array(MAX_ENTITIES * 3),
+    new Float64Array(MAX_ENTITIES * 3),
+  ];
+  private readonly hint = { x: 0, y: 0, z: 0 };
+  private restarts = 0;
+  onRespawn: ((entity: number, yaw: number) => void) | null = null;
+
+  constructor(
+    level: LevelDef,
+    config: GameConfig,
+    skill: BotDifficulty,
+    private readonly seed: number,
+    playerBot?: BotDifficulty,
+    readonly teamSize = 4,
+  ) {
+    const arena = level.duel as DuelDef;
+    this.botCount = teamSize * 2 - 1;
+    this.mode = new TdmMode(arena, teamSize, seed);
+    config.weapon.infiniteAmmo = false;
+    this.lanes = arena.lanes ? [...arena.lanes] : laneGuess(arena, this.mode.axis);
+    for (let i = 0; i < this.botCount; i++) {
+      this.bots.push(new Bot(arena, skill, seed * 31 + i + 1));
+    }
+    this.playerBot = playerBot ? new Bot(arena, playerBot, seed * 31 + 999) : null;
+    // The mode places everyone while the session is built: hook up afterwards.
+    this.session = new Session(level, config, this.mode, this.botCount);
+    this.mode.onRespawn = (entity, yaw) => this.respawned(entity, yaw);
+    this.resetBots();
+  }
+
+  /** Entity index of bot `i`. */
+  entityOf(i: number): number {
+    return this.session.firstBot + i;
+  }
+
+  /** The bot controlling `entity` (null: the player). */
+  botFor(entity: number): Bot | null {
+    if (entity === 0) return this.playerBot;
+    return this.bots[entity - this.session.firstBot] ?? null;
+  }
+
+  tick(playerCmd: InputCmd): void {
+    const { session } = this;
+    const world = session.world;
+    this.noteHits();
+    if (world.tick % SPOT_TICKS === 0) this.spot();
+    for (let i = 0; i < this.botCount; i++) {
+      const e = this.entityOf(i);
+      const target = this.pickTarget(e);
+      session.setCommand(e, (this.bots[i] as Bot).think(world, e, target, this.hintFor(e, target)));
+    }
+    let cmd = playerCmd;
+    if (this.playerBot) {
+      const target = this.pickTarget(0);
+      cmd = this.playerBot.think(world, 0, target, this.hintFor(0, target));
+    }
+    session.tick(cmd);
+  }
+
+  restart(): void {
+    this.mode.reseed(this.seed + ++this.restarts * 7919);
+    for (const b of this.bots) b.newRound();
+    this.playerBot?.newRound();
+    this.session.restart();
+    this.resetBots();
+  }
+
+  private respawned(entity: number, yaw: number): void {
+    const bot = this.botFor(entity);
+    this.targets[entity] = -1;
+    this.lives[entity] = (this.lives[entity] ?? 0) + 1;
+    if (bot) {
+      bot.reset(yaw);
+      // A new lane each life, spread over the team: its place in the team plus its lives.
+      const team = this.mode.teamOf(entity);
+      const lane = (entity + (this.lives[entity] as number)) % this.lanes.length;
+      this.laneOf[entity] = lane;
+      const across = this.lanes[lane] as number;
+      const along = this.mode.front(team, FRONT_DEPTH);
+      if (this.mode.axis === 'z') bot.setPull(across, along);
+      else bot.setPull(along, across);
+    }
+    this.onRespawn?.(entity, yaw);
+  }
+
+  private resetBots(): void {
+    const { entities } = this.session.world;
+    this.targets.length = 0;
+    this.lastAttacker.length = 0;
+    this.lastHitTick.length = 0;
+    this.lives.length = 0;
+    for (const t of this.spotTick) t.fill(-1e9);
+    for (const e of this.mode.fighters(this.session)) {
+      this.respawned(e, (entities[e] as EntityState).yaw);
+    }
+  }
+
+  /** Remembers who hit whom (from the last tick's events). */
+  private noteHits(): void {
+    const world = this.session.world;
+    for (let i = 0; i < world.eventCount; i++) {
+      const ev = world.events[i] as SimEvent;
+      if (ev.kind === SimEventKind.damage && ev.other >= 0 && ev.other !== ev.entity) {
+        this.lastAttacker[ev.entity] = ev.other;
+        this.lastHitTick[ev.entity] = world.tick;
+      }
+    }
+  }
+
+  /** What each team's bots see now (the player does not call out). */
+  private spot(): void {
+    const world = this.session.world;
+    const { level, config } = world;
+    const scores = this.mode.scores;
+    for (const s of scores) {
+      if (s.entity === 0 && !this.playerBot) continue;
+      const me = world.entities[s.entity] as EntityState;
+      if (!me.alive) continue;
+      for (const o of scores) {
+        if (o.team === s.team || o.entity >= MAX_ENTITIES) continue;
+        const e = world.entities[o.entity] as EntityState;
+        if (!e.alive || !canSee(me, e, 1.2, level.boxes, config)) continue;
+        const team = s.team as 0 | 1;
+        (this.spotTick[team] as Float64Array)[o.entity] = world.tick;
+        const pos = this.spotPos[team] as Float64Array;
+        pos[o.entity * 3] = e.pos.x;
+        pos[o.entity * 3 + 1] = e.pos.y;
+        pos[o.entity * 3 + 2] = e.pos.z;
+      }
+    }
+  }
+
+  /** Where a teammate of `self` recently saw `target` (null: nobody did). */
+  private hintFor(self: number, target: number): { x: number; y: number; z: number } | null {
+    const team = this.mode.teamOf(self);
+    if (team < 0 || target === self || target >= MAX_ENTITIES) return null;
+    const tick = this.session.world.tick;
+    if (tick - ((this.spotTick[team] as Float64Array)[target] as number) > SPOT_FRESH) return null;
+    const pos = this.spotPos[team] as Float64Array;
+    this.hint.x = pos[target * 3] as number;
+    this.hint.y = pos[target * 3 + 1] as number;
+    this.hint.z = pos[target * 3 + 2] as number;
+    return this.hint;
+  }
+
+  private isEnemy(self: number, other: number): boolean {
+    const t = this.mode.teamOf(other);
+    return other !== self && t >= 0 && t !== this.mode.teamOf(self);
+  }
+
+  private pickTarget(self: number): number {
+    const world = this.session.world;
+    const current = this.targets[self] ?? -1;
+    const cur = current >= 0 ? (world.entities[current] as EntityState) : null;
+    if (cur && cur.alive && (world.tick + self) % RETARGET !== 0) return current;
+    const me = world.entities[self] as EntityState;
+    const { level, config } = world;
+    const team = this.mode.teamOf(self);
+    // 1. The nearest enemy in sight; the current one wins unless another is much closer.
+    let best = -1;
+    let bestDist = Infinity;
+    for (const s of this.mode.scores) {
+      const o = s.entity;
+      if (s.team === team) continue;
+      const e = world.entities[o] as EntityState;
+      if (!e.alive || !canSee(me, e, 1.2, level.boxes, config)) continue;
+      let d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z);
+      if (o === current) d *= 0.75;
+      if (e.invulnerable) d *= 3;
+      if (d < bestDist) {
+        bestDist = d;
+        best = o;
+      }
+    }
+    if (best < 0) {
+      // 2. Whoever just hit it.
+      const by = this.lastAttacker[self] ?? -1;
+      const recent = world.tick - (this.lastHitTick[self] ?? -1e9) < GRUDGE * 60;
+      if (recent && this.isEnemy(self, by) && (world.entities[by] as EntityState).alive) best = by;
+    }
+    if (best < 0) {
+      // 3. An enemy shot heard nearby.
+      let heard = HEAR_SHOT;
+      for (let i = 0; i < world.shotCount; i++) {
+        const shot = world.shots[i] as ShotEvent;
+        if (!this.isEnemy(self, shot.shooter)) continue;
+        if (!(world.entities[shot.shooter] as EntityState).alive) continue;
+        const d = Math.hypot(shot.origin.x - me.pos.x, shot.origin.z - me.pos.z);
+        if (d < heard) {
+          heard = d;
+          best = shot.shooter;
+        }
+      }
+    }
+    if (best < 0 && team >= 0) {
+      // 4. The nearest enemy a teammate sees (callout).
+      const seen = this.spotTick[team] as Float64Array;
+      const pos = this.spotPos[team] as Float64Array;
+      let near = Infinity;
+      for (const s of this.mode.scores) {
+        const o = s.entity;
+        if (s.team === team || o >= MAX_ENTITIES) continue;
+        if (world.tick - (seen[o] as number) > SPOT_FRESH) continue;
+        if (!(world.entities[o] as EntityState).alive) continue;
+        const d = Math.hypot(
+          (pos[o * 3] as number) - me.pos.x,
+          (pos[o * 3 + 2] as number) - me.pos.z,
+        );
+        if (d < near) {
+          near = d;
+          best = o;
+        }
+      }
+    }
+    if (best < 0) {
+      // 5. Keep looking for the last one; with none, some enemy (it does not know where).
+      if (cur && cur.alive) best = current;
+      else {
+        const all = this.mode.scores;
+        for (let k = 1; k <= all.length && best < 0; k++) {
+          const o = (all[(self + k) % all.length] as { entity: number }).entity;
+          if (this.isEnemy(self, o) && (world.entities[o] as EntityState).alive) best = o;
+        }
+      }
+    }
+    this.targets[self] = best;
+    return best < 0 ? self : best;
+  }
+}
+
+/** Three lanes across the base axis: the middle and a quarter in from each side. */
+function laneGuess(arena: DuelDef, axis: 'x' | 'z'): number[] {
+  const across = axis === 'x' ? 'z' : 'x';
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const w of arena.waypoints) {
+    lo = Math.min(lo, w.pos[across]);
+    hi = Math.max(hi, w.pos[across]);
+  }
+  const r = hi - lo;
+  return [lo + r * 0.2, (lo + hi) / 2, hi - r * 0.2];
+}

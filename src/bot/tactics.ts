@@ -45,6 +45,11 @@ export class Tactics {
   /** Tick each waypoint was last in view: roaming checks the stale ones first. */
   private readonly viewed: Float64Array;
   private tick = 0;
+  /**
+   * Team Deathmatch (v3 M28): a point it roams toward (its lane's front), so a team spreads
+   * over the lanes instead of meeting in the middle. Null: roam the whole arena.
+   */
+  pull: { x: number; z: number } | null = null;
 
   constructor(
     private readonly nav: Navigator,
@@ -217,8 +222,10 @@ export class Tactics {
       const at = nav.pos(goal);
       if (Math.hypot(at.x - me.pos.x, at.z - me.pos.z) < 8) continue;
       const stale = Math.min(20, (tick - (this.viewed[goal] as number)) / 60);
-      const score =
-        stale * 0.5 + nav.overlook(goal) * 10 - Math.hypot(at.x, at.z) * 0.15 + this.rng.next();
+      const centre = this.pull
+        ? Math.hypot(at.x - this.pull.x, at.z - this.pull.z) * 0.6
+        : Math.hypot(at.x, at.z) * 0.15;
+      const score = stale * 0.5 + nav.overlook(goal) * 10 - centre + this.rng.next();
       if (score > bestScore) {
         bestScore = score;
         best = goal;
