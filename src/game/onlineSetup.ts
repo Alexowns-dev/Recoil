@@ -1,5 +1,4 @@
-import { GUN_NAMES } from '../ui/weaponHud';
-import { loadPickedWeapon, savePickedWeapon } from '../ui/duelFlow';
+import { DUEL_CLASSES, loadPickedWeapon, savePickedWeapon } from '../ui/duelFlow';
 import type { Scene } from 'three';
 import type { GameAudio } from '../audio/gameAudio';
 import { LaggedPipe, lagFromUrl } from '../net/client/laggedPipe';
@@ -84,7 +83,7 @@ export function createOnlineSetup(
   socket.addEventListener('error', () =>
     onlineHud.setStatus(`Cannot reach the game server (${gameServerUrl()}).`),
   );
-  // The weapon for the next round (M21): 1/2/3 between rounds, sent to the server.
+  // The class for the next round (v3 M29): 1 / 2 between rounds, sent to the server.
   let weapon = loadPickedWeapon();
   const pickWeapon = (w: number): void => {
     weapon = w;
@@ -92,19 +91,20 @@ export function createOnlineSetup(
     net.setLoadout(w);
     if (shownEnd) duelHud.showEnd(net.scores, endHint());
   };
-  const endHint = (): string =>
-    `Next round: <b>${GUN_NAMES[weapon]}</b> (1 / 2 / 3 to change) · R: rematch`;
+  const className = (): string => DUEL_CLASSES.find((c) => c.gun === weapon)?.name ?? '';
+  const endHint = (): string => `Next round: <b>${className()}</b> (1 / 2 to change) · R: rematch`;
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (net.started && !net.finished)) return;
-    if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
-      pickWeapon(Number(e.code.slice(5)) - 1);
+    if (e.code === 'Digit1' || e.code === 'Digit2') {
+      const pick = DUEL_CLASSES[Number(e.code.slice(5)) - 1];
+      if (pick) pickWeapon(pick.gun);
     } else if (e.code === 'KeyR' && net.finished) net.rematch();
   });
   net.onWelcome = () => {
     net.setLoadout(weapon);
     if (!botLevel) {
       onlineHud.setStatus(
-        `Waiting for an opponent… Your weapon: ${GUN_NAMES[weapon]} (1 / 2 / 3 to change)`,
+        `Waiting for an opponent… Your class: ${className()} (1 / 2 to change)`,
         net.code,
       );
     }

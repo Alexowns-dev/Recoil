@@ -1,4 +1,4 @@
-import { TICK_RATE, type GameConfig } from '../sim/config';
+import { TICK_RATE, WeaponId, type GameConfig } from '../sim/config';
 import { resetDynamicState } from '../sim/dynamicState';
 import { stepWorld } from '../sim/step';
 import type { EntityState, InputCmd, LevelDef, ShotEvent, SimEvent, Vec3 } from '../sim/types';
@@ -35,6 +35,8 @@ export class Session {
   ) {
     this.world = createWorld(level, config);
     this.player = addEntity(this.world, level.spawn, level.spawnYaw);
+    // Practice and parkour: the pistol only, the gun made for jumping (v3 M29 playtest).
+    if (!level.duel && !level.aim) this.player.loadout = WeaponId.pistol;
     for (const d of level.dummies) addEntity(this.world, d).invulnerable = true;
     for (let i = 0; i < botCount; i++) addEntity(this.world, level.spawn);
     this.prevPos = new Float64Array(64 * 3);

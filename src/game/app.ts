@@ -66,9 +66,9 @@ const DEG = Math.PI / 180;
 
 /** `online`: 'create' or a room code for an online duel; otherwise a local game on `level`. */
 const roundSlotCache: number[][] = [];
-/** The weapons of a one-gun round: the gun and the knife (cached, no garbage per frame). */
+/** The weapons of a class: the pistol, its gun and the knife (cached, no garbage per frame). */
 function roundSlots(gun: number): number[] {
-  return (roundSlotCache[gun] ??= [gun, WeaponId.knife]);
+  return (roundSlotCache[gun] ??= [...new Set([WeaponId.pistol, gun, WeaponId.knife])]);
 }
 
 /** `?mode=`: a duel arena played as a Brawl or a Team Deathmatch (else a duel). */
@@ -255,6 +255,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const restart = (weapon?: number): void => {
     nextMatch.cancel();
     modes.restart(weapon);
+    // The round starts with its class gun in hand (v3 M29), not the last key pressed.
+    sampler.select(session.player.weapon);
     killCam?.reset();
     look.yaw = session.player.yaw;
     look.pitch = 0;
@@ -701,7 +703,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // A one-gun round (M22): the wheel and Q switch between that gun and the knife.
     const allowed = p.loadout >= 0 ? roundSlots(p.loadout) : null;
     sampler.allowed = allowed;
-    if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.loadout);
+    if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.weapon);
     weaponMotion.ads = adsView;
     // The scope shows exactly when the sniper is precise: what you see is what you hit.
     const scoped = kc

@@ -105,7 +105,8 @@ export class Bot {
     seed: number,
   ) {
     this.rng = new Prng(seed);
-    this.personality = rollPersonality(this.rng, skill.weapons);
+    this.arms = skill.weapons;
+    this.personality = rollPersonality(this.rng, this.arms);
     for (const w of duel.waypoints) {
       this.center.x += w.pos.x / duel.waypoints.length;
       this.center.z += w.pos.z / duel.waypoints.length;
@@ -130,12 +131,21 @@ export class Bot {
   }
 
   private role: Personality['name'] | null = null;
+  /** The guns it may use (its difficulty's, or a duel round's class). */
+  private arms: readonly number[];
+
+  /** The guns of a duel round's class (v3 M29); its style is rolled again to fit them. */
+  setArms(weapons: readonly number[]): void {
+    this.arms = weapons;
+    if (!this.role) this.personality = rollPersonality(this.rng, weapons);
+    if (this.tactics) this.tactics.personality = this.personality;
+  }
 
   /** A new round: a new personality (unless it has a fixed role). */
   newRound(): void {
     this.personality = this.role
       ? personalityNamed(this.role)
-      : rollPersonality(this.rng, this.skill.weapons);
+      : rollPersonality(this.rng, this.arms);
     if (this.tactics) this.tactics.personality = this.personality;
   }
 
@@ -161,7 +171,7 @@ export class Bot {
 
   /** Picks a gun for the distance to the target, with some patience before switching. */
   private chooseWeapon(distance: number): void {
-    const pick = pickWeapon(this.skill.weapons, this.personality.prefer, distance);
+    const pick = pickWeapon(this.arms, this.personality.prefer, distance);
     if (pick !== this.wantWeapon) {
       this.wantWeapon = pick;
       this.wantTicks = 0;

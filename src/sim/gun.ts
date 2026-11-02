@@ -66,17 +66,27 @@ export function sprayYaw(n: number, noise: number): number {
 }
 
 /**
+ * A class (v3 M29 playtest): `loadout` is the gun next to the pistol (sniper or SMG;
+ * the pistol itself means pistol only); the pistol and the knife always come along.
+ * -1 is a free choice.
+ */
+export function loadoutAllows(loadout: number, weapon: number): boolean {
+  return (
+    loadout < 0 || weapon === WeaponId.pistol || weapon === WeaponId.knife || weapon === loadout
+  );
+}
+
+/**
  * SPEC 5.1 step 2 (M16): weapon choice, reload, aiming down sights and the view kick
  * returning. Runs before `tryFire`, after the view angles are set.
  */
 export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameConfig): void {
   const guns = config.guns;
-  // A fixed loadout allows its gun and the knife; any other request keeps what is held
-  // (and a weapon outside the loadout goes back to its gun).
+  // A class allows the pistol, its gun and the knife; any other request keeps what is held
+  // (and a weapon outside the class goes back to the pistol).
   let want = requestedWeapon(cmd.buttons);
-  if (e.loadout >= 0 && want !== e.loadout && want !== WeaponId.knife) {
-    want = e.weapon === e.loadout || e.weapon === WeaponId.knife ? -1 : e.loadout;
-  }
+  if (want >= 0 && !loadoutAllows(e.loadout, want)) want = -1;
+  if (want < 0 && !loadoutAllows(e.loadout, e.weapon)) want = WeaponId.pistol;
   if (want >= 0 && want < guns.length && want !== e.weapon) {
     e.weapon = want;
     e.switchTicks = secondsToTicks((guns[want] as GunConfig).switchTime);

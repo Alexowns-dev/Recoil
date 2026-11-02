@@ -57,7 +57,8 @@ describe('online client over a simulated network', () => {
       seconds: 60,
       latencyMs: 80,
       jitterMs: 20,
-      seed: 3,
+      // v3 M29: seed 3 became a 60 s stand-off with the slower, more careful bots.
+      seed: 4,
       serverBot: 'hard',
       botLevel: 'hard',
     });

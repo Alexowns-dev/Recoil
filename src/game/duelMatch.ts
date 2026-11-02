@@ -1,5 +1,5 @@
 import { Bot } from '../bot/bot';
-import type { BotDifficulty, GameConfig } from '../sim/config';
+import { WeaponId, type BotDifficulty, type GameConfig } from '../sim/config';
 import type { DuelDef, EntityState, InputCmd, LevelDef } from '../sim/types';
 import { DuelMode, type DuelSide } from './modes/duel';
 import { Session } from './session';
@@ -53,8 +53,9 @@ export class DuelMatch {
   }
 
   /**
-   * Restarts the duel. `playerWeapon` (`WeaponId`) locks the player to one gun for the
-   * round (M21; undefined keeps the free choice); the bot takes one of its own guns.
+   * Restarts the duel. `playerWeapon` is the player's class for the round (v3 M29: the
+   * sniper or the SMG, with the pistol and the knife; undefined keeps the free choice);
+   * the bot takes a class its difficulty knows (easy bots: the pistol only).
    */
   restart(playerWeapon?: number): void {
     // Other spawn rolls every round.
@@ -67,11 +68,11 @@ export class DuelMatch {
       this.round++;
       const { entities } = this.session.world;
       this.lock(entities[0] as EntityState, playerWeapon);
-      const guns = this.botSkill.weapons;
-      this.lock(
-        entities[this.botEntity] as EntityState,
-        guns[(this.seed + this.round) % guns.length] ?? 0,
-      );
+      const classes = this.botSkill.weapons.filter((w) => w !== WeaponId.pistol);
+      const botClass =
+        classes[(this.seed + this.round) % Math.max(1, classes.length)] ?? WeaponId.pistol;
+      this.lock(entities[this.botEntity] as EntityState, botClass);
+      this.bot.setArms([...new Set([WeaponId.pistol, botClass])]);
     }
     this.resetBots();
   }

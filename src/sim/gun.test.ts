@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cloneConfig, defaultConfig, secondsToTicks, WeaponId, type GameConfig } from './config';
-import { adsFraction, gunSpread, hash01 } from './gun';
+import { adsFraction, gunSpread, hash01, loadoutAllows } from './gun';
 import { createScenario, run, type Scenario } from './scenario';
 import { addEntity } from './world';
 import { Buttons, requestedWeapon, selectWeaponBits } from './types';
@@ -157,5 +157,35 @@ describe('guns (M16)', () => {
     run(s, secondsToTicks(knife.fireInterval) + 2);
     expect(target.hp).toBe(hp);
     expect(2 * knife.damage).toBeGreaterThanOrEqual(defaultConfig.weapon.maxHp);
+  });
+});
+
+describe('classes (v3 M29)', () => {
+  it('allow the pistol, the class gun and the knife, nothing else', () => {
+    const { pistol, sniper: rifle, smg: smgId, knife } = WeaponId;
+    expect([pistol, rifle, smgId, knife].map((w) => loadoutAllows(rifle, w))).toEqual([
+      true,
+      true,
+      false,
+      true,
+    ]);
+    expect([pistol, rifle, smgId, knife].map((w) => loadoutAllows(pistol, w))).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+    expect(loadoutAllows(-1, smgId)).toBe(true);
+  });
+
+  it('switches only within the class', () => {
+    const s = duelScenario();
+    s.player.loadout = WeaponId.smg;
+    s.cmd.buttons = selectWeaponBits(WeaponId.sniper);
+    run(s, 2);
+    expect(s.player.weapon).toBe(WeaponId.pistol);
+    s.cmd.buttons = selectWeaponBits(WeaponId.smg);
+    run(s, 2);
+    expect(s.player.weapon).toBe(WeaponId.smg);
   });
 });

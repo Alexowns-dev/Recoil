@@ -1,7 +1,7 @@
 import { Bot } from '../bot/bot';
 import { DuelMode } from '../game/modes/duel';
 import { Session } from '../game/session';
-import { botDifficulties, PICKABLE_GUNS, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, WeaponId, type BotLevel, type GameConfig } from '../sim/config';
 import { createInputCmd } from '../sim/input';
 import { ENTITY_FIELDS, writeEntity } from '../sim/serialize';
 import {
@@ -180,7 +180,13 @@ export class Room {
   /** A player picks the weapon for the next round; only between rounds. */
   setLoadout(index: number, weapon: number): void {
     const slot = this.slots[index];
-    if (!slot || !Number.isInteger(weapon) || weapon < -1 || weapon >= PICKABLE_GUNS) return;
+    // A class (v3 M29): the sniper or the SMG next to the pistol.
+    if (
+      !slot ||
+      !Number.isInteger(weapon) ||
+      (weapon !== WeaponId.sniper && weapon !== WeaponId.smg)
+    )
+      return;
     if (this.started && !this.mode.finished) return;
     slot.loadout = weapon;
   }
@@ -245,14 +251,17 @@ export class Room {
       const e = entities[i] as EntityState;
       const slot = this.slots[i];
       const skill = this.botLevel ? botDifficulties[this.botLevel] : null;
+      const botClasses = skill ? skill.weapons.filter((w) => w !== WeaponId.pistol) : [];
       e.loadout = slot
         ? slot.loadout
         : skill
-          ? (skill.weapons[this.rounds % skill.weapons.length] ?? -1)
+          ? (botClasses[this.rounds % Math.max(1, botClasses.length)] ?? WeaponId.pistol)
           : -1;
       if (e.loadout >= 0) e.weapon = e.loadout;
     }
     this.rounds++;
+    const botGun = (entities[1] as EntityState).loadout;
+    if (botGun >= 0) this.bot?.setArms([...new Set([WeaponId.pistol, botGun])]);
     this.bot?.reset((entities[1] as EntityState).yaw);
     this.started = true;
     this.shots = [];

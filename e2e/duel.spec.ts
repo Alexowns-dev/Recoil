@@ -72,7 +72,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await expect(page.locator('button[data-bot="insane"]')).toHaveClass(/active/);
 });
 
-test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)', async ({
+test('duel round flow: class pick, countdown, class guns, result, rematch (M21, v3 M29)', async ({
   page,
 }) => {
   test.setTimeout(90_000); // plays a whole 60 s round under software WebGL
@@ -80,24 +80,27 @@ test('duel round flow: weapon pick, countdown, locked gun, result, rematch (M21)
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&flow=1&level=duel-2&bot=easy');
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
-  await expect(page.locator('.flow-gun')).toHaveCount(3);
-  await page.keyboard.press('Digit2');
-  await expect(page.locator('.flow-gun.active')).toContainText('Sniper');
+  await expect(page.locator('.flow-gun')).toHaveCount(2);
+  await page.keyboard.press('Digit1');
+  await expect(page.locator('.flow-gun.active')).toContainText('Pistol + Sniper');
   await page.screenshot({ path: 'artifacts/m21-pick.png' });
   await page.keyboard.press('Enter');
   await expect(page.locator('.flow-count')).toBeVisible();
   await expect(page.locator('.flow-count')).toBeHidden({ timeout: 6000 });
   await page.evaluate(() => window.__kickflip!.setManual(true));
-  // Locked to the sniper: the pistol key does nothing.
-  const p = await page.evaluate(() => window.__kickflip!.step({ buttons: 1 << 6 }, 40));
+  // The Marksman class: the SMG key does nothing, the pistol is there.
+  const p = await page.evaluate(() => window.__kickflip!.step({ buttons: 3 << 6 }, 40));
   expect(p.weapon).toBe(1);
+  const pistol = await page.evaluate(() => window.__kickflip!.step({ buttons: 1 << 6 }, 40));
+  expect(pistol.weapon).toBe(0);
   // Play out the round (60 s) and get the result screen.
   await page.evaluate(() => window.__kickflip!.step({}, 3700));
   // The final kill cam (v2 M26) plays first, about 7 s (longer at a low test frame rate).
   await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/, { timeout: 30_000 });
   await expect(page.locator('.flow-stats')).toBeVisible();
   await page.screenshot({ path: 'artifacts/m21-result.png' });
-  await page.keyboard.press('Digit3');
+  await page.keyboard.press('Digit2');
+  await expect(page.locator('.flow-gun.active')).toContainText('Pistol + SMG');
   await page.keyboard.press('KeyR');
   await expect(page.locator('.flow-count')).toBeVisible();
   const again = await page.evaluate(() => window.__kickflip!.getDuel()!);

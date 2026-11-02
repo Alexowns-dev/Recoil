@@ -108,8 +108,6 @@ export interface WeaponConfig {
 export const WeaponId = { pistol: 0, sniper: 1, smg: 2, knife: 3 } as const;
 export type WeaponId = (typeof WeaponId)[keyof typeof WeaponId];
 export const WEAPON_COUNT = 4;
-/** The guns a round can be played with (the knife comes along with every pick, M22). */
-export const PICKABLE_GUNS = 3;
 
 /** One gun (M16). Angles in degrees, times in seconds, distances in meters. */
 export interface GunConfig {

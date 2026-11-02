@@ -1,21 +1,21 @@
-import { PICKABLE_GUNS } from '../sim/config';
+import { WeaponId } from '../sim/config';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
-import { GUN_NAMES } from './weaponHud';
 
-/** Stat bars of the weapon cards (0..1), and a one-line role. */
-const GUN_INFO: { role: string; stats: [string, number][] }[] = [
+/**
+ * The classes of a duel round (v3 M29 playtest): the pistol always, with the sniper or the
+ * SMG, the knife comes along. Stat bars of the class gun (0..1) and a one-line role.
+ */
+export const DUEL_CLASSES: {
+  gun: number;
+  name: string;
+  role: string;
+  stats: [string, number][];
+}[] = [
   {
-    role: 'Precise, the big recoil jump',
-    stats: [
-      ['Damage', 0.55],
-      ['Fire rate', 0.4],
-      ['Range', 0.8],
-      ['Mobility', 0.9],
-    ],
-  },
-  {
-    role: 'One head shot kills. Quickscope it',
+    gun: WeaponId.sniper,
+    name: 'Marksman',
+    role: 'Pistol + Sniper. One head shot kills: quickscope it',
     stats: [
       ['Damage', 1],
       ['Fire rate', 0.12],
@@ -24,7 +24,9 @@ const GUN_INFO: { role: string; stats: [string, number][] }[] = [
     ],
   },
   {
-    role: 'Shreds up close, pull against the climb',
+    gun: WeaponId.smg,
+    name: 'Rusher',
+    role: 'Pistol + SMG. Shreds up close, pull against the climb',
     stats: [
       ['Damage', 0.3],
       ['Fire rate', 1],
@@ -34,17 +36,17 @@ const GUN_INFO: { role: string; stats: [string, number][] }[] = [
   },
 ];
 
-const PICK_KEY = 'kickflip.duelWeapon';
+const PICK_KEY = 'kickflip.duelClass';
 
-/** The weapon picked last time (pistol if none). */
+/** The class picked last time (its gun, `WeaponId`; the Marksman if none). */
 export function loadPickedWeapon(): number {
   try {
     const saved = Number(localStorage.getItem(PICK_KEY));
-    if (Number.isInteger(saved) && saved >= 0 && saved < PICKABLE_GUNS) return saved;
+    if (DUEL_CLASSES.some((c) => c.gun === saved)) return saved;
   } catch {
     // Storage blocked.
   }
-  return 0;
+  return WeaponId.sniper;
 }
 
 export function savePickedWeapon(weapon: number): void {
@@ -89,7 +91,7 @@ export interface DuelFlowDeps {
 export class DuelFlow {
   state: FlowState = 'pick';
   readonly stats: RoundStats = emptyRoundStats();
-  private weapon = 0;
+  private weapon: number = WeaponId.sniper;
   private readonly root: HTMLDivElement;
   private countdownAt = 0;
 
@@ -112,8 +114,8 @@ export class DuelFlow {
     });
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'pick' && this.state !== 'over') return;
-      if (e.code === 'Digit1' || e.code === 'Digit2' || e.code === 'Digit3') {
-        this.select(Number(e.code.slice(5)) - 1);
+      if (e.code === 'Digit1' || e.code === 'Digit2') {
+        this.select(DUEL_CLASSES[Number(e.code.slice(5)) - 1]?.gun ?? -1);
       } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') {
         e.preventDefault();
         this.go();
@@ -167,7 +169,7 @@ export class DuelFlow {
   }
 
   private select(weapon: number): void {
-    if (weapon < 0 || weapon >= PICKABLE_GUNS) return;
+    if (!DUEL_CLASSES.some((c) => c.gun === weapon)) return;
     this.weapon = weapon;
     savePickedWeapon(weapon);
     this.root.querySelectorAll<HTMLElement>('[data-gun]').forEach((card) => {
@@ -186,24 +188,21 @@ export class DuelFlow {
   }
 
   private render(scores?: readonly [number, number]): void {
-    const cards = GUN_NAMES.slice(0, PICKABLE_GUNS)
-      .map((name, i) => {
-        const info = GUN_INFO[i] as (typeof GUN_INFO)[number];
-        const bars = info.stats
-          .map(
-            ([label, v]) =>
-              `<span class="flow-stat"><small>${label}</small><i><b style="transform:scaleX(${v})"></b></i></span>`,
-          )
-          .join('');
-        return `<button class="flow-gun${i === this.weapon ? ' active' : ''}" data-flow="gun" data-gun="${i}">
+    const cards = DUEL_CLASSES.map((info, i) => {
+      const bars = info.stats
+        .map(
+          ([label, v]) =>
+            `<span class="flow-stat"><small>${label}</small><i><b style="transform:scaleX(${v})"></b></i></span>`,
+        )
+        .join('');
+      return `<button class="flow-gun${info.gun === this.weapon ? ' active' : ''}" data-flow="gun" data-gun="${info.gun}">
         <span class="flow-key">${i + 1}</span>
-        <b class="flow-gun-name">${name}</b>
+        <b class="flow-gun-name">${info.name}</b>
         <small class="flow-role">${info.role}</small>
         ${bars}
       </button>`;
-      })
-      .join('');
-    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Choose your weapon</h2>`;
+    }).join('');
+    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Choose your class</h2>`;
     let actions = `<button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button>`;
     if (scores) {
       const [you, them] = scores;

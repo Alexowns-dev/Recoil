@@ -36,7 +36,7 @@ const CARDS: [string, string, string][] = [
   ],
   [
     'Move clean',
-    'Shift (or double-tap W) sprints. Press C while sprinting to slide under cover. Releasing the keys stops you at once: strafe, stop, shoot.',
+    'Shift (or double-tap W) sprints. Press C while sprinting to slide: a quick burst where your keys point (W, A, D), two in stock. Jump out of it to keep the speed. A and D steer you in the air.',
     `<svg viewBox="0 0 200 120">
       <rect x="0" y="100" width="200" height="20" class="g-ground"/>
       <rect x="120" y="58" width="50" height="18" class="g-block"/>
@@ -64,7 +64,7 @@ const CARDS: [string, string, string][] = [
   ],
   [
     'Win the duel',
-    'Pick one gun for the round, then 60 seconds, 100 HP. A kill or knocking your opponent off the island scores a point. Hits push them: aim for the edge. R: rematch.',
+    'Pick a class for the round (pistol with the sniper or the SMG), then 60 seconds, 100 HP. A kill or knocking your opponent off the island scores a point. Hits push them: aim for the edge. R: rematch.',
     `<svg viewBox="0 0 200 120">
       <path d="M0 100 H150 V120 H0Z" class="g-ground"/>
       <path d="M150 100 l-8 20 h8z" class="g-ground-side"/>
@@ -81,7 +81,7 @@ const KEYS: [string, string][] = [
   ['Mouse', 'Look · left: shoot · right: aim'],
   ['Space', 'Jump'],
   ['Shift / W W', 'Sprint'],
-  ['C', 'Crouch · slide while sprinting'],
+  ['C', 'Crouch · slide while sprinting (two in stock)'],
   ['1 2 3 4', 'Pistol · Sniper · SMG · Knife'],
   ['Wheel · Q', 'Swap gun and knife (in a duel round)'],
   ['R', 'Reload (duel) · restart (practice)'],
