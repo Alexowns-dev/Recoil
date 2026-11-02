@@ -72,10 +72,14 @@ export class Fighter {
     rng: Prng,
     wish: { x: number; z: number },
     view: { yaw: number; pitch: number },
+    /** m above the target's feet it aims at (its chest, or the head if only that shows). */
+    aimHeight = s.aimHeight,
+    /** Factor on the aim error (a target in the air is harder to hit). */
+    hardness = 1,
   ): FightIntent {
     // Aim where the target was a moment ago: moving targets are harder to hit.
     const dx = aimAt.x - eye.x;
-    const dy = aimAt.y + s.aimHeight - eye.y;
+    const dy = aimAt.y + aimHeight - eye.y;
     const dz = aimAt.z - eye.z;
     const dist = Math.hypot(dx, dz);
     // Up close a player shoots hastily (the error is re-rolled often and never settles,
@@ -95,7 +99,7 @@ export class Fighter {
     const settle = 1 + (settled - 1) * care;
     // Running and gunning is less accurate, so is a stressed hand.
     const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
-    const spread = settle * (1 + s.moveSpread * own) * (1 + stress * 0.5);
+    const spread = settle * (1 + s.moveSpread * own) * (1 + stress * 0.5) * hardness;
     const trueYaw = Math.atan2(-dx, -dz);
     const truePitch = Math.atan2(dy, dist);
     // The shot goes where the view kick points: pull part of it back down.

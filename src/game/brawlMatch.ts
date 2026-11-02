@@ -1,5 +1,5 @@
 import { Bot } from '../bot/bot';
-import { canSee } from '../bot/perception';
+import { visibleHeight } from '../bot/perception';
 import type { BotDifficulty, GameConfig } from '../sim/config';
 import {
   SimEventKind,
@@ -132,7 +132,7 @@ export class BrawlMatch {
       const o = s.entity;
       if (o === self) continue;
       const e = world.entities[o] as EntityState;
-      if (!e.alive || !canSee(me, e, 1.2, level.boxes, config)) continue;
+      if (!e.alive || visibleHeight(me, e, 1.2, level.boxes, config) < 0) continue;
       let d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z);
       if (o === current) d *= 0.75;
       if (e.invulnerable) d *= 3;

@@ -2,7 +2,7 @@ import { Bot } from '../bot/bot';
 import type { Personality } from '../bot/personality';
 import { WeaponId } from '../sim/config';
 import { hash01 } from '../sim/gun';
-import { canSee } from '../bot/perception';
+import { visibleHeight } from '../bot/perception';
 import type { BotDifficulty, GameConfig } from '../sim/config';
 import {
   SimEventKind,
@@ -264,7 +264,7 @@ export class TdmMatch {
       for (const o of scores) {
         if (o.team === s.team || o.entity >= MAX_ENTITIES) continue;
         const e = world.entities[o.entity] as EntityState;
-        if (!e.alive || !canSee(me, e, 1.2, level.boxes, config)) continue;
+        if (!e.alive || visibleHeight(me, e, 1.2, level.boxes, config) < 0) continue;
         const team = s.team as 0 | 1;
         (this.spotTick[team] as Float64Array)[o.entity] = world.tick;
         const pos = this.spotPos[team] as Float64Array;
@@ -308,7 +308,7 @@ export class TdmMatch {
       const o = s.entity;
       if (s.team === team) continue;
       const e = world.entities[o] as EntityState;
-      if (!e.alive || !canSee(me, e, 1.2, level.boxes, config)) continue;
+      if (!e.alive || visibleHeight(me, e, 1.2, level.boxes, config) < 0) continue;
       let d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z);
       if (o === current) d *= 0.75;
       if (e.invulnerable) d *= 3;

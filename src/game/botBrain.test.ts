@@ -123,3 +123,46 @@ describe('bot personality', () => {
     }
   });
 });
+
+describe('bot sight (v3 M29 playtest)', () => {
+  it('aims at the head when only the head shows over a rail (high ground)', async () => {
+    const { visibleHeight } = await import('../bot/perception');
+    const config = cloneConfig(defaultConfig);
+    const deck = {
+      min: { x: 10, y: -1, z: -5 },
+      max: { x: 20, y: 4, z: 5 },
+      material: 'platform' as const,
+    };
+    const rail = {
+      min: { x: 10, y: 4, z: -5 },
+      max: { x: 10.4, y: 4.9, z: 5 },
+      material: 'wall' as const,
+    };
+    const floor = {
+      min: { x: -20, y: -1, z: -5 },
+      max: { x: 10, y: 0, z: 5 },
+      material: 'floor' as const,
+    };
+    const level = {
+      id: 't',
+      version: 1,
+      boxes: [floor, deck, rail],
+      spawn: { x: 0, y: 0, z: 0 },
+      spawnYaw: 0,
+      killY: -20,
+      dummies: [],
+    };
+    const world = createWorld(level, config);
+    const bot = addEntity(world, { x: 0, y: 0, z: 0 });
+    const up = addEntity(world, { x: 12, y: 4, z: 0 });
+    const chest = 1.15;
+    const seen = visibleHeight(bot, up, chest, level.boxes, config);
+    expect(seen).toBeGreaterThan(chest); // the chest is behind the rail, the head is not
+    up.pos.x = 19; // further back: nothing shows
+    expect(visibleHeight(bot, up, chest, level.boxes, config)).toBe(-1);
+    up.pos.x = 12;
+    up.pos.y = 0;
+    up.pos.x = -5; // on the ground in the open: the chest as usual
+    expect(visibleHeight(bot, up, chest, level.boxes, config)).toBe(chest);
+  });
+});

@@ -14,6 +14,27 @@ export function eyeOf(e: EntityState, config: GameConfig, out = eye): typeof eye
   return out;
 }
 
+/** m below the top of the hit box a bot aims at when only the head shows. */
+const HEAD_BELOW_TOP = 0.15;
+
+/**
+ * The height above `target`'s feet a bot can see and aim at (v3 M29 playtest): its usual
+ * `preferred` height (the chest), else the head when only the head shows (someone up on
+ * a deck behind a rail); -1 when neither is in sight.
+ */
+export function visibleHeight(
+  self: EntityState,
+  target: EntityState,
+  preferred: number,
+  boxes: readonly Box[],
+  config: GameConfig,
+): number {
+  if (canSee(self, target, preferred, boxes, config)) return preferred;
+  const top = target.crouched ? config.body.crouchHitHeight : config.body.height;
+  const head = top - HEAD_BELOW_TOP;
+  return head > preferred && canSee(self, target, head, boxes, config) ? head : -1;
+}
+
 /**
  * Line of sight from `self`'s eye to `target` at `height` above its feet: true if no
  * level box is in between. Bots only know where you are while this holds (no wallhack).

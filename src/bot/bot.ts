@@ -15,7 +15,7 @@ import { Fighter } from './fight';
 import { groundAhead, keepOnGround, moveAxes, safeAround } from './ground';
 import { BotMemory } from './memory';
 import { Navigator } from './navigation';
-import { canSee, eyeOf } from './perception';
+import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
 
@@ -28,6 +28,15 @@ const SLIDE_HOLD = 24;
 const SLIDE_SPEED = 7;
 /** Ticks a new weapon choice must hold before it switches (no flip-flopping at a border). */
 const SWITCH_PATIENCE = 30;
+/** s a sniper holds its scope still before the shot (v3 M29: no instant flick shots). */
+const SCOPE_STEADY = 0.25;
+/** m: reactions slow down with distance, by this much more per meter (capped at +80 %). */
+const REACT_PER_M = 1 / 60;
+/** m/s: a target faster than this (or in the air) is hard to track. */
+const FAST_TARGET = 9;
+/** Aim error and tracking lag against a target in the air or flying fast. */
+const AIR_AIM_ERROR = 2;
+const AIR_TRACK_LAG = 1.5;
 /** Ticks of a recoil boost: jump, look down, fire once in the air. */
 const BOOST_TICKS = 42;
 
@@ -66,6 +75,7 @@ export class Bot {
   private glanceYaw = 0;
   private glanceTicks = 0;
   private lastHp = -1;
+  private steadyTicks = 0;
   private hurtTicks = 0;
   private boostTicks = 0;
   private readonly aimAt = { x: 0, y: 0, z: 0 };
@@ -215,8 +225,9 @@ export class Bot {
     const tick = world.tick;
     const maxHp = config.weapon.maxHp;
 
-    // Senses: sight (clear line only) and hearing.
-    const visible = canSee(me, foe, s.aimHeight, level.boxes, config);
+    // Senses: sight (clear line only; the head if only the head shows) and hearing.
+    const seenAt = visibleHeight(me, foe, s.aimHeight, level.boxes, config);
+    const visible = seenAt >= 0;
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
     if (hint && !visible) this.memory.tell(hint.x, hint.y, hint.z, world.tick, this.rng);
     if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
@@ -229,13 +240,22 @@ export class Bot {
         const toFoe = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z));
         const angle = Math.abs(wrapAngle(toFoe - this.aim.yaw));
         const attention = angle < 35 * DEG ? 0.8 : angle > 100 * DEG ? 1.4 : 1;
-        this.reactTicks = secondsToTicks(s.reaction * attention * (0.75 + this.rng.next() * 0.5));
+        // Further away it takes longer to notice and react (v3 M29).
+        const far = Math.min(
+          0.8,
+          Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) * REACT_PER_M,
+        );
+        this.reactTicks = secondsToTicks(
+          s.reaction * attention * (1 + far) * (0.75 + this.rng.next() * 0.5),
+        );
         this.fighter.acquire();
       }
       this.seenTicks++;
     } else this.seenTicks = 0;
     const reacting = visible && this.seenTicks > this.reactTicks;
-    this.lagged(foe, secondsToTicks(s.trackLag), this.aimAt);
+    // A target in the air or flying fast (a recoil jump) is much harder to track and hit.
+    const flying = !foe.onGround || Math.hypot(foe.vel.x, foe.vel.y, foe.vel.z) > FAST_TARGET;
+    this.lagged(foe, secondsToTicks(s.trackLag * (flying ? AIR_TRACK_LAG : 1)), this.aimAt);
     const mem = this.memory;
     mem.estimate(tick, this.guess);
     const guess = this.guess;
@@ -279,6 +299,8 @@ export class Bot {
         this.rng,
         wish,
         view,
+        seenAt,
+        flying ? AIR_AIM_ERROR : 1,
       );
       wantYaw = view.yaw;
       wantPitch = view.pitch;
@@ -338,8 +360,9 @@ export class Bot {
         Math.cos(yaw),
         me.onGround ? RECOIL_CHECK_GROUND : RECOIL_CHECK_AIR,
       );
-    // A sniper only shoots once fully scoped (like a quickscope).
-    const ready = !scoped || adsFraction(me, gun) >= 1;
+    // A sniper shoots only after holding its full scope still a moment (v3 M29).
+    this.steadyTicks = scoped && adsFraction(me, gun) >= 1 ? this.steadyTicks + 1 : 0;
+    const ready = !scoped || this.steadyTicks >= secondsToTicks(SCOPE_STEADY);
     // A protected (just respawned) opponent is not worth a shot.
     const target_ok = !foe.invulnerable;
     const aimed = onTarget && offTarget < s.fireCone * DEG && !rushing;
