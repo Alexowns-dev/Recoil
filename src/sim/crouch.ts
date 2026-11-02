@@ -4,6 +4,13 @@ import { Buttons, type Box, type EntityState, type InputCmd } from './types';
 
 const standing: BodyExtents = { halfWidth: 0, height: 0 };
 
+/** Writes the entity's hit box (taller than the collision box while crouched, v3 M29). */
+export function hitExtents(e: EntityState, config: GameConfig, out: BodyExtents): BodyExtents {
+  out.halfWidth = config.body.width / 2;
+  out.height = e.crouched ? config.body.crouchHitHeight : config.body.height;
+  return out;
+}
+
 /** Writes the entity's current collision extents (crouch height while crouched or sliding). */
 export function bodyExtents(e: EntityState, config: GameConfig, out: BodyExtents): BodyExtents {
   out.halfWidth = config.body.width / 2;

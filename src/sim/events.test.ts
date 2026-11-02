@@ -55,7 +55,7 @@ describe('head zone', () => {
   function shootAt(height: number, crouched = false) {
     // A low ceiling over the dummy keeps it crouched (it would stand up otherwise).
     const ceiling: Box = {
-      min: { x: -1, y: 1.2, z: -11 },
+      min: { x: -1, y: 1.5, z: -11 },
       max: { x: 1, y: 2, z: -9 },
       material: 'platform',
     };
@@ -78,8 +78,16 @@ describe('head zone', () => {
   });
 
   it('moves the head zone down for a crouched target', () => {
-    const shot = shootAt(body.crouchHeight - 0.1, true);
+    const shot = shootAt(body.crouchHitHeight - 0.1, true);
     expect(shot.hitEntity).toBe(1);
     expect(shot.headshot).toBe(true);
+  });
+
+  it('hits the head of a crouched figure above the collision box (v3 M29 playtest)', () => {
+    // 1.2 m: over the 1.0 m collision box, where the crouched robot's head is drawn.
+    const shot = shootAt(1.2, true);
+    expect(shot.hitEntity).toBe(1);
+    expect(shot.headshot).toBe(true);
+    expect(shootAt(body.crouchHitHeight + 0.1, true).hitEntity).toBe(-1);
   });
 });

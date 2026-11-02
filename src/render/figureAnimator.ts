@@ -30,7 +30,7 @@ const MAX_TWIST = 1.1;
 /** rad: standing still, the feet only turn once the aim is this far off (like a shuffle). */
 const IDLE_TURN = 0.8;
 /** m the hip drops when crouching and sliding. */
-const CROUCH_DROP = 0.42;
+export const CROUCH_DROP = 0.42;
 const SLIDE_DROP = 0.5;
 
 function wrap(a: number): number {

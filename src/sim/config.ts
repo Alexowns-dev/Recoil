@@ -14,6 +14,11 @@ export interface BodyConfig {
   width: number;
   height: number;
   crouchHeight: number;
+  /**
+   * m: height of the hit box while crouched or sliding (v3 M29 playtest). Taller than the
+   * collision box: the crouched figure's head is there, and shots at it must count.
+   */
+  crouchHitHeight: number;
   eyeHeight: number;
   crouchEyeHeight: number;
   /** m at the top of the hit box that count as the head (feedback only, damage from M7). */
@@ -301,6 +306,7 @@ export const defaultConfig: GameConfig = {
     width: 0.8,
     height: 1.8,
     crouchHeight: 1.0,
+    crouchHitHeight: 1.35,
     eyeHeight: 1.6,
     crouchEyeHeight: 0.8,
     headZone: 0.35,

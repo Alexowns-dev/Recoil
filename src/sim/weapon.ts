@@ -1,6 +1,6 @@
 import type { BodyExtents } from './collision';
 import { secondsToTicks, type GunConfig } from './config';
-import { bodyExtents } from './crouch';
+import { hitExtents } from './crouch';
 import { gunSpread, hash01, kickView } from './gun';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
 import { hitSolid } from './dynamic';
@@ -134,14 +134,14 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     // No friendly fire (v3 M28): the shot passes through a teammate.
     if (e.team >= 0 && target.team === e.team) continue;
     const seen = world.hitPosition?.(index, i) ?? target.pos;
-    raycastEntity(origin, dir, seen, bodyExtents(target, config, targetExtents), i);
+    raycastEntity(origin, dir, seen, hitExtents(target, config, targetExtents), i);
   }
 
   let headshot = false;
   if (rayHit.entity >= 0) {
     const target = entities[rayHit.entity] as EntityState;
     // Head zone: the top `headZone` m of the target's (crouch-aware) box.
-    const top = target.pos.y + bodyExtents(target, config, targetExtents).height;
+    const top = target.pos.y + hitExtents(target, config, targetExtents).height;
     headshot = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
     if (!target.invulnerable) {
       const base = headshot ? gun.headDamage : gun.damage;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../sim/config';
-import { FigureAnimator, type AnimInput } from './figureAnimator';
+import { CROUCH_DROP, FigureAnimator, type AnimInput } from './figureAnimator';
 import { ARM_YAW_L, ARM_YAW_R, createFigure, createPose, Part, PART_COUNT } from './figures';
 import { STYLES, STYLE_IDS } from './style';
 
@@ -21,6 +21,12 @@ describe('figures', () => {
         expect(Math.abs(v)).toBeLessThanOrEqual(width / 2 + 0.08);
       }
     }
+  });
+
+  it('draws the crouched figure as tall as its crouched hit box (v3 M29 playtest)', () => {
+    // The figure sinks by the crouch drop; its head must stay inside the hit box.
+    const drawn = height - CROUCH_DROP;
+    expect(Math.abs(drawn - defaultConfig.body.crouchHitHeight)).toBeLessThan(0.06);
   });
 
   it('gives every vertex a part and a pivot for the vertex animation', () => {
