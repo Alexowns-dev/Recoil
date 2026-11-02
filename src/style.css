@@ -4921,3 +4921,61 @@ body {
     padding: 12px 16px 10px;
   }
 }
+
+/* Map preview pictures (v2 M27 playtest): rendered views of each arena, filling the tile;
+   a soft placeholder until the picture is taken. */
+.mm .arena-card img,
+.map-pick img {
+  object-fit: cover;
+  background: linear-gradient(110deg, #17140f 30%, #221d16 50%, #17140f 70%);
+  background-size: 200% 100%;
+}
+
+.mm .arena-card img.loading,
+.map-pick img.loading {
+  animation: thumb-wait 1.4s linear infinite;
+}
+
+.mm .arena-card img.loading[src=''],
+.map-pick img.loading[src=''] {
+  content: normal;
+}
+
+@keyframes thumb-wait {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.map-pick img {
+  height: 112px;
+}
+
+@media (max-height: 720px) {
+  .map-pick img {
+    height: 84px;
+  }
+}
+
+/* The lobby's scrollbar gets its own lane (it lay over the buttons) and stays thin. */
+.mm-lobby {
+  padding-right: 10px;
+  margin-right: 4px;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 236, 200, 0.25) transparent;
+}
+
+.mm-lobby::-webkit-scrollbar {
+  width: 6px;
+}
+
+.mm-lobby::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: rgba(255, 236, 200, 0.25);
+}
+
+.picker-grid {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 236, 200, 0.25) transparent;
+}

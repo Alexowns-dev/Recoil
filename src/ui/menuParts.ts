@@ -53,7 +53,7 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
     const [w, d] = footprint(a.level);
     const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
     return `<button class="arena-card" data-arena="${a.level.id}" style="--mood:${mood}">
-        <img alt="" src="${thumbs.get(a.level.id) ?? ''}">
+        <img alt="" class="loading" src="${thumbs.get(a.level.id) ?? ''}">
         <b>${a.name}</b><small>${a.size} · ${w}×${d} m · ${a.mood}</small>
       </button>`;
   });

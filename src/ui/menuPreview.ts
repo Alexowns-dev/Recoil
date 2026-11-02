@@ -16,10 +16,16 @@ import { footprint } from '../levels/arenas';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from '../render/fov';
 
 interface Prepared {
+  id: string;
   world: WorldScene;
   radius: number;
   ready: Promise<void>;
+  compiled: boolean;
 }
+
+/** px of a map's preview picture (16:9). */
+const THUMB_W = 384;
+const THUMB_H = 216;
 
 /** ms of the dim between two arenas (the swap happens in its middle). */
 const SWAP_MS = 180;
@@ -39,6 +45,12 @@ export class MenuPreview {
   private shownAt = performance.now();
   private readonly start = performance.now();
   private swapTimer = 0;
+  /** Scenes whose preview picture is still to be taken (one per frame, once each). */
+  private readonly thumbQueue: Prepared[] = [];
+  private readonly thumbCamera = new PerspectiveCamera(48, THUMB_W / THUMB_H, 0.05, 500);
+  private readonly thumbCanvas = document.createElement('canvas');
+  /** A map's preview picture is ready (a data URL), v2 M27 playtest. */
+  onThumb: ((levelId: string, url: string) => void) | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -81,10 +93,16 @@ export class MenuPreview {
     });
     const [w, d] = footprint(level);
     const prepared: Prepared = {
+      id: level.id,
       world,
       radius: Math.max(w, d) * 0.62 + 18,
-      ready: this.renderer.compileAsync(world.scene, this.camera).then(() => undefined),
+      ready: Promise.resolve(),
+      compiled: false,
     };
+    prepared.ready = this.renderer.compileAsync(world.scene, this.camera).then(() => {
+      prepared.compiled = true;
+      this.thumbQueue.push(prepared);
+    });
     this.scenes.set(level.id, prepared);
     return prepared;
   }
@@ -123,6 +141,10 @@ export class MenuPreview {
 
   /** Per frame: a slow cinematic orbit; a new arena flies in from further out and higher. */
   render(now: number): void {
+    // A preview picture is drawn into the canvas and copied out before the frame itself
+    // overwrites it, in the same task: nobody ever sees it on screen.
+    const thumb = this.thumbQueue.shift();
+    if (thumb) this.takeThumb(thumb, now);
     const c = this.current;
     if (!c) return;
     const a = ((now - this.start) / 1000) * 0.05;
@@ -137,6 +159,33 @@ export class MenuPreview {
     c.world.scenery?.update(this.camera, now / 1000);
     updateLevelMaterial(c.world.levelMaterial, this.camera.position);
     this.renderer.render(c.world.scene, this.camera);
+  }
+
+  /**
+   * A map's preview picture: a fixed, high three-quarter view of the whole arena in its
+   * own light, cut to 16:9 (each arena recognizable by its shape, colors and mood).
+   */
+  private takeThumb(p: Prepared, now: number): void {
+    const cam = this.thumbCamera;
+    cam.aspect = this.camera.aspect;
+    cam.updateProjectionMatrix();
+    const r = p.radius * 0.95;
+    const a = 0.75;
+    cam.position.set(Math.sin(a) * r, p.radius * 0.5, Math.cos(a) * r);
+    cam.lookAt(0, -1, 0);
+    p.world.scenery?.update(cam, now / 1000);
+    updateLevelMaterial(p.world.levelMaterial, cam.position);
+    this.renderer.render(p.world.scene, cam);
+    const src = this.renderer.domElement;
+    const g = this.thumbCanvas.getContext('2d');
+    if (!g) return;
+    this.thumbCanvas.width = THUMB_W;
+    this.thumbCanvas.height = THUMB_H;
+    // The middle of the frame at 16:9.
+    const sw = Math.min(src.width, (src.height * THUMB_W) / THUMB_H);
+    const sh = (sw * THUMB_H) / THUMB_W;
+    g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, THUMB_W, THUMB_H);
+    this.onThumb?.(p.id, this.thumbCanvas.toDataURL('image/jpeg', 0.85));
   }
 
   private resize(): void {

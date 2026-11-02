@@ -770,6 +770,12 @@
     wraps with any number of maps (top-down picture per map, Random; hovering shows the
     map behind). Escape or a click beside closes them. Practice lists its entries in
     the column. Markup pieces in `menuParts.ts`.
+  - Map pictures (playtest: the top-down sketches did not say much): the backdrop renders
+    each arena once from a high three-quarter view in its own light, right after its
+    shaders compiled, into the canvas and copies a 16:9 cut out before the frame
+    overwrites it (never on screen); a shimmer until it arrives. The lobby column has
+    its own thin scrollbar lane. Locker previews scaled from each gun's own size
+    (pistol, SMG and knife looked far too big).
   - Menu backdrop (`menuPreview.ts`): one renderer for all arenas instead of a new
     WebGL context per switch (that was the 1 s hang: shaders compiled again). Every
     arena's scene is built once and compiled in the background (`compileAsync`), with

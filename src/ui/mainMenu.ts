@@ -10,12 +10,10 @@ import { Guide } from './guide';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
-import { arenaThumb } from './arenaThumb';
 import {
   arenaCards,
   MODE_CARDS,
   MODES,
-  MOOD_COLORS,
   ONLINE_ROW,
   practicePane,
   RANDOM,
@@ -105,9 +103,8 @@ export function startMainMenu(root: HTMLElement): void {
   const kills = defaultConfig.rules.brawlKills;
   const info = (): ArenaInfo =>
     ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
-  const thumbs = new Map(
-    ARENAS.map((a) => [a.level.id, arenaThumb(a.level, MOOD_COLORS[a.mood] ?? '#ffc94a')]),
-  );
+  // Preview pictures arrive as the backdrop renders each arena once (see below).
+  const thumbs = new Map<string, string>();
 
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas menu-canvas';
@@ -173,6 +170,14 @@ export function startMainMenu(root: HTMLElement): void {
 
   const quality = QUALITY[pickQuality(loadSettings().quality, false)];
   const preview = new MenuPreview(canvas, q('.mm-fade'), quality);
+  preview.onThumb = (id, url) => {
+    thumbs.set(id, url);
+    menu.querySelectorAll<HTMLImageElement>(`[data-arena="${id}"] img`).forEach((img) => {
+      img.src = url;
+      img.classList.remove('loading');
+    });
+    if (id === arena) describe();
+  };
 
   let picker: 'mode' | 'map' | null = null;
   const openPicker = (which: 'mode' | 'map' | null): void => {
@@ -201,6 +206,7 @@ export function startMainMenu(root: HTMLElement): void {
     const img = q<HTMLImageElement>('.lobby-map-img');
     img.hidden = random;
     if (!random) img.src = thumbs.get(a.level.id) ?? '';
+    img.classList.toggle('loading', !thumbs.has(a.level.id));
     playMain.textContent = brawl ? 'Play Brawl' : 'Play Duel';
     playSub.textContent = brawl
       ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`

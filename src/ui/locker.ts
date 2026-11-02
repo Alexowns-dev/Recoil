@@ -33,6 +33,9 @@ function colorsOf(skin: Skin): GunColors {
  * Locker (M17): weapon skins with a turning 3D preview, how to unlock the locked ones and
  * the player's stats. The preview renders only while the locker is open.
  */
+/** Preview zoom per `WeaponId` (on top of each gun's own size). */
+const PREVIEW_ZOOM = [1.75, 0.94, 1.55, 1.9];
+
 export class Locker {
   private readonly root: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
@@ -135,8 +138,10 @@ export class Locker {
     if (this.model) this.scene.remove(this.model);
     this.gunModel = createGunModels(colorsOf(this.previewSkin), false)[this.gun] as GunModel;
     const model = this.gunModel.group;
-    // Long guns are shown a little smaller, all centered.
-    model.scale.setScalar(this.gun === 1 ? 1.05 : this.gun === 3 ? 2.8 : 1.9);
+    // Shown at the size each gun has in the hand (v2 M27 playtest: the pistol, SMG and
+    // knife looked far too big): the gun's own size times a common preview zoom.
+    const zoom = PREVIEW_ZOOM[this.gun] ?? 1.5;
+    model.scale.setScalar(zoom * model.scale.x);
     model.position.z = this.gun === 1 ? 0.14 : 0.12;
     this.model = model;
     this.scene.add(model);
