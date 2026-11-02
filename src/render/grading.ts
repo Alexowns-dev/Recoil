@@ -14,6 +14,8 @@ const GRADES: Record<LevelTheme, Grade> = {
   dusk: { gain: [0.99, 1.0, 1.04], saturation: 1.08, contrast: 1.08 },
   // Foundry: steel and haze, less color, harder contrast.
   industrial: { gain: [1.02, 1.0, 0.98], saturation: 0.9, contrast: 1.12 },
+  // Harbor (v3 M28): fresh morning, warm light on cool water.
+  harbor: { gain: [1.03, 1.0, 0.98], saturation: 1.06, contrast: 1.07 },
 };
 
 const STUB = 'vec3 CustomToneMapping( vec3 color ) { return color; }';

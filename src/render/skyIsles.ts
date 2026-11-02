@@ -11,6 +11,7 @@ import {
 } from 'three';
 import { Prng } from '../sim/prng';
 import type { LevelDef } from '../sim/types';
+import { createWaterMaterial, farHarbor } from './harborScenery';
 import { createLevelMaterial } from './levelMaterial';
 import { createBoxMesh, type ColoredBox } from './levelMesh';
 import { RockBuilder } from './rocks';
@@ -207,27 +208,36 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
     uCamera: { value: new Vector3() },
     uTime: { value: 0 },
   };
+  // A level on the water (v3 M28 Harbor): the sea instead of the cloud sea, the port
+  // around it instead of far islands, quay walls instead of rock bases.
+  const water = level.water;
+  const sea = water !== undefined ? createWaterMaterial(style, w, sunDir) : null;
   const clouds = new Mesh(
     new PlaneGeometry(CLOUD_SIZE, CLOUD_SIZE),
-    new ShaderMaterial({
-      vertexShader: cloudVertex,
-      fragmentShader: cloudFragment,
-      uniforms: cloudUniforms,
-    }),
+    sea?.material ??
+      new ShaderMaterial({
+        vertexShader: cloudVertex,
+        fragmentShader: cloudFragment,
+        uniforms: cloudUniforms,
+      }),
   );
   clouds.rotation.x = -Math.PI / 2;
   // Like the sky: after the level, so pixels under the floor are never shaded.
   clouds.renderOrder = 1;
-  clouds.position.y = level.killY + CLOUD_ABOVE_KILL;
+  clouds.position.y = water ?? level.killY + CLOUD_ABOVE_KILL;
   clouds.frustumCulled = false;
 
   // Far islands fade out much later than the level (aerial perspective, not fog).
   const farFog = { near: 120, far: 650 };
   const farRocks = new RockBuilder(new Prng(78), w.rockLight, w.rockDark);
-  const far = createBoxMesh(farIslands(level, style, w, farRocks), createLevelMaterial(farFog));
+  const { cx, cz, radius } = levelBounds(level);
+  const farBoxes =
+    water !== undefined ? farHarbor(cx, cz, radius, water) : farIslands(level, style, w, farRocks);
+  const far = createBoxMesh(farBoxes, createLevelMaterial(farFog));
   const meshes: Object3D[] = [sky, clouds, far];
-  for (const m of [levelRocks(level, style, w), farRocks.build(style, farFog)])
-    if (m) meshes.push(m);
+  const rocks =
+    water !== undefined ? [] : [levelRocks(level, style, w), farRocks.build(style, farFog)];
+  for (const m of rocks) if (m) meshes.push(m);
 
   return {
     meshes,
@@ -238,6 +248,10 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
       clouds.position.z = camera.position.z;
       cloudUniforms.uCamera.value.copy(camera.position);
       cloudUniforms.uTime.value = seconds;
+      if (sea) {
+        sea.uniforms.uCamera.value.copy(camera.position);
+        sea.uniforms.uTime.value = seconds;
+      }
     },
   };
 }

@@ -24,6 +24,9 @@ export interface IslesWorld {
   rockDark: number;
   /** Tops of the far islands. */
   islandTop: number;
+  /** Water around a level with `water` set (v3 M28): deep and shallow color. */
+  waterDeep?: number;
+  waterShallow?: number;
 }
 
 export interface StyleDef {
@@ -140,6 +143,36 @@ export function activeStyle(): StyleDef {
   return active;
 }
 
+// Harbor (v3 M28): a container port in the early morning; concrete quays, painted
+// cladding, colorful containers, turquoise water, a low sun from the east.
+const HARBOR: Partial<StyleDef> & { world?: Partial<IslesWorld> } = {
+  sky: 0xf4d8b6,
+  materials: { floor: 0x8e8c86, wall: 0xd6d0c2, platform: 0xb4532f },
+  topColors: { floor: 0xa4a29b, wall: 0x868b90, platform: 0x8a8a84 },
+  layers: {
+    floor: { top: SurfaceLayer.concrete, side: SurfaceLayer.blocks },
+    wall: { top: SurfaceLayer.concrete, side: SurfaceLayer.cladding },
+    platform: { top: SurfaceLayer.cladding, side: SurfaceLayer.cladding },
+  },
+  shade: [0.54, 0.55, 0.68],
+  gridColor: 0x1d2228,
+  grid: [0.02, 0.05],
+  edgeColor: 0xfff0d8,
+  edgeAmount: 0.2,
+  world: {
+    skyTop: 0x5b97d4,
+    sunDir: [0.72, 0.36, 0.3],
+    sunColor: 0xffd4a0,
+    cloudLight: 0xfff3e2,
+    cloudShadow: 0xc9b7a2,
+    rockLight: 0x6c6a66,
+    rockDark: 0x3d3c3a,
+    islandTop: 0x8a8f8c,
+    waterDeep: 0x14505e,
+    waterShallow: 0x3aa29c,
+  },
+};
+
 /** Changes to the Sky Isles look per level theme (M21): each arena has its own mood. */
 const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorld> }> = {
   noon: {},
@@ -203,6 +236,7 @@ const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorl
       islandTop: 0x6b6a62,
     },
   },
+  harbor: HARBOR,
 };
 
 /** The active style with a level's theme applied (the look of everything built after it). */

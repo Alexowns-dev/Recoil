@@ -150,11 +150,17 @@ export function createLevelMesh(
   const colorOf = (m: Material, top: boolean): Color =>
     new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
   const layersOf = (m: Material): { top: number; side: number } => style.layers?.[m] ?? LAYERS[m];
+  // Painted boxes (v3 M28 containers) keep their color on top, a little darker.
   const boxes: ColoredBox[] = level.boxes.map((b) => ({
     min: b.min,
     max: b.max,
-    side: colorOf(b.material, false),
-    top: colorOf(b.material, true),
+    side: b.color !== undefined ? new Color(b.color) : colorOf(b.material, false),
+    top:
+      b.topColor !== undefined
+        ? new Color(b.topColor)
+        : b.color !== undefined
+          ? new Color(b.color).multiplyScalar(0.86)
+          : colorOf(b.material, true),
     layerTop: layersOf(b.material).top,
     layerSide: layersOf(b.material).side,
   }));

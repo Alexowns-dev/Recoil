@@ -86,7 +86,7 @@ export function levelTrims(level: LevelDef, style: StyleDef): ColoredBox[] {
   const out: ColoredBox[] = [];
   const boxes = level.boxes;
   for (const b of boxes) {
-    const base = new Color(style.materials[b.material]);
+    const base = new Color(b.color ?? style.materials[b.material]);
     const light = base.clone().lerp(new Color(style.edgeColor), 0.25);
     const dark = base.clone().multiplyScalar(0.72);
     const top = b.max.y;

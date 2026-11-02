@@ -11,6 +11,9 @@ export interface Box {
   min: Vec3;
   max: Vec3;
   material: Material;
+  /** Render only (v3 M28): own side and top colors instead of the material's (containers). */
+  color?: number;
+  topColor?: number;
 }
 
 /** Time-trial checkpoint: a trigger box plus where to respawn after passing it. */
@@ -92,13 +95,15 @@ export interface DuelDef {
 }
 
 /** Time of day / palette of a level's look (render only, M21). */
-export type LevelTheme = 'noon' | 'sunset' | 'dusk' | 'industrial';
+export type LevelTheme = 'noon' | 'sunset' | 'dusk' | 'industrial' | 'harbor';
 
 export interface LevelDef {
   id: string;
   version: number;
   /** Look of the surroundings; default noon. */
   theme?: LevelTheme;
+  /** Render only (v3 M28): water at this height around the level instead of clouds. */
+  water?: number;
   boxes: readonly Box[];
   /** Feet position of the player at spawn. */
   spawn: Vec3;
