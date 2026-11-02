@@ -622,6 +622,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     ads: 0,
     scoped: false,
     switching: 0,
+    switchTime: 0.3,
     reloading: 0,
   };
   // Rendered positions for the effects (created once: no closure per frame).
@@ -711,6 +712,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       : p.weapon === WeaponId.sniper && adsTarget >= 1;
     weaponMotion.scoped = scoped;
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
+    weaponMotion.switchTime = gun.switchTime;
     weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
     if (kc) {
       // The killer's gun in the kill cam: its weapon and aim (scope included), no sway.

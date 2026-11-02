@@ -1,3 +1,4 @@
+import { HOLSTER_TIME, switchPose, type SwitchPose } from './switchPose';
 import {
   AdditiveBlending,
   Color,
@@ -88,6 +89,8 @@ export interface WeaponMotion {
   scoped: boolean;
   /** 1 just selected .. 0 ready; and 1 reload started .. 0 done (0 when not reloading). */
   switching: number;
+  /** s a switch to the held gun takes (its `switchTime`). */
+  switchTime: number;
   reloading: number;
 }
 
@@ -122,6 +125,10 @@ export class WeaponView {
   private lower = 0;
   private bobPhase = 0;
   private bobAmount = 0;
+  /** The gun coming in while the old one is still going down (null: none). */
+  private incoming: GunModel | null = null;
+  private holsterAge = HOLSTER_TIME;
+  private readonly switchPose: SwitchPose = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0 };
   private readonly ndc = new Vector3();
   private readonly ray = new Vector3();
   private readonly pos = new Vector3();
@@ -204,8 +211,18 @@ export class WeaponView {
   }
 
   update(dt: number, m: WeaponMotion): void {
+    // A switch: the old gun goes down first (render only), then the new one comes up.
     const next = this.models[m.weapon];
-    if (next && next !== this.model) this.show(next);
+    if (next && next !== this.model && next !== this.incoming) {
+      this.incoming = next;
+      this.holsterAge = m.switching > 0 ? 0 : HOLSTER_TIME;
+    }
+    this.holsterAge += dt;
+    const holstering = this.incoming !== null && this.holsterAge < HOLSTER_TIME;
+    if (this.incoming && !holstering) {
+      this.show(this.incoming);
+      this.incoming = null;
+    }
     const model = this.model;
     this.time += dt;
     this.casings.update(dt);
@@ -252,31 +269,38 @@ export class WeaponView {
     const bobX = Math.sin(this.bobPhase) * 0.009 * bob;
     const bobY = -(0.5 - 0.5 * Math.cos(2 * this.bobPhase)) * 0.009 * bob;
 
-    // Raising after a switch (eased), and the reload: down, tilted, back up.
-    const raise = m.switching * m.switching;
+    // The switch (holster, then draw), and the reload: down, tilted, back up.
+    const pose = this.switchPose;
+    if (holstering) switchPose('holster', this.holsterAge / HOLSTER_TIME, pose);
+    else {
+      // The draw takes what is left of the switch time after the holster.
+      const total = Math.max(0.05, m.switchTime - HOLSTER_TIME);
+      const left = m.switching * m.switchTime;
+      switchPose('draw', m.switching > 0 ? 1 - Math.min(1, left / total) : 1, pose);
+    }
     const reload = Math.sin(Math.PI * Math.min(1, m.reloading * 1.15)) * (m.reloading > 0 ? 1 : 0);
 
     // Hip and aimed positions blend; kick pushes back along the view.
     const a = this.pos.copy(BASE).lerp(model.adsOffset, m.ads);
     this.root.position.set(
-      a.x + this.swayX + bobX + this.lower * 0.02 * hip + reload * 0.03,
+      a.x + this.swayX + bobX + this.lower * 0.02 * hip + reload * 0.03 + pose.x,
       a.y +
         this.swayY +
         bobY +
         this.kick * 0.015 * (0.4 + 0.6 * hip) -
-        this.lower * 0.045 -
-        raise * 0.22 -
+        this.lower * 0.045 +
+        pose.y -
         reload * 0.07,
       a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
     );
     this.root.rotation.set(
       this.kick * 0.2 * (0.35 + 0.65 * hip) -
-        this.lower * 0.35 -
-        raise * 0.9 -
+        this.lower * 0.35 +
+        pose.pitch -
         reload * 0.35 -
         slash * 0.5,
-      this.lower * 0.25 + HIP_YAW * hip + sweep * 0.75,
-      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * 0.95,
+      this.lower * 0.25 + HIP_YAW * hip + sweep * 0.75 + pose.yaw,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * 0.95 + pose.roll,
     );
     this.root.position.x -= sweep * 0.13;
     this.root.position.y += slash * 0.02;
