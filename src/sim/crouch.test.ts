@@ -8,7 +8,6 @@ import { horizontalSpeed } from './vec';
 const m = defaultConfig.movement;
 const YAW_PLUS_X = -Math.PI / 2;
 const SLIDE_TICKS = secondsToTicks(m.slideDuration);
-const COOLDOWN_TICKS = secondsToTicks(m.slideCooldown);
 
 /** Low ceiling: underside at 1.2 m, spanning x 5..10. */
 const bar: Box = { min: { x: 5, y: 1.2, z: -5 }, max: { x: 10, y: 2, z: 5 }, material: 'platform' };
@@ -59,126 +58,97 @@ describe('crouch', () => {
   });
 });
 
-describe('slide', () => {
-  it('needs at least slideMinSpeed', () => {
-    const slow = onGroundAt(m.slideMinSpeed - 0.01);
-    slow.cmd.buttons = Buttons.crouch;
-    run(slow, 1);
-    expect(slow.player.slideTicks).toBe(0);
+describe('slide (v3 M29, like Neon)', () => {
+  /** On the ground at `speed` along +X, sprint held, then crouch pressed. */
+  function slideFrom(speed: number, moveX = 0, moveZ = 0): Scenario {
+    const s = onGroundAt(speed);
+    s.cmd.moveX = moveX;
+    s.cmd.moveZ = moveZ;
+    s.cmd.buttons = Buttons.sprint;
+    run(s, 1, () => (s.player.vel.x = speed));
+    s.cmd.buttons = Buttons.sprint | Buttons.crouch;
+    run(s, 1);
+    return s;
+  }
 
-    const fast = onGroundAt(m.slideMinSpeed);
-    fast.cmd.buttons = Buttons.crouch;
-    run(fast, 1);
-    expect(fast.player.slideTicks).toBeGreaterThan(0);
+  it('needs a sprint and slideMinSpeed; a crouch while walking stays a crouch', () => {
+    expect(slideFrom(m.slideMinSpeed - 0.5).player.slideTicks).toBe(0);
+    expect(slideFrom(m.slideMinSpeed + 0.5, 0, 1).player.slideTicks).toBeGreaterThan(0);
+    const walk = onGroundAt(5.5);
+    walk.cmd.moveZ = 1;
+    walk.cmd.buttons = Buttons.crouch;
+    run(walk, 1);
+    expect(walk.player.slideTicks).toBe(0);
+    expect(walk.player.crouched).toBe(true);
   });
 
-  it('lasts at most slideDuration, then turns into a crouch', () => {
-    const s = onGroundAt(20);
-    s.cmd.buttons = Buttons.crouch;
-    run(s, 1); // slide starts in this tick
-    expect(s.player.slideTicks).toBeGreaterThan(0);
-    const ticks = 1 + runUntil(s, () => s.player.slideTicks === 0, 300);
-    expect(ticks).toBe(SLIDE_TICKS);
-    expect(s.player.crouched).toBe(true);
-    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(m.slideMinSpeed);
-  });
-
-  it('gives a push at the start, then the low slide friction and no more speed', () => {
-    const s = onGroundAt(10);
-    s.cmd.buttons = Buttons.crouch;
-    s.cmd.moveZ = 1; // input must not add speed
-    run(s, 1); // slide starts: +slideBoost, minus one tick of slide friction
-    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(10 + m.slideBoost - 0.2);
+  it('bursts to slideSpeed, holds it, eases to slideEndSpeed by slideDuration', () => {
+    const s = slideFrom(7, 0, 1);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.slideSpeed, 6);
+    run(s, secondsToTicks(m.slideHold) - 2);
+    expect(horizontalSpeed(s.player.vel)).toBeCloseTo(m.slideSpeed, 6);
     let last = horizontalSpeed(s.player.vel);
-    run(s, 29, () => {
-      const v = horizontalSpeed(s.player.vel);
-      expect(v).toBeLessThanOrEqual(last);
-      last = v;
-    });
-    // 0.5 s at friction 0.6 keeps ~74 % of the speed; normal friction would keep ~5 %.
-    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(8);
+    const ticks =
+      1 +
+      runUntil(
+        s,
+        () => {
+          const v = horizontalSpeed(s.player.vel);
+          expect(v).toBeLessThanOrEqual(last + 1e-9);
+          last = v;
+          return s.player.slideTicks === 0;
+        },
+        300,
+      );
+    expect(ticks).toBeLessThanOrEqual(SLIDE_TICKS);
+    expect(s.player.crouched).toBe(true);
   });
 
-  it('bends toward the move keys at slideSteerRate without gaining speed (M11)', () => {
-    const straight = onGroundAt(10);
-    const steered = onGroundAt(10);
-    for (const s of [straight, steered]) {
-      s.cmd.buttons = Buttons.crouch;
+  it('goes where the move keys point (left with A), not where the body ran', () => {
+    // Running +X, looking +X, A held: the slide goes to the left of the view (-Z).
+    const s = slideFrom(7, -1, 0);
+    expect(s.player.vel.z).toBeLessThan(-m.slideSpeed + 0.01);
+    expect(Math.abs(s.player.vel.x)).toBeLessThan(0.01);
+  });
+
+  it('runs its course after crouch is released, and keeps straight', () => {
+    const s = slideFrom(7, 0, 1);
+    s.cmd.buttons = 0;
+    s.cmd.yaw = quantizeYaw(YAW_PLUS_X + Math.PI / 2);
+    run(s, 10);
+    expect(s.player.slideTicks).toBeGreaterThan(0);
+    expect(s.player.vel.z).toBeCloseTo(0, 9);
+  });
+
+  it('has slideCharges, each back after slideRecharge', () => {
+    const s = slideFrom(7, 0, 1);
+    expect(s.player.slideCharges).toBe(m.slideCharges - 1);
+    const keep = (): void => {
+      s.player.vel.x = 7;
+    };
+    const again = (): boolean => {
+      s.cmd.buttons = Buttons.sprint;
+      run(s, secondsToTicks(m.slideDuration + m.slideCooldown) + 2, keep);
+      s.cmd.buttons = Buttons.sprint | Buttons.crouch;
       run(s, 1);
-    }
-    steered.cmd.yaw = quantizeYaw(YAW_PLUS_X + Math.PI / 4); // look 45 deg to the side
-    steered.cmd.moveZ = 1; // and push forward (toward the view)
-    run(straight, 20);
-    run(steered, 20);
-    const turned = Math.abs(Math.atan2(steered.player.vel.z, steered.player.vel.x));
-    // 20 ticks at 90 deg/s = 30 deg (the view is 45 deg away, so no overshoot).
-    expect(turned).toBeCloseTo((30 * Math.PI) / 180, 2);
-    expect(horizontalSpeed(steered.player.vel)).toBeCloseTo(
-      horizontalSpeed(straight.player.vel),
-      9,
-    );
-  });
-
-  it('slides straight while only looking around, and never turns back', () => {
-    for (const [yaw, moveZ] of [
-      [YAW_PLUS_X + Math.PI / 2, 0], // looking sideways (aiming), no keys
-      [YAW_PLUS_X + Math.PI, 1], // pushing backwards along -X
-    ] as const) {
-      const s = onGroundAt(10);
-      s.cmd.buttons = Buttons.crouch;
-      run(s, 1);
-      s.cmd.yaw = quantizeYaw(yaw);
-      s.cmd.moveZ = moveZ;
-      run(s, 20);
-      expect(s.player.vel.z).toBeCloseTo(0, 9);
-      expect(s.player.vel.x).toBeGreaterThan(0);
-    }
-  });
-
-  it(`waits ${COOLDOWN_TICKS} ticks before the next slide`, () => {
-    function slideAgainAfter(gap: number): boolean {
-      const s = onGroundAt(10);
-      s.cmd.buttons = Buttons.crouch;
-      run(s, 5);
-      s.cmd.buttons = 0; // release: slide ends, cooldown starts
-      const keepSpeed = (): void => {
-        s.player.vel.x = 10;
-      };
-      run(s, 1, keepSpeed);
-      run(s, gap - 1, keepSpeed);
-      s.cmd.buttons = Buttons.crouch;
-      run(s, 1, keepSpeed);
       return s.player.slideTicks > 0;
-    }
-    expect(slideAgainAfter(COOLDOWN_TICKS - 1)).toBe(false);
-    expect(slideAgainAfter(COOLDOWN_TICKS)).toBe(true);
+    };
+    expect(again()).toBe(true);
+    expect(s.player.slideCharges).toBe(0);
+    expect(again()).toBe(false);
+    s.cmd.buttons = Buttons.sprint;
+    run(s, secondsToTicks(m.slideRecharge), keep);
+    expect(s.player.slideCharges).toBeGreaterThanOrEqual(1);
   });
 
   it('keeps its speed when jumping out of it', () => {
-    const s = onGroundAt(12);
-    s.cmd.buttons = Buttons.crouch;
-    run(s, 10);
+    const s = slideFrom(7, 0, 1);
+    run(s, 5);
     const before = horizontalSpeed(s.player.vel);
-    s.cmd.buttons = Buttons.crouch | Buttons.jump;
+    s.cmd.buttons = Buttons.sprint | Buttons.crouch | Buttons.jump;
     run(s, 1);
     expect(s.player.onGround).toBe(false);
-    expect(s.player.slideTicks).toBe(0);
-    expect(horizontalSpeed(s.player.vel)).toBe(before);
-  });
-
-  it('ends when sliding off an edge', () => {
-    const ledge: Box = {
-      min: { x: -50, y: 0, z: -50 },
-      max: { x: 2, y: 3, z: 50 },
-      material: 'wall',
-    };
-    const level = flatLevel([ledge]);
-    level.spawn = { x: 0, y: 3, z: 0 };
-    const s = onGroundAt(10, level);
-    s.cmd.buttons = Buttons.crouch;
-    run(s, 2);
-    expect(s.player.slideTicks).toBeGreaterThan(0);
-    runUntil(s, () => !s.player.onGround);
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(before - 0.5);
     run(s, 1);
     expect(s.player.slideTicks).toBe(0);
   });
@@ -186,9 +156,24 @@ describe('slide', () => {
   it('does not start in the air', () => {
     const s = onGroundAt(10);
     placeInAir(s, 5);
-    s.cmd.buttons = Buttons.crouch;
+    s.cmd.buttons = Buttons.sprint | Buttons.crouch;
     run(s, 5);
     expect(s.player.crouched).toBe(true);
     expect(s.player.slideTicks).toBe(0);
+  });
+});
+
+describe('landing (v3 M29)', () => {
+  it('keeps the run going right after a landing instead of braking hard', () => {
+    const s = onGroundAt(9);
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = Buttons.sprint;
+    placeInAir(s, 2);
+    s.player.vel.x = 9;
+    runUntil(s, () => s.player.onGround, 200);
+    const landed = horizontalSpeed(s.player.vel);
+    run(s, 6);
+    // Normal friction 9 takes ~3.9 m/s in 6 ticks at this speed; the soft landing a third.
+    expect(landed - horizontalSpeed(s.player.vel)).toBeLessThan(2);
   });
 });

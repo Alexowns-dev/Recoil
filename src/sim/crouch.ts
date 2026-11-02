@@ -1,5 +1,6 @@
 import { fitsAt, type BodyExtents } from './collision';
 import { secondsToTicks, type GameConfig, type MovementConfig } from './config';
+import { computeWishDir, lastWish } from './movement';
 import { Buttons, type Box, type EntityState, type InputCmd } from './types';
 
 const standing: BodyExtents = { halfWidth: 0, height: 0 };
@@ -30,9 +31,18 @@ export function updateCrouch(
 ): void {
   const m = config.movement;
   if (e.slideCooldownTicks > 0) e.slideCooldownTicks--;
+  // Slides come back one at a time.
+  if (e.slideCharges < m.slideCharges) {
+    if (e.slideRechargeTicks > 0) e.slideRechargeTicks--;
+    if (e.slideRechargeTicks === 0) {
+      e.slideCharges++;
+      if (e.slideCharges < m.slideCharges) e.slideRechargeTicks = secondsToTicks(m.slideRecharge);
+    }
+  }
 
   const wants = (cmd.buttons & Buttons.crouch) !== 0;
-  if (wants) {
+  // A slide is committed: the body stays low until it is over.
+  if (wants || e.slideTicks > 0) {
     e.crouched = true;
   } else if (e.crouched) {
     // Stand up only if the full-height box fits here.
@@ -42,17 +52,44 @@ export function updateCrouch(
   }
 
   if (e.slideTicks > 0) {
-    if (!e.crouched || !e.onGround) endSlide(e, m);
-  } else if (wants && e.onGround && e.slideCooldownTicks === 0) {
+    if (!e.onGround) endSlide(e, m);
+  } else if (
+    wants &&
+    (e.prevButtons & Buttons.crouch) === 0 &&
+    e.onGround &&
+    e.slideCooldownTicks === 0 &&
+    e.slideCharges > 0
+  ) {
+    // Only out of a sprint (Shift held: then in any key direction) or at more than sprint
+    // speed; a crouch while walking stays a crouch (crouch-peeks cost no slide).
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
-    if (speed >= m.slideMinSpeed) {
-      e.slideTicks = secondsToTicks(m.slideDuration);
-      // A short push into the slide (M10).
-      const k = (speed + m.slideBoost) / speed;
-      e.vel.x *= k;
-      e.vel.z *= k;
-    }
+    const sprinting = (cmd.buttons & Buttons.sprint) !== 0 || speed > m.sprintMaxSpeed + 0.5;
+    if (sprinting && speed >= m.slideMinSpeed) startSlide(e, cmd, m, speed);
   }
+}
+
+/**
+ * Starts a slide (v3 M29, like Neon's): along the move keys (W forward, A left, also
+ * diagonal or back), or along the run without keys. It costs a charge.
+ */
+function startSlide(
+  e: EntityState,
+  cmd: Readonly<InputCmd>,
+  m: MovementConfig,
+  speed: number,
+): void {
+  computeWishDir(cmd, e.yaw);
+  const w = lastWish();
+  if (w.amount > 0) {
+    e.slideDirX = w.x;
+    e.slideDirZ = w.z;
+  } else {
+    e.slideDirX = e.vel.x / speed;
+    e.slideDirZ = e.vel.z / speed;
+  }
+  e.slideTicks = secondsToTicks(m.slideDuration);
+  if (e.slideCharges === m.slideCharges) e.slideRechargeTicks = secondsToTicks(m.slideRecharge);
+  e.slideCharges--;
 }
 
 export function endSlide(e: EntityState, m: MovementConfig): void {

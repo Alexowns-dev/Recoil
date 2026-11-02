@@ -148,17 +148,17 @@ for (const sprint of [false, true]) {
 add('Coyote window', `${secondsToTicks(m.coyoteTime)} ticks`, `${m.coyoteTime} s`);
 add('Jump buffer window', `${secondsToTicks(m.jumpBuffer)} ticks`, `${m.jumpBuffer} s`);
 
-// Slides: crouch held on the ground at a given entry speed, no other input.
+// Slides: crouch and sprint held on the ground at a given entry speed, no move keys.
 for (const entry of [m.slideMinSpeed, m.sprintMaxSpeed, 12, 20]) {
   const s = createScenario();
   s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
   s.player.vel.x = entry;
-  s.cmd.buttons = Buttons.crouch;
+  s.cmd.buttons = Buttons.crouch | Buttons.sprint;
   const x0 = s.player.pos.x;
   run(s, 1);
   runUntil(s, () => s.player.slideTicks === 0);
   add(
-    `Slide distance from ${entry} m/s (+${m.slideBoost} push, ${m.slideDuration} s)`,
+    `Slide distance from ${entry} m/s (${m.slideSpeed} m/s burst, ${m.slideDuration} s)`,
     s.player.pos.x - x0,
     'm',
   );

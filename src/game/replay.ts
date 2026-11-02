@@ -84,11 +84,9 @@ export function withLegacyDefaults(config: GameConfig): GameConfig {
   const m = c.movement as Partial<GameConfig['movement']> & GameConfig['movement'];
   if (m.airMaxSpeed === undefined) m.airMaxSpeed = m.groundMaxSpeed;
   if (m.sprintMaxSpeed === undefined) m.sprintMaxSpeed = m.groundMaxSpeed;
-  if (m.slideBoost === undefined) m.slideBoost = 0;
   // Before M11: no sprint ramp (ground accel), no coasting (normal friction), no steering.
   if (m.sprintAccel === undefined) m.sprintAccel = m.groundAccel;
   if (m.coastFriction === undefined) m.coastFriction = m.friction;
-  if (m.slideSteerRate === undefined) m.slideSteerRate = 0;
   // Before M15: no knockback stagger.
   if (m.knockbackFriction === undefined) m.knockbackFriction = m.friction;
   if (m.knockbackTime === undefined) m.knockbackTime = 0;

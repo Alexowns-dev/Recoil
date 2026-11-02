@@ -4,25 +4,20 @@ import { Buttons, type EntityState, type InputCmd, type Vec3 } from './types';
 
 // Scratch, reused every tick: unit wish direction and input amount (0..1).
 const wish = { x: 0, z: 0, amount: 0 };
-const DEG = Math.PI / 180;
 /** m/s above sprint speed up to which the gentle coast friction applies (not for bunny-hops). */
 const COAST_MARGIN = 0.5;
-/** A slide only bends toward the input direction if it is less than this far off. */
-const SLIDE_STEER_MAX_ANGLE = 100 * DEG;
 
-/** Turns the horizontal velocity toward the wish direction by at most `maxStep` radians. */
-function steerTowardWish(vel: Vec3, maxStep: number): void {
-  const speed = Math.sqrt(vel.x * vel.x + vel.z * vel.z);
-  if (speed < 1e-6 || maxStep <= 0 || wish.amount === 0) return;
-  const current = Math.atan2(vel.z, vel.x);
-  const target = Math.atan2(wish.z, wish.x);
-  let d = target - current;
-  if (d > Math.PI) d -= 2 * Math.PI;
-  else if (d < -Math.PI) d += 2 * Math.PI;
-  if (Math.abs(d) > SLIDE_STEER_MAX_ANGLE) return;
-  const angle = current + (d > maxStep ? maxStep : d < -maxStep ? -maxStep : d);
-  vel.x = Math.cos(angle) * speed;
-  vel.z = Math.sin(angle) * speed;
+/**
+ * Speed along the slide at `ticksLeft` of `total` ticks (v3 M29, Neon's slide): the burst
+ * speed while held, then a smooth ease down to the end speed.
+ */
+export function slideSpeedAt(ticksLeft: number, total: number, m: MovementConfig): number {
+  const elapsed = (total - ticksLeft) * TICK_DT;
+  const hold = m.slideHold;
+  if (elapsed <= hold) return m.slideSpeed;
+  const t = Math.min(1, (elapsed - hold) / Math.max(TICK_DT, m.slideDuration - hold));
+  const ease = t * t * (3 - 2 * t);
+  return m.slideSpeed + (m.slideEndSpeed - m.slideSpeed) * ease;
 }
 
 /**
@@ -46,7 +41,7 @@ export function tryJump(e: EntityState, cmd: Readonly<InputCmd>, m: MovementConf
 }
 
 /** Builds the horizontal wish direction from move axes and yaw (0 looks along -Z) into `wish`. */
-function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): void {
+export function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): void {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   // forward = (-sin, 0, -cos), right = (cos, 0, -sin)
@@ -102,10 +97,10 @@ export function applyHorizontal(
   computeWishDir(cmd, e.yaw);
   const amount = wish.amount;
   if (grounded && e.slideTicks > 0) {
-    // Slide: low friction, no input acceleration (no speed bonus). Move keys bend it a little
-    // (W = toward the view); without keys it runs straight, so aiming sideways never steers.
-    applyFriction(e.vel, m.slideFriction, m.stopSpeed);
-    steerTowardWish(e.vel, m.slideSteerRate * DEG * TICK_DT);
+    // Slide (v3 M29): a fixed speed profile along its direction, no steering, no friction.
+    const speed = slideSpeedAt(e.slideTicks, secondsToTicks(m.slideDuration), m);
+    e.vel.x = e.slideDirX * speed;
+    e.vel.z = e.slideDirZ * speed;
   } else if (grounded) {
     // Sprint only forward (diagonals included), never while crouched or aiming.
     const sprint =
@@ -118,8 +113,16 @@ export function applyHorizontal(
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
     const coasting =
       amount > 0 && !e.crouched && speed > wishSpeed && speed <= m.sprintMaxSpeed + COAST_MARGIN;
+    // Just landed and still moving on: soft friction, the run flows on (v3 M29).
+    const landing = e.landTicks > 0 && amount > 0;
     const friction =
-      e.staggerTicks > 0 ? m.knockbackFriction : coasting ? m.coastFriction : m.friction;
+      e.staggerTicks > 0
+        ? m.knockbackFriction
+        : landing
+          ? m.landingFriction
+          : coasting
+            ? m.coastFriction
+            : m.friction;
     applyFriction(e.vel, friction, m.stopSpeed);
     if (amount > 0) {
       // Up to walking speed as always; the sprint part on top builds up more slowly.
@@ -129,7 +132,17 @@ export function applyHorizontal(
     }
   } else if (amount > 0) {
     const wishSpeed = m.airMaxSpeed * amount;
+    const before = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
     accelerate(e.vel, wishSpeed, Math.min(wishSpeed, m.airWishSpeedCap), m.airAccel);
+    // Air control steers, it does not speed up (v3 M29): never faster than before the tick
+    // or than the air speed, so strafe-hopping cannot build speed like in Quake.
+    const after = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
+    const limit = Math.max(before, m.airMaxSpeed);
+    if (after > limit) {
+      const k = limit / after;
+      e.vel.x *= k;
+      e.vel.z *= k;
+    }
   }
   applySoftCap(e.vel, m);
 }
@@ -142,4 +155,9 @@ export function applySoftCap(vel: Vec3, m: MovementConfig): void {
   const k = next / speed;
   vel.x *= k;
   vel.z *= k;
+}
+
+/** The unit wish direction of the last `computeWishDir` (x, z, amount 0..1). */
+export function lastWish(): Readonly<{ x: number; z: number; amount: number }> {
+  return wish;
 }

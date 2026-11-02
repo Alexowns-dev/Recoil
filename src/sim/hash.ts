@@ -31,6 +31,11 @@ export function hashWorld(world: World): number {
     mix(e.crouched ? 1 : 0);
     mix(e.slideTicks);
     mix(e.slideCooldownTicks);
+    mix(e.slideCharges);
+    mix(e.slideRechargeTicks);
+    mix(e.slideDirX);
+    mix(e.slideDirZ);
+    mix(e.landTicks);
     mix(e.staggerTicks);
     mix(e.charges);
     mix(e.fireCooldownTicks);

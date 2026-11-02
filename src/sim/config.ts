@@ -64,16 +64,27 @@ export interface MovementConfig {
   crouchMaxSpeed: number;
   /** m/s; minimum horizontal speed to start a slide. */
   slideMinSpeed: number;
-  /** m/s added along the velocity when a slide starts (M10). */
-  slideBoost: number;
-  /** deg/s a slide turns toward the move keys' direction (no speed gain, M11). */
-  slideSteerRate: number;
-  /** Ground friction while sliding (instead of `friction`). */
-  slideFriction: number;
+  /**
+   * The slide (v3 M29, like Neon's in Valorant): a burst at `slideSpeed` m/s along the move
+   * keys' direction, held for `slideHold` s, then eased down to `slideEndSpeed` until
+   * `slideDuration` s. Committed: it runs its course; a jump carries its speed away.
+   */
+  slideSpeed: number;
+  slideHold: number;
+  slideEndSpeed: number;
   /** s */
   slideDuration: number;
   /** s; after a slide ends, before the next may start. */
   slideCooldown: number;
+  /** Slides in stock, and the s one takes to come back. */
+  slideCharges: number;
+  slideRecharge: number;
+  /**
+   * After a landing, while a move key is held: this ground friction for `landingTime` s,
+   * so a landing flows on instead of braking hard (v3 M29).
+   */
+  landingFriction: number;
+  landingTime: number;
   /**
    * Ground friction for `knockbackTime` s after being hit, so knockback still slides a body
    * toward the edge although normal friction stops it fast (M15).
@@ -318,6 +329,10 @@ export const defaultConfig: GameConfig = {
     // gravity 20 -> 22 and
     // jump 6.5 -> 6.8 (same height, shorter airtime); air accel 12 -> 8; no auto-hop;
     // slide 7.5 / 1.2 / 0.45 / 1 s -> 6.6 / 1.6 / 0.7 / 0.8 s (short and punchy).
+    // v3 M29 playtest ("more dynamic, like real shooters"): air wish cap 0.8 -> 3.5 and air
+    // accel 8 -> 11 (A/D steer in the air); landing friction 3 for 0.15 s (no hard stop);
+    // the slide is now Neon's: 11 m/s burst, 0.2 s held, eased to 4.5 m/s by 0.55 s,
+    // two charges back in 3 s each (was +1.6 m/s, friction 0.7 for 0.8 s).
     groundMaxSpeed: 5.6,
     sprintMaxSpeed: 7.4,
     airMaxSpeed: 6.6,
@@ -328,20 +343,24 @@ export const defaultConfig: GameConfig = {
     stopSpeed: 4,
     gravity: 22,
     jumpVelocity: 6.8,
-    airAccel: 8,
-    airWishSpeedCap: 0.8,
+    airAccel: 11,
+    airWishSpeedCap: 3.5,
     softCapSpeed: 20,
     softCapRate: 1.5,
     coyoteTime: 0.1,
     jumpBuffer: 0.1,
     autoHop: false,
     crouchMaxSpeed: 3,
-    slideMinSpeed: 6.6,
-    slideBoost: 1.6,
-    slideSteerRate: 90,
-    slideFriction: 0.7,
-    slideDuration: 0.8,
-    slideCooldown: 0.4,
+    slideMinSpeed: 4.5,
+    slideSpeed: 11,
+    slideHold: 0.2,
+    slideEndSpeed: 4.5,
+    slideDuration: 0.55,
+    slideCooldown: 0.25,
+    slideCharges: 2,
+    slideRecharge: 3,
+    landingFriction: 3,
+    landingTime: 0.15,
     knockbackFriction: 2,
     knockbackTime: 0.35,
   },

@@ -6,7 +6,7 @@ import {
   type BodyExtents,
   type MoveResult,
 } from './collision';
-import { TICK_DT } from './config';
+import { secondsToTicks, TICK_DT } from './config';
 import { bodyExtents, endSlide, tickSlide, updateCrouch } from './crouch';
 import { dequantizeAngle, EMPTY_CMD } from './input';
 import { stepDynamic, stepPads } from './dynamic';
@@ -94,7 +94,10 @@ function integrate(world: World, index: number, e: EntityState, cmd: Readonly<In
     e.onGround = false;
     e.ticksSinceGrounded++;
   } else {
-    if (!wasGrounded) emitEvent(world, SimEventKind.land, index, Math.max(0, fallSpeed));
+    if (!wasGrounded) {
+      emitEvent(world, SimEventKind.land, index, Math.max(0, fallSpeed));
+      e.landTicks = secondsToTicks(m.landingTime);
+    }
     e.pos.y = groundHit.top + SKIN;
     e.vel.y = 0;
     e.onGround = true;
@@ -105,4 +108,5 @@ function integrate(world: World, index: number, e: EntityState, cmd: Readonly<In
   tickSlide(e, m);
   if (e.jumpBufferTicks > 0) e.jumpBufferTicks--;
   if (e.staggerTicks > 0) e.staggerTicks--;
+  if (e.landTicks > 0 && e.onGround) e.landTicks--;
 }

@@ -193,8 +193,27 @@ describe('jump', () => {
   });
 });
 
+describe('air control (v3 M29)', () => {
+  it('A/D move you sideways in the air, but never faster than you were', () => {
+    const s = createScenario();
+    s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = Buttons.sprint;
+    run(s, 120);
+    const takeoff = horizontalSpeed(s.player.vel);
+    s.cmd.buttons = Buttons.sprint | Buttons.jump;
+    run(s, 1);
+    s.cmd.buttons = 0;
+    s.cmd.moveZ = 0;
+    s.cmd.moveX = -1; // A: to the left of the view (+X), that is -Z
+    run(s, 18); // 0.3 s
+    expect(s.player.vel.z).toBeLessThan(-2.5);
+    expect(horizontalSpeed(s.player.vel)).toBeLessThanOrEqual(takeoff + 1e-9);
+  });
+});
+
 describe('air strafing', () => {
-  it('raises horizontal speed above groundMaxSpeed', () => {
+  it('steers up to the air speed, no Quake-style gain on top', () => {
     const s = createScenario();
     s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
     s.cmd.moveZ = 1;
@@ -210,7 +229,8 @@ describe('air strafing', () => {
       run(s, 1);
     }
     expect(s.player.onGround).toBe(true);
-    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(m.groundMaxSpeed + 1);
+    expect(horizontalSpeed(s.player.vel)).toBeGreaterThan(m.groundMaxSpeed + 0.5);
+    expect(horizontalSpeed(s.player.vel)).toBeLessThanOrEqual(m.airMaxSpeed + 1e-9);
   });
 });
 

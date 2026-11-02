@@ -199,6 +199,14 @@ export interface EntityState {
   crouched: boolean;
   /** Remaining slide ticks; > 0 means sliding. */
   slideTicks: number;
+  /** Slides in stock (v3 M29) and ticks until the next comes back. */
+  slideCharges: number;
+  slideRechargeTicks: number;
+  /** Unit direction of the current slide (x, z). */
+  slideDirX: number;
+  slideDirZ: number;
+  /** Ticks of soft landing friction left (v3 M29). */
+  landTicks: number;
   /** Ticks until the next slide may start. */
   slideCooldownTicks: number;
   /** Ticks of low knockback friction left after a hit (M15). */

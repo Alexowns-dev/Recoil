@@ -1,7 +1,10 @@
-import { TICK_RATE, WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
+import { defaultConfig, TICK_RATE, WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
 import { createDynamicState, type DynamicState } from './dynamicState';
 import type { EntityState, LevelDef, ShotEvent, SimEvent, Vec3 } from './types';
 import { vec3 } from './vec';
+
+/** Slides a fresh entity has (`movement.slideCharges` of the default config, v3 M29). */
+const SLIDE_CHARGES = defaultConfig.movement.slideCharges;
 
 export interface World {
   tick: number;
@@ -98,6 +101,11 @@ export function createEntity(
     crouched: false,
     slideTicks: 0,
     slideCooldownTicks: 0,
+    slideCharges: SLIDE_CHARGES,
+    slideRechargeTicks: 0,
+    slideDirX: 0,
+    slideDirZ: 0,
+    landTicks: 0,
     staggerTicks: 0,
     charges,
     fireCooldownTicks: 0,
@@ -158,6 +166,11 @@ export function resetEntity(
   e.crouched = false;
   e.slideTicks = 0;
   e.slideCooldownTicks = 0;
+  e.slideCharges = SLIDE_CHARGES;
+  e.slideRechargeTicks = 0;
+  e.slideDirX = 0;
+  e.slideDirZ = 0;
+  e.landTicks = 0;
   e.staggerTicks = 0;
   e.charges = charges;
   e.fireCooldownTicks = 0;
