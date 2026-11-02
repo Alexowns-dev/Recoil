@@ -223,6 +223,11 @@ export interface EntityState {
   alive: boolean;
   /** Takes no damage (playground dummies). */
   invulnerable: boolean;
+  /**
+   * Team (v3 M28 Team Deathmatch), -1 = none. Shots pass through teammates: no damage, no
+   * push. Set once by the game mode; not part of online snapshots (TDM is offline).
+   */
+  team: number;
   /** Damage collected this tick, applied at the start of the next (like impacts). */
   pendingDamage: number;
   /** Entity that dealt the pending damage (-1 if none). */

@@ -117,6 +117,7 @@ export function createEntity(
     hp,
     alive: true,
     invulnerable: false,
+    team: -1,
     pendingDamage: 0,
     pendingDamageFrom: -1,
   };

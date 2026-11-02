@@ -65,6 +65,18 @@ describe('damage', () => {
     expect(target.hp).toBe(0);
   });
 
+  it('passes through a teammate (no damage, no push) and hits the enemy behind it', () => {
+    const { s, target } = duelSetup(0.9);
+    const enemy = addEntity(s.world, { x: 0, y: 0, z: -16 });
+    s.world.entities[0]!.team = 0;
+    target.team = 0;
+    enemy.team = 1;
+    fireAndCollect(s);
+    expect(target.hp).toBe(100);
+    expect(target.vel.z).toBe(0);
+    expect(enemy.hp).toBe(66);
+  });
+
   it('leaves invulnerable entities (playground dummies) unharmed', () => {
     const { s, target } = duelSetup(0.9);
     target.invulnerable = true;

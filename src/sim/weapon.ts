@@ -131,6 +131,8 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
     if (i === index) continue;
     const target = entities[i] as EntityState;
     if (!target.alive) continue;
+    // No friendly fire (v3 M28): the shot passes through a teammate.
+    if (e.team >= 0 && target.team === e.team) continue;
     const seen = world.hitPosition?.(index, i) ?? target.pos;
     raycastEntity(origin, dir, seen, bodyExtents(target, config, targetExtents), i);
   }
