@@ -5536,3 +5536,18 @@ body {
 .player-dead .hit-marker {
   visibility: hidden;
 }
+
+/* v3 M29 playtest ("on a desktop monitor the menu looks too small"): the menus grow on
+   big screens. A laptop (up to ~1600 CSS px, e.g. 1920 at 125 % scaling) stays as it is;
+   a Full HD monitor gets a quarter more, 1440p and up half more. */
+@media (min-width: 1800px) and (min-height: 950px) {
+  .menu-screen {
+    zoom: 1.25;
+  }
+}
+
+@media (min-width: 2400px) and (min-height: 1300px) {
+  .menu-screen {
+    zoom: 1.5;
+  }
+}
