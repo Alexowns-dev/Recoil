@@ -5,7 +5,8 @@ import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
 import { adsFraction, gunOf, gunSpread } from '../sim/gun';
-import { Buttons, type InputCmd, type LevelDef } from '../sim/types';
+import { Buttons, SimEventKind, type InputCmd, type LevelDef } from '../sim/types';
+import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio } from '../audio/gameAudio';
 import { playSound, playSoundAt } from '../audio/synth';
@@ -39,6 +40,8 @@ import { applyCrosshair } from '../ui/crosshair';
 import { BrawlFlow } from '../ui/brawlFlow';
 import { TdmFlow } from '../ui/tdmFlow';
 import { createNextMatch } from './nextMatch';
+import { DeathCamera } from '../render/deathCamera';
+import { DeathScreen, type KillerInfo } from '../ui/deathScreen';
 import { DuelFlow } from '../ui/duelFlow';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
@@ -178,6 +181,28 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   // result screen; duels and Brawls, offline and online. Made after the feedback, so it
   // can listen to the shots too.
   const muzzle = new Vector3();
+  const nameOf = (e: number): string =>
+    e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot'));
+  const colorOf = (e: number): string =>
+    e === 0 ? activeStyle().accent : (modes.brawlNames?.color(e) ?? activeStyle().opponentText);
+  // Death and respawn (v3 M29 playtest): the view falls, a card names who got you, the
+  // picture fades back in on the respawn.
+  const deathCam = new DeathCamera();
+  const deathScreen = new DeathScreen(root);
+  let killer: KillerInfo | null = null;
+  let wasAlive = true;
+  {
+    const before = session.onEvent;
+    session.onEvent = (event) => {
+      before?.(event);
+      if (event.kind !== SimEventKind.kill || event.entity !== 0) return;
+      const by = event.other;
+      const k = by >= 0 && by !== 0 ? session.world.entities[by] : undefined;
+      killer = k
+        ? { name: nameOf(by), color: colorOf(by), weapon: GUN_NAMES[k.weapon] ?? '', hp: k.hp }
+        : null;
+    };
+  }
   const killCam = fight
     ? createKillCam(
         session,
@@ -187,12 +212,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         effects,
         sparks,
         {
-          name: (e) =>
-            e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot')),
-          color: (e) =>
-            e === 0
-              ? activeStyle().accent
-              : (modes.brawlNames?.color(e) ?? activeStyle().opponentText),
+          name: nameOf,
+          color: colorOf,
           detail: (e) =>
             e === 0
               ? `Level ${levelFor(loadProfile().xp).level}`
@@ -254,6 +275,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   );
   const restart = (weapon?: number): void => {
     nextMatch.cancel();
+    deathCam.reset();
+    deathScreen.reset();
     modes.restart(weapon);
     // The round starts with its class gun in hand (v3 M29), not the last key pressed.
     sampler.select(session.player.weapon);
@@ -473,13 +496,19 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   let debugCamera: Camera | null = null;
   // The weapon and speed lines over the world (inside the post chain when there is one).
   const overlays = [
-    (r: WebGLRenderer): void => weaponView.render(r),
+    // No gun in hand while dead (v3 M29).
+    (r: WebGLRenderer): void => {
+      if (session.player.alive || manual) weaponView.render(r);
+    },
     (r: WebGLRenderer): void => speedLines.render(r),
   ];
   const killCamOverlays = [(r: WebGLRenderer): void => weaponView.render(r)];
   const eye = new Vector3();
+  let lastRenderAt = performance.now();
   const renderFrame = (alpha: number): void => {
     const now = performance.now();
+    const frameDt = Math.min(0.1, (now - lastRenderAt) / 1000);
+    lastRenderAt = now;
     const replaying = killCam?.frame(now, camera) ?? false;
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
@@ -488,7 +517,19 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     arrow.update(debug.isVisible, eye, session.player.vel);
     // The landing dip is left out in manual test mode (screenshots must not depend on timing).
     const dip = manual ? 0 : landing.offset + cameraMotion.bob;
-    if (!replaying) camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
+    // Dead: the view sinks and tips over; back alive: it rises from a crouch, gun drawn.
+    const alive = session.player.alive;
+    if (alive && !wasAlive && !replaying) {
+      eyeHeight.snap(config.body.crouchEyeHeight);
+      weaponView.drawIn();
+      killer = null;
+    }
+    wasAlive = alive;
+    deathCam.update(frameDt, alive || replaying || manual);
+    if (replaying) deathScreen.reset();
+    else if (fight) deathScreen.update(alive, killer);
+    if (!replaying)
+      camera.position.set(eye.x, eye.y + eyeHeight.value + dip + deathCam.drop, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     // The view kick of recent shots rides on top of the aim (the sim shoots along both).
     if (replaying) {
@@ -496,7 +537,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     } else if (manual) {
       const p = session.player;
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
-    } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
+    } else
+      camera.rotation.set(
+        look.pitch + punchPitch + deathCam.pitch,
+        look.yaw + punchYaw,
+        cameraMotion.roll + deathCam.roll,
+      );
     // Mode overlays (enemy health bars) test sight lines from this frame's camera: with
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();

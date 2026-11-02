@@ -23,6 +23,8 @@ import { animateSkin, createGunModels, type GunColors, type GunModel } from './g
 import { activeStyle } from './style';
 
 /** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
+/** s the gun takes to come up after a respawn. */
+const SPAWN_DRAW_TIME = 0.4;
 const BASE = new Vector3(0.19, -0.165, -0.55);
 const SCALE = 0.66;
 /** rad: from the hip the gun turns a little toward the center of the screen. */
@@ -128,6 +130,8 @@ export class WeaponView {
   /** The gun coming in while the old one is still going down (null: none). */
   private incoming: GunModel | null = null;
   private holsterAge = HOLSTER_TIME;
+  /** s since the gun was drawn on a respawn (Infinity: not drawing). */
+  private drawAge = Infinity;
   private readonly switchPose: SwitchPose = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0 };
   private readonly ndc = new Vector3();
   private readonly ray = new Vector3();
@@ -210,6 +214,11 @@ export class WeaponView {
     this.flash.rotation.z = Math.random() * Math.PI;
   }
 
+  /** Draws the gun as on a switch (v3 M29: after a respawn). */
+  drawIn(): void {
+    this.drawAge = 0;
+  }
+
   update(dt: number, m: WeaponMotion): void {
     // A switch: the old gun goes down first (render only), then the new one comes up.
     const next = this.models[m.weapon];
@@ -271,8 +280,11 @@ export class WeaponView {
 
     // The switch (holster, then draw), and the reload: down, tilted, back up.
     const pose = this.switchPose;
+    this.drawAge += dt;
     if (holstering) switchPose('holster', this.holsterAge / HOLSTER_TIME, pose);
-    else {
+    else if (m.switching <= 0 && this.drawAge < SPAWN_DRAW_TIME) {
+      switchPose('draw', this.drawAge / SPAWN_DRAW_TIME, pose);
+    } else {
       // The draw takes what is left of the switch time after the holster.
       const total = Math.max(0.05, m.switchTime - HOLSTER_TIME);
       const left = m.switching * m.switchTime;
