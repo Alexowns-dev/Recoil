@@ -6,7 +6,7 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
   // v2 M27 lobby: mode and map cards open pickers; difficulty and Play stay in view.
   await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
   await page.locator('[data-click="pick-mode"]').click();
-  await expect(page.locator('button[data-mode]')).toHaveCount(5);
+  await expect(page.locator('button[data-mode]')).toHaveCount(4);
   await page.screenshot({ path: 'artifacts/m27-menu-modes.png' });
   await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('button[data-bot="medium"]')).toBeVisible();

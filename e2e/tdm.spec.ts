@@ -89,14 +89,3 @@ test('map vote after the match: two maps and Random, bots vote, the winner loads
   expect(name.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
-
-test('main menu: Quick Play starts a match of the playlist (v3 M29)', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('[data-click="pick-mode"]').click();
-  await page.locator('button[data-mode="quick"]').click();
-  await expect(page.locator('.map-pick')).toBeHidden();
-  await expect(page.locator('.play-main')).toHaveText('Quick Play');
-  await page.screenshot({ path: 'artifacts/m29-menu-quick.png' });
-  await page.locator('[data-click="play"]').click();
-  await expect(page).toHaveURL(/playlist=quick/);
-});
