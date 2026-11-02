@@ -104,7 +104,7 @@ export function startMainMenu(root: HTMLElement): void {
   // The maps of the chosen fight (practice keeps the duel maps behind it).
   const fightOf = (m: MenuMode): ArenaMode => (m === 'practice' ? 'duel' : m);
   const pool = (): ArenaInfo[] => arenasFor(fightOf(mode));
-  // Without a fitting choice: the first map, for Team Deathmatch the newest (Harbor).
+  // Without a fitting choice: the first map, for Team Deathmatch the newest (Freighter).
   const info = (): ArenaInfo => {
     const maps = pool();
     const fallback = mode === 'tdm' ? maps[maps.length - 1] : maps[0];

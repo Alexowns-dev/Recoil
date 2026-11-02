@@ -208,7 +208,7 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
     uCamera: { value: new Vector3() },
     uTime: { value: 0 },
   };
-  // A level on the water (v3 M28 Harbor): the sea instead of the cloud sea, the port
+  // A level on the water (v3 M28, Freighter since M29): the sea instead of the cloud sea, the port
   // around it instead of far islands, quay walls instead of rock bases.
   const water = level.water;
   const sea = water !== undefined ? createWaterMaterial(style, w, sunDir) : null;

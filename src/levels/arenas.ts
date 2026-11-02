@@ -3,7 +3,7 @@ import { duel1 } from './duel1';
 import { duel2 } from './duel2';
 import { duel3 } from './duel3';
 import { foundry } from './foundry';
-import { harbor } from './harbor';
+import { freighter } from './freighter';
 
 /** The fights a map is made for (v3 M28: the big ones host Team Deathmatch). */
 export type ArenaMode = 'duel' | 'brawl' | 'tdm';
@@ -58,12 +58,12 @@ export const ARENAS: readonly ArenaInfo[] = [
     modes: ['duel', 'brawl', 'tdm'],
   },
   {
-    level: harbor,
-    name: 'Harbor',
+    level: freighter,
+    name: 'Freighter',
     size: 'Huge',
-    mood: 'Morning',
+    mood: 'Dusk',
     blurb:
-      'A container port at sunrise. Three lanes: the open quay, the yard under the crane, the fish hall. Water all around.',
+      'A freighter across the middle of the dock. Through the hold or over the deck, past the dry dock or through the rail yard.',
     brawlBots: 7,
     modes: ['tdm'],
   },

@@ -20,7 +20,7 @@ const PAGES = [
   'level=duel-2&mode=brawl&bot=easy',
   'level=duel-3&mode=brawl&bot=insane',
   'level=foundry&mode=brawl&bot=medium',
-  'level=harbor&mode=tdm&bot=hard',
+  'level=freighter&mode=tdm&bot=hard',
   'level=foundry&mode=tdm&bot=easy',
 ];
 

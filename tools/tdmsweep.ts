@@ -12,7 +12,7 @@ import { GUN_NAMES } from '../src/ui/weaponHud';
  * flips and the tick cost; how the bots play (v3 M29): kills per gun, slides, recoil
  * boosts and lane changes per bot and minute.
  */
-const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'harbor')];
+const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'freighter')];
 const MATCHES = Number(process.argv[2] ?? 6);
 for (const level of maps) {
   const wins = [0, 0, 0];

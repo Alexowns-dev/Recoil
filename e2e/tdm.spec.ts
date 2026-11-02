@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 
-test('team deathmatch on Harbor: team scores, tags, Tab tables, result (v3 M28)', async ({
+test('team deathmatch on Freighter: team scores, tags, Tab tables, result (v3 M28)', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1&level=harbor&mode=tdm&bot=hard');
+  await page.goto('/?test=1&level=freighter&mode=tdm&bot=hard');
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
   await expect(page.locator('.tdm-team.blue small')).toHaveText('Blue');
   // 50 s of game time: the teams meet in the lanes and score.
@@ -35,7 +35,7 @@ test('team deathmatch flow: deploy, then Victory, Defeat or Draw at the end (v3 
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1&flow=1&level=harbor&mode=tdm&bot=easy');
+  await page.goto('/?test=1&flow=1&level=freighter&mode=tdm&bot=easy');
   await expect(page.locator('.flow-title')).toHaveText('Team Deathmatch');
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__kickflip?.getDuel()?.ticksLeft !== undefined);
@@ -49,7 +49,7 @@ test('team deathmatch flow: deploy, then Victory, Defeat or Draw at the end (v3 
   expect(errors).toEqual([]);
 });
 
-test('main menu: Team Deathmatch lists only the big maps and starts Harbor (v3 M28)', async ({
+test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v3 M28)', async ({
   page,
 }) => {
   await page.goto('/');
@@ -58,10 +58,10 @@ test('main menu: Team Deathmatch lists only the big maps and starts Harbor (v3 M
   await page.locator('[data-click="pick-map"]').click();
   await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(3);
   await expect(page.locator('button[data-arena="duel-1"]')).toBeHidden();
-  await page.locator('button[data-arena="harbor"]').click();
-  await expect(page.locator('.play-sub')).toContainText('Harbor · 4 vs 4');
+  await page.locator('button[data-arena="freighter"]').click();
+  await expect(page.locator('.play-sub')).toContainText('Freighter · 4 vs 4');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/m28-menu-tdm.png' });
   await page.locator('[data-click="play"]').click();
-  await expect(page).toHaveURL(/level=harbor&mode=tdm/);
+  await expect(page).toHaveURL(/level=freighter&mode=tdm/);
 });

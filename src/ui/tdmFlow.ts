@@ -6,7 +6,7 @@ import type { BrawlNames } from './brawlHud';
 import { teamTables } from './tdmHud';
 
 export interface TdmFlowDeps {
-  /** Shown over the title, e.g. "Harbor · 4 vs 4 · Hard bots". */
+  /** Shown over the title, e.g. "Freighter · 4 vs 4 · Hard bots". */
   subtitle: string;
   kills: number;
   minutes: number;

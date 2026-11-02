@@ -143,33 +143,33 @@ export function activeStyle(): StyleDef {
   return active;
 }
 
-// Harbor (v3 M28): a container port in the early morning; concrete quays, painted
-// cladding, colorful containers, turquoise water, a low sun from the east.
-const HARBOR: Partial<StyleDef> & { world?: Partial<IslesWorld> } = {
-  sky: 0xf4d8b6,
-  materials: { floor: 0x8e8c86, wall: 0xd6d0c2, platform: 0xb4532f },
-  topColors: { floor: 0xa4a29b, wall: 0x868b90, platform: 0x8a8a84 },
+// Freighter (v3 M29): a dock at dusk. Dark wet asphalt, painted steel, a low orange sun
+// in the west under a deep blue sky, dark water with a glittering sun path.
+const EVENING: Partial<StyleDef> & { world?: Partial<IslesWorld> } = {
+  sky: 0xf0a06a,
+  materials: { floor: 0x6a6c70, wall: 0x9a968e, platform: 0x8a6a46 },
+  topColors: { floor: 0x5e6166, wall: 0x6a6d72, platform: 0x7a7066 },
   layers: {
     floor: { top: SurfaceLayer.concrete, side: SurfaceLayer.blocks },
     wall: { top: SurfaceLayer.concrete, side: SurfaceLayer.cladding },
-    platform: { top: SurfaceLayer.cladding, side: SurfaceLayer.cladding },
+    platform: { top: SurfaceLayer.plates, side: SurfaceLayer.cladding },
   },
-  shade: [0.54, 0.55, 0.68],
-  gridColor: 0x1d2228,
+  shade: [0.56, 0.54, 0.66],
+  gridColor: 0x101216,
   grid: [0.02, 0.05],
-  edgeColor: 0xfff0d8,
-  edgeAmount: 0.2,
+  edgeColor: 0xffd9b0,
+  edgeAmount: 0.18,
   world: {
-    skyTop: 0x5b97d4,
-    sunDir: [0.72, 0.36, 0.3],
-    sunColor: 0xffd4a0,
-    cloudLight: 0xfff3e2,
-    cloudShadow: 0xc9b7a2,
-    rockLight: 0x6c6a66,
-    rockDark: 0x3d3c3a,
-    islandTop: 0x8a8f8c,
-    waterDeep: 0x14505e,
-    waterShallow: 0x3aa29c,
+    skyTop: 0x253063,
+    sunDir: [-0.7, 0.34, 0.3],
+    sunColor: 0xffa055,
+    cloudLight: 0xffd2b0,
+    cloudShadow: 0x7a5a6a,
+    rockLight: 0x5a5856,
+    rockDark: 0x2e2d2c,
+    islandTop: 0x6a6f70,
+    waterDeep: 0x0f2a3a,
+    waterShallow: 0x1f5560,
   },
 };
 
@@ -236,7 +236,7 @@ const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorl
       islandTop: 0x6b6a62,
     },
   },
-  harbor: HARBOR,
+  evening: EVENING,
 };
 
 /** The active style with a level's theme applied (the look of everything built after it). */
