@@ -16,7 +16,7 @@ import { groundAhead, keepOnGround, moveAxes, safeAround } from './ground';
 import { BotMemory } from './memory';
 import { Navigator } from './navigation';
 import { canSee, eyeOf } from './perception';
-import { pickWeapon, rollPersonality, type Personality } from './personality';
+import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
 
 const DEG = Math.PI / 180;
@@ -77,6 +77,14 @@ export class Bot {
   private wantWeapon: number = WeaponId.pistol;
   private wantTicks = 0;
   private pull: { x: number; z: number } | null = null;
+  /**
+   * Team Deathmatch (v3 M29): moves like a player in a team match. It walks while it
+   * clears the area around its lane's front (careful styles more often), slides more and
+   * jumps out of slides, hops on the way, and its role stays fixed for the match.
+   */
+  teamPlay = false;
+  private walking = false;
+  private paceTicks = 0;
   private readonly history = new Float64Array(HISTORY * 3);
   private historyCount = 0;
   private historyNext = 0;
@@ -104,9 +112,20 @@ export class Bot {
     return this.tactics?.mode ?? Mode.roam;
   }
 
-  /** A new round: a new personality. */
+  /** A fixed role (Team Deathmatch): kept over rounds until set again. */
+  setPersonality(name: Personality['name']): void {
+    this.role = name;
+    this.personality = personalityNamed(name);
+    if (this.tactics) this.tactics.personality = this.personality;
+  }
+
+  private role: Personality['name'] | null = null;
+
+  /** A new round: a new personality (unless it has a fixed role). */
   newRound(): void {
-    this.personality = rollPersonality(this.rng, this.skill.weapons);
+    this.personality = this.role
+      ? personalityNamed(this.role)
+      : rollPersonality(this.rng, this.skill.weapons);
     if (this.tactics) this.tactics.personality = this.personality;
   }
 
@@ -292,7 +311,9 @@ export class Bot {
 
     // A recoil boost: jump, look straight down, fire once in the air (charged guns only).
     if (this.boostTicks === 0 && !reacting && me.onGround && mode !== Mode.hold) {
-      const roll = this.rng.next() < 0.0025 * p.jumpy * s.tactics;
+      // In a team match boosting is the jumper's thing; the others boost now and then.
+      const team = this.teamPlay && p.name !== 'jumper' ? 0.3 : 1;
+      const roll = this.rng.next() < 0.0025 * p.jumpy * s.tactics * team;
       if (roll && gun.usesCharge && me.charges > 0 && safeAround(level.boxes, me, wish.x, wish.z)) {
         this.boostTicks = BOOST_TICKS;
       }
@@ -350,23 +371,50 @@ export class Bot {
     if (mode === Mode.hunt && (mem.age(tick) > 2 || p.aggression > 0.6)) {
       c.buttons |= Buttons.sprint;
     }
+    if (this.teamPlay && !reacting) this.teamPace(me, mode, p);
     if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);
+      const slides = s.slideChance * p.jumpy * (this.teamPlay ? 2.5 : 1);
       if (
         this.slideHold === 0 &&
         me.onGround &&
         c.moveZ > 0 &&
         speed >= SLIDE_SPEED &&
-        this.rng.next() < s.slideChance * p.jumpy
+        this.rng.next() < slides
       ) {
         this.slideHold = SLIDE_HOLD;
+      }
+      // On the way, lively styles hop now and then (like a player bunny-hopping along).
+      if (this.teamPlay && me.onGround && this.slideHold === 0) {
+        if (this.rng.next() < 0.0035 * p.jumpy) c.buttons |= Buttons.jump;
       }
     }
     if (this.slideHold > 0) {
       this.slideHold--;
       c.buttons |= Buttons.crouch;
+      // A slide jump: out of the slide at speed, keeping the momentum.
+      if (this.teamPlay && this.slideHold === SLIDE_HOLD - 12 && p.jumpy >= 1) {
+        if (this.rng.next() < 0.6) {
+          c.buttons |= Buttons.jump;
+          this.slideHold = 0;
+        }
+      }
     }
     return this.output();
+  }
+
+  /**
+   * Team play pace: near its lane's front (where enemies may be) it walks some of the
+   * time, rolled every few seconds; careful styles walk more, rushers hardly ever.
+   */
+  private teamPace(me: EntityState, mode: Mode, p: Personality): void {
+    if (--this.paceTicks <= 0) {
+      this.paceTicks = secondsToTicks(this.rng.range(1.5, 4));
+      this.walking = this.rng.next() < 0.75 - p.aggression * 0.7;
+    }
+    const pull = this.pull;
+    const near = pull !== null && Math.hypot(me.pos.x - pull.x, me.pos.z - pull.z) < 14;
+    if (this.walking && near && mode === Mode.roam) this.cmd.buttons &= ~Buttons.sprint;
   }
 
   private output(): InputCmd {

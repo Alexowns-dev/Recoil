@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { canSee } from '../../bot/perception';
 import { foundry } from '../../levels/foundry';
-import { botDifficulties, cloneConfig, defaultConfig, secondsToTicks } from '../../sim/config';
+import {
+  botDifficulties,
+  cloneConfig,
+  defaultConfig,
+  secondsToTicks,
+  WeaponId,
+} from '../../sim/config';
 import { hashWorld } from '../../sim/hash';
 import { createInputCmd } from '../../sim/input';
 import { TdmMatch } from '../tdmMatch';
@@ -133,5 +139,27 @@ describe('team deathmatch (v3 M28)', () => {
     expect(kills).toBeGreaterThan(3);
     // Every bot took a lane.
     for (let i = 0; i < m.botCount; i++) expect(m.laneOf[m.entityOf(i)]).toBeGreaterThanOrEqual(0);
+  });
+
+  it('gives each team fixed roles, the rifle only to its sniper (v3 M29)', () => {
+    const m = match(4);
+    const roles = [0, 1].map((t) =>
+      m.mode.scores
+        .filter((s) => s.team === t && s.entity !== 0)
+        .map((s) => m.roleOf(s.entity))
+        .sort(),
+    );
+    expect(roles[0]).toEqual(['jumper', 'rusher', 'sniper']);
+    expect(roles[1]).toEqual(['jumper', 'lurker', 'rusher', 'sniper']);
+    let rifles = 0;
+    let other = 0;
+    m.session.onShot = (shot) => {
+      if (shot.weapon !== WeaponId.sniper) return;
+      if (m.roleOf(shot.shooter) === 'sniper') rifles++;
+      else other++;
+    };
+    play(m, secondsToTicks(60));
+    expect(other).toBe(0);
+    expect(rifles).toBeGreaterThan(0);
   });
 });

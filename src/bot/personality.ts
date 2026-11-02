@@ -66,6 +66,11 @@ const PERSONALITIES: readonly Personality[] = [
   },
 ];
 
+/** A personality by name (Team Deathmatch gives each bot a role, v3 M29). */
+export function personalityNamed(name: Personality['name']): Personality {
+  return PERSONALITIES.find((p) => p.name === name) ?? (PERSONALITIES[1] as Personality);
+}
+
 /** A random personality that fits the guns it has (a sniper needs the sniper). */
 export function rollPersonality(rng: Prng, weapons: readonly number[]): Personality {
   const fits = PERSONALITIES.filter((p) => p.prefer < 0 || weapons.includes(p.prefer));
@@ -75,13 +80,16 @@ export function rollPersonality(rng: Prng, weapons: readonly number[]): Personal
 /** m: closer than this it takes the SMG, further than this the sniper (if it has them). */
 const SMG_RANGE = 9;
 const SNIPER_RANGE = 15;
+/** m a rusher without a sniper still takes its SMG to. */
+const SMG_RUSH_RANGE = 25;
 
 /** The gun for a distance: its favorite if the distance suits it, else by distance. */
 export function pickWeapon(weapons: readonly number[], prefer: number, distance: number): number {
   const has = (w: number): boolean => weapons.includes(w);
+  // A rusher without a rifle keeps its SMG further out (v3 M29: Team Deathmatch roles).
   const suits =
     prefer === WeaponId.smg
-      ? distance < SNIPER_RANGE
+      ? distance < (has(WeaponId.sniper) ? SNIPER_RANGE : SMG_RUSH_RANGE)
       : prefer === WeaponId.sniper
         ? distance > SMG_RANGE
         : prefer >= 0;

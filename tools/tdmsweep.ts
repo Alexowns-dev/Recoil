@@ -3,12 +3,14 @@ import { foundry } from '../src/levels/foundry';
 import { levels } from '../src/levels';
 import { botDifficulties, cloneConfig, defaultConfig, secondsToTicks } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
-import type { EntityState, LevelDef } from '../src/sim/types';
+import { SimEventKind, type EntityState, type LevelDef } from '../src/sim/types';
+import { GUN_NAMES } from '../src/ui/weaponHud';
 
 /**
  * Headless Team Deathmatch (v3 M28): bot-only 4 vs 4 matches per TDM map. Prints team
  * wins, score, how many deaths came within 3 s of a respawn (spawn kills), lane use, spawn
- * flips and the tick cost.
+ * flips and the tick cost; how the bots play (v3 M29): kills per gun, slides, recoil
+ * boosts and lane changes per bot and minute.
  */
 const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'harbor')];
 const MATCHES = Number(process.argv[2] ?? 6);
@@ -22,6 +24,10 @@ for (const level of maps) {
   let ms = 0;
   let firstContact = 0;
   const lanes = [0, 0, 0, 0, 0];
+  const byGun = new Map<string, number>();
+  let slides = 0;
+  let boosts = 0;
+  let laneChanges = 0;
   for (let seed = 1; seed <= MATCHES; seed++) {
     const skill = botDifficulties.medium;
     const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, skill);
@@ -31,7 +37,23 @@ for (const level of maps) {
     let first = -1;
     m.onRespawn = (e) => (born[e] = world.tick);
     for (const s of m.mode.scores) born[s.entity] = 0;
-    m.mode.onScore = (_k, v) => {
+    const lastLane: number[] = [];
+    m.session.onEvent = (e) => {
+      if (e.kind === SimEventKind.slideStart) slides++;
+    };
+    m.session.onShot = (shot) => {
+      const e = world.entities[shot.shooter] as EntityState;
+      const dx = shot.end.x - shot.origin.x;
+      const dz = shot.end.z - shot.origin.z;
+      const dy = shot.end.y - shot.origin.y;
+      // Straight down from the air: a recoil boost (not a shot at someone below).
+      if (shot.recoil && !e.onGround && dy < -2 * Math.hypot(dx, dz)) boosts++;
+    };
+    m.mode.onScore = (k, v, reason) => {
+      if (k >= 0 && reason === 'kill') {
+        const gun = GUN_NAMES[(world.entities[k] as EntityState).weapon] ?? '?';
+        byGun.set(gun, (byGun.get(gun) ?? 0) + 1);
+      }
       if (first < 0) first = world.tick;
       deaths++;
       if (world.tick - (born[v] ?? -1e9) < secondsToTicks(3)) spawnKills++;
@@ -51,6 +73,8 @@ for (const level of maps) {
           const e = m.entityOf(i);
           if ((world.entities[e] as EntityState).alive)
             lanes[m.laneOf[e] ?? 4] = (lanes[m.laneOf[e] ?? 4] ?? 0) + 1;
+          if (lastLane[e] !== undefined && lastLane[e] !== m.laneOf[e]) laneChanges++;
+          lastLane[e] = m.laneOf[e] ?? 0;
         }
       }
     }
@@ -66,5 +90,11 @@ for (const level of maps) {
       `first kill ${(firstContact / MATCHES).toFixed(1)} s | spawn deaths <3 s ${spawnKills}/${deaths} ` +
       `(${((100 * spawnKills) / Math.max(1, deaths)).toFixed(1)} %) | flips ${(flips / MATCHES).toFixed(1)} | ` +
       `lane time ${lanes.slice(0, 3).join('/')} | ${(ms / MATCHES).toFixed(3)} ms/tick`,
+  );
+  const perBotMinute = (n: number): string => ((n / (seconds / 60) / 7) * 1).toFixed(2);
+  const total = [...byGun.values()].reduce((a, b) => a + b, 0);
+  console.log(
+    `         kills by gun ${[...byGun].map(([g, n]) => `${g} ${Math.round((100 * n) / total)} %`).join(', ')} | ` +
+      `per bot and minute: slides ${perBotMinute(slides)}, boosts ${perBotMinute(boosts)}, lane changes ${perBotMinute(laneChanges)}`,
   );
 }
