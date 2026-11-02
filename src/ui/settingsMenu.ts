@@ -5,6 +5,7 @@ import {
   ACTIONS,
   clearKey,
   keyLabel,
+  mouseCode,
   MAX_KEYS_PER_ACTION,
   rebind,
   type Action,
@@ -175,6 +176,24 @@ export class SettingsMenu {
       },
       true,
     );
+    // Mouse buttons bind too (middle and the side buttons, v3 M29).
+    window.addEventListener(
+      'mousedown',
+      (e) => {
+        const code = mouseCode(e.button);
+        if (!this.capture || !code) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const { action, slot } = this.capture;
+        this.capture = null;
+        this.update({ bindings: rebind(this.settings.bindings, action, slot, code) }, true);
+      },
+      true,
+    );
+    // No history jump from a side button while the settings are open.
+    window.addEventListener('mouseup', (e) => {
+      if (this.visible && mouseCode(e.button)) e.preventDefault();
+    });
     this.render();
   }
 
@@ -263,7 +282,7 @@ export class SettingsMenu {
             const slots = Array.from({ length: MAX_KEYS_PER_ACTION }, (_, slot) => {
               const waiting = this.capture?.action === action && this.capture.slot === slot;
               const code = s.bindings[action][slot];
-              const text = waiting ? 'press a key…' : code ? keyLabel(code) : '—';
+              const text = waiting ? 'press a key or mouse button…' : code ? keyLabel(code) : '—';
               const clear =
                 code && !waiting
                   ? `<span class="key-clear" data-click="clear" data-action="${action}" data-slot="${slot}" title="Remove">×</span>`
@@ -272,7 +291,7 @@ export class SettingsMenu {
             }).join('');
             return `<div class="set-row set-keys"><span class="set-label">${ACTION_LABELS[action]}</span>${slots}</div>`;
           }).join('') +
-          '<p class="set-note">Shoot: left mouse button · Pause: Esc</p>';
+          '<p class="set-note">Shoot: left mouse button · Aim: right mouse button · Pause: Esc. Middle and side mouse buttons can be bound too.</p>';
     const tabs = TABS.map(
       ([id, label]) =>
         `<button class="set-tab${id === tab ? ' active' : ''}" data-click="tab" data-tab="${id}">${label}</button>`,

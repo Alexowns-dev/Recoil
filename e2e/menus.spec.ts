@@ -95,3 +95,51 @@ for (const id of Object.keys(levels)) {
     expect(drawCalls).toBeLessThan(100);
   });
 }
+
+test('a side mouse button binds to an action and stays after a reload (v3 M29)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Controls' }).click();
+  await page.locator('[data-click="bind"][data-action="jump"][data-slot="1"]').click();
+  // Playwright's mouse has no side buttons: send the browser's event for "back" (button 3).
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new MouseEvent('mousedown', { button: 3, bubbles: true, cancelable: true }),
+    );
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true, cancelable: true }));
+  });
+  const slot = page.locator('[data-click="bind"][data-action="jump"][data-slot="1"]');
+  await expect(slot).toContainText('Mouse 4');
+  await page.screenshot({ path: 'artifacts/m29-bind-mouse.png' });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Controls' }).click();
+  await expect(slot).toContainText('Mouse 4');
+});
+
+test('an action on a side mouse button works in the game (v3 M29)', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('kickflip.settings.v1') ?? '{}');
+    s.bindings = { ...(s.bindings ?? {}), jump: ['Mouse4'] };
+    localStorage.setItem('kickflip.settings.v1', JSON.stringify(s));
+  });
+  await page.goto('/?test=1&level=playground');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  const url = page.url();
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new MouseEvent('mousedown', { button: 3, bubbles: true, cancelable: true }),
+    );
+  });
+  await page.waitForFunction(() => window.__kickflip!.getPlayer().pos.y > 0.3, null, {
+    timeout: 5_000,
+  });
+  await page.evaluate(() => {
+    window.dispatchEvent(new MouseEvent('mouseup', { button: 3, bubbles: true, cancelable: true }));
+  });
+  // The browser's "back" did not happen.
+  expect(page.url()).toBe(url);
+});

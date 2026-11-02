@@ -1,4 +1,7 @@
-/** Keyboard actions (shooting stays on the left mouse button, aiming on the right). */
+/**
+ * Bindable actions (shooting stays on the left mouse button, aiming on the right). Keys and,
+ * since v3 M29, the middle and side mouse buttons (`Mouse3`, `Mouse4`, `Mouse5`).
+ */
 export const ACTIONS = [
   'forward',
   'back',
@@ -17,7 +20,7 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** Up to two `KeyboardEvent.code`s per action. */
+/** Up to two codes per action: `KeyboardEvent.code`s or mouse button codes. */
 export type Bindings = Record<Action, string[]>;
 
 export const MAX_KEYS_PER_ACTION = 2;
@@ -71,6 +74,15 @@ const RESERVED = new Set([
   'F11',
   'F12',
 ]);
+
+/**
+ * The code of a bindable mouse button (`MouseEvent.button`): middle (1) and the side
+ * buttons back (3) and forward (4), named like most games do (Mouse 3/4/5). Left and right
+ * stay shooting and aiming: null.
+ */
+export function mouseCode(button: number): string | null {
+  return button === 1 ? 'Mouse3' : button === 3 ? 'Mouse4' : button === 4 ? 'Mouse5' : null;
+}
 
 export function isBindable(code: string): boolean {
   return code.length > 0 && !RESERVED.has(code);
@@ -133,6 +145,9 @@ export function boundCodes(b: Bindings): Set<string> {
 
 /** Readable key name for menus, e.g. "KeyW" -> "W", "ShiftLeft" -> "Left Shift". */
 export function keyLabel(code: string): string {
+  if (code === 'Mouse3') return 'Mouse 3';
+  if (code === 'Mouse4') return 'Mouse 4';
+  if (code === 'Mouse5') return 'Mouse 5';
   if (code.startsWith('Key')) return code.slice(3);
   if (code.startsWith('Digit')) return code.slice(5);
   if (code.endsWith('Left')) return `Left ${code.slice(0, -4)}`;

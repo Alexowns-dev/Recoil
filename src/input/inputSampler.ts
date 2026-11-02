@@ -1,7 +1,7 @@
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import { WEAPON_COUNT } from '../sim/config';
 import { Buttons, selectWeaponBits, type InputCmd } from '../sim/types';
-import { defaultBindings, type Action, type Bindings } from './bindings';
+import { defaultBindings, mouseCode, type Action, type Bindings } from './bindings';
 import type { Keyboard } from './keyboard';
 import type { MouseLook } from './mouseLook';
 
@@ -32,6 +32,8 @@ export class InputSampler {
   ) {
     target.addEventListener('mousedown', (e) => {
       if (!this.look.enabled) return;
+      const code = mouseCode(e.button);
+      if (code) this.pressed(code, e.timeStamp);
       if (e.button === 2) this.aimHeld = true;
       if (e.button !== 0) return;
       this.fireHeld = true;
@@ -59,19 +61,23 @@ export class InputSampler {
       { passive: true },
     );
     target.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
-      const b = this.bindings;
-      if (b.weapon1.includes(e.code)) this.select(0);
-      else if (b.weapon2.includes(e.code)) this.select(1);
-      else if (b.weapon3.includes(e.code)) this.select(2);
-      else if (b.weapon4.includes(e.code)) this.select(3);
-      else if (b.lastWeapon.includes(e.code)) this.select(this.previousWeapon);
-      if (!b.forward.includes(e.code)) return;
-      if (this.doubleTapSprint && e.timeStamp - this.lastForwardPress < DOUBLE_TAP_MS) {
-        this.sprintLatched = true;
-      }
-      this.lastForwardPress = e.timeStamp;
+      if (!e.repeat) this.pressed(e.code, e.timeStamp);
     });
+  }
+
+  /** A key or mouse button went down: weapon picks and the double-tap sprint. */
+  private pressed(code: string, time: number): void {
+    const b = this.bindings;
+    if (b.weapon1.includes(code)) this.select(0);
+    else if (b.weapon2.includes(code)) this.select(1);
+    else if (b.weapon3.includes(code)) this.select(2);
+    else if (b.weapon4.includes(code)) this.select(3);
+    else if (b.lastWeapon.includes(code)) this.select(this.previousWeapon);
+    if (!b.forward.includes(code)) return;
+    if (this.doubleTapSprint && time - this.lastForwardPress < DOUBLE_TAP_MS) {
+      this.sprintLatched = true;
+    }
+    this.lastForwardPress = time;
   }
 
   /** Selects weapon slot `slot` (the sim switches on the next tick). */

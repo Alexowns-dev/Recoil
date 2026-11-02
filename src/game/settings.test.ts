@@ -5,6 +5,7 @@ import {
   defaultBindings,
   isBindable,
   keyLabel,
+  mouseCode,
   rebind,
   sanitizeBindings,
 } from '../input/bindings';
@@ -93,6 +94,18 @@ describe('key bindings', () => {
     expect(keyLabel('ShiftLeft')).toBe('Left Shift');
     expect(keyLabel('Space')).toBe('Space');
     expect(keyLabel('ArrowUp')).toBe('Arrow Up');
+  });
+
+  it('bind the middle and side mouse buttons, not left and right (v3 M29)', () => {
+    expect([0, 1, 2, 3, 4].map(mouseCode)).toEqual([null, 'Mouse3', null, 'Mouse4', 'Mouse5']);
+    const b = rebind(defaultBindings, 'sprint', 1, 'Mouse4');
+    expect(b.sprint).toEqual(['ShiftLeft', 'Mouse4']);
+    const moved = rebind(b, 'jump', 0, 'Mouse4');
+    expect(moved.sprint).toEqual(['ShiftLeft']);
+    expect(moved.jump).toEqual(['Mouse4']);
+    // Stored mouse bindings survive a reload.
+    expect(sanitizeBindings(JSON.parse(JSON.stringify(moved))).jump).toEqual(['Mouse4']);
+    expect(keyLabel('Mouse5')).toBe('Mouse 5');
   });
 });
 
