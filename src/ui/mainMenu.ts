@@ -44,7 +44,32 @@ function goTo(levelId: string, bot?: string, aim?: string, mode?: string): void 
   const botPart = bot ? `&bot=${encodeURIComponent(bot)}` : '';
   const aimPart = aim ? `&aim=${encodeURIComponent(aim)}` : '';
   const modePart = mode ? `&mode=${encodeURIComponent(mode)}` : '';
-  window.location.href = `?level=${encodeURIComponent(levelId)}${modePart}${botPart}${aimPart}`;
+  leaveTo(`?level=${encodeURIComponent(levelId)}${modePart}${botPart}${aimPart}`);
+}
+
+/**
+ * Fades the menu to the loading screen's color, then loads `url` (v3 M29 playtest: the
+ * page went white): the new page starts on the same dark loading screen.
+ */
+function leaveTo(url: string): void {
+  if (document.querySelector('.page-leave')) return;
+  const veil = document.createElement('div');
+  veil.className = 'page-leave';
+  document.body.appendChild(veil);
+  void veil.offsetWidth;
+  veil.classList.add('on');
+  window.setTimeout(() => {
+    window.location.href = url;
+  }, 200);
+}
+
+/** Sets `el`'s text; a change fades the new text in (mode and map switches). */
+function swapText(el: HTMLElement, text: string): void {
+  if (el.textContent === text) return;
+  el.textContent = text;
+  el.classList.remove('swap');
+  void el.offsetWidth;
+  el.classList.add('swap');
 }
 
 /** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
@@ -55,7 +80,7 @@ function goOnline(room: string): void {
     const value = current.get(key);
     if (value !== null) params.set(key, value);
   }
-  window.location.href = `?${params.toString()}`;
+  leaveTo(`?${params.toString()}`);
 }
 
 const ARENA_KEY = 'kickflip.arena';
@@ -172,6 +197,11 @@ export function startMainMenu(root: HTMLElement): void {
       </div>
     </div>`;
   root.appendChild(menu);
+  // The lobby slides in one card after another (again on every return to the menu).
+  menu
+    .querySelectorAll<HTMLElement>('.mode-pick, .lobby-fight > *, .lobby-practice > *')
+    .forEach((el, i) => el.style.setProperty('--i', String(i)));
+  menu.classList.add('mm-in');
   const infoEl = menu.querySelector('.arena-info') as HTMLElement;
   const q = <T extends HTMLElement>(sel: string): T => menu.querySelector(sel) as T;
   const playMain = q('.play-main');
@@ -205,24 +235,34 @@ export function startMainMenu(root: HTMLElement): void {
     const tdm = mode === 'tdm';
     const card = MODE_CARDS.find((m) => m.mode === mode);
     const where = random ? 'Random arena' : a.name;
-    q('.lobby-mode').textContent = card?.name ?? mode;
-    q('.lobby-mode-text').textContent = card?.text ?? '';
+    swapText(q('.lobby-mode'), card?.name ?? mode);
+    swapText(q('.lobby-mode-text'), card?.text ?? '');
     q('.mode-pick').style.setProperty('--mode', card?.color ?? '#ffc94a');
-    q('.lobby-map').textContent = where;
+    swapText(q('.lobby-map'), where);
     const [w, d] = footprint(a.level);
-    q('.lobby-map-text').textContent = random
-      ? 'A different arena each time'
-      : `${a.size} · ${w}×${d} m · ${a.mood}`;
+    swapText(
+      q('.lobby-map-text'),
+      random ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
+    );
     const img = q<HTMLImageElement>('.lobby-map-img');
     img.hidden = random;
-    if (!random) img.src = thumbs.get(a.level.id) ?? '';
+    const src = thumbs.get(a.level.id) ?? '';
+    if (!random && img.getAttribute('src') !== src) {
+      img.src = src;
+      img.classList.remove('swap');
+      void img.offsetWidth;
+      img.classList.add('swap');
+    }
     img.classList.toggle('loading', !thumbs.has(a.level.id));
-    playMain.textContent = brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel';
-    playSub.textContent = brawl
-      ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
-      : tdm
-        ? `${where} · 4 vs 4 · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
-        : `${where} · 1 vs 1 · ${title(bot)} bot`;
+    swapText(playMain, brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel');
+    swapText(
+      playSub,
+      brawl
+        ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
+        : tdm
+          ? `${where} · 4 vs 4 · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
+          : `${where} · 1 vs 1 · ${title(bot)} bot`,
+    );
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
       el.classList.toggle('active', el.dataset.mode === mode);
     });

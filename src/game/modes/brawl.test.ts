@@ -101,5 +101,5 @@ describe('brawl (v2 M24)', () => {
     expect(hashWorld(a.session.world)).toBe(hashWorld(b.session.world));
     const total = a.mode.scores.reduce((n, s) => n + s.kills, 0);
     expect(total).toBeGreaterThan(20);
-  });
+  }, 20_000); // two full matches: ~5 s when the whole suite runs in parallel
 });

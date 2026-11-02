@@ -5954,3 +5954,133 @@ body {
     box-shadow: 0 0 18px currentColor;
   }
 }
+
+/* ---------------------------------------------------------------------------------------
+ * Menu motion (v3 M29 playtest: "cleaner, smoother, more animated, not much different").
+ * ------------------------------------------------------------------------------------- */
+.mm.mm-in .mm-top {
+  animation: mm-drop 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.mm.mm-in .mode-pick,
+.mm.mm-in .lobby-fight > *,
+.mm.mm-in .lobby-practice > * {
+  animation: mm-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(80ms + var(--i, 0) * 55ms);
+}
+
+/* The Play button keeps its glow pulse after sliding in. */
+.mm.mm-in .lobby-fight > .play-button {
+  animation:
+    mm-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) calc(80ms + var(--i, 0) * 55ms) both,
+    play-pulse 2.4s ease-in-out 1s infinite;
+}
+
+@keyframes mm-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+@keyframes mm-rise {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+
+/* Pickers fade and scale in and out instead of popping (they stay laid out while hidden). */
+.mm .mm-picker {
+  animation: none;
+  transition:
+    opacity 0.2s ease,
+    visibility 0.2s;
+}
+
+.mm .mm-picker[hidden] {
+  display: grid;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.mm .mm-picker .picker-panel {
+  transition:
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.24s ease;
+}
+
+.mm .mm-picker[hidden] .picker-panel {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+}
+
+/* A new mode or map: the changed text fades up into place. */
+.mm .swap {
+  animation: mm-swap 0.32s ease-out both;
+}
+
+@keyframes mm-swap {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+
+/* Hover: a soft lift and glow, same everywhere. */
+.lobby-card,
+.mm .arena-card,
+.mm .mode-card,
+.mm .seg-button,
+.mm .play-button {
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.18s ease;
+}
+
+.lobby-card:hover {
+  transform: translateX(3px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.mm .arena-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.4);
+}
+
+.mm .play-button:hover {
+  transform: translateY(-1px);
+}
+
+.lobby-card:active,
+.mm .arena-card:active,
+.mm .mode-card:active,
+.mm .play-button:active {
+  transform: scale(0.985);
+}
+
+/* Play: the menu fades to the loading screen's color before the game page loads. */
+.page-leave {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: #120e0b;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease-in;
+}
+
+.page-leave.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm.mm-in *,
+  .mm .swap {
+    animation: none !important;
+  }
+}

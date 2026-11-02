@@ -36,7 +36,7 @@ test('team deathmatch flow: deploy, then Victory, Defeat or Draw at the end (v3 
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&flow=1&level=freighter&mode=tdm&bot=easy');
-  await expect(page.locator('.flow-title')).toHaveText('Team Deathmatch');
+  await expect(page.locator('.flow-title')).toHaveText('Team Deathmatch', { timeout: 15_000 });
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__kickflip?.getDuel()?.ticksLeft !== undefined);
   await page.waitForTimeout(3500);
@@ -73,6 +73,8 @@ test('map vote after the match: two maps and Random, bots vote, the winner loads
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&flow=1&vote=8&level=freighter&mode=tdm&bot=easy');
+  // The game builds after the page loads (light and surfaces in workers): wait for it.
+  await expect(page.locator('.flow-title')).toHaveText('Team Deathmatch', { timeout: 15_000 });
   await page.keyboard.press('Enter');
   await page.waitForTimeout(3000);
   await page.evaluate(() => window.__kickflip!.endMatch());

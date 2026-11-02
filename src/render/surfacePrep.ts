@@ -35,7 +35,8 @@ export async function prepareSurfaces(size: number): Promise<void> {
 
 function paintInWorkers(size: number): Promise<SurfacePixels | null> {
   if (typeof Worker === 'undefined') return Promise.resolve(null);
-  const cores = Math.max(1, Math.min(SURFACE_LAYERS, (navigator.hardwareConcurrency || 2) - 1));
+  // At most three: more barely helps (six layers) and crowds out the page's own thread.
+  const cores = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
   const per = Math.ceil(SURFACE_LAYERS / cores);
   const layerBytes = size * size * 4;
   const detail = new Uint8Array(layerBytes * SURFACE_LAYERS);
