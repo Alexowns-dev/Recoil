@@ -65,7 +65,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.waitForTimeout(1200); // the new arena flies in
   await page.screenshot({ path: 'artifacts/m21-menu.png' });
   await page.locator('[data-click="play"]').click();
-  await expect(page).toHaveURL(/level=duel-3&bot=insane/);
+  await expect(page).toHaveURL(/level=duel-3&bot=insane/, { timeout: 15_000 });
   await page.goto('/'); // mode, arena and difficulty are remembered
   await expect(page.locator('.play-sub')).toContainText('Sky Crown');
   await expect(page.locator('.lobby-map')).toHaveText('Sky Crown');

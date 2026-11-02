@@ -63,7 +63,7 @@ test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/m28-menu-tdm.png' });
   await page.locator('[data-click="play"]').click();
-  await expect(page).toHaveURL(/level=freighter&mode=tdm/);
+  await expect(page).toHaveURL(/level=freighter&mode=tdm/, { timeout: 15_000 });
 });
 
 test('map vote after the match: two maps and Random, bots vote, the winner loads (v3 M29)', async ({
@@ -72,7 +72,7 @@ test('map vote after the match: two maps and Random, bots vote, the winner loads
   test.setTimeout(90_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1&flow=1&vote=8&level=freighter&mode=tdm&bot=easy');
+  await page.goto('/?test=1&flow=1&vote=20&level=freighter&mode=tdm&bot=easy');
   // The game builds after the page loads (light and surfaces in workers): wait for it.
   await expect(page.locator('.flow-title')).toHaveText('Team Deathmatch', { timeout: 15_000 });
   await page.keyboard.press('Enter');
@@ -87,7 +87,7 @@ test('map vote after the match: two maps and Random, bots vote, the winner loads
   await page.waitForTimeout(1500); // bots vote meanwhile
   await page.screenshot({ path: 'artifacts/m29-vote.png' });
   // The winner loads with the same difficulty and mode.
-  await page.waitForURL(/level=.*&mode=tdm&bot=easy/, { timeout: 15_000 });
+  await page.waitForURL(/level=.*&mode=tdm&bot=easy/, { timeout: 30_000 });
   expect(name.length).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

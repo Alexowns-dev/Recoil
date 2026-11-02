@@ -45,7 +45,8 @@ test('loads, renders the test room and logs no errors', async ({ page }) => {
 
 test('without test mode the game starts paused behind the overlay', async ({ page }) => {
   await page.goto('/?level=test-room');
-  await expect(page.locator('.pause-overlay')).toBeVisible();
+  // The game builds after the page loads (surfaces and light in workers, v3 M29).
+  await expect(page.locator('.pause-overlay')).toBeVisible({ timeout: 15_000 });
   await page.waitForFunction(() => window.__kickflip?.paused === true);
   await page.screenshot({ path: 'artifacts/m0-paused.png' });
 });

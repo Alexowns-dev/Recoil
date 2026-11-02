@@ -30,7 +30,7 @@ blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
  * storage when an earlier visit or the menu kept it, else in the worker while the loading
  * screen moves (the page stays responsive), instead of 2-4 s frozen on the main thread.
  */
-async function play(level: LevelDef, code: string | null): Promise<void> {
+async function play(level: LevelDef): Promise<void> {
   useLevelTheme(level);
   bootTitle(ARENAS.find((a) => a.level.id === level.id)?.name ?? level.name ?? '');
   const quality = QUALITY[pickQuality(loadSettings().quality, isTestMode())];
@@ -51,14 +51,18 @@ async function play(level: LevelDef, code: string | null): Promise<void> {
     requestAnimationFrame(resolve);
     setTimeout(resolve, 50);
   });
-  startApp(root as HTMLElement, level, code);
+  startApp(root as HTMLElement, level);
 }
 
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
-if (online) void play(levelById('duel-1'), online);
-else if (levelParam === null && !isTestMode()) {
+if (online) {
+  // Online starts at once, as before: waiting for the workers first made both clients'
+  // inputs reach the server too late in the two-browser e2e (cause not found yet).
+  useLevelTheme(levelById('duel-1'));
+  startApp(root, levelById('duel-1'), online);
+} else if (levelParam === null && !isTestMode()) {
   // The menu paints the same surfaces for its arena backdrop: ready (or kept) first.
   const size = QUALITY[pickQuality(loadSettings().quality, false)].textureSize;
   void prepareSurfaces(size).then(() => startMainMenu(root));
-} else void play(levelById(levelParam), null);
+} else void play(levelById(levelParam));

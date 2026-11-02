@@ -5,7 +5,7 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/');
-  await expect(page.locator('.new-badge')).toBeVisible();
+  await expect(page.locator('.new-badge')).toBeVisible({ timeout: 15_000 });
   await page.screenshot({ path: 'artifacts/m17-menu.png' });
 
   await page.getByRole('button', { name: /How to play/ }).click();

@@ -887,6 +887,35 @@
     view rises from a crouch, the gun is drawn.
   - Menus grow on big screens with CSS zoom: x1.25 from 1800 x 950, x1.5 from 2400 x 1300
     CSS px; laptops unchanged.
+- **v3 M29 third playtest pass (loading, parkour guidance, guide, menu motion) done.**
+  `check` (325 tests), `build` green. Full e2e: 74 of 76 passed; the two failures
+  (a test waiting 5 s for the menu, the map vote running out before the click) were
+  fixed and pass in a rerun of their specs; solo 4 passed.
+  - Class cards: Marksman and Rusher sit centered (the grid had three columns for two).
+  - Loading: `index.html` is dark from the first byte with the RECOIL logo, the map name
+    and a progress bar; it fades out after the first frame (`ui/boot.ts`). Light bakes
+    and the painted surface textures are kept in IndexedDB (`render/bakeStore.ts`, keyed
+    by a geometry hash and a version); missing ones are made in workers (bake worker, up
+    to three surface workers, `render/surfacePrep.ts`) while the bar moves. The menu also
+    keeps what it bakes. `npm run loadtime` measures Play to first frame (menu, then the
+    level URL, high preset, SwiftShader): before 2.7-5.5 s, now 0.84-0.95 s on later
+    visits; a first visit still paints and bakes (1.1-4.1 s). The 2-4 s were mostly the
+    1024 px surface painting (6 layers), not the bake.
+  - Parkour guidance on all three courses: a marker over the next gate (through walls,
+    distance, "CLIMB" / "DROP" when 2.5 m above or below, an arrow on the screen edge when
+    it is off screen), glowing floor arrows with a light wave along the route, wall signs
+    (recoil jump, slide, shoot under the gate targets), one draw call
+    (`render/courseHints.ts`, `ui/objectiveMarker.ts`, data `CourseDef.hints`).
+  - Course fixes: Course 1 v3, the ledge above the recoil steps stands on a 16 m wide
+    tower (a long jump passed under its gate to the next floor and the run waited for a
+    gate left behind). Spire Run v2: a beam to slide under before the last pad. Gates
+    count 10 m above their frame (`GATE_HEADROOM`): a recoil jump over Rooftops' vent
+    sailed over the 3 m gate behind it. Old records of the two changed courses are hidden.
+  - How to play: seven short pages plus Controls, one looping animation each, at most two
+    sentences, the player's own keys as caps; Next, the dots or the arrow keys.
+  - Menu motion: the lobby slides in card by card, pickers fade and scale (they stay laid
+    out while hidden), changed mode or map text fades up, one hover style, Play fades to
+    the loading screen's color before the game page loads.
 
 ## Decisions
 
@@ -983,6 +1012,16 @@
   is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
 
 ## Known issues
+
+- v3 M29 third pass: the game now builds after the page loads (it waits for the workers),
+  so e2e tests must wait for the game before pressing keys. The IndexedDB cache holds up
+  to 24 entries (surfaces at 1024 px are ~50 MB); a private window bakes every time. The
+  route signs were placed from the geometry, not from real runs: a playtest may want more
+  or fewer. Load times are SwiftShader numbers; a real GPU compiles shaders faster.
+  Online games start at once, without the worker preparation: with it, the two-browser
+  e2e showed both clients' inputs reaching the server too late (the server repeated the
+  last input; one player ran off the arena). Cause not found; it looks like the known
+  "late inputs after a stall" issue below.
 
 - v3 M29: TDM is offline only. Going to the next match reloads the page (shaders compile
   again, ~1-2 s) and asks for a click to lock the mouse. Bots never climb onto the ship's
