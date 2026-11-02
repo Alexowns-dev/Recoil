@@ -112,6 +112,7 @@ test('a side mouse button binds to an action and stays after a reload (v3 M29)',
   });
   const slot = page.locator('[data-click="bind"][data-action="jump"][data-slot="1"]');
   await expect(slot).toContainText('Mouse 4');
+  await page.locator('.set-heading').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'artifacts/m29-bind-mouse.png' });
   await page.reload();
   await page.getByRole('button', { name: 'Settings' }).click();
@@ -142,4 +143,9 @@ test('an action on a side mouse button works in the game (v3 M29)', async ({ pag
   });
   // The browser's "back" did not happen.
   expect(page.url()).toBe(url);
+  // A mouse driver that sends the browser's own back command: the match stays too.
+  await page.goBack();
+  await page.waitForTimeout(300);
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => window.__kickflip!.frame)).toBeGreaterThan(0);
 });

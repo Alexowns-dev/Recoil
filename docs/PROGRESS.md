@@ -847,8 +847,10 @@
   - Quick Play was built and taken out again after the playtest (the user did not like it);
     the vote stays for Brawl and TDM.
   - Key bindings take the middle and side mouse buttons (`Mouse3`, `Mouse4`, `Mouse5`) for
-    every action; the side buttons no longer go back in the browser's history in the game
-    or the settings. Left and right stay shoot and aim.
+    every action. Left and right stay shoot and aim. Side buttons never page back: their
+    mouse events are cancelled on every page, and since some drivers send the browser's own
+    back command, `input/mouseNav.ts` keeps a guard history entry (in a match back is always
+    undone, in the menu only right after a side button).
   - Measurements (8 bot matches each, medium): Freighter 4:4, 431 s, 93 kills, first
     kill 10.6 s, spawn deaths < 3 s 0 %, lanes 7388/7180/7889, kills Pistol 56 % / SMG
     17 % / Sniper 27 % (before the roles: Sniper 53-58 %), per bot and minute 2.9 slides,

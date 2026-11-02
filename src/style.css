@@ -1428,7 +1428,9 @@ body {
 }
 
 .set-heading {
-  margin: 18px 0 2px;
+  /* Padding, not margin: it never collapses into the row line above (v3 M29). */
+  margin: 0;
+  padding: 26px 0 6px;
   font-size: 12px;
   letter-spacing: 0.18em;
   text-transform: uppercase;

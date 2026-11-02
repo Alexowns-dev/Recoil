@@ -3,6 +3,7 @@ import { startApp } from './game/app';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
+import { blockMouseNavigation } from './input/mouseNav';
 import { activeStyle, useLevelTheme } from './render/style';
 
 const root = document.getElementById('app');
@@ -14,6 +15,8 @@ document.documentElement.style.setProperty('--opponent', activeStyle().opponentT
 const params = new URLSearchParams(window.location.search);
 const levelParam = params.get('level');
 const online = params.get('online');
+// Side mouse buttons may be bound to actions: they must not page back (v3 M29).
+blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
 if (online) {
