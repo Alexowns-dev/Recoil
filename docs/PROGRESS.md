@@ -816,6 +816,41 @@
     (8117/8140/7655). Tick with 8 fighters and 7 bots: 0.059 ms (Harbor). Draw calls on
     Harbor 24.
 
+- **v3 M29 (playtest fixes, Freighter, map vote, Quick Play) done.** `check` (311 tests),
+  `build` and `test:e2e` (74 tests; the smoke pause test failed once under full load and
+  passes alone) green.
+  - Playtest fix, crouched bots: the crouched hit box was the 1.0 m collision box, the
+    crouched figure is drawn ~1.38 m tall, so shots at its head missed. New
+    `body.crouchHitHeight` 1.35 m for shots (collision stays 1.0 m, low bars still fit);
+    tests tie the figure's crouch drop to it.
+  - Team tags: one `TeamTags` manager; tags that would overlap on screen stack (the
+    nearer teammate keeps its place, the farther eases up a line), gone closer than
+    2.5 m, small and dim beyond 35 m.
+  - TDM bots (`teamPlay`): fixed roles per team (Blue bots rusher, jumper, sniper; Red
+    sniper, rusher, jumper, lurker; the headless player seat a lurker), the rifle only
+    for the sniper, rushers keep the SMG to 25 m without a rifle. They rotate every
+    10-22 s without contact (next lane or another depth), push 0.25 deeper after a kill,
+    walk some of the time near their lane's front (careful roles more), slide 2.5x as
+    often, jump out of slides, hop on the way; boosts are mostly the jumper's.
+    `npm run tdms` also prints kills per gun, slides, boosts and lane changes.
+  - Freighter replaces Harbor (playtest: look and layout did not please): a dock at dusk
+    with a freighter across the middle (in through the cargo door or side ports, the hold
+    under open hatches, steps up to the deck, the bridge house at the stern up to
+    11.4 m), the dry dock west (a tug on keel blocks, gantries on pillars), the rail yard
+    east (box and tank cars, rails as floor strips). Theme `evening`. `MirrorBuilder` and
+    `mirroredGraph` in `levels/build.ts`.
+  - Map vote (`ui/matchVote.ts`, `game/nextMatch.ts`): after Brawl, TDM and every Quick
+    Play match, two matches and Random under the result, 15 s, bots vote one by one
+    (dots), most votes win (ties rolled), "Next: ..." and the winner loads with the same
+    difficulty. Duels outside Quick Play keep the rematch with the weapon pick. The
+    result scrolls on short screens. `?vote=<s>` for tests.
+  - Quick Play: a mode in the menu; Duel, Brawl and TDM on every map made for them; the
+    first match at random, then the vote; the backdrop walks through the maps.
+  - Measurements (8 bot matches each, medium): Freighter 4:4, 431 s, 93 kills, first
+    kill 10.6 s, spawn deaths < 3 s 0 %, lanes 7388/7180/7889, kills Pistol 56 % / SMG
+    17 % / Sniper 27 % (before the roles: Sniper 53-58 %), per bot and minute 2.9 slides,
+    1.3 boosts, 2.4 lane changes; tick 0.108 ms.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -912,9 +947,10 @@
 
 ## Known issues
 
-- v3 M28: TDM is offline only. Teammate tags overlap when teammates stand together. Bots
-  on Harbor often pick the sniper at range (many sniper kills on the quay). Harbor's
-  real-GPU frame time is not measured by me (the app's browser pane was hidden).
+- v3 M29: TDM is offline only. Going to the next match reloads the page (shaders compile
+  again, ~1-2 s) and asks for a click to lock the mouse. Bots never climb onto the ship's
+  deck, the gantries or the wagons (their graph is ground only). `mainMenu.ts` is 380
+  lines (guideline 300). Real-GPU frame time on Freighter: user test.
 
 - v2 M26: the final kill cam online is untested end to end (the online e2e does not play
   a round to the end). It shows the killer with the local player's weapon skin. A round
@@ -974,11 +1010,10 @@
 
 ## Next step
 
-- v3 roadmap (agreed with the user): M28 Team Deathmatch done; M29 match flow (kill cam, scoreboard and XP, map vote of three with a
-  timer, next match automatically, Quick Play rotation); M30 long-term motivation
-  (weapon levels and camos, three daily tasks, first-win bonus, single-player bot rank
-  Bronze..Champion, player card with title and emblem, in-match medals); M31 sixth map
-  and balance.
+- v3 roadmap (agreed with the user): M28 Team Deathmatch and M29 match flow (vote,
+  next match, Quick Play) done. Next: M30 long-term motivation (weapon levels and camos,
+  three daily tasks, first-win bonus, single-player bot rank Bronze..Champion, player card
+  with title and emblem, in-match medals); M31 sixth map and balance.
   Railings and crates were left out on purpose: decorations without collision would
   mislead (they look solid).
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
