@@ -32,6 +32,20 @@ export interface CourseDef {
   medals: { gold: number; silver: number; bronze: number };
   /** True until the medal times are set from real runs. */
   medalsProvisional: boolean;
+  /** Route signs (render only, v3 M29 playtest: "always know where to go"). */
+  hints?: readonly CourseHint[];
+}
+
+/**
+ * A route sign on a course: a glowing arrow on the floor (`at` on the surface), or an
+ * icon on a wall face (`at` its center, on the face): climb up with a recoil jump, slide
+ * under, shoot the target. `yaw` is the direction of travel (0: along -Z); wall icons
+ * face back against it, toward the runner.
+ */
+export interface CourseHint {
+  kind: 'arrow' | 'climb' | 'slide' | 'shoot';
+  at: Vec3;
+  yaw: number;
 }
 
 /**

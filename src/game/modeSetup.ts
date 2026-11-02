@@ -126,7 +126,7 @@ export function createModeSetup(
       duelHud?.hideEnd();
       aimHud?.hideEnd();
     },
-    update: () => undefined,
+    update: (_alpha, camera) => trial?.guide(camera),
     onPlayerFacing: null,
   };
 

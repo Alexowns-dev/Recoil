@@ -1,4 +1,5 @@
 import type { Box, Checkpoint, LevelDef, Material } from '../sim/types';
+import { arrows, sign } from './hints';
 
 function box(
   minX: number,
@@ -31,7 +32,7 @@ function gate(z: number, y: number, halfWidth: number, respawnZ: number): Checkp
  */
 export const spireRun: LevelDef = {
   id: 'spire-run',
-  version: 1,
+  version: 2, // v2 (v3 M29 playtest): a beam to slide under before the last pad
   name: 'Spire Run',
   theme: 'dusk',
   boxes: [
@@ -48,6 +49,8 @@ export const spireRun: LevelDef = {
     box(-3, 12, -60, 3, 18.5, -47, 'floor'),
     // E: recoil long jump to the last ledge, then a pad onto the summit.
     box(-4, 12, -80, 4, 18, -69, 'floor'),
+    // A beam to slide under (1.2 m clearance) on the way to the pad, or climb over.
+    box(-4, 19.2, -75, 4, 21, -73, 'wall'),
     box(-3, 10, -90, 3, 24, -84, 'wall'),
   ],
   movers: [
@@ -104,5 +107,19 @@ export const spireRun: LevelDef = {
     ],
     medals: { gold: 26, silver: 34, bronze: 45 },
     medalsProvisional: true,
+    hints: [
+      ...arrows(0, 0, -1.5),
+      ...arrows(0, 1, -8.5),
+      sign('climb', 0, 3, -12),
+      ...arrows(0, 5, -13),
+      ...arrows(0, 10.5, -22.5),
+      ...arrows(0, 18.5, -33),
+      ...arrows(0, 18.5, -49.5),
+      sign('shoot', 3.9, 20, -49.4), // under the target
+      ...arrows(0, 18.5, -55, -58.5),
+      ...arrows(0, 18, -71),
+      sign('slide', 0, 20.1, -73),
+      ...arrows(0, 18, -74),
+    ],
   },
 };

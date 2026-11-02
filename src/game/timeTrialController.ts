@@ -1,8 +1,10 @@
-import type { Scene } from 'three';
+import type { Camera, Scene } from 'three';
 import { TICK_RATE, type GameConfig } from '../sim/config';
 import type { CourseDef, LevelDef } from '../sim/types';
 import { vec3 } from '../sim/vec';
 import { CheckpointGates } from '../render/checkpointGates';
+import { CourseHints } from '../render/courseHints';
+import { ObjectiveMarker } from '../ui/objectiveMarker';
 import { GhostView } from '../render/ghostView';
 import { RaceHud } from '../ui/raceHud';
 import { GhostTrack } from './ghost';
@@ -21,6 +23,9 @@ import { addXp, XP } from './xp';
 export class TimeTrialController {
   private readonly records = new RecordStore();
   private readonly gates: CheckpointGates;
+  private readonly hints: CourseHints;
+  private readonly marker: ObjectiveMarker;
+  private readonly target = vec3();
   private readonly ghostView: GhostView;
   private readonly hud: RaceHud;
   private readonly ghostPos = vec3();
@@ -42,6 +47,8 @@ export class TimeTrialController {
     const course = level.course as CourseDef;
     this.course = course;
     this.gates = new CheckpointGates(scene, course);
+    this.hints = new CourseHints(scene, course.hints ?? []);
+    this.marker = new ObjectiveMarker(hudParent);
     this.ghostView = new GhostView(scene, config.body);
     this.hud = new RaceHud(hudParent);
     this.best = this.records.load(level);
@@ -62,6 +69,7 @@ export class TimeTrialController {
   update(alpha: number): void {
     const { mode, session } = this;
     this.gates.update(mode.next);
+    this.hints.update(performance.now() / 1000);
     const elapsed = mode.elapsedTicks(session.world.tick);
     // The rendered player sits between the last two ticks; keep the ghost in step.
     const ghostTicks = mode.started && !mode.finished ? Math.max(0, elapsed - 1 + alpha) : elapsed;
@@ -70,6 +78,19 @@ export class TimeTrialController {
     this.ghostView.update(hasGhost, this.ghostPos, this.playerPos);
     const total = this.course.checkpoints.length - 1;
     this.hud.update(elapsed, Math.max(0, mode.next - 1), total, performance.now());
+  }
+
+  /** Per frame after the camera moved: the marker on the next checkpoint. */
+  guide(camera: Camera): void {
+    const { checkpoints } = this.course;
+    const cp = this.mode.finished ? undefined : checkpoints[this.mode.next];
+    if (cp) {
+      this.target.x = (cp.min.x + cp.max.x) / 2;
+      this.target.y = cp.min.y + 1.6;
+      this.target.z = (cp.min.z + cp.max.z) / 2;
+    }
+    const last = this.mode.next === checkpoints.length - 1;
+    this.marker.update(cp ? this.target : null, camera.position, camera, last);
   }
 
   onRestart(): void {

@@ -5,6 +5,12 @@ import { GHOST_TICKS_PER_SAMPLE, GhostTrack } from '../ghost';
 import type { GameMode, Session } from '../session';
 
 /**
+ * m a gate also counts above its frame (v3 M29 playtest): a recoil jump over a vent sailed
+ * over the 3 m gate behind it, the run then waited for a gate already left behind.
+ */
+export const GATE_HEADROOM = 10;
+
+/**
  * Time trial (SPEC 6.2): checkpoints in order, the first is the start gate and the last
  * the finish. Time is counted in ticks from passing the start gate. Falling below killY
  * puts the player back at the last checkpoint passed; the clock keeps running.
@@ -94,7 +100,7 @@ export class TimeTrialMode implements GameMode {
     return (
       e.pos.x - b.halfWidth < cp.max.x &&
       e.pos.x + b.halfWidth > cp.min.x &&
-      e.pos.y < cp.max.y &&
+      e.pos.y < cp.max.y + GATE_HEADROOM &&
       e.pos.y + b.height > cp.min.y &&
       e.pos.z - b.halfWidth < cp.max.z &&
       e.pos.z + b.halfWidth > cp.min.z

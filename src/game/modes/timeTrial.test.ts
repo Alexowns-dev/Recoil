@@ -5,7 +5,7 @@ import type { InputCmd } from '../../sim/types';
 import { GHOST_TICKS_PER_SAMPLE } from '../ghost';
 import { Session } from '../session';
 import { stripCourse } from './stripCourse.fixture';
-import { TimeTrialMode } from './timeTrial';
+import { GATE_HEADROOM, TimeTrialMode } from './timeTrial';
 
 function setup(): { session: Session; mode: TimeTrialMode; cmd: InputCmd } {
   const mode = new TimeTrialMode(stripCourse.course!);
@@ -39,6 +39,20 @@ describe('time trial', () => {
     s.session.tick(s.cmd);
     expect(s.mode.next).toBe(0);
     expect(s.mode.started).toBe(false);
+  });
+
+  it('counts a gate flown over high above its frame, not one far below', () => {
+    const s = setup();
+    const start = stripCourse.course!.checkpoints[0]!;
+    s.session.player.pos.z = (start.min.z + start.max.z) / 2;
+    s.session.player.pos.y = start.max.y + GATE_HEADROOM - 3;
+    s.session.tick(s.cmd);
+    expect(s.mode.next).toBe(1);
+    const t = setup();
+    t.session.player.pos.z = (start.min.z + start.max.z) / 2;
+    t.session.player.pos.y = start.min.y - 5;
+    t.session.tick(t.cmd);
+    expect(t.mode.next).toBe(0);
   });
 
   it('respawns at the last checkpoint passed, facing its yaw, with the clock running', () => {

@@ -603,6 +603,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           next: trialMode.next,
           elapsedTicks: trialMode.elapsedTicks(session.world.tick),
           splits: [...trialMode.splits],
+          checkpoints: (session.level.course?.checkpoints ?? []).map((cp) => ({
+            x: (cp.min.x + cp.max.x) / 2,
+            y: cp.min.y,
+            z: (cp.min.z + cp.max.z) / 2,
+          })),
         },
       exportReplay: () => trial?.exportReplay() ?? null,
       // Team Deathmatch reports the team scores here too (the bot: the first enemy).

@@ -1,4 +1,5 @@
 import type { Box, Checkpoint, LevelDef, Material } from '../sim/types';
+import { arrows, sign } from './hints';
 
 function box(
   minX: number,
@@ -99,5 +100,25 @@ export const rooftops: LevelDef = {
     ],
     medals: { gold: 30, silver: 38, bronze: 50 },
     medalsProvisional: true,
+    hints: [
+      ...arrows(0, 0, -5, -11),
+      ...arrows(0, -1, -21, -27, -32),
+      ...arrows(0, -0.5, -41),
+      sign('slide', 0, 2.1, -45),
+      ...arrows(0, -0.5, -47, -53),
+      ...arrows(0, -0.5, -73, -79),
+      sign('climb', 0, 3.2, -92),
+      ...arrows(0, 6, -96),
+      sign('shoot', -5.1, 8, -100.4), // under the target
+      ...arrows(0, 6, -107, -110),
+      ...arrows(0, 4, -123, -129, -136),
+      ...arrows(0, 4.5, -144),
+      ...arrows(-1, 5, -149),
+      ...arrows(1, 5.5, -154),
+      ...arrows(0, 5, -160, -163),
+      sign('slide', 0, 7.6, -166),
+      ...arrows(0, 5, -168, -175),
+      ...arrows(0, 2, -187, -192),
+    ],
   },
 };

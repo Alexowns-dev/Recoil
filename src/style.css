@@ -5552,3 +5552,75 @@ body {
     zoom: 1.5;
   }
 }
+
+/* The next checkpoint (v3 M29 playtest): a pin over the gate, seen through walls. */
+.objective {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 90px;
+  margin: -10px 0 0 -45px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #6ff5dc;
+  font: 700 13px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 6px rgba(0, 0, 0, 0.8),
+    0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  will-change: transform;
+  transition: opacity 0.2s;
+}
+
+.objective.finish {
+  color: #ffc94a;
+}
+
+.objective-pin {
+  width: 13px;
+  height: 13px;
+  border: 2px solid currentColor;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+  box-shadow: 0 0 10px currentColor;
+  transform: rotate(45deg);
+  animation: objective-pulse 1.2s ease-in-out infinite;
+}
+
+/* On the screen edge the pin turns into an arrow pointing the way to turn. */
+.objective.edge .objective-pin {
+  width: 0;
+  height: 0;
+  border: 11px solid transparent;
+  border-left: 18px solid currentColor;
+  border-right-width: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 0 6px currentColor);
+  transform: rotate(var(--turn, 0rad));
+  animation: none;
+}
+
+.objective-climb:not(.up, .down) {
+  display: none;
+}
+
+.objective-climb.up::before {
+  content: '\25B2  CLIMB';
+}
+
+.objective-climb.down::before {
+  content: '\25BC  DROP';
+}
+
+.objective-climb {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+}
+
+@keyframes objective-pulse {
+  50% {
+    box-shadow: 0 0 18px currentColor;
+  }
+}

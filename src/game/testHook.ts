@@ -18,6 +18,8 @@ export interface RunSnapshot {
   next: number;
   elapsedTicks: number;
   splits: number[];
+  /** Feet positions in the middle of each gate, in order. */
+  checkpoints: { x: number; y: number; z: number }[];
 }
 
 export interface AimSnapshot {

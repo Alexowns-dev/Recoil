@@ -1,4 +1,5 @@
 import type { Box, Checkpoint, LevelDef, Material } from '../sim/types';
+import { arrows, sign } from './hints';
 
 function box(
   minX: number,
@@ -30,7 +31,9 @@ function gate(z: number, y: number, halfWidth: number, respawnZ: number): Checkp
  */
 export const course1: LevelDef = {
   id: 'course-1',
-  version: 2, // v2 (M15): recoil steps instead of the wall-kick shaft
+  // v2 (M15): recoil steps instead of the wall-kick shaft. v3 (v3 M29 playtest): the
+  // ledge stands on a tower, so a long jump can no longer pass under its checkpoint.
+  version: 3,
   boxes: [
     // Start pad.
     box(-4, -1, -6, 4, 0, 4, 'floor'),
@@ -46,7 +49,7 @@ export const course1: LevelDef = {
     box(-6, 0, -76, 6, 1, -62, 'floor'),
     // C: recoil steps. Jump + shot down onto the 4.5 m step, again onto the ledge.
     box(-2.5, 1, -76, 2.5, 5.5, -71, 'platform'),
-    box(-4, 8.5, -84, 4, 9.5, -76, 'platform'),
+    box(-8, -6, -84, 8, 9.5, -76, 'platform'),
     // D: drop down, then a recoil catapult onto a 5.5 m block.
     box(-8, 1, -104, 8, 2, -86, 'floor'),
     box(-4, 0, -120, 4, 7.5, -108, 'platform'),
@@ -63,7 +66,7 @@ export const course1: LevelDef = {
       gate(-5.5, 0, 4, 2), // start gate
       gate(-36.5, 1, 5, -38), // after the parkour
       gate(-60.5, 1, 2, -64), // tunnel exit
-      gate(-79.5, 9.5, 4, -81), // top of the shaft
+      gate(-79.5, 9.5, 8, -81), // top of the shaft
       gate(-88.5, 2, 8, -90), // after the drop
       gate(-112.5, 7.5, 4, -114), // on the catapult block
       gate(-133.5, 6, 4, -135), // after the long jump
@@ -71,5 +74,25 @@ export const course1: LevelDef = {
     ],
     medals: { gold: 30, silver: 38, bronze: 48 },
     medalsProvisional: true,
+    hints: [
+      ...arrows(0, 0, -1.5),
+      ...arrows(0, 0, -10.5),
+      ...arrows(1.5, 0.5, -16.5),
+      ...arrows(-0.5, 1, -22.5),
+      ...arrows(0.5, 1, -29),
+      ...arrows(0, 1, -38, -42),
+      sign('slide', 0, 3.7, -46),
+      ...arrows(0, 1, -50, -55),
+      ...arrows(0, 1, -65, -68),
+      sign('climb', 0, 3.4, -71),
+      sign('climb', 0, 7.4, -76),
+      ...arrows(0, 9.5, -81),
+      ...arrows(0, 2, -92, -97, -101),
+      sign('climb', 0, 4.9, -108),
+      ...arrows(0, 7.5, -112, -117),
+      ...arrows(0, 6, -133, -137),
+      sign('slide', 0, 8.7, -140),
+      ...arrows(0, 6, -143, -147),
+    ],
   },
 };
