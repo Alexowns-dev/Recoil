@@ -267,10 +267,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   // Duels against a bot (M21): pick a weapon, count down, a result screen with a rematch.
   // Test mode keeps the old direct start unless `flow=1` asks for it.
   const flowWanted = !testMode || new URLSearchParams(window.location.search).get('flow') === '1';
+  // Quick Play (v3 M29): the playlist shows over every match it starts.
+  const listTag =
+    new URLSearchParams(window.location.search).get('playlist') === 'quick' ? 'Quick Play · ' : '';
   const brawlFlow =
     modes.brawl && modes.brawlNames && flowWanted
       ? new BrawlFlow(root, {
-          subtitle: `${levelName(level)} · vs ${modes.brawl.botCount} ${botLabel(parseBotLevel(botParam))} bots`,
+          subtitle: `${listTag}${levelName(level)} · vs ${modes.brawl.botCount} ${botLabel(parseBotLevel(botParam))} bots`,
           kills: config.rules.brawlKills,
           names: modes.brawlNames,
           startRound: () => restart(),
@@ -287,7 +290,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const duelFlow =
     modes.duel && !online && flowWanted
       ? new DuelFlow(root, {
-          subtitle: `${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
+          subtitle: `${listTag}${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
           startRound: (weapon) => {
             restart(weapon);
           },
@@ -304,7 +307,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const tdmFlow =
     modes.tdm && modes.brawlNames && flowWanted
       ? new TdmFlow(root, {
-          subtitle: `${levelName(level)} · 4 vs 4 · ${botLabel(parseBotLevel(botParam))} bots`,
+          subtitle: `${listTag}${levelName(level)} · 4 vs 4 · ${botLabel(parseBotLevel(botParam))} bots`,
           kills: config.rules.tdmKills,
           minutes: Math.round(config.rules.tdmDuration / 60),
           names: modes.brawlNames,
