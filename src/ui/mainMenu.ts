@@ -30,6 +30,7 @@ const NAMES: Record<string, string> = {
   'duel-2': 'Twin Spires',
   'duel-3': 'Sky Crown',
   foundry: 'Foundry',
+  freighter: 'Freighter',
   'test-room': 'Test room',
   'aim-range': 'Aim training',
 };

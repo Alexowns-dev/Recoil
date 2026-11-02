@@ -5239,3 +5239,142 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* v3 M29: map vote under the result (two matches and Random, a clock, bots' dots) */
+.match-vote {
+  width: min(640px, 100%);
+  margin: 14px auto 6px;
+  text-align: left;
+  animation: flow-rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.vote-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 8px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #e8dcc0;
+}
+
+.vote-head.next b {
+  color: var(--gold, #ffc94a);
+}
+
+.vote-clock {
+  font:
+    800 18px/1 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0;
+}
+
+.vote-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vote-card {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(16, 14, 12, 0.62);
+  box-shadow:
+    inset 3px 0 0 var(--mood, #ffc94a),
+    inset 0 0 0 1px rgba(255, 236, 200, 0.1);
+  color: #f3e6c8;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    background 0.15s,
+    box-shadow 0.15s;
+}
+
+.vote-card:hover {
+  transform: translateY(-2px);
+  background: rgba(30, 26, 20, 0.75);
+}
+
+.vote-card b {
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.vote-card small {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.vote-card.mine {
+  box-shadow:
+    inset 3px 0 0 var(--mood, #ffc94a),
+    inset 0 0 0 2px var(--gold, #ffc94a);
+}
+
+.vote-card.won {
+  background: rgba(255, 201, 74, 0.16);
+  box-shadow:
+    inset 3px 0 0 var(--mood, #ffc94a),
+    inset 0 0 0 2px var(--gold, #ffc94a),
+    0 0 24px rgba(255, 190, 70, 0.25);
+}
+
+.vote-dots {
+  display: flex;
+  gap: 4px;
+  min-height: 7px;
+  margin-top: 4px;
+}
+
+.vote-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mood, #ffc94a);
+  animation: vote-dot 0.3s ease-out;
+}
+
+@keyframes vote-dot {
+  from {
+    transform: scale(0);
+  }
+}
+
+.vote-bar {
+  display: block;
+  height: 3px;
+  margin-top: 10px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.vote-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold, #ffc94a);
+  transform-origin: left center;
+  transition: transform 0.1s linear;
+}
+
+@media (max-width: 640px) {
+  .vote-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* A result with the vote can be taller than a laptop screen: it scrolls, never clips. */
+.duel-flow:has(.match-vote) {
+  overflow-y: auto;
+  padding: 24px 0;
+  place-items: safe center;
+}

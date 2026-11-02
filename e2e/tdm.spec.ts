@@ -65,3 +65,27 @@ test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v
   await page.locator('[data-click="play"]').click();
   await expect(page).toHaveURL(/level=freighter&mode=tdm/);
 });
+
+test('map vote after the match: two maps and Random, bots vote, the winner loads (v3 M29)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1&flow=1&vote=8&level=freighter&mode=tdm&bot=easy');
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(3000);
+  await page.evaluate(() => window.__kickflip!.endMatch());
+  const cards = page.locator('.match-vote .vote-card');
+  await expect(cards).toHaveCount(3, { timeout: 20_000 });
+  await expect(cards.nth(2)).toContainText('Random');
+  const name = (await cards.nth(0).locator('b').textContent()) ?? '';
+  await cards.nth(0).click();
+  await expect(cards.nth(0)).toHaveClass(/mine/);
+  await page.waitForTimeout(1500); // bots vote meanwhile
+  await page.screenshot({ path: 'artifacts/m29-vote.png' });
+  // The winner loads with the same difficulty and mode.
+  await page.waitForURL(/level=.*&mode=tdm&bot=easy/, { timeout: 15_000 });
+  expect(name.length).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

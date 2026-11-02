@@ -38,6 +38,7 @@ import { PauseMenu } from '../ui/pauseMenu';
 import { applyCrosshair } from '../ui/crosshair';
 import { BrawlFlow } from '../ui/brawlFlow';
 import { TdmFlow } from '../ui/tdmFlow';
+import { createNextMatch } from './nextMatch';
 import { DuelFlow } from '../ui/duelFlow';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
@@ -244,7 +245,15 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   let paused = !testMode;
   let manual = false;
 
+  // The map vote after a match (v3 M29), not online.
+  const nextMatch = createNextMatch(
+    root,
+    level.id,
+    online ? null : modes.tdm ? 'tdm' : modes.brawl ? 'brawl' : modes.duel ? 'duel' : null,
+    modes.tdm ? modes.tdm.botCount : modes.brawl ? modes.brawl.botCount : 1,
+  );
   const restart = (weapon?: number): void => {
+    nextMatch.cancel();
     modes.restart(weapon);
     killCam?.reset();
     look.yaw = session.player.yaw;
@@ -316,7 +325,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       if (victim === 0) tdmFlow.stats.deaths++;
       if (assisted) tdmFlow.assists++;
     };
-    modes.onTdmFinish = (winner, kills, scores) => tdmFlow.finish(winner, kills, scores);
+    modes.onTdmFinish = (winner, kills, scores) => {
+      tdmFlow.finish(winner, kills, scores);
+      nextMatch.start();
+    };
   }
   const flow = duelFlow ?? brawlFlow ?? tdmFlow;
   if (brawlFlow) {
@@ -325,7 +337,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       else if (killer === 0) brawlFlow.stats.ringOuts++;
       if (victim === 0) brawlFlow.stats.deaths++;
     };
-    modes.onBrawlFinish = (ranking) => brawlFlow.finish(ranking);
+    modes.onBrawlFinish = (ranking) => {
+      brawlFlow.finish(ranking);
+      nextMatch.start();
+    };
   }
   if (flow) {
     feedback.onOwnShot = (hit, head) => {
@@ -342,7 +357,10 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       else if (side === 0) flow.stats.ringOuts++;
       else flow.stats.deaths++;
     };
-    modes.onDuelFinish = (scores) => flow.finish(scores);
+    modes.onDuelFinish = (scores) => {
+      flow.finish(scores);
+      nextMatch.start();
+    };
   }
   // After a fall or a duel respawn, face the direction of the respawn point.
   modes.onPlayerFacing = (yaw) => {
