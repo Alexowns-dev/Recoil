@@ -5380,3 +5380,62 @@ body {
   padding: 24px 0;
   place-items: safe center;
 }
+
+/* v3 M29: slides in stock (like Neon's), under the kick charges; the next one fills up. */
+.hud-slides {
+  position: absolute;
+  right: 26px;
+  bottom: 106px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-slides::before {
+  content: 'SLIDE';
+  margin-right: 4px;
+  color: #f6f7f9;
+  font:
+    700 10px/1 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.16em;
+  opacity: 0.7;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.aim-training .hud-slides {
+  display: none;
+}
+
+.slide-pip {
+  position: relative;
+  width: 22px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(30, 36, 44, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.slide-pip i {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.45);
+  transform-origin: left center;
+}
+
+.slide-pip.full i {
+  background: var(--accent, #4de8ff);
+  box-shadow: 0 0 6px var(--accent, #4de8ff);
+}
+
+.hud-slides.ready {
+  animation: slide-ready 0.35s ease-out;
+}
+
+@keyframes slide-ready {
+  40% {
+    transform: scale(1.12);
+  }
+}

@@ -652,13 +652,18 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const targetFov =
       (settings.speedFov ? speedFovDeg(settings.fovDeg, speed) : settings.fovDeg) + sprintExtra;
     landing.update(dt);
+    // The slide's side seen from the view: its direction against the view's right vector.
+    const slideSide =
+      p.slideTicks > 0 ? p.slideDirX * Math.cos(look.yaw) - p.slideDirZ * Math.sin(look.yaw) : 0;
     cameraMotion.update(dt, {
       sliding: p.slideTicks > 0,
+      slideSide: Math.abs(slideSide) < 0.3 ? 0 : slideSide,
       onGround: p.onGround,
       speed,
       sprintSpeed: mv.sprintMaxSpeed,
     });
     fovNow += (targetFov - fovNow) * Math.min(1, dt * 6);
+    const slideFov = cameraMotion.fov;
     // Aiming down sights zooms fast (a quickscope takes 0.15 s); the mouse slows with it.
     // Online, the client's own copy of the server config is the one the sim reads.
     const simConfig = session.world.config;
@@ -673,7 +678,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const viewAds = kc ? kc.ads : adsView;
     const viewWeapon = kc ? kc.weapon : p.weapon;
     const zoom = 1 - (1 - (ADS_ZOOM[viewWeapon] ?? 1)) * viewAds;
-    const viewFov = fovNow * zoom;
+    const viewFov = (fovNow + slideFov) * zoom;
     if (Math.abs(viewFov - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(viewFov);
     look.zoomScale = Math.tan((viewFov * DEG) / 2) / Math.tan((fovNow * DEG) / 2);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
@@ -723,6 +728,11 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     lastCharges = p.charges;
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
+    hud.setSlides(
+      p.slideCharges,
+      simConfig.movement.slideCharges,
+      1 - p.slideRechargeTicks / secondsToTicks(simConfig.movement.slideRecharge),
+    );
     weaponHud.update(
       p.weapon,
       gun.melee ? -2 : simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),

@@ -2,6 +2,9 @@
 export class Hud {
   private readonly speedEl: HTMLDivElement;
   private readonly chargesEl: HTMLDivElement;
+  private readonly slidesEl: HTMLDivElement;
+  private shownSlides = -1;
+  private shownSlideFill = -1;
   private readonly hitEl: HTMLDivElement;
   private readonly headBurstEl: HTMLDivElement;
   private readonly ringOutEl: HTMLDivElement;
@@ -21,6 +24,7 @@ export class Hud {
       <div class="hit-marker"><i></i><i></i><i></i><i></i></div>
       <div class="hud-head-burst"></div>
       <div class="hud-charges"></div>
+      <div class="hud-slides"></div>
       <div class="hud-damage"></div>
       <div class="hud-hp" hidden><span class="hud-hp-label">HP</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
       <div class="hud-ringouts" hidden>Ring-outs <span class="hud-ringouts-value">0</span></div>
@@ -28,6 +32,7 @@ export class Hud {
     parent.appendChild(hud);
     this.speedEl = hud.querySelector('.hud-speed-value') as HTMLDivElement;
     this.chargesEl = hud.querySelector('.hud-charges') as HTMLDivElement;
+    this.slidesEl = hud.querySelector('.hud-slides') as HTMLDivElement;
     this.hitEl = hud.querySelector('.hit-marker') as HTMLDivElement;
     this.headBurstEl = hud.querySelector('.hud-head-burst') as HTMLDivElement;
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
@@ -105,6 +110,37 @@ export class Hud {
     this.chargesEl.querySelectorAll('.charge-pip').forEach((pip, i) => {
       pip.classList.toggle('full', i < charges);
     });
+  }
+
+  /**
+   * Slides in stock (v3 M29): one bar per slide, full ones lit, the next one filling up
+   * while it recharges (`progress` 0..1). Style writes only on a change (1 % steps).
+   */
+  setSlides(charges: number, max: number, progress: number): void {
+    if (max !== this.slidesEl.childElementCount) {
+      this.slidesEl.replaceChildren(
+        ...Array.from({ length: max }, () => {
+          const pip = document.createElement('div');
+          pip.className = 'slide-pip';
+          pip.innerHTML = '<i></i>';
+          return pip;
+        }),
+      );
+      this.shownSlides = -1;
+    }
+    const fill = charges >= max ? 1 : Math.round(Math.max(0, Math.min(1, progress)) * 100) / 100;
+    if (charges === this.shownSlides && fill === this.shownSlideFill) return;
+    const pips = this.slidesEl.children;
+    for (let i = 0; i < pips.length; i++) {
+      const pip = pips[i] as HTMLElement;
+      pip.classList.toggle('full', i < charges);
+      const k = i < charges ? 1 : i === charges ? fill : 0;
+      (pip.firstElementChild as HTMLElement).style.transform = `scaleX(${k})`;
+    }
+    if (charges > this.shownSlides && this.shownSlides >= 0)
+      restartAnimation(this.slidesEl, 'ready');
+    this.shownSlides = charges;
+    this.shownSlideFill = fill;
   }
 
   /** Pop at the crosshair when the player's shot hits an entity (bigger, red for the head). */
