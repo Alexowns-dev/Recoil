@@ -1,19 +1,27 @@
-import { defaultConfig, TICK_RATE } from '../sim/config';
+import { defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { pickQuality } from '../game/graphics';
 import { QUALITY } from '../render/quality';
-import { levels } from '../levels';
 import { ARENAS, footprint, type ArenaInfo } from '../levels/arenas';
-import { playground } from '../levels/playground';
-import { medalFor, RecordStore } from '../game/records';
+import { RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
-import { formatTicks } from './raceHud';
 import { onlineEnabled } from '../net/client/serverUrl';
 import { Guide } from './guide';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
 import { arenaThumb } from './arenaThumb';
+import {
+  arenaCards,
+  MODE_CARDS,
+  MODES,
+  MOOD_COLORS,
+  ONLINE_ROW,
+  practicePane,
+  RANDOM,
+  title,
+  type MenuMode,
+} from './menuParts';
 import { MenuPreview } from './menuPreview';
 import { xpBadgeHtml } from './xpLine';
 
@@ -55,20 +63,8 @@ const BOT_KEY = 'kickflip.botLevel';
 const MODE_KEY = 'kickflip.menuMode';
 const RANDOM_KEY = 'kickflip.randomMap';
 const BOT_LEVELS = ['easy', 'medium', 'hard', 'insane'] as const;
-const MODES = ['duel', 'brawl', 'practice'] as const;
-/** The map tile that picks one at random when Play is pressed. */
-const RANDOM = 'random';
-type MenuMode = (typeof MODES)[number];
 /** Set once the guide was opened: until then it carries a "new" badge. */
 const GUIDE_SEEN_KEY = 'kickflip.guideSeen';
-/** Map card accent per arena mood. */
-const MOOD_COLORS: Record<string, string> = {
-  Noon: '#ffc94a',
-  Sunset: '#ff8a4a',
-  Dusk: '#8aa4ff',
-  Haze: '#9fc0d0',
-};
-
 function load(key: string, ok: (v: string) => boolean, fallback: string): string {
   try {
     const v = localStorage.getItem(key);
@@ -91,86 +87,14 @@ function guideSeen(): boolean {
   return load(GUIDE_SEEN_KEY, () => true, '') === '1';
 }
 
-const ONLINE_ROW = `
-  <div class="menu-row online-row">
-    <div class="menu-row-text"><b>Versus a friend</b><small>Private room with a six-digit code</small></div>
-    <div class="menu-online">
-      <button class="seg-button" data-click="create">Create</button>
-      <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
-      <button class="seg-button" data-click="join">Join</button>
-    </div>
-  </div>`;
-
-function courseMeta(level: LevelDef, records: RecordStore): string {
-  const course = level.course;
-  if (!course) return '';
-  const best = records.load(level);
-  const gold = `gold ${course.medals.gold} s`;
-  if (!best) return `Time trial · no time yet · ${gold}`;
-  const medal = medalFor(best.ticks / TICK_RATE, course.medals);
-  const badge = medal ? ` <span class="medal-badge ${medal}">${medal}</span>` : '';
-  return `Time trial · best ${formatTicks(best.ticks)}${badge} · ${gold}`;
-}
-
-function title(level: string): string {
-  return `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
-}
-
-function arenaCards(): string {
-  const cards = ARENAS.map((a) => {
-    const [w, d] = footprint(a.level);
-    const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
-    return `<button class="arena-card" data-arena="${a.level.id}" style="--mood:${mood}">
-        <img alt="" src="${arenaThumb(a.level, mood)}">
-        <b>${a.name}</b><small>${a.size} · ${w}×${d} m</small>
-      </button>`;
-  });
-  cards.push(`<button class="arena-card random" data-arena="${RANDOM}" style="--mood:#c9c2b2">
-      <span class="random-mark">?</span>
-      <b>Random</b><small>Any arena</small>
-    </button>`);
-  return cards.join('');
-}
-
-/** The modes in the left column; Team Deathmatch shows as coming (room for it, v3 M28). */
-const MODE_CARDS: { mode: MenuMode | null; name: string; text: string; color: string }[] = [
-  { mode: 'duel', name: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
-  { mode: 'brawl', name: 'Brawl', text: 'Free for all · first to 20', color: '#ff6a3d' },
-  { mode: null, name: 'Team Deathmatch', text: '4 vs 4', color: '#5fb4ff' },
-  { mode: 'practice', name: 'Practice', text: 'Playground · time trials · aim', color: '#8fe07a' },
-];
-
-function practicePane(records: RecordStore): string {
-  const courses = Object.values(levels).filter((l) => l.course);
-  return `
-    <button class="menu-row link" data-level="${playground.id}">
-      <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
-      <span class="menu-chevron">›</span>
-    </button>
-    ${courses
-      .map(
-        (l) => `<button class="menu-row link" data-level="${l.id}">
-          <span class="menu-row-text"><b>${levelName(l)}</b><small>${courseMeta(l, records)}</small></span>
-          <span class="menu-chevron">›</span>
-        </button>`,
-      )
-      .join('')}
-    <div class="menu-row">
-      <div class="menu-row-text"><b>Aim training</b><small>30-second warm-up rounds</small></div>
-      <div class="segmented">
-        <button class="seg-button" data-level="aim-range" data-aim="flick">Flick</button>
-        <button class="seg-button" data-level="aim-range" data-aim="tracking">Tracking</button>
-      </div>
-    </div>`;
-}
-
 /**
- * Main menu (SPEC M6; v2 M27 rebuilt like Valorant and CoD): the selected arena turns
- * slowly behind everything. A slim top bar (brand, Play / Locker / How to play / Settings,
- * the player's level); the game modes in a column on the left; along the bottom the
- * selected mode's maps as tiles with a top-down picture (and Random), the difficulty and
- * one big Play button that says what it starts. Practice lists its entries instead. One
- * page, no back buttons; new modes and screens get their place in the column and the bar.
+ * Main menu (SPEC M6; v2 M27 rebuilt like the lobbies of Valorant, CoD and Apex): the
+ * selected arena turns slowly behind everything. A slim top bar (brand, Play / Locker /
+ * How to play / Settings, the player's level). Below it one compact lobby column: the game
+ * mode and the map as cards, the difficulty, one big Play button. A click on the mode or
+ * the map card opens a picker over the scene: a grid that grows with any number of maps
+ * (hovering a map shows it behind), no sideways scrolling, nothing cut off at the bottom.
+ * Practice lists its entries in the column instead of map and difficulty.
  */
 export function startMainMenu(root: HTMLElement): void {
   const records = new RecordStore();
@@ -181,6 +105,9 @@ export function startMainMenu(root: HTMLElement): void {
   const kills = defaultConfig.rules.brawlKills;
   const info = (): ArenaInfo =>
     ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo);
+  const thumbs = new Map(
+    ARENAS.map((a) => [a.level.id, arenaThumb(a.level, MOOD_COLORS[a.mood] ?? '#ffc94a')]),
+  );
 
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas menu-canvas';
@@ -198,22 +125,17 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>
-      <div class="mm-player">${xpBadgeHtml()}</div>
+      <div class="mm-player">${xpBadgeHtml()}<span class="mm-version">${VERSION}</span></div>
     </header>
-    <aside class="mm-side">
-      <h3>Game mode</h3>
-      <div class="mode-cards">${MODE_CARDS.map((m) =>
-        m.mode
-          ? `<button class="mode-card" data-mode="${m.mode}" style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small></button>`
-          : `<button class="mode-card soon" disabled style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small><i>Soon</i></button>`,
-      ).join('')}</div>
-      ${onlineEnabled() ? ONLINE_ROW : ''}
-    </aside>
-    <section class="mm-practice" data-view="practice"><h3>Practice</h3>${practicePane(records)}</section>
-    <aside class="arena-info" data-view="fight"></aside>
-    <footer class="mm-bottom" data-view="fight">
-      <div class="mm-maps"><h3>Map</h3><div class="arena-cards">${arenaCards()}</div></div>
-      <div class="mm-launch">
+    <aside class="mm-lobby">
+      <button class="lobby-card mode-pick" data-click="pick-mode">
+        <small>Game mode</small><b class="lobby-mode"></b><span class="lobby-mode-text"></span><i>Change</i>
+      </button>
+      <div class="lobby-fight" data-view="fight">
+        <button class="lobby-card map-pick" data-click="pick-map">
+          <img class="lobby-map-img" alt="">
+          <small>Map</small><b class="lobby-map"></b><span class="lobby-map-text"></span><i>Change</i>
+        </button>
         <h3>Bot difficulty</h3>
         <div class="segmented bot-levels">${BOT_LEVELS.map(
           (l) =>
@@ -222,22 +144,63 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="menu-button primary play-button" data-click="play">
           <span class="play-main">Play</span><small class="play-sub"></small>
         </button>
+        ${onlineEnabled() ? ONLINE_ROW : ''}
       </div>
-    </footer>
-    <div class="mm-version">${VERSION}</div>`;
+      <div class="lobby-practice" data-view="practice">${practicePane(records)}</div>
+    </aside>
+    <aside class="arena-info" data-view="fight"></aside>
+    <div class="mm-picker" data-picker="mode" hidden>
+      <div class="picker-panel">
+        <header><h2>Game mode</h2><button class="picker-close" data-click="close-picker" aria-label="Close">×</button></header>
+        <div class="picker-grid modes">${MODE_CARDS.map((m) =>
+          m.mode
+            ? `<button class="mode-card" data-mode="${m.mode}" style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small></button>`
+            : `<button class="mode-card soon" disabled style="--mode:${m.color}"><b>${m.name}</b><small>${m.text}</small><i>Soon</i></button>`,
+        ).join('')}</div>
+      </div>
+    </div>
+    <div class="mm-picker" data-picker="map" hidden>
+      <div class="picker-panel wide">
+        <header><h2>Choose a map</h2><button class="picker-close" data-click="close-picker" aria-label="Close">×</button></header>
+        <div class="picker-grid maps arena-cards">${arenaCards(thumbs)}</div>
+      </div>
+    </div>`;
   root.appendChild(menu);
   const infoEl = menu.querySelector('.arena-info') as HTMLElement;
-  const playMain = menu.querySelector('.play-main') as HTMLElement;
-  const playSub = menu.querySelector('.play-sub') as HTMLElement;
+  const q = <T extends HTMLElement>(sel: string): T => menu.querySelector(sel) as T;
+  const playMain = q('.play-main');
+  const playSub = q('.play-sub');
 
   const quality = QUALITY[pickQuality(loadSettings().quality, false)];
-  const preview = new MenuPreview(canvas, menu.querySelector('.mm-fade') as HTMLElement, quality);
+  const preview = new MenuPreview(canvas, q('.mm-fade'), quality);
+
+  let picker: 'mode' | 'map' | null = null;
+  const openPicker = (which: 'mode' | 'map' | null): void => {
+    picker = which;
+    menu.querySelectorAll<HTMLElement>('[data-picker]').forEach((el) => {
+      el.hidden = el.dataset.picker !== which;
+    });
+    // Back from hovering maps: the chosen one shows again.
+    if (which === null) preview.show(info().level);
+  };
 
   /** Everything that depends on the mode, the arena and the difficulty. */
   const describe = (): void => {
     const a = info();
     const brawl = mode === 'brawl';
+    const card = MODE_CARDS.find((m) => m.mode === mode);
     const where = random ? 'Random arena' : a.name;
+    q('.lobby-mode').textContent = card?.name ?? mode;
+    q('.lobby-mode-text').textContent = card?.text ?? '';
+    q('.mode-pick').style.setProperty('--mode', card?.color ?? '#ffc94a');
+    q('.lobby-map').textContent = where;
+    const [w, d] = footprint(a.level);
+    q('.lobby-map-text').textContent = random
+      ? 'A different arena each time'
+      : `${a.size} · ${w}×${d} m · ${a.mood}`;
+    const img = q<HTMLImageElement>('.lobby-map-img');
+    img.hidden = random;
+    if (!random) img.src = thumbs.get(a.level.id) ?? '';
     playMain.textContent = brawl ? 'Play Brawl' : 'Play Duel';
     playSub.textContent = brawl
       ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
@@ -295,25 +258,44 @@ export function startMainMenu(root: HTMLElement): void {
     locker.setVisible(false);
     menu.hidden = false;
   });
+  // Hovering a map in the picker shows it behind (the choice only changes on a click).
+  menu.addEventListener('pointerover', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[data-picker="map"] [data-arena]');
+    const level = ARENAS.find((a) => a.level.id === el?.dataset.arena)?.level;
+    if (picker === 'map' && level) preview.show(level);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && picker) openPicker(null);
+  });
   menu.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+    const target = e.target as HTMLElement;
+    // A click on the dim around a picker closes it.
+    if (target.classList.contains('mm-picker')) {
+      openPicker(null);
+      return;
+    }
+    const el = target.closest<HTMLButtonElement>('button');
     if (!el || el.disabled) return;
-    if (el.dataset.mode) {
+    if (el.dataset.click === 'pick-mode') openPicker('mode');
+    else if (el.dataset.click === 'pick-map') openPicker('map');
+    else if (el.dataset.click === 'close-picker') openPicker(null);
+    else if (el.dataset.mode) {
       mode = el.dataset.mode as MenuMode;
       store(MODE_KEY, mode);
+      openPicker(null);
       describe();
     } else if (el.dataset.arena === RANDOM) {
       random = true;
       store(RANDOM_KEY, '1');
+      openPicker(null);
       describe();
     } else if (el.dataset.arena) {
       random = false;
       store(RANDOM_KEY, '');
-      if (el.dataset.arena !== arena) {
-        arena = el.dataset.arena;
-        store(ARENA_KEY, arena);
-        showArena();
-      } else describe();
+      arena = el.dataset.arena;
+      store(ARENA_KEY, arena);
+      openPicker(null);
+      showArena();
     } else if (el.dataset.bot) {
       bot = el.dataset.bot;
       store(BOT_KEY, bot);

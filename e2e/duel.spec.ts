@@ -53,10 +53,12 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
 
 test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.goto('/');
-  // v2 M27: modes first, then the mode's maps (four arenas and Random).
+  // v2 M27 lobby: the mode picker, then the map picker (four arenas and Random).
+  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="duel"]').click();
-  await expect(page.locator('.arena-card')).toHaveCount(5);
   await expect(page.locator('.arena-name')).toHaveText('Plaza');
+  await page.locator('[data-click="pick-map"]').click();
+  await expect(page.locator('.arena-card')).toHaveCount(5);
   await page.locator('button[data-arena="duel-3"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Sky Crown');
   await page.locator('button[data-bot="insane"]').click();
@@ -66,7 +68,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await expect(page).toHaveURL(/level=duel-3&bot=insane/);
   await page.goto('/'); // mode, arena and difficulty are remembered
   await expect(page.locator('.play-sub')).toContainText('Sky Crown');
-  await expect(page.locator('button[data-arena="duel-3"]')).toHaveClass(/active/);
+  await expect(page.locator('.lobby-map')).toHaveText('Sky Crown');
   await expect(page.locator('button[data-bot="insane"]')).toHaveClass(/active/);
 });
 

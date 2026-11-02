@@ -27,9 +27,12 @@ test('main menu: Brawl tab, bots per map, Foundry with the chosen difficulty (v2
   page,
 }) => {
   await page.goto('/');
+  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="brawl"]').click();
+  await page.locator('[data-click="pick-map"]').click();
   await page.locator('button[data-arena="duel-3"]').click();
   await expect(page.locator('.play-sub')).toContainText('you + 5 bots');
+  await page.locator('[data-click="pick-map"]').click();
   await page.locator('button[data-arena="foundry"]').click();
   await expect(page.locator('.play-sub')).toContainText('you + 6 bots');
   await page.locator('button[data-bot="hard"]').click();

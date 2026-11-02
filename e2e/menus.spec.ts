@@ -3,14 +3,20 @@ import { levels } from '../src/levels';
 
 test('main menu lists the modes and starts the playground', async ({ page }) => {
   await page.goto('/');
-  // v2 M27: the modes first; a fight mode opens its maps, difficulty and Play.
-  await expect(page.locator('button[data-mode]')).toHaveCount(3);
+  // v2 M27 lobby: mode and map cards open pickers; difficulty and Play stay in view.
   await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
+  await page.locator('[data-click="pick-mode"]').click();
+  await expect(page.locator('button[data-mode]')).toHaveCount(3);
+  await page.screenshot({ path: 'artifacts/m27-menu-modes.png' });
   await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('button[data-bot="medium"]')).toBeVisible();
+  await page.locator('[data-click="pick-map"]').click();
   await expect(page.locator('button[data-arena="duel-3"]')).toBeVisible();
+  await page.screenshot({ path: 'artifacts/m27-menu-maps.png' });
+  await page.keyboard.press('Escape');
   await expect(page.locator('.play-main')).toHaveText('Play Duel');
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
+  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="practice"]').click();
   await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Course 1/ })).toBeVisible();
