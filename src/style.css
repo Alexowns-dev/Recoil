@@ -4992,3 +4992,250 @@ body {
   margin: 6px 6px 10px;
   border-radius: 4px;
 }
+
+/* v3 M28: Team Deathmatch HUD. Team scores left and right of the clock, bars toward the
+   target, both team tables on Tab and on the result screen, teammates' name tags. */
+.tdm-top {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 96px 78px 96px;
+  align-items: stretch;
+  border-radius: 10px;
+  background: rgba(16, 14, 12, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 236, 200, 0.14);
+  color: #f3e6c8;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tdm-team {
+  position: relative;
+  display: grid;
+  padding: 7px 10px 9px;
+  line-height: 1;
+}
+
+.tdm-team small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.tdm-team b {
+  margin-top: 3px;
+  font-size: 28px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tdm-team.blue {
+  color: #7fc4ff;
+  background: linear-gradient(90deg, rgba(60, 140, 230, 0.32), rgba(60, 140, 230, 0.08));
+}
+
+.tdm-team.red {
+  color: #ff8a7a;
+  background: linear-gradient(270deg, rgba(230, 70, 60, 0.32), rgba(230, 70, 60, 0.08));
+}
+
+.tdm-top[data-lead='blue'] .tdm-team.blue b,
+.tdm-top[data-lead='red'] .tdm-team.red b {
+  text-shadow: 0 0 14px currentColor;
+}
+
+.tdm-bar {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.tdm-bar i {
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transition: transform 0.3s;
+}
+
+.tdm-team.blue .tdm-bar i {
+  transform-origin: left center;
+}
+
+.tdm-team.red .tdm-bar i {
+  transform-origin: right center;
+}
+
+.tdm-clock {
+  display: grid;
+  align-content: center;
+  line-height: 1;
+  border-left: 1px solid rgba(255, 236, 200, 0.12);
+  border-right: 1px solid rgba(255, 236, 200, 0.12);
+}
+
+.tdm-clock b {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.tdm-clock small {
+  margin-top: 4px;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.tdm-top.late .tdm-clock b {
+  color: #ff8a6a;
+}
+
+.brawl-banner.small {
+  font-size: 18px;
+  color: #7fc4ff;
+}
+
+.tdm-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-width: min(620px, calc(100vw - 32px));
+}
+
+.tdm-board.result-board {
+  position: static;
+  transform: none;
+  margin: 12px auto;
+  max-width: 640px;
+  padding: 0;
+  background: none;
+}
+
+.tdm-table {
+  padding: 8px 10px 6px;
+  border-radius: 8px;
+  background: rgba(16, 14, 12, 0.6);
+  text-align: left;
+}
+
+.tdm-table.blue {
+  box-shadow: inset 0 3px 0 #5fb4ff;
+}
+
+.tdm-table.red {
+  box-shadow: inset 0 3px 0 #ff6b5b;
+}
+
+.tdm-table-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 6px 6px;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.tdm-table.blue .tdm-table-head {
+  color: #7fc4ff;
+}
+
+.tdm-table.red .tdm-table-head {
+  color: #ff8a7a;
+}
+
+.tdm-table-head span {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.tdm-table .board-row {
+  grid-template-columns: 1fr 34px 34px 34px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tdm-table .board-row span + span {
+  text-align: right;
+}
+
+.tdm-final {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 18px;
+  font-size: 46px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.tdm-final span {
+  opacity: 0.4;
+  font-size: 30px;
+}
+
+.team-blue {
+  color: #7fc4ff;
+}
+
+.team-red {
+  color: #ff8a7a;
+}
+
+.team-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.team-tag.on {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+.team-tag b {
+  color: #8ccbff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 0 6px rgba(0, 0, 0, 0.5);
+}
+
+.team-tag i {
+  width: 8px;
+  height: 8px;
+  background: #5fb4ff;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+.team-tag.far b {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+@media (max-width: 720px) {
+  .tdm-board {
+    grid-template-columns: 1fr;
+  }
+}

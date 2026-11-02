@@ -37,6 +37,7 @@ import { levelName } from '../ui/mainMenu';
 import { PauseMenu } from '../ui/pauseMenu';
 import { applyCrosshair } from '../ui/crosshair';
 import { BrawlFlow } from '../ui/brawlFlow';
+import { TdmFlow } from '../ui/tdmFlow';
 import { DuelFlow } from '../ui/duelFlow';
 import { Guide } from '../ui/guide';
 import { SettingsMenu } from '../ui/settingsMenu';
@@ -67,6 +68,11 @@ const roundSlotCache: number[][] = [];
 /** The weapons of a one-gun round: the gun and the knife (cached, no garbage per frame). */
 function roundSlots(gun: number): number[] {
   return (roundSlotCache[gun] ??= [gun, WeaponId.knife]);
+}
+
+/** `?mode=`: a duel arena played as a Brawl or a Team Deathmatch (else a duel). */
+function fightParam(mode: string | null): 'duel' | 'brawl' | 'tdm' {
+  return mode === 'brawl' || mode === 'tdm' ? mode : 'duel';
 }
 
 function botLabel(level: string): string {
@@ -123,7 +129,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         audio,
         parseBotLevel(botParam),
         parseAimMode(new URLSearchParams(window.location.search).get('aim')),
-        new URLSearchParams(window.location.search).get('mode') === 'brawl',
+        fightParam(new URLSearchParams(window.location.search).get('mode')),
       );
   const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
@@ -157,7 +163,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   const eyeHeight = new EyeHeight(config.body.eyeHeight);
   const footsteps = new Footsteps(session, audio);
   // The radar (v2 M27) in fights: duels, Brawl, online.
-  const minimap = modes.duel || modes.brawl || online ? new Minimap(hudEl, level) : null;
+  const fight = modes.duel || modes.brawl || modes.tdm || online;
+  const minimap = fight ? new Minimap(hudEl, level, modes.isTeammate) : null;
   if (minimap) {
     const before = session.onShot;
     session.onShot = (shot) => {
@@ -170,43 +177,42 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   // result screen; duels and Brawls, offline and online. Made after the feedback, so it
   // can listen to the shots too.
   const muzzle = new Vector3();
-  const killCam =
-    modes.duel || modes.brawl || online
-      ? createKillCam(
-          session,
-          session.world.config,
-          root,
-          entityView,
-          effects,
-          sparks,
-          {
-            name: (e) =>
-              e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot')),
-            color: (e) =>
-              e === 0
-                ? activeStyle().accent
-                : (modes.brawlNames?.color(e) ?? activeStyle().opponentText),
-            detail: (e) =>
-              e === 0
-                ? `Level ${levelFor(loadProfile().xp).level}`
-                : online
-                  ? 'Online'
-                  : `${botLabel(parseBotLevel(botParam))} bot`,
-          },
-          (shot, weight) => {
-            weaponView.onFire();
-            audio.onShot({
-              ...shot,
-              recoil: false,
-              hitSomething: false,
-              normal: shot.end,
-              shooter: 0,
-            });
-            if (weight > 0)
-              effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
-          },
-        )
-      : null;
+  const killCam = fight
+    ? createKillCam(
+        session,
+        session.world.config,
+        root,
+        entityView,
+        effects,
+        sparks,
+        {
+          name: (e) =>
+            e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot')),
+          color: (e) =>
+            e === 0
+              ? activeStyle().accent
+              : (modes.brawlNames?.color(e) ?? activeStyle().opponentText),
+          detail: (e) =>
+            e === 0
+              ? `Level ${levelFor(loadProfile().xp).level}`
+              : online
+                ? 'Online'
+                : `${botLabel(parseBotLevel(botParam))} bot`,
+        },
+        (shot, weight) => {
+          weaponView.onFire();
+          audio.onShot({
+            ...shot,
+            recoil: false,
+            hitSomething: false,
+            normal: shot.end,
+            shooter: 0,
+          });
+          if (weight > 0)
+            effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
+        },
+      )
+    : null;
   if (killCam) {
     modes.onKill = (killer, victim) => killCam.noteKill(killer, victim);
     modes.beforeFinish = (done) => killCam.playFinal(done);
@@ -286,7 +292,33 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           },
         })
       : null;
-  const flow = duelFlow ?? brawlFlow;
+  const tdmFlow =
+    modes.tdm && modes.brawlNames && flowWanted
+      ? new TdmFlow(root, {
+          subtitle: `${levelName(level)} · 4 vs 4 · ${botLabel(parseBotLevel(botParam))} bots`,
+          kills: config.rules.tdmKills,
+          minutes: Math.round(config.rules.tdmDuration / 60),
+          names: modes.brawlNames,
+          startRound: () => restart(),
+          requestLock: () => {
+            audioEngine.unlock();
+            if (!testMode) void lock.request();
+          },
+          releaseLock: () => document.exitPointerLock?.(),
+          mainMenu: () => {
+            window.location.href = window.location.pathname;
+          },
+        })
+      : null;
+  if (tdmFlow) {
+    modes.onTdmScore = (killer, victim, assisted) => {
+      if (killer === 0) tdmFlow.stats.kills++;
+      if (victim === 0) tdmFlow.stats.deaths++;
+      if (assisted) tdmFlow.assists++;
+    };
+    modes.onTdmFinish = (winner, kills, scores) => tdmFlow.finish(winner, kills, scores);
+  }
+  const flow = duelFlow ?? brawlFlow ?? tdmFlow;
   if (brawlFlow) {
     modes.onBrawlScore = (killer, victim, reason) => {
       if (killer === 0 && reason === 'kill') brawlFlow.stats.kills++;
@@ -358,7 +390,9 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       ? `Online duel · ${levelName(level)}`
       : modes.brawl
         ? `Brawl · ${levelName(level)}`
-        : levelName(level),
+        : modes.tdm
+          ? `Team Deathmatch · ${levelName(level)}`
+          : levelName(level),
     {
       resume: () => {
         audioEngine.unlock(); // browsers only allow audio after a user gesture
@@ -504,13 +538,26 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
           splits: [...trialMode.splits],
         },
       exportReplay: () => trial?.exportReplay() ?? null,
+      // Team Deathmatch reports the team scores here too (the bot: the first enemy).
       getDuel: () =>
-        modes.duel && {
-          scores: [...modes.duel.mode.scores],
-          ticksLeft: modes.duel.mode.ticksLeft(session.world.tick),
-          finished: modes.duel.mode.finished,
-          botEntity: modes.duel.botEntity,
-        },
+        modes.duel
+          ? {
+              scores: [...modes.duel.mode.scores],
+              ticksLeft: modes.duel.mode.ticksLeft(session.world.tick),
+              finished: modes.duel.mode.finished,
+              botEntity: modes.duel.botEntity,
+            }
+          : modes.tdm
+            ? {
+                scores: [...modes.tdm.mode.teamKills],
+                ticksLeft: modes.tdm.mode.ticksLeft(session.world.tick),
+                finished: modes.tdm.mode.finished,
+                botEntity: modes.tdm.mode.ranking(1)[0]?.entity ?? -1,
+              }
+            : null,
+      endMatch: () => {
+        if (modes.tdm) modes.tdm.mode.endTick = session.world.tick;
+      },
       getOnline: () => modes.getOnline?.() ?? null,
       getAim: () => {
         const aim = modes.aim;

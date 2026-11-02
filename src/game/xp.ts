@@ -10,6 +10,10 @@ export const XP = {
   brawlPlayed: 20,
   /** 1st, 2nd, 3rd place in a Brawl. */
   brawlPlace: [60, 40, 25],
+  /** Team Deathmatch (v3 M28): played, won, each assist. */
+  tdmPlayed: 25,
+  tdmWin: 60,
+  assist: 5,
   trialFinish: 20,
   medal: { gold: 40, silver: 25, bronze: 15 } as Record<string, number>,
   aimRound: 10,

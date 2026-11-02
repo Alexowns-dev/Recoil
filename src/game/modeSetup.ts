@@ -12,6 +12,9 @@ import type { Hud } from '../ui/hud';
 import { DuelMatch } from './duelMatch';
 import type { BrawlMatch } from './brawlMatch';
 import { createBrawlSetup } from './brawlSetup';
+import type { TdmMatch } from './tdmMatch';
+import { createTdmSetup } from './tdmSetup';
+import type { TdmScore } from './modes/tdm';
 import type { BrawlReason, BrawlScore } from './modes/brawl';
 import type { BrawlNames } from '../ui/brawlHud';
 import { PlaygroundMode } from './modes/playground';
@@ -43,6 +46,14 @@ export interface ModeSetup {
   figureColors?: ReadonlyMap<number, number>;
   onBrawlScore?: ((killer: number, victim: number, reason: BrawlReason) => void) | null;
   onBrawlFinish?: ((ranking: readonly BrawlScore[]) => void) | null;
+  /** Team Deathmatch (v3 M28): 4 vs 4 with bot teammates. */
+  tdm?: TdmMatch | null;
+  /** Entities on the player's team (minimap dots, no enemy marks). */
+  isTeammate?: (entity: number) => boolean;
+  /** A score; `assisted`: the player earned an assist on it. */
+  onTdmScore?: ((killer: number, victim: number, assisted: boolean) => void) | null;
+  onTdmFinish?:
+    ((winner: number, teamKills: readonly number[], scores: readonly TdmScore[]) => void) | null;
   /** Steps the world once with the player's command (bots decide first in duels). */
   step(cmd: InputCmd): void;
   /** `weapon`: a duel round's only gun (M21); undefined keeps the free choice. */
@@ -77,9 +88,10 @@ export function createModeSetup(
   audio: GameAudio,
   botLevel: BotLevel,
   aimMode: AimMode = 'flick',
-  brawl = false,
+  fight: 'duel' | 'brawl' | 'tdm' = 'duel',
 ): ModeSetup {
-  if (brawl && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
+  if (fight === 'brawl' && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
+  if (fight === 'tdm' && level.duel) return createTdmSetup(level, config, root, hud, botLevel);
   const duel = level.duel
     ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
     : null;

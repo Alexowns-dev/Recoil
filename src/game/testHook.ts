@@ -108,8 +108,10 @@ export interface KickflipTestHook {
   /** Time-trial state (null on other levels). */
   getRun(): RunSnapshot | null;
   exportReplay(): ReplayFile | null;
-  /** Duel state (null on other levels). */
+  /** Duel state (null on other levels; Team Deathmatch reports the team scores). */
   getDuel(): DuelSnapshot | null;
+  /** Ends a Team Deathmatch on the next tick, as if time ran out (v3 M28). */
+  endMatch(): void;
   /** Online state (null offline); the opponent is entity 1. */
   getOnline(): OnlineSnapshot | null;
   /** Aim training state (null elsewhere). */
@@ -147,6 +149,7 @@ export interface TestHookDeps {
   getRun(): RunSnapshot | null;
   exportReplay(): ReplayFile | null;
   getDuel(): DuelSnapshot | null;
+  endMatch(): void;
   getOnline(): OnlineSnapshot | null;
   getAim(): AimSnapshot | null;
   setHeldInput(cmd: InputCmd | null): void;
@@ -243,6 +246,7 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
     getRun: deps.getRun,
     exportReplay: deps.exportReplay,
     getDuel: deps.getDuel,
+    endMatch: deps.endMatch,
     getOnline: deps.getOnline,
     getAim: deps.getAim,
     holdInput(input) {
