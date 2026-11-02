@@ -9,10 +9,27 @@ test('main menu: how to play and the locker (M17)', async ({ page }) => {
   await page.screenshot({ path: 'artifacts/m17-menu.png' });
 
   await page.getByRole('button', { name: /How to play/ }).click();
-  await expect(page.locator('.guide-card')).toHaveCount(6);
+  // v3 M29: short pages, one animation each, paged with Next, the dots or the arrow keys.
+  const guide = page.locator('.guide-menu');
+  await expect(guide.locator('.guide-dot')).toHaveCount(8);
+  await expect(guide.locator('.guide-page h3')).toContainText('Walk and sprint');
+  await expect(guide.locator('.guide-caps kbd').first()).toHaveText('W');
   await page.waitForTimeout(900); // mid-animation
   await page.screenshot({ path: 'artifacts/m17-guide.png' });
-  await page.locator('.guide-menu').getByRole('button', { name: 'Back' }).click();
+  await guide.getByRole('button', { name: /Next/ }).click();
+  await expect(guide.locator('.guide-page h3')).toContainText('Recoil jump');
+  await page.keyboard.press('ArrowRight');
+  await expect(guide.locator('.guide-page h3')).toContainText('Neon slide');
+  await page.waitForTimeout(1000);
+  await page.screenshot({ path: 'artifacts/m29-guide-slide.png' });
+  await page.keyboard.press('ArrowLeft');
+  await expect(guide.locator('.guide-page h3')).toContainText('Recoil jump');
+  await guide.locator('.guide-dot').nth(7).click();
+  await expect(guide.locator('.guide-page h3')).toContainText('Controls');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'artifacts/m29-guide-controls.png' });
+  await expect(guide.getByRole('button', { name: 'Done' })).toBeVisible();
+  await guide.getByRole('button', { name: 'Back' }).click();
   await expect(page.locator('.new-badge')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Locker' }).click();

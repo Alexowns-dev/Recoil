@@ -1932,80 +1932,205 @@ body {
   }
 }
 
-/* How to play (M17): cards with small looping SVG animations. */
+/* How to play (v3 M29 playtest): one short page at a time, one looping animation each. */
 .guide-menu {
   background: rgba(14, 18, 24, 0.66);
-  align-items: flex-start;
 }
 
 .guide-panel {
-  width: min(980px, 100%);
+  width: min(620px, 100%);
 }
 
-.guide-grid {
+.guide-stage {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+  min-height: 430px;
+  overflow: hidden;
 }
 
-.guide-card {
-  padding: 12px 14px 14px;
-  border: 1px solid var(--panel-line, rgba(255, 255, 255, 0.12));
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
+.guide-page {
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 10px;
+  text-align: center;
 }
 
-.guide-card h3 {
+.guide-page.enter {
+  animation: guide-in 0.35s ease-out both;
+}
+
+.guide-page.enter-next {
+  animation: guide-from-right 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.guide-page.enter-prev {
+  animation: guide-from-left 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes guide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes guide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+}
+
+.guide-art {
+  width: 100%;
+}
+
+.guide-page h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 0 6px;
-  font-size: 15px;
+  gap: 10px;
+  margin: 6px 0 0;
+  font-size: 22px;
   letter-spacing: 0.02em;
   text-transform: none;
   opacity: 1;
 }
 
-.guide-card h3 span {
+.guide-page h3 span {
   display: grid;
   place-items: center;
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   background: var(--gold, #ffc94a);
   color: #1b1712;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
 }
 
-.guide-card p {
+.guide-page p {
+  max-width: 480px;
   margin: 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  opacity: 0.82;
+  font-size: 15px;
+  line-height: 1.55;
+  opacity: 0.85;
+}
+
+.guide-caps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+}
+
+.guide-page kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-bottom-width: 3px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  font:
+    700 12px ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
+  color: var(--gold, #ffc94a);
+  box-sizing: border-box;
+}
+
+.guide-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.guide-nav .menu-button {
+  width: auto;
+  min-width: 120px;
+  justify-content: center;
+}
+
+.guide-prev:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.guide-dots {
+  display: flex;
+  gap: 8px;
+}
+
+.guide-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+
+.guide-dot:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.guide-dot.active {
+  background: var(--gold, #ffc94a);
+  transform: scale(1.35);
+}
+
+.guide-art .g-label {
+  font-size: 8px;
+  letter-spacing: 0.08em;
 }
 
 .guide-art svg {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: 8px;
+  border-radius: 10px;
   background: linear-gradient(180deg, #c9dcf0, #f3e2c2);
+}
+
+.guide-keys {
+  justify-items: stretch;
+  text-align: left;
+}
+
+.guide-keys h3 {
+  justify-self: center;
 }
 
 .guide-keys dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 6px 12px;
-  margin: 4px 0 10px;
-  font-size: 13px;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 8px 0 4px;
+  font-size: 14px;
 }
 
 .guide-keys dt {
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
-  font-weight: 700;
-  color: var(--gold, #ffc94a);
-  white-space: nowrap;
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
 }
 
 .guide-keys dd {
@@ -2015,6 +2140,7 @@ body {
 
 .guide-hint {
   font-size: 12px !important;
+  text-align: center;
 }
 
 .g-ground {
@@ -2296,6 +2422,206 @@ body {
   }
   100% {
     opacity: 0;
+  }
+}
+
+.g-speed {
+  stroke: #fff2c4;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.g-streak {
+  fill: #6ff5dc;
+  filter: drop-shadow(0 0 4px #6ff5dc);
+}
+.g-sky {
+  fill: #dfe9f2;
+}
+.g-path {
+  fill: none;
+  stroke: #2a1d0e;
+  stroke-width: 3;
+  stroke-dasharray: 6 6;
+  stroke-linecap: round;
+}
+.g-mouse {
+  fill: #fff;
+  stroke: #2a1d0e;
+  stroke-width: 2;
+}
+.g-gun {
+  fill: #3a322b;
+}
+.g-tile {
+  fill: rgba(255, 255, 255, 0.55);
+  stroke: #8a7259;
+  stroke-width: 2;
+}
+.g-you {
+  fill: #ffc94a;
+  stroke: #2a1d0e;
+  stroke-width: 1.5;
+}
+.g-foe {
+  fill: #b8343a;
+  stroke: #2a1d0e;
+  stroke-width: 1.5;
+}
+
+/* Walk, then sprint: faster legs, speed lines. */
+.a-run {
+  animation: g-run 3.2s linear infinite;
+}
+@keyframes g-run {
+  0% {
+    transform: translateX(10px);
+  }
+  45% {
+    transform: translateX(80px);
+  }
+  100% {
+    transform: translateX(260px);
+  }
+}
+.a-legs .g-leg1,
+.a-legs .g-leg2 {
+  transform-box: fill-box;
+  transform-origin: center top;
+  animation: g-step 0.42s ease-in-out infinite alternate;
+}
+.a-legs .g-leg2 {
+  animation-delay: -0.42s;
+}
+@keyframes g-step {
+  from {
+    transform: rotate(-22deg);
+  }
+  to {
+    transform: rotate(22deg);
+  }
+}
+.a-lines {
+  animation: g-lines 3.2s linear infinite;
+}
+@keyframes g-lines {
+  0%,
+  44% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Sprint in, a neon slide under the block, jump out. */
+.a-neon {
+  animation: g-neon 2.8s cubic-bezier(0.3, 0.5, 0.4, 1) infinite;
+}
+@keyframes g-neon {
+  0% {
+    transform: translate(0, 0);
+  }
+  30% {
+    transform: translate(100px, 0);
+  }
+  62% {
+    transform: translate(200px, 0);
+  }
+  76% {
+    transform: translate(232px, -26px);
+  }
+  90%,
+  100% {
+    transform: translate(260px, 0);
+  }
+}
+.a-duck {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: g-duck 2.8s ease-in-out infinite;
+}
+@keyframes g-duck {
+  0%,
+  26% {
+    transform: scaleY(1);
+  }
+  32%,
+  60% {
+    transform: scaleY(0.5) skewX(-12deg);
+  }
+  66%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+.g-streak {
+  animation: g-streak 2.8s ease-out infinite;
+}
+@keyframes g-streak {
+  0%,
+  28% {
+    opacity: 0;
+  }
+  34%,
+  58% {
+    opacity: 0.9;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Air control: the path draws on, the mouse turns along. */
+.a-curve {
+  animation: g-dash 1s linear infinite;
+}
+@keyframes g-dash {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+.a-mouse {
+  animation: g-turn 2.8s ease-in-out infinite;
+}
+@keyframes g-turn {
+  0%,
+  10% {
+    transform: translate(200px, 92px) translateX(-8px);
+  }
+  70%,
+  100% {
+    transform: translate(200px, 92px) translateX(8px);
+  }
+}
+
+/* Guns and modes: each lights up in turn. */
+.a-gun1,
+.a-gun2,
+.a-gun3,
+.a-mode1,
+.a-mode2,
+.a-mode3 {
+  opacity: 0.35;
+  animation: g-turn-on 4.5s infinite;
+}
+.a-gun2,
+.a-mode2 {
+  animation-delay: 1.5s;
+}
+.a-gun3,
+.a-mode3 {
+  animation-delay: 3s;
+}
+@keyframes g-turn-on {
+  0%,
+  33% {
+    opacity: 1;
+  }
+  38%,
+  100% {
+    opacity: 0.35;
   }
 }
 
@@ -5564,7 +5890,11 @@ body {
   justify-items: center;
   gap: 3px;
   color: #6ff5dc;
-  font: 700 13px/1 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font:
+    700 13px/1 ui-monospace,
+    'Cascadia Mono',
+    Consolas,
+    monospace;
   letter-spacing: 0.04em;
   text-shadow:
     0 0 6px rgba(0, 0, 0, 0.8),
