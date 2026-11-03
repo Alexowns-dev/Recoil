@@ -7048,3 +7048,61 @@ body {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+/* Desktop (v3 M30 playtest: the lobby column looked small beside the arena name and the
+   top bar): the column, its cards and Play grow with the window, within bounds. */
+@media (min-width: 1200px) and (min-height: 760px) {
+  .main-menu.mm {
+    grid-template-columns: clamp(340px, 25vw, 460px) 1fr;
+  }
+  .lobby-card {
+    padding: clamp(13px, 0.95vw, 18px) 18px clamp(13px, 0.95vw, 18px) 20px;
+  }
+  .lobby-card small {
+    font-size: clamp(10.5px, 0.75vw, 12.5px);
+  }
+  .lobby-card b {
+    font-size: clamp(19px, 1.5vw, 26px);
+  }
+  .lobby-card span {
+    font-size: clamp(12.5px, 0.95vw, 15px);
+  }
+  .lobby-card i {
+    padding: 6px 12px;
+    font-size: clamp(10.5px, 0.75vw, 12px);
+  }
+  .map-pick {
+    padding-top: 0;
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .map-pick img {
+    height: clamp(112px, 7.5vw, 150px);
+    margin-bottom: 12px;
+  }
+  .map-pick i {
+    margin-right: 18px;
+  }
+  .map-pick small,
+  .map-pick b,
+  .map-pick span {
+    padding-left: 20px;
+  }
+  .mm-lobby h3 {
+    font-size: clamp(11px, 0.8vw, 13px);
+  }
+  .mm-lobby .seg-button {
+    padding-top: clamp(8px, 0.7vw, 12px);
+    padding-bottom: clamp(8px, 0.7vw, 12px);
+    font-size: clamp(13px, 0.95vw, 15.5px);
+  }
+  .mm .play-button {
+    padding: clamp(16px, 1.3vw, 24px) 18px clamp(13px, 1.05vw, 20px);
+  }
+  .mm .play-button .play-main {
+    font-size: clamp(22px, 1.75vw, 30px);
+  }
+  .mm .play-button .play-sub {
+    font-size: clamp(12px, 0.85vw, 14px);
+  }
+}

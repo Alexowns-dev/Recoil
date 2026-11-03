@@ -988,6 +988,34 @@
   compact 3-column grid (swatch, name, Equipped or a small lock, progress bar), the same
   look as the profile; an unlock count in the title. The duel stats line moved out (the
   profile's Stats tab has them). The lock icon is shared (`ui/icons.ts`).
+- **Smooth menu start (v3 M30 playtest: the turning arena stuttered once or twice).**
+  Measured with `npm run menujank` (new: long tasks and frame gaps after the menu's first
+  frame, first and later visit; `GPU=1` uses the GPU, `GAP=34` a finer threshold) and
+  `menu-build` / `menu-thumb` user timings. Causes and fixes (`ui/menuPreview.ts`):
+  - Each arena's environment map made a new PMREM generator and sky and threw them away,
+    so the blur and sky shaders compiled again every time (up to 0.3 s): one generator and
+    sky per renderer now (`render/environment.ts`). Building an arena: 70-350 ms -> 16-70 ms.
+  - Map pictures: rendered at window size, read back through a 2D canvas and encoded with
+    `toDataURL` on the main thread (about 2 s under SwiftShader). Now a 384 x 216 corner of
+    the canvas, snapshot with `createImageBitmap` (a GPU copy) and encoded with
+    `convertToBlob` (async); takeThumb 2 s -> 0.08-0.25 s under SwiftShader. Kept in
+    IndexedDB per map and build (`__BUILD_ID__`: the commit, or a dev server start), so a
+    later visit takes none.
+  - The warm-up waits until the shown arena has rested 2 s (fly-in 1.8 s) and no mouse or
+    key input came for 1 s; one arena per idle moment (`requestIdleCallback`, 200 ms
+    timeout fallback), 300 ms between arenas; textures go to the GPU one per frame
+    (`initTexture`); at most one picture per 0.5 s.
+  - Game start: the level's textures still upload with its first frame, behind the loading
+    screen (nothing turns there).
+  - Decision: no map pictures made at build time (the brief's "even better" option). It
+    needs a GPU render inside the build (headless, a second render path) for a cost that
+    now only falls on the very first visit; and building arenas only on Play would bring
+    back the hitch on a map switch in the menu (v2 M27 playtest). Open for later.
+  - Under SwiftShader a long task stays when a new arena is drawn the first time (the
+    software GL translates its shaders then); with a GPU `compileAsync` did that before.
+- **Lobby column bigger on desktop (v3 M30 playtest).** From 1200 x 760 the left column
+  (mode, map, difficulty, Play) is 25 % of the width (340-460 px); its cards, map picture,
+  buttons and Play grow with it (clamped). 1920 x 1080 and 1366 x 768 fit without scrolling.
 
 ## Decisions
 
