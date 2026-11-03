@@ -107,19 +107,17 @@ export const spireRun: LevelDef = {
     ],
     medals: { gold: 26, silver: 34, bronze: 45 },
     medalsProvisional: true,
+    // Arrows only where the way is not obvious (v3 M29 playtest: "a few are enough").
     hints: [
       ...arrows(0, 0, -1.5),
-      ...arrows(0, 1, -8.5),
       sign('climb', 0, 3, -12),
       ...arrows(0, 5, -13),
       ...arrows(0, 10.5, -22.5),
       ...arrows(0, 18.5, -33),
-      ...arrows(0, 18.5, -49.5),
       sign('shoot', 3.9, 20, -49.4), // under the target
-      ...arrows(0, 18.5, -55, -58.5),
+      ...arrows(0, 18.5, -57),
       ...arrows(0, 18, -71),
       sign('slide', 0, 20.1, -73),
-      ...arrows(0, 18, -74),
     ],
   },
 };

@@ -32,7 +32,7 @@ describe('course route signs', () => {
   for (const level of [course1, spireRun, rooftops]) {
     it(`${level.id}: every sign sits on a surface or wall face`, () => {
       const hints = level.course?.hints ?? [];
-      expect(hints.length).toBeGreaterThan(10);
+      expect(hints.length).toBeGreaterThan(6);
       const loose = hints
         .filter((h) => !placed(level, h))
         .map((h) => `${h.kind} ${JSON.stringify(h.at)}`);
