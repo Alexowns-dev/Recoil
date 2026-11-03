@@ -970,6 +970,11 @@
     settings) to a JSON file, "Load progress file" takes it back (another browser or PC).
     Clips stay out. Real accounts on a server: a later milestone (M31) with the online
     test.
+  - Profile tidy-up (after the user's look): the scroll box keeps room for the lifted
+    hover and the gold frame (the top row was cut off); the robot tab is a compact list
+    (name, Equipped or lock and level) beside a stage with the preview, name and blurb;
+    card parts sit 8 per row with small lock icons and no sideways scroll. Accounts and
+    online: later, the user has no server yet.
 
 ## Decisions
 

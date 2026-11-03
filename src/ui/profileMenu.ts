@@ -7,7 +7,7 @@ import { medalFor, RecordStore } from '../game/records';
 import { loadStats, type StatMode } from '../game/stats';
 import { partUnlocked, robotUnlocked, unlockFacts } from '../game/unlocks';
 import { levelFor } from '../game/xp';
-import { ROBOTS, type RobotId } from '../render/robots';
+import { robotInfo, ROBOTS, type RobotId } from '../render/robots';
 import { downloadBlob } from './download';
 import { formatTicks } from './raceHud';
 import { RobotPreview } from './robotPreview';
@@ -26,6 +26,13 @@ const MODE_NAMES: Record<StatMode, string> = {
   tdm: 'Team Deathmatch',
 };
 
+const LOCK =
+  '<svg class="lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1v11H6V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
+
+function hexColor(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`;
+}
+
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
@@ -40,6 +47,7 @@ export class ProfileMenu {
   private readonly body: HTMLDivElement;
   private readonly head: HTMLDivElement;
   private readonly preview: RobotPreview;
+  private readonly canvas: HTMLCanvasElement;
   private tab: Tab = 'robot';
   private profile: Profile = loadProfile();
 
@@ -65,8 +73,8 @@ export class ProfileMenu {
     parent.appendChild(this.root);
     this.head = this.root.querySelector('.profile-head') as HTMLDivElement;
     this.body = this.root.querySelector('.profile-body') as HTMLDivElement;
-    const canvas = this.root.querySelector('.robot-canvas') as HTMLCanvasElement;
-    this.preview = new RobotPreview(canvas, () => !this.root.hidden && this.tab === 'robot');
+    this.canvas = this.root.querySelector('.robot-canvas') as HTMLCanvasElement;
+    this.preview = new RobotPreview(this.canvas, () => !this.root.hidden && this.tab === 'robot');
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
@@ -143,16 +151,21 @@ export class ProfileMenu {
     this.root
       .querySelectorAll<HTMLElement>('[data-tab]')
       .forEach((b) => b.classList.toggle('active', b.dataset.tab === this.tab));
-    this.root.classList.toggle('show-robot', this.tab === 'robot');
+    // The canvas lives on: park it before the body is redrawn, then put it on the stage.
+    this.body.before(this.canvas);
     if (this.tab === 'robot') {
-      this.body.innerHTML = `<div class="robot-grid">${ROBOTS.map((r) => {
+      const shown = (robotUnlocked(p.robot, p) ? p.robot : 'standard') as RobotId;
+      const info = robotInfo(shown);
+      this.body.innerHTML = `<div class="robot-layout"><div class="robot-grid">${ROBOTS.map((r) => {
         const open = robotUnlocked(r.id, p);
-        const on = p.robot === r.id;
+        const on = shown === r.id;
         return `<button class="robot-card${on ? ' active' : ''}${open ? '' : ' locked'}" data-robot="${r.id}">
-          <i style="background:#${r.glow.toString(16).padStart(6, '0')}"></i>
-          <b>${r.name}</b><small>${open ? r.blurb : `Unlocks at level ${r.level}`}</small></button>`;
-      }).join('')}</div>`;
-      this.preview.show((robotUnlocked(p.robot, p) ? p.robot : 'standard') as RobotId);
+          <i style="background:${hexColor(r.glow)}"></i><b>${r.name}</b>
+          <small>${on ? 'Equipped' : open ? '' : `${LOCK} Level ${r.level}`}</small></button>`;
+      }).join('')}</div>
+        <div class="robot-stage"><div class="stage-info"><b>${info.name}</b><small>${info.blurb}</small></div></div></div>`;
+      (this.body.querySelector('.robot-stage') as HTMLElement).prepend(this.canvas);
+      this.preview.show(shown);
     } else if (this.tab === 'card') {
       const row = (
         kind: keyof Profile['card'],
@@ -164,7 +177,7 @@ export class ProfileMenu {
           .map((x) => {
             const open = partUnlocked(x, p, facts);
             const on = p.card[kind] === x.id;
-            return `<button class="part${on ? ' active' : ''}${open ? '' : ' locked'}" data-kind="${kind}" data-part="${x.id}" title="${open ? x.name : unlockText(x.unlock)}">${face(x)}<small>${open ? x.name : unlockText(x.unlock)}</small></button>`;
+            return `<button class="part${on ? ' active' : ''}${open ? '' : ' locked'}" data-kind="${kind}" data-part="${x.id}" title="${open ? x.name : unlockText(x.unlock)}">${face(x)}<small>${open ? x.name : `${LOCK} ${unlockText(x.unlock)}`}</small></button>`;
           })
           .join('')}</div>`;
       this.body.innerHTML =

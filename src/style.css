@@ -6695,34 +6695,69 @@ body {
 }
 
 .profile-body {
-  min-height: 330px;
-  max-height: min(52vh, 520px);
+  /* Room inside the scroll box for the lifted hover and the gold frame (they were cut off). */
+  height: min(52vh, 440px);
+  margin: 0 -6px;
+  padding: 6px;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.profile-menu.show-robot .profile-body {
-  margin-right: 300px;
-}
-
-.robot-canvas {
+/* Parked while another tab shows. */
+.profile-panel > .robot-canvas {
   display: none;
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  width: 280px;
-  height: 360px;
-  border-radius: 12px;
-  background: radial-gradient(ellipse at 50% 70%, rgba(255, 220, 160, 0.18), transparent 70%);
 }
 
-.profile-menu.show-robot .robot-canvas {
-  display: block;
+.robot-layout {
+  display: grid;
+  grid-template-columns: 1fr 300px;
+  gap: 16px;
+  height: 100%;
 }
 
 .robot-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  align-content: start;
+  gap: 8px;
+}
+
+.robot-stage {
+  position: relative;
+  min-height: 0;
+  border: 1px solid rgba(255, 236, 200, 0.08);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 75%, rgba(255, 220, 160, 0.16), transparent 70%);
+  overflow: hidden;
+}
+
+.robot-stage .robot-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-info {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  left: 14px;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.stage-info b {
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.stage-info small {
+  font-size: 12px;
+  opacity: 0.65;
 }
 
 .robot-card,
@@ -6766,16 +6801,43 @@ body {
   transform: none;
 }
 
+.robot-card {
+  grid-template-columns: 6px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 14px 14px 12px;
+}
+
 .robot-card i {
-  width: 26px;
-  height: 6px;
+  width: 6px;
+  height: 26px;
   border-radius: 3px;
+}
+
+.robot-card.active small {
+  color: var(--gold, #ffc94a);
+  opacity: 1;
+}
+
+.lock {
+  width: 11px;
+  height: 11px;
+  margin-right: 2px;
+  vertical-align: -1px;
+  fill: currentColor;
 }
 
 .robot-card small,
 .part small {
   font-size: 12px;
   opacity: 0.7;
+  white-space: nowrap;
+}
+
+.robot-card small {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .profile-body h3 {
@@ -6788,12 +6850,13 @@ body {
 
 .part-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 8px;
 }
 
 .part {
   justify-items: center;
+  padding: 10px 6px;
   text-align: center;
 }
 
@@ -6803,16 +6866,23 @@ body {
   border-radius: 5px;
 }
 
-.part svg {
-  width: 32px;
-  height: 32px;
+.part > svg {
+  width: 30px;
+  height: 30px;
   fill: currentColor;
 }
 
+.part small {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
 .title-face {
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 800;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -6915,12 +6985,17 @@ body {
 }
 
 @media (max-width: 860px) {
-  .profile-menu.show-robot .profile-body {
-    margin-right: 0;
+  .profile-body {
+    height: auto;
+    max-height: 60vh;
   }
-  .robot-canvas {
-    position: static;
-    width: 100%;
+  .robot-layout {
+    grid-template-columns: 1fr;
+  }
+  .robot-stage {
     height: 260px;
+  }
+  .part-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

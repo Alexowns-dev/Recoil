@@ -40,8 +40,8 @@ export class RobotPreview {
     const key = new DirectionalLight(0xffffff, 1.8);
     key.position.set(-1.5, 2, 2);
     this.scene.add(key);
-    this.camera.position.set(0, 1.05, 5.2);
-    this.camera.lookAt(0, 0.92, 0);
+    this.camera.position.set(0, 1.0, 6.2);
+    this.camera.lookAt(0, 0.78, 0);
   }
 
   show(id: RobotId): void {
