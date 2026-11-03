@@ -916,6 +916,27 @@
   - Menu motion: the lobby slides in card by card, pickers fade and scale (they stay laid
     out while hidden), changed mode or map text fades up, one hover style, Play fades to
     the loading screen's color before the game page loads.
+- **v3 M29 fourth playtest pass (arrows, Rooftops finale, clips, arena props) done.**
+  `check` (332 tests), `build` green; e2e without online: 74 of 76, the two failures
+  (duel bot hunt, TDM flow) pass alone (load). Online not tested this pass (on request).
+  - Floor arrows only where the way is not obvious (about half as many); wall signs stay.
+  - Rooftops v2: a hard finale after vent 2, about 105 m more (300 m in all): a double
+    recoil step (5.5 m, 6 m), a vent right before a 4 m gap (slide into the jump), a
+    1.5 m wide moving platform, a last 9.5 m long jump that needs the shot backwards.
+    Medals 44 / 55 / 72 s, provisional; old Rooftops records hidden.
+  - Clips: K (bindable) keeps the last 30 s in all offline modes. The recorder writes the
+    figures' states once per sim tick into a ring made once (~0.0002 ms per tick, no
+    garbage); K copies it out (~0.5 ms) with a 320 x 180 JPEG of the frame and keeps
+    both in IndexedDB (`recoil-clips`, list and recordings apart, 20 clips, pinned ones
+    are never dropped). Menu tab "Clips": cards with picture, map, mode, date, length;
+    Watch builds the map and plays the clip (pause, timeline, 1x / 0.5x / 0.25x, eyes or
+    chase camera, Space / arrows / C / Esc); Download plays it once from the start and
+    records the canvas and the game's sound with `MediaRecorder` (MP4 where the browser
+    can, else WebM). Nothing is encoded while playing a match.
+  - Props on Plaza, Twin Spires and Sky Crown (`render/decorProps.ts`): ivy down walls,
+    grass fringes over the island edges, banners on tall walls, a mosaic around the
+    middle; trees and waterfalls on the far islands. All flat on faces (a test checks it),
+    in the existing meshes: draw calls unchanged (23-26), the bake +/- 10 ms.
 
 ## Decisions
 
@@ -1012,6 +1033,12 @@
   is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
 
 ## Known issues
+
+- v3 M29 fourth pass: a clip shows what the figures did, not the HUD; sounds in the video
+  are the replayed shots only (no footsteps or announcer). Watching a clip of a match
+  rebuilds that match's scene (bots included) and ignores its flow screens. Clips are
+  local to the browser. The Rooftops finale was checked against the reach limits, not
+  run by a player or a bot.
 
 - v3 M29 third pass: the game now builds after the page loads (it waits for the workers),
   so e2e tests must wait for the game before pressing keys. The IndexedDB cache holds up
