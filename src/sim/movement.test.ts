@@ -87,13 +87,14 @@ describe('sprint (M10)', () => {
     expect(ticks * TICK_DT).toBeLessThan(0.5);
   });
 
-  it('walking plus crouch only crouches; sprinting plus crouch slides', () => {
-    for (const [buttons, slides] of [
-      [0, false],
-      [Buttons.sprint, true],
+  it('walking or sprinting plus crouch slides (v3 M30); standing it only crouches', () => {
+    for (const [buttons, moveZ, slides] of [
+      [0, 0, false],
+      [0, 1, true],
+      [Buttons.sprint, 1, true],
     ] as const) {
       const s = createScenario();
-      s.cmd.moveZ = 1;
+      s.cmd.moveZ = moveZ;
       s.cmd.buttons = buttons;
       run(s, 120);
       s.cmd.buttons = buttons | Buttons.crouch;
@@ -208,6 +209,25 @@ describe('air control (v3 M29)', () => {
     s.cmd.moveX = -1; // A: to the left of the view (+X), that is -Z
     run(s, 18); // 0.3 s
     expect(s.player.vel.z).toBeLessThan(-2.5);
+    expect(horizontalSpeed(s.player.vel)).toBeLessThanOrEqual(takeoff + 1e-9);
+  });
+});
+
+describe('air control per key (v3 M30 playtest)', () => {
+  it('W+A after a forward jump steers left too, never faster than you were', () => {
+    const s = createScenario();
+    s.cmd.yaw = quantizeYaw(YAW_PLUS_X);
+    s.cmd.moveZ = 1;
+    s.cmd.buttons = Buttons.sprint;
+    run(s, 120);
+    const takeoff = horizontalSpeed(s.player.vel);
+    s.cmd.buttons = Buttons.sprint | Buttons.jump;
+    run(s, 1);
+    s.cmd.buttons = 0;
+    s.cmd.moveX = -1; // W+A: forward and to the left of the view (-Z)
+    run(s, 18);
+    expect(s.player.vel.z).toBeLessThan(-2.5);
+    expect(s.player.vel.x).toBeGreaterThan(0);
     expect(horizontalSpeed(s.player.vel)).toBeLessThanOrEqual(takeoff + 1e-9);
   });
 });

@@ -78,6 +78,7 @@ export class Room {
     const duel = level.duel as NonNullable<LevelDef['duel']>;
     this.mode = new DuelMode(duel, this.botSeed);
     config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
+    config.movement.infiniteSlides = false; // slides cost charges in fights
     this.session = new Session(level, config, this.mode, 1);
     this.bot = botLevel ? new Bot(duel, botDifficulties[botLevel], this.botSeed) : null;
     this.mode.onRespawn = (side, yaw) => {

@@ -42,11 +42,15 @@ export function tryJump(e: EntityState, cmd: Readonly<InputCmd>, m: MovementConf
 
 /** Builds the horizontal wish direction from move axes and yaw (0 looks along -Z) into `wish`. */
 export function computeWishDir(cmd: Readonly<InputCmd>, yaw: number): void {
+  wishFor(cmd.moveX, cmd.moveZ, yaw);
+}
+
+function wishFor(moveX: number, moveZ: number, yaw: number): void {
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   // forward = (-sin, 0, -cos), right = (cos, 0, -sin)
-  const x = -sin * cmd.moveZ + cos * cmd.moveX;
-  const z = -cos * cmd.moveZ - sin * cmd.moveX;
+  const x = -sin * moveZ + cos * moveX;
+  const z = -cos * moveZ - sin * moveX;
   const len = Math.sqrt(x * x + z * z);
   if (len === 0) {
     wish.x = 0;
@@ -97,10 +101,16 @@ export function applyHorizontal(
   computeWishDir(cmd, e.yaw);
   const amount = wish.amount;
   if (grounded && e.slideTicks > 0) {
-    // Slide (v3 M29): a fixed speed profile along its direction, no steering, no friction.
-    const speed = slideSpeedAt(e.slideTicks, secondsToTicks(m.slideDuration), m);
-    e.vel.x = e.slideDirX * speed;
-    e.vel.z = e.slideDirZ * speed;
+    const burst = secondsToTicks(m.slideDuration);
+    if (e.slideTicks > burst) {
+      // A momentum slide (v3 M30 playtest): it keeps the run's speed, low friction only.
+      applyFriction(e.vel, m.slideMomentumFriction, 0);
+    } else {
+      // Slide (v3 M29): a fixed speed profile along its direction, no steering, no friction.
+      const speed = slideSpeedAt(e.slideTicks, burst, m);
+      e.vel.x = e.slideDirX * speed;
+      e.vel.z = e.slideDirZ * speed;
+    }
   } else if (grounded) {
     // Sprint only forward (diagonals included), never while crouched or aiming.
     const sprint =
@@ -131,9 +141,17 @@ export function applyHorizontal(
       accelerate(e.vel, wishSpeed, wishSpeed, accel);
     }
   } else if (amount > 0) {
-    const wishSpeed = m.airMaxSpeed * amount;
     const before = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
-    accelerate(e.vel, wishSpeed, Math.min(wishSpeed, m.airWishSpeedCap), m.airAccel);
+    // Each key axis steers on its own (v3 M30 playtest: after a forward jump W+A did
+    // nothing, the diagonal already had more speed than the cap); W+A = W and A.
+    for (let axis = 0; axis < 2; axis++) {
+      const along = axis === 0 ? cmd.moveZ : cmd.moveX;
+      if (along === 0) continue;
+      wishFor(axis === 0 ? 0 : cmd.moveX, axis === 0 ? cmd.moveZ : 0, e.yaw);
+      const wishSpeed = m.airMaxSpeed * wish.amount;
+      accelerate(e.vel, wishSpeed, Math.min(wishSpeed, m.airWishSpeedCap), m.airAccel);
+    }
+    computeWishDir(cmd, e.yaw);
     // Air control steers, it does not speed up (v3 M29): never faster than before the tick
     // or than the air speed, so strafe-hopping cannot build speed like in Quake.
     const after = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);

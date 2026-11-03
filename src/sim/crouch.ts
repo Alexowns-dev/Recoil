@@ -61,17 +61,18 @@ export function updateCrouch(
     e.slideCooldownTicks === 0 &&
     e.slideCharges > 0
   ) {
-    // Only out of a sprint (Shift held: then in any key direction) or at more than sprint
-    // speed; a crouch while walking stays a crouch (crouch-peeks cost no slide).
+    // On the move (v3 M30 playtest: also out of a walk, no sprint needed) with a move key
+    // held, or faster than a sprint; a crouch standing (or drifting) stays a crouch.
     const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
-    const sprinting = (cmd.buttons & Buttons.sprint) !== 0 || speed > m.sprintMaxSpeed + 0.5;
-    if (sprinting && speed >= m.slideMinSpeed) startSlide(e, cmd, m, speed);
+    const moving = cmd.moveX !== 0 || cmd.moveZ !== 0 || speed > m.sprintMaxSpeed + 0.5;
+    if (moving && speed >= m.slideMinSpeed) startSlide(e, cmd, m, speed);
   }
 }
 
 /**
  * Starts a slide (v3 M29, like Neon's): along the move keys (W forward, A left, also
- * diagonal or back), or along the run without keys. It costs a charge.
+ * diagonal or back), or along the run without keys. It costs a charge (none in practice).
+ * Faster than the burst it is a momentum slide along the run (`slideMomentumTime`).
  */
 function startSlide(
   e: EntityState,
@@ -81,14 +82,19 @@ function startSlide(
 ): void {
   computeWishDir(cmd, e.yaw);
   const w = lastWish();
-  if (w.amount > 0) {
+  if (speed > m.slideSpeed) {
+    e.slideDirX = e.vel.x / speed;
+    e.slideDirZ = e.vel.z / speed;
+    e.slideTicks = secondsToTicks(m.slideDuration) + secondsToTicks(m.slideMomentumTime);
+  } else if (w.amount > 0) {
     e.slideDirX = w.x;
     e.slideDirZ = w.z;
   } else {
     e.slideDirX = e.vel.x / speed;
     e.slideDirZ = e.vel.z / speed;
   }
-  e.slideTicks = secondsToTicks(m.slideDuration);
+  if (speed <= m.slideSpeed) e.slideTicks = secondsToTicks(m.slideDuration);
+  if (m.infiniteSlides) return;
   if (e.slideCharges === m.slideCharges) e.slideRechargeTicks = secondsToTicks(m.slideRecharge);
   e.slideCharges--;
 }
@@ -98,10 +104,17 @@ export function endSlide(e: EntityState, m: MovementConfig): void {
   e.slideCooldownTicks = secondsToTicks(m.slideCooldown);
 }
 
-/** End-of-tick slide timer: after `slideDuration` the slide turns into a normal crouch. */
+/**
+ * End-of-tick slide timer: after `slideDuration` the slide turns into a normal crouch. A
+ * momentum slide (more ticks than `slideDuration`) ends when its time is up or it is down
+ * to `slideEndSpeed`, never running into the burst profile.
+ */
 export function tickSlide(e: EntityState, m: MovementConfig): void {
-  if (e.slideTicks > 0) {
-    e.slideTicks--;
-    if (e.slideTicks === 0) endSlide(e, m);
-  }
+  if (e.slideTicks <= 0) return;
+  e.slideTicks--;
+  const burst = secondsToTicks(m.slideDuration);
+  if (e.slideTicks >= burst) {
+    const speed = Math.sqrt(e.vel.x * e.vel.x + e.vel.z * e.vel.z);
+    if (e.slideTicks === burst || speed <= m.slideEndSpeed) endSlide(e, m);
+  } else if (e.slideTicks === 0) endSlide(e, m);
 }

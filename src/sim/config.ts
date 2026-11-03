@@ -79,6 +79,15 @@ export interface MovementConfig {
   /** Slides in stock, and the s one takes to come back. */
   slideCharges: number;
   slideRecharge: number;
+  /** Practice (playground, time trial): slides cost no charge (v3 M30 playtest). */
+  infiniteSlides: boolean;
+  /**
+   * A slide entered faster than `slideSpeed` (out of a recoil boost, v3 M30 playtest) keeps
+   * its momentum: no burst profile, only this ground friction, for up to
+   * `slideMomentumTime` s or until it is down to `slideEndSpeed`.
+   */
+  slideMomentumFriction: number;
+  slideMomentumTime: number;
   /**
    * After a landing, while a move key is held: this ground friction for `landingTime` s,
    * so a landing flows on instead of braking hard (v3 M29).
@@ -349,7 +358,10 @@ export const defaultConfig: GameConfig = {
     jumpBuffer: 0.1,
     autoHop: false,
     crouchMaxSpeed: 3,
-    slideMinSpeed: 4.5,
+    // v3 M30 playtest: the slide also out of a walk, in the keys' direction (min speed
+    // 4.5 -> 2.5, no sprint needed); faster than the burst it keeps its momentum (friction
+    // 0.7 up to 1.2 s, like before M29); endless in practice.
+    slideMinSpeed: 2.5,
     slideSpeed: 11,
     slideHold: 0.2,
     slideEndSpeed: 4.5,
@@ -357,6 +369,9 @@ export const defaultConfig: GameConfig = {
     slideCooldown: 0.25,
     slideCharges: 2,
     slideRecharge: 3,
+    infiniteSlides: true,
+    slideMomentumFriction: 0.7,
+    slideMomentumTime: 1.2,
     landingFriction: 3,
     landingTime: 0.15,
     knockbackFriction: 2,

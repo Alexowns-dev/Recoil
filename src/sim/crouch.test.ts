@@ -60,8 +60,10 @@ describe('crouch', () => {
 
 describe('slide (v3 M29, like Neon)', () => {
   /** On the ground at `speed` along +X, sprint held, then crouch pressed. */
-  function slideFrom(speed: number, moveX = 0, moveZ = 0): Scenario {
+  function slideFrom(speed: number, moveX = 0, moveZ = 0, charges = false): Scenario {
     const s = onGroundAt(speed);
+    // Fights count charges; practice has endless slides.
+    s.world.config.movement.infiniteSlides = !charges;
     s.cmd.moveX = moveX;
     s.cmd.moveZ = moveZ;
     s.cmd.buttons = Buttons.sprint;
@@ -71,15 +73,49 @@ describe('slide (v3 M29, like Neon)', () => {
     return s;
   }
 
-  it('needs a sprint and slideMinSpeed; a crouch while walking stays a crouch', () => {
-    expect(slideFrom(m.slideMinSpeed - 0.5).player.slideTicks).toBe(0);
+  it('needs a move key and slideMinSpeed, no sprint (v3 M30); standing it is a crouch', () => {
+    // From a standstill one tick of walking stays below slideMinSpeed: a crouch.
+    const start = onGroundAt(0);
+    start.cmd.moveZ = 1;
+    start.cmd.buttons = Buttons.crouch;
+    run(start, 1);
+    expect(start.player.slideTicks).toBe(0);
     expect(slideFrom(m.slideMinSpeed + 0.5, 0, 1).player.slideTicks).toBeGreaterThan(0);
-    const walk = onGroundAt(5.5);
-    walk.cmd.moveZ = 1;
+    const walk = onGroundAt(m.groundMaxSpeed);
+    walk.cmd.moveZ = -1; // walking backwards: the slide goes back
     walk.cmd.buttons = Buttons.crouch;
     run(walk, 1);
-    expect(walk.player.slideTicks).toBe(0);
-    expect(walk.player.crouched).toBe(true);
+    expect(walk.player.slideTicks).toBeGreaterThan(0);
+    expect(walk.player.vel.x).toBeLessThan(-m.slideSpeed + 0.01);
+    const stand = onGroundAt(0);
+    stand.cmd.buttons = Buttons.crouch;
+    run(stand, 1);
+    expect(stand.player.slideTicks).toBe(0);
+    expect(stand.player.crouched).toBe(true);
+  });
+
+  it('keeps its momentum when entered faster than the burst (v3 M30)', () => {
+    const s = slideFrom(16, 0, 1);
+    expect(s.player.slideTicks).toBeGreaterThan(SLIDE_TICKS);
+    let last = horizontalSpeed(s.player.vel);
+    expect(last).toBeGreaterThan(15);
+    // Still going after the burst's whole time (far above its 4.5 m/s end), never faster.
+    for (let i = 0; i < SLIDE_TICKS; i++) {
+      run(s, 1);
+      const v = horizontalSpeed(s.player.vel);
+      expect(v).toBeLessThanOrEqual(last + 1e-9);
+      last = v;
+    }
+    expect(s.player.slideTicks).toBeGreaterThan(0);
+    expect(last).toBeGreaterThan(2 * m.slideEndSpeed);
+    const ticks = runUntil(s, () => s.player.slideTicks === 0, 300);
+    expect(ticks).toBeLessThanOrEqual(secondsToTicks(m.slideMomentumTime));
+    expect(s.player.vel.z).toBeCloseTo(0, 9);
+  });
+
+  it('costs no charge in practice', () => {
+    const s = slideFrom(7, 0, 1);
+    expect(s.player.slideCharges).toBe(m.slideCharges);
   });
 
   it('bursts to slideSpeed, holds it, eases to slideEndSpeed by slideDuration', () => {
@@ -120,8 +156,8 @@ describe('slide (v3 M29, like Neon)', () => {
     expect(s.player.vel.z).toBeCloseTo(0, 9);
   });
 
-  it('has slideCharges, each back after slideRecharge', () => {
-    const s = slideFrom(7, 0, 1);
+  it('has slideCharges in fights, each back after slideRecharge', () => {
+    const s = slideFrom(7, 0, 1, true);
     expect(s.player.slideCharges).toBe(m.slideCharges - 1);
     const keep = (): void => {
       s.player.vel.x = 7;

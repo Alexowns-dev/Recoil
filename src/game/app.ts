@@ -832,9 +832,10 @@ export function startApp(
     lastCharges = p.charges;
     hud.setSpeed(speed);
     hud.setCharges(p.charges, config.weapon.maxCharges);
+    // No slide bars where slides are endless (practice).
     hud.setSlides(
       p.slideCharges,
-      simConfig.movement.slideCharges,
+      simConfig.movement.infiniteSlides ? 0 : simConfig.movement.slideCharges,
       1 - p.slideRechargeTicks / secondsToTicks(simConfig.movement.slideRecharge),
     );
     weaponHud.update(
