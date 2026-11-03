@@ -29,7 +29,7 @@ export function modeNameOf(level: LevelDef, query: URLSearchParams): string {
 }
 
 export interface ClipControl {
-  /** Per rendered frame, after the sim stepped. */
+  /** After every sim tick. */
   record(): void;
   /** K: keeps the last 30 s (the picture is taken after the next frame is drawn). */
   request(): void;

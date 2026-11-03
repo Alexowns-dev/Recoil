@@ -6129,3 +6129,333 @@ body {
 .clip-toast.bad {
   border-color: rgba(255, 140, 120, 0.5);
 }
+
+/* Clips screen (v3 M29 playtest). */
+.clips-menu {
+  background: rgba(14, 18, 24, 0.6);
+}
+
+.clips-panel h2 small {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  opacity: 0.5;
+}
+
+.clips-hint {
+  margin: 0 0 14px;
+  font-size: 13px;
+  opacity: 0.7;
+}
+
+.clips-hint kbd {
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  color: var(--gold, #ffc94a);
+  font:
+    700 12px ui-monospace,
+    Consolas,
+    monospace;
+}
+
+.clips-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+  max-height: min(62vh, 640px);
+  overflow-y: auto;
+  padding: 2px 4px 4px 2px;
+}
+
+.clips-empty {
+  grid-column: 1 / -1;
+  padding: 40px 0;
+  text-align: center;
+  opacity: 0.55;
+}
+
+.clip-card {
+  display: grid;
+  gap: 8px;
+  padding: 8px 8px 10px;
+  border: 1px solid rgba(255, 236, 200, 0.12);
+  border-radius: 10px;
+  background: rgba(14, 12, 10, 0.55);
+  animation: mm-swap 0.3s ease-out both;
+  transition:
+    border-color 0.18s ease,
+    transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.clip-card:hover {
+  border-color: rgba(255, 236, 200, 0.32);
+  transform: translateY(-2px);
+}
+
+.clip-card.pinned {
+  border-color: rgba(255, 201, 74, 0.45);
+}
+
+.clip-thumb {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 7px;
+  background: #17140f;
+  aspect-ratio: 16 / 9;
+  cursor: pointer;
+}
+
+.clip-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.clip-thumb:hover img {
+  transform: scale(1.05);
+}
+
+.clip-len {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font:
+    700 11px ui-monospace,
+    Consolas,
+    monospace;
+}
+
+.clip-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  margin: -14px 0 0 -9px;
+  border: 14px solid transparent;
+  border-left: 22px solid rgba(255, 255, 255, 0.9);
+  border-right-width: 0;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.clip-thumb:hover .clip-play {
+  opacity: 1;
+}
+
+.clip-info {
+  display: grid;
+  gap: 2px;
+  padding: 0 2px;
+}
+
+.clip-info b {
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.clip-info small {
+  font-size: 12px;
+  opacity: 0.65;
+}
+
+.clip-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.clip-actions .chip {
+  flex: 1;
+}
+
+.clip-actions .chip.icon {
+  flex: 0 0 auto;
+  min-width: 34px;
+}
+
+.clip-actions .chip.on {
+  color: var(--gold, #ffc94a);
+  border-color: var(--gold, #ffc94a);
+}
+
+.clip-actions .chip.danger:hover {
+  border-color: #e0604e;
+  color: #ff9b8a;
+}
+
+/* Watching a clip: only the picture and the bar. */
+.clip-view > *:not(.game-canvas, .clip-bar, .vignette) {
+  display: none !important;
+}
+
+.clip-view .game-canvas {
+  pointer-events: none;
+}
+
+.clip-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 22px;
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: min(940px, calc(100% - 32px));
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 236, 200, 0.14);
+  border-radius: 12px;
+  background: rgba(12, 10, 8, 0.78);
+  color: #f4e6cf;
+  font-family: system-ui, sans-serif;
+  transform: translateX(-50%);
+  animation: mm-swap 0.35s ease-out both;
+  backdrop-filter: blur(6px);
+}
+
+.clip-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.clip-title b {
+  font-size: 14px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.clip-title small {
+  font-size: 12px;
+  opacity: 0.6;
+}
+
+.clip-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.clip-btn {
+  padding: 7px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.clip-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.clip-btn.primary {
+  border-color: transparent;
+  background: linear-gradient(180deg, #ffd56e, #e6a83c);
+  color: #1b1712;
+}
+
+.clip-btn.pulse {
+  animation: play-pulse 1.6s ease-in-out infinite;
+}
+
+.clip-toggle {
+  position: relative;
+  width: 36px;
+  height: 32px;
+}
+
+/* Play triangle; two bars while playing. */
+.clip-toggle::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 9px;
+  border: 7px solid transparent;
+  border-left: 11px solid currentColor;
+  border-right-width: 0;
+}
+
+.clip-toggle.playing::before {
+  left: 12px;
+  width: 3px;
+  height: 14px;
+  border: 0;
+  border-left: 4px solid currentColor;
+  border-right: 4px solid currentColor;
+}
+
+.clip-time,
+.clip-total {
+  min-width: 34px;
+  font:
+    600 12px ui-monospace,
+    Consolas,
+    monospace;
+  opacity: 0.8;
+}
+
+.clip-seek {
+  flex: 1;
+  accent-color: var(--gold, #ffc94a);
+  cursor: pointer;
+}
+
+.clip-bar.exporting .clip-controls {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.clip-bar.exporting .clip-controls [data-click='back'] {
+  pointer-events: auto;
+}
+
+.clip-export {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.clip-export[hidden] {
+  display: none;
+}
+
+.clip-export i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff4d5e;
+  box-shadow: 0 0 8px #ff4d5e;
+  animation: objective-pulse 1s ease-in-out infinite;
+}
+
+@media (max-width: 760px) {
+  .clip-controls {
+    flex-wrap: wrap;
+  }
+  .clip-seek {
+    flex-basis: 100%;
+    order: 9;
+  }
+}

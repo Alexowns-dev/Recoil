@@ -8,6 +8,7 @@ import { RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
 import { Guide } from './guide';
+import { ClipsMenu } from './clipsMenu';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
@@ -153,6 +154,7 @@ export function startMainMenu(root: HTMLElement): void {
       <nav class="mm-nav">
         <button class="mm-tab active" data-click="play-tab">Play</button>
         <button class="mm-tab" data-click="locker">Locker</button>
+        <button class="mm-tab" data-click="clips">Clips</button>
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>
@@ -317,6 +319,20 @@ export function startMainMenu(root: HTMLElement): void {
     locker.setVisible(false);
     menu.hidden = false;
   });
+  const clipsMenu = new ClipsMenu(
+    root,
+    () => {
+      clipsMenu.setVisible(false);
+      menu.hidden = false;
+    },
+    (clip, download) =>
+      leaveTo(`?${clip.query}&clip=${encodeURIComponent(clip.id)}${download ? '&export=1' : ''}`),
+  );
+  // Back from watching a clip: the clips screen again.
+  if (new URLSearchParams(window.location.search).get('menu') === 'clips') {
+    menu.hidden = true;
+    clipsMenu.setVisible(true);
+  }
   // Hovering a map in the picker shows it behind (the choice only changes on a click).
   menu.addEventListener('pointerover', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-picker="map"] [data-arena]');
@@ -377,6 +393,9 @@ export function startMainMenu(root: HTMLElement): void {
       guide.setVisible(true);
       el.querySelector('.new-badge')?.remove();
       store(GUIDE_SEEN_KEY, '1');
+    } else if (el.dataset.click === 'clips') {
+      menu.hidden = true;
+      clipsMenu.setVisible(true);
     } else if (el.dataset.click === 'locker') {
       menu.hidden = true;
       locker.setVisible(true);

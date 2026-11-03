@@ -2,6 +2,8 @@ import { loadProfile } from './profile';
 import { levelFor } from './xp';
 import { createKillCam } from './killCamSetup';
 import { createClips } from './clips';
+import { createClipViewer, type LoadedClip } from './clipViewer';
+import type { KillCamShot } from './killCam';
 import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
@@ -88,7 +90,12 @@ function botLabel(level: string): string {
 const MOVE_TIP =
   'Tip: jump and shoot the floor to fly higher; shoot behind you mid-air to dash forward.';
 
-export function startApp(root: HTMLElement, level: LevelDef, online: string | null = null): void {
+export function startApp(
+  root: HTMLElement,
+  level: LevelDef,
+  online: string | null = null,
+  clip: LoadedClip | null = null,
+): void {
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas';
   root.appendChild(canvas);
@@ -206,7 +213,13 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     };
   }
   // Clips (v3 M29): offline the last 30 s are always on tape; K keeps them.
-  const clips = online ? null : createClips(session, session.world.config, root);
+  const clips = online || clip ? null : createClips(session, session.world.config, root);
+  // A replayed shot of the one whose eyes we see: out of the gun in view, with its kick.
+  const ownReplayShot = (shot: Readonly<KillCamShot>, weight: number): void => {
+    weaponView.onFire();
+    audio.onShot({ ...shot, recoil: false, hitSomething: false, normal: shot.end, shooter: 0 });
+    if (weight > 0) effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
+  };
   const killCam = fight
     ? createKillCam(
         session,
@@ -225,19 +238,25 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
                 ? 'Online'
                 : `${botLabel(parseBotLevel(botParam))} bot`,
         },
-        (shot, weight) => {
-          weaponView.onFire();
-          audio.onShot({
-            ...shot,
-            recoil: false,
-            hitSomething: false,
-            normal: shot.end,
-            shooter: 0,
-          });
-          if (weight > 0)
-            effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
-        },
+        ownReplayShot,
       )
+    : null;
+  // Watching a saved clip: the sim stands still, the clip drives the view.
+  const viewer = clip
+    ? createClipViewer({
+        session,
+        clip,
+        config: session.world.config,
+        root,
+        canvas,
+        view: entityView,
+        effects,
+        sparks,
+        audio,
+        engine: audioEngine,
+        ownShot: ownReplayShot,
+        exportFirst: new URLSearchParams(window.location.search).get('export') === '1',
+      })
     : null;
   if (killCam) {
     modes.onKill = (killer, victim) => killCam.noteKill(killer, victim);
@@ -484,7 +503,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
   flow?.start();
 
   window.addEventListener('keydown', (e) => {
-    if (paused || e.repeat) return;
+    if (paused || e.repeat || viewer) return;
     // In duels the key reloads (the sampler sends it); it restarts only in practice modes.
     const practice = session.world.config.weapon.infiniteAmmo && !online;
     if (settings.bindings.restart.includes(e.code) && practice) {
@@ -514,7 +533,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     const now = performance.now();
     const frameDt = Math.min(0.1, (now - lastRenderAt) / 1000);
     lastRenderAt = now;
-    const replaying = killCam?.frame(now, camera) ?? false;
+    viewer?.frame(now, camera);
+    const replaying = viewer !== null || (killCam?.frame(now, camera) ?? false);
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
     dynamicView.update(session.world, alpha, performance.now() / 1000);
@@ -552,7 +572,6 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();
     if (!replaying) killCam?.record(now, alpha, camera);
-    if (!replaying) clips?.record();
     // The ears follow the camera (3D sound, v2 M26).
     camera.getWorldDirection(earDir);
     audioEngine.listen(
@@ -573,7 +592,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       return;
     }
     // The kill cam shows the killer's gun, without speed lines.
-    ctx.render(replaying ? killCamOverlays : overlays);
+    // The gun shows through someone's eyes only (not behind them in the clip's chase view).
+    ctx.render(replaying ? (viewer && !viewer.eyes ? [] : killCamOverlays) : overlays);
     clips?.afterRender(canvas);
   };
 
@@ -702,9 +722,12 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     last = now;
     flow?.update(now);
     if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
-    else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing) {
+    else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing && !viewer) {
       const ticks = loop.advance(dt);
-      for (let i = 0; i < ticks; i++) modes.step(sampler.sample());
+      for (let i = 0; i < ticks; i++) {
+        modes.step(sampler.sample());
+        clips?.record();
+      }
     }
     const p = session.player;
     const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
@@ -741,7 +764,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     punchPitch += (p.punchPitch - punchPitch) * kPunch;
     punchYaw += (p.punchYaw - punchYaw) * kPunch;
     // The final kill cam aims with the killer: its gun's zoom and scope (v2 M26).
-    const kc = killCam?.cam.playing ? killCam.cam : null;
+    const kc = viewer ? viewer.player : killCam?.cam.playing ? killCam.cam : null;
     const viewAds = kc ? kc.ads : adsView;
     const viewWeapon = kc ? kc.weapon : p.weapon;
     const zoom = 1 - (1 - (ADS_ZOOM[viewWeapon] ?? 1)) * viewAds;

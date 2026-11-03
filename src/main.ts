@@ -13,6 +13,8 @@ import { loadSettings } from './game/settings';
 import { bootProgress, bootTitle } from './ui/boot';
 import { ARENAS } from './levels/arenas';
 import type { LevelDef } from './sim/types';
+import { loadClip } from './game/clipStore';
+import type { LoadedClip } from './game/clipViewer';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
@@ -30,7 +32,7 @@ blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
  * storage when an earlier visit or the menu kept it, else in the worker while the loading
  * screen moves (the page stays responsive), instead of 2-4 s frozen on the main thread.
  */
-async function play(level: LevelDef): Promise<void> {
+async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<void> {
   useLevelTheme(level);
   bootTitle(ARENAS.find((a) => a.level.id === level.id)?.name ?? level.name ?? '');
   const quality = QUALITY[pickQuality(loadSettings().quality, isTestMode())];
@@ -51,7 +53,7 @@ async function play(level: LevelDef): Promise<void> {
     requestAnimationFrame(resolve);
     setTimeout(resolve, 50);
   });
-  startApp(root as HTMLElement, level);
+  startApp(root as HTMLElement, level, null, clip);
 }
 
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
@@ -65,4 +67,10 @@ if (online) {
   // The menu paints the same surfaces for its arena backdrop: ready (or kept) first.
   const size = QUALITY[pickQuality(loadSettings().quality, false)].textureSize;
   void prepareSurfaces(size).then(() => startMainMenu(root));
+} else if (params.get('clip')) {
+  // A saved clip (v3 M29): its map built as for the match, then the clip plays on it.
+  void loadClip(params.get('clip') as string).then((clip) => {
+    if (clip) void play(levelById(clip.meta.levelId), clip);
+    else window.location.href = '?menu=clips';
+  });
 } else void play(levelById(levelParam));

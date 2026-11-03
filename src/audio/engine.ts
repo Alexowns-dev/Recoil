@@ -106,6 +106,18 @@ export class AudioEngine {
     }
   }
 
+  private capture: MediaStreamAudioDestinationNode | null = null;
+
+  /** Everything you hear as a stream (clip videos record it); null before `unlock()`. */
+  captureStream(): MediaStream | null {
+    if (!this.ctx || !this.master) return null;
+    if (!this.capture) {
+      this.capture = this.ctx.createMediaStreamDestination();
+      this.master.connect(this.capture);
+    }
+    return this.capture.stream;
+  }
+
   setVolumes(master: number, sfx: number): void {
     this.masterVolume = master;
     this.sfxVolume = sfx;

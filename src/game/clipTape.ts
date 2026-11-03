@@ -58,7 +58,7 @@ export class ClipRecorder {
     this.states = new Float32Array(CAP * this.n * CLIP_FIELDS);
   }
 
-  /** Per rendered frame; keeps one frame per new sim tick. A restart starts over. */
+  /** After every sim tick (a second call in the same tick adds nothing). A restart starts over. */
   record(): void {
     const tick = this.session.world.tick;
     if (tick === this.lastTick) return;
