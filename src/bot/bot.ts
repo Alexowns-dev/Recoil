@@ -5,6 +5,7 @@ import { Prng } from '../sim/prng';
 import {
   Buttons,
   selectWeaponBits,
+  WEAPON_SELECT_MASK,
   type DuelDef,
   type EntityState,
   type InputCmd,
@@ -18,6 +19,8 @@ import { Navigator } from './navigation';
 import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
+import { ClimbPhase, Climber } from './climb';
+import { findPerches } from './perches';
 
 const DEG = Math.PI / 180;
 /** Ticks of target positions kept for the tracking lag. */
@@ -62,6 +65,8 @@ export class Bot {
   private readonly cmd = createInputCmd();
   private readonly rng: Prng;
   private nav: Navigator | null = null;
+  /** Taking the high ground now and then (v3 M29 playtest). */
+  private climber: Climber | null = null;
   private tactics: Tactics | null = null;
   private readonly memory = new BotMemory();
   private readonly aim = new BotAim();
@@ -161,6 +166,17 @@ export class Bot {
     this.hurtTicks = 0;
     this.boostTicks = 0;
     this.tactics?.reset();
+    this.climber?.reset(this.rng);
+  }
+
+  /** Where it is in a climb to the high ground (tests and tools). */
+  get climbPhase(): ClimbPhase {
+    return this.climber?.phase ?? ClimbPhase.idle;
+  }
+
+  /** Starts a climb to perch `i` of its arena now (tests). */
+  climbTo(i: number, me: EntityState): void {
+    this.climber?.start(i, me);
   }
 
   /** Team Deathmatch (v3 M28): roam toward (x, z), its lane's front; null roams freely. */
@@ -227,6 +243,13 @@ export class Bot {
       this.tactics = new Tactics(this.nav, this.skill, this.memory, this.rng, this.personality);
       this.tactics.pull = this.pull;
       this.tactics.reset();
+      // Its own route planner: the tactics replan theirs every half second.
+      this.climber = new Climber(
+        findPerches(level, this.duel.waypoints, config.body.eyeHeight),
+        new Navigator(this.duel.waypoints, level.boxes, config),
+        this.center,
+      );
+      this.climber.reset(this.rng);
     }
     const nav = this.nav;
     const tactics = this.tactics;
@@ -341,8 +364,27 @@ export class Bot {
       wantYaw = Math.atan2(-wish.x, -wish.z) + this.glanceYaw;
     }
 
+    // Now and then up onto a perch for the high ground: it takes over the walk, the view
+    // out of a fight and the jump.
+    const free = !reacting && !visible && mode !== Mode.retreat && mode !== Mode.hold;
+    const climb = this.climber?.update(me, free, reacting, p.name === 'jumper', this.rng) ?? null;
+    const climbing = this.climber !== null && this.climber.phase === ClimbPhase.jump;
+    if (climb) {
+      wish.x = climb.wish.x;
+      wish.z = climb.wish.z;
+      if (climb.look && (!reacting || climbing)) {
+        wantYaw = climb.yaw;
+        wantPitch = climb.pitch;
+      }
+      if (climb.jump) c.buttons |= Buttons.jump;
+      if (climb.crouch) c.buttons |= Buttons.crouch;
+      if (climb.pistol) {
+        c.buttons = (c.buttons & ~WEAPON_SELECT_MASK) | selectWeaponBits(WeaponId.pistol);
+      }
+    }
+
     // A recoil boost: jump, look straight down, fire once in the air (charged guns only).
-    if (this.boostTicks === 0 && !reacting && me.onGround && mode !== Mode.hold) {
+    if (!climb && this.boostTicks === 0 && !reacting && me.onGround && mode !== Mode.hold) {
       // In a team match boosting is the jumper's thing; the others boost now and then.
       const team = this.teamPlay && p.name !== 'jumper' ? 0.3 : 1;
       const roll = this.rng.next() < 0.0025 * p.jumpy * s.tactics * team;
@@ -383,6 +425,9 @@ export class Bot {
       c.buttons |= Buttons.fire;
       this.boostTicks = 0;
     }
+    // The climb's shots straight down, once the view is down (the aim turns over ticks).
+    if (climb?.fire && this.aim.pitch < -65 * DEG) c.buttons |= Buttons.fire;
+    else if (climb?.fire) this.climber?.retryShot();
     if (reacting && this.fighter.crouchShoot && Math.hypot(me.vel.x, me.vel.z) < 1.5) {
       c.buttons |= Buttons.crouch;
     }
@@ -396,7 +441,8 @@ export class Bot {
       wish.x = this.center.x - me.pos.x;
       wish.z = this.center.z - me.pos.z;
     }
-    if (keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
+    // In the air over a face it leans onto the top: no edge check there.
+    if (!climbing && keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
     moveAxes(c, this.aim.yaw, wish);
     // On its way it sprints like a player holding Shift (and now and then slides); while
     // fighting or holding an angle it walks, like a player who wants to hit.
@@ -405,6 +451,7 @@ export class Bot {
       c.buttons |= Buttons.sprint;
     }
     if (this.teamPlay && !reacting) this.teamPace(me, mode, p);
+    if (climb?.walk) c.buttons &= ~Buttons.sprint;
     if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);
       const slides = s.slideChance * p.jumpy * (this.teamPlay ? 2.5 : 1);

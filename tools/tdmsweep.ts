@@ -5,12 +5,14 @@ import { botDifficulties, cloneConfig, defaultConfig, secondsToTicks } from '../
 import { createInputCmd } from '../src/sim/input';
 import { SimEventKind, type EntityState, type LevelDef } from '../src/sim/types';
 import { GUN_NAMES } from '../src/ui/weaponHud';
+import { ClimbPhase } from '../src/bot/climb';
 
 /**
  * Headless Team Deathmatch (v3 M28): bot-only 4 vs 4 matches per TDM map. Prints team
  * wins, score, how many deaths came within 3 s of a respawn (spawn kills), lane use, spawn
  * flips and the tick cost; how the bots play (v3 M29): kills per gun, slides, recoil
- * boosts and lane changes per bot and minute.
+ * boosts and lane changes per bot and minute; climbs to the high ground and the share of
+ * time up there (v3 M29 playtest).
  */
 const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'freighter')];
 const MATCHES = Number(process.argv[2] ?? 6);
@@ -28,6 +30,9 @@ for (const level of maps) {
   let slides = 0;
   let boosts = 0;
   let laneChanges = 0;
+  let climbs = 0;
+  let onTop = 0;
+  let botTicks = 0;
   for (let seed = 1; seed <= MATCHES; seed++) {
     const skill = botDifficulties.medium;
     const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, skill);
@@ -38,6 +43,7 @@ for (const level of maps) {
     m.onRespawn = (e) => (born[e] = world.tick);
     for (const s of m.mode.scores) born[s.entity] = 0;
     const lastLane: number[] = [];
+    const lastClimb: number[] = [];
     m.session.onEvent = (e) => {
       if (e.kind === SimEventKind.slideStart) slides++;
     };
@@ -68,6 +74,13 @@ for (const level of maps) {
     while (!done && ticks < secondsToTicks(defaultConfig.rules.tdmDuration + 5)) {
       m.tick(idle);
       ticks++;
+      for (const [i, bot] of m.bots.entries()) {
+        const top = bot.climbPhase === ClimbPhase.top;
+        if (top) onTop++;
+        if (top && lastClimb[i] !== ClimbPhase.top) climbs++;
+        lastClimb[i] = bot.climbPhase;
+        botTicks++;
+      }
       if (ticks % 60 === 0) {
         for (let i = 0; i < m.botCount; i++) {
           const e = m.entityOf(i);
@@ -95,6 +108,7 @@ for (const level of maps) {
   const total = [...byGun.values()].reduce((a, b) => a + b, 0);
   console.log(
     `         kills by gun ${[...byGun].map(([g, n]) => `${g} ${Math.round((100 * n) / total)} %`).join(', ')} | ` +
-      `per bot and minute: slides ${perBotMinute(slides)}, boosts ${perBotMinute(boosts)}, lane changes ${perBotMinute(laneChanges)}`,
+      `per bot and minute: slides ${perBotMinute(slides)}, boosts ${perBotMinute(boosts)}, lane changes ${perBotMinute(laneChanges)}, ` +
+      `climbs ${perBotMinute(climbs)} | on high ground ${((100 * onTop) / Math.max(1, botTicks)).toFixed(1)} % of the time`,
   );
 }
