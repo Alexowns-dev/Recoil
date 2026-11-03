@@ -1,3 +1,6 @@
+import { loadProfile } from './profile';
+import { MatchTally, recordMatch } from './stats';
+import { mapNameOf } from './clips';
 import type { Camera } from 'three';
 import { botDifficulties, brawlInsane, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, LevelDef } from '../sim/types';
@@ -11,6 +14,9 @@ import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
 import type { BrawlScore } from './modes/brawl';
 import type { ModeSetup } from './modeSetup';
 import { addXp, XP } from './xp';
+
+/** The player's own name on tags and in the feed (v3 M30). */
+const playerName = (): string => loadProfile().name;
 
 /** Figure colors per bot (hex) and the same as CSS for names. */
 const COLORS = [0xd8423f, 0x3f7fd8, 0x4caf50, 0x9b59d8, 0xe08a2e, 0x2ec4c4, 0xe05aa0, 0xd8c23f];
@@ -41,7 +47,7 @@ export function createBrawlSetup(
   const session = match.session;
   const first = session.firstBot;
   const names: BrawlNames = {
-    name: (e) => (e === 0 ? 'You' : (BRAWL_NAMES[e - first] ?? `Bot ${e}`)),
+    name: (e) => (e === 0 ? playerName() : (BRAWL_NAMES[e - first] ?? `Bot ${e}`)),
     color: (e) => (e === 0 ? '#ffc94a' : css(COLORS[(e - first) % COLORS.length] as number)),
   };
   const brawlHud = new BrawlHud(root, names, config.rules.brawlKills);
@@ -76,7 +82,9 @@ export function createBrawlSetup(
   match.onRespawn = (entity, yaw) => {
     if (entity === 0) setup.onPlayerFacing?.(yaw);
   };
+  const tally = new MatchTally();
   match.mode.onScore = (killer, victim, reason) => {
+    tally.note(killer, victim);
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
     brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
     setup.onBrawlScore?.(killer, victim, reason);
@@ -85,6 +93,14 @@ export function createBrawlSetup(
   match.mode.onFinish = (ranking) => {
     const place = ranking.findIndex((r) => r.entity === 0);
     addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
+    recordMatch(
+      'brawl',
+      mapNameOf(level),
+      place === 0 ? 'win' : 'loss',
+      tally,
+      `${place + 1}. of ${ranking.length}`,
+    );
+    tally.reset();
     const show = (): void => setup.onBrawlFinish?.(ranking);
     if (setup.beforeFinish) setup.beforeFinish(show);
     else show();

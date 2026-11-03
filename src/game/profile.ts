@@ -14,6 +14,24 @@ export interface Profile {
   insaneArenas: string[];
   /** Experience from every mode (v2 M26). */
   xp: number;
+  /** Shown in kill feeds, name tags and on the card (v3 M30). */
+  name: string;
+  /** The robot the player is (see render/robots.ts). */
+  robot: string;
+  /** The player card: background, emblem and title ids (see game/cards.ts). */
+  card: { background: string; emblem: string; title: string };
+}
+
+/** Letters, digits, spaces and a few marks; 2-16 characters. */
+export const NAME_MAX = 16;
+
+/** A typed name made safe for the HUD, or '' if nothing usable is left. */
+export function cleanName(raw: string): string {
+  return raw
+    .replace(/[^\p{L}\p{N} _\-.]/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, NAME_MAX);
 }
 
 const STORAGE_KEY = 'kickflip.profile.v1';
@@ -26,6 +44,9 @@ export function emptyProfile(): Profile {
     skin: 'sandstone',
     insaneArenas: [],
     xp: 0,
+    name: 'Player',
+    robot: 'standard',
+    card: { background: 'dusk', emblem: 'bolt', title: 'rookie' },
   };
 }
 
@@ -52,6 +73,15 @@ export function sanitizeProfile(raw: unknown): Profile {
   p.headshots = count(r.headshots);
   p.xp = count(r.xp);
   if (typeof r.skin === 'string') p.skin = r.skin;
+  if (typeof r.name === 'string' && cleanName(r.name).length >= 2) p.name = cleanName(r.name);
+  if (typeof r.robot === 'string') p.robot = r.robot;
+  const card = (typeof r.card === 'object' && r.card !== null ? r.card : {}) as Record<
+    string,
+    unknown
+  >;
+  for (const k of ['background', 'emblem', 'title'] as const) {
+    if (typeof card[k] === 'string') p.card[k] = card[k];
+  }
   if (Array.isArray(r.insaneArenas)) {
     p.insaneArenas = [...new Set(r.insaneArenas.filter((v): v is string => typeof v === 'string'))];
   }

@@ -20,6 +20,7 @@ import type { ViewSession } from '../game/viewSession';
 import { FigureAnimator, type AnimInput } from './figureAnimator';
 import { FigureDebris } from './figureDebris';
 import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
+import { robotBlocks, robotInfo, type RobotId } from './robots';
 import { activeStyle } from './style';
 
 const FLASH_COLOR = new Color(0xffffff);
@@ -81,6 +82,8 @@ interface Figure {
   wasAlive: boolean;
   /** performance.now() of the last respawn (materialize), -Infinity if none. */
   spawnedAt: number;
+  /** Its robot's blocks (v3 M30: each figure may be another robot). */
+  geometry: FigureGeometry;
 }
 
 /**
@@ -93,7 +96,8 @@ export class EntityView {
   private readonly figures: (Figure | null)[] = [];
   /** The entity seen from inside (no figure): the player, or the killer in the kill cam. */
   private hidden = 0;
-  private readonly geometry: FigureGeometry;
+  /** One geometry per robot in use, shared by its figures. */
+  private readonly geometries = new Map<string, FigureGeometry>();
   private readonly debris: FigureDebris;
   /** performance.now() of the last hit per entity, and whether it was a head hit. */
   private readonly flashAt: number[] = [];
@@ -124,6 +128,8 @@ export class EntityView {
     scene: Scene,
     private session: ViewSession,
     private readonly config: GameConfig,
+    /** The robot entity `i` is (v3 M30); without it, every figure is the style's own. */
+    robotOf: ((i: number) => RobotId) | null = null,
   ) {
     // Lights only affect the standard materials (figures, weapon); the level shader lights itself.
     const style = activeStyle();
@@ -134,7 +140,17 @@ export class EntityView {
     scene.add(sun);
 
     const { width, height } = config.body;
-    this.geometry = createFigure(style.figure, width, height);
+    const geometryOf = (robot: RobotId | null): FigureGeometry => {
+      const key = robot ?? style.figure;
+      let g = this.geometries.get(key);
+      if (!g) {
+        g = robot
+          ? createFigure(style.figure, width, height, robotBlocks(robot))
+          : createFigure(style.figure, width, height);
+        this.geometries.set(key, g);
+      }
+      return g;
+    };
     this.debris = new FigureDebris(scene);
     const beamGeometry = new BoxGeometry(width * 0.9, 6, width * 0.9).translate(0, 3, 0);
     session.world.entities.forEach((_, i) => {
@@ -153,11 +169,15 @@ export class EntityView {
         pose,
         height,
       );
-      const body = new Mesh(this.geometry.body, material);
+      // Robots only in the robot look (the classic look keeps its blocks).
+      const robot = robotOf && style.figure === 'robot' ? robotOf(i) : null;
+      const geometry = geometryOf(robot);
+      const body = new Mesh(geometry.body, material);
       // Classic dummies stay plain blocks; every other figure shows its glowing parts.
-      if (this.geometry.glow && (bot || style.figure !== 'block')) {
-        const glow = posable(new MeshBasicMaterial({ color: style.figureGlow }), pose, height);
-        body.add(new Mesh(this.geometry.glow, glow));
+      if (geometry.glow && (bot || style.figure !== 'block')) {
+        const glowColor = robot ? robotInfo(robot).glow : style.figureGlow;
+        const glow = posable(new MeshBasicMaterial({ color: glowColor }), pose, height);
+        body.add(new Mesh(geometry.glow, glow));
       }
       const beam = new Mesh(
         beamGeometry,
@@ -180,6 +200,7 @@ export class EntityView {
         aims: bot || i === 0,
         wasAlive: true,
         spawnedAt: -Infinity,
+        geometry,
       });
     });
   }
@@ -228,7 +249,7 @@ export class EntityView {
   private updateFigure(f: Figure, i: number, e: EntityState, now: number, dt: number): void {
     const { body } = f;
     if (f.wasAlive && !e.alive) {
-      if (i !== this.hidden) this.debris.burst(this.geometry, this.pos, e.yaw, e.vel, f.color);
+      if (i !== this.hidden) this.debris.burst(f.geometry, this.pos, e.yaw, e.vel, f.color);
     } else if (!f.wasAlive && e.alive) {
       f.spawnedAt = now;
       f.animator.snap(f.pose, e.yaw);

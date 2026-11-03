@@ -1,3 +1,5 @@
+import { BOT_ROBOTS, type RobotId } from '../render/robots';
+import { robotUnlocked } from './unlocks';
 import { loadProfile } from './profile';
 import { levelFor } from './xp';
 import { createKillCam } from './killCamSetup';
@@ -147,7 +149,13 @@ export function startApp(
   const { session, playMode, trialMode, trial } = modes;
   const debug = new DebugOverlay(root);
   const arrow = new VelocityArrow(scene);
-  const entityView = new EntityView(scene, session, config);
+  // The player's robot (v3 M30), the bots each one of the free ones.
+  const ownRobot = loadProfile().robot;
+  const entityView = new EntityView(scene, session, config, (i) =>
+    i === 0 && robotUnlocked(ownRobot)
+      ? (ownRobot as RobotId)
+      : (BOT_ROBOTS[(i * 3 + level.id.length) % BOT_ROBOTS.length] as RobotId),
+  );
   for (const [entity, color] of modes.figureColors ?? []) entityView.setColor(entity, color);
   const effects = new Effects(scene, level);
   const dynamicView = new DynamicView(scene, level);
@@ -191,7 +199,7 @@ export function startApp(
   // can listen to the shots too.
   const muzzle = new Vector3();
   const nameOf = (e: number): string =>
-    e === 0 ? 'You' : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot'));
+    e === 0 ? loadProfile().name : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot'));
   const colorOf = (e: number): string =>
     e === 0 ? activeStyle().accent : (modes.brawlNames?.color(e) ?? activeStyle().opponentText);
   // Death and respawn (v3 M29 playtest): the view falls, a card names who got you, the

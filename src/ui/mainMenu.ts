@@ -9,6 +9,9 @@ import { loadSettings, saveSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
 import { Guide } from './guide';
 import { ClipsMenu } from './clipsMenu';
+import { ProfileMenu } from './profileMenu';
+import { findCardPart, cardParts } from '../game/cards';
+import { loadProfile } from '../game/profile';
 import { Locker } from './locker';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
@@ -62,6 +65,15 @@ function leaveTo(url: string): void {
   window.setTimeout(() => {
     window.location.href = url;
   }, 200);
+}
+
+/** The top bar's player chip: emblem and name (v3 M30); a click opens the profile. */
+function profileChipHtml(): string {
+  const p = loadProfile();
+  const emblem = findCardPart(cardParts.emblem, p.card.emblem);
+  const bg = findCardPart(cardParts.background, p.card.background);
+  const name = p.name.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return `<span class="mm-emblem" style="background:${bg.css}"><svg viewBox="0 0 24 24"><path d="${emblem.path}"/></svg></span><b class="mm-name">${name}</b>`;
 }
 
 /** Sets `el`'s text; a change fades the new text in (mode and map switches). */
@@ -158,7 +170,7 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>
-      <div class="mm-player">${xpBadgeHtml()}<span class="mm-version">${VERSION}</span></div>
+      <div class="mm-player"><button class="mm-profile" data-click="profile" title="Profile">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
     </header>
     <aside class="mm-lobby">
       <button class="lobby-card mode-pick" data-click="pick-mode">
@@ -319,6 +331,13 @@ export function startMainMenu(root: HTMLElement): void {
     locker.setVisible(false);
     menu.hidden = false;
   });
+  const profileMenu = new ProfileMenu(root, () => {
+    profileMenu.setVisible(false);
+    // Name or card may have changed: the chip in the top bar follows.
+    const chip = menu.querySelector('.mm-profile');
+    if (chip) chip.innerHTML = profileChipHtml() + xpBadgeHtml();
+    menu.hidden = false;
+  });
   const clipsMenu = new ClipsMenu(
     root,
     () => {
@@ -393,6 +412,9 @@ export function startMainMenu(root: HTMLElement): void {
       guide.setVisible(true);
       el.querySelector('.new-badge')?.remove();
       store(GUIDE_SEEN_KEY, '1');
+    } else if (el.dataset.click === 'profile') {
+      menu.hidden = true;
+      profileMenu.setVisible(true);
     } else if (el.dataset.click === 'clips') {
       menu.hidden = true;
       clipsMenu.setVisible(true);

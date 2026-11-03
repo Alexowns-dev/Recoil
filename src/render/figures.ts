@@ -72,7 +72,7 @@ const PIVOTS: readonly [number, number, number][] = [
 ];
 
 /** [part, width, height, depth, x, y (center), z, shade]; -Z is the front. Shade 1 = main color. */
-type Block = [number, number, number, number, number, number, number, number];
+export type Block = [number, number, number, number, number, number, number, number];
 
 export interface FigureGeometry {
   /** Lit, flashes on hits; vertex colors darken the frame parts. */
@@ -84,9 +84,9 @@ export interface FigureGeometry {
 }
 
 /** Shade of frame and joint parts relative to the main color. */
-const FRAME = 0.32;
+export const FRAME = 0.32;
 
-const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
+export const FIGURES: Record<FigureKind, { body: Block[]; glow: Block[] }> = {
   // Pre-M10 look: one block with a visor.
   block: {
     body: [[Part.fixed, 0.8, 1.8, 0.8, 0, 0.9, 0, 1]],
@@ -182,10 +182,15 @@ function build(blocks: readonly Block[], sx: number, sy: number, shaded: boolean
  * the figure only looks different, it never changes collisions). Each figure is two merged
  * meshes, so it costs two draw calls; the parts move in the vertex shader (see posable).
  */
-export function createFigure(kind: FigureKind, width: number, height: number): FigureGeometry {
+export function createFigure(
+  kind: FigureKind,
+  width: number,
+  height: number,
+  blocks: { body: readonly Block[]; glow: readonly Block[] } = FIGURES[kind],
+): FigureGeometry {
   const sx = width / 0.8;
   const sy = height / 1.8;
-  const f = FIGURES[kind];
+  const f = blocks;
   return {
     body: build(f.body, sx, sy, true),
     glow: f.glow.length > 0 ? build(f.glow, sx, sy, false) : null,

@@ -1,3 +1,6 @@
+import { loadProfile } from './profile';
+import { MatchTally, recordMatch } from './stats';
+import { mapNameOf } from './clips';
 import type { Camera } from 'three';
 import { botDifficulties, brawlInsane, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, LevelDef, Vec3 } from '../sim/types';
@@ -11,6 +14,9 @@ import { GUN_NAMES } from '../ui/weaponHud';
 import type { ModeSetup } from './modeSetup';
 import { TDM_NAMES, TdmMatch } from './tdmMatch';
 import { addXp, XP } from './xp';
+
+/** The player's own name on tags and in the feed (v3 M30). */
+const playerName = (): string => loadProfile().name;
 
 /** Figure colors (hex): the player's team in blues, the enemy team in reds. */
 const BLUE_FIGURES = [0x3f7fd8, 0x2f9ad8, 0x4f6fe0, 0x3aa0c8];
@@ -37,7 +43,7 @@ export function createTdmSetup(
   const { session, mode } = match;
   const first = session.firstBot;
   const names: BrawlNames = {
-    name: (e) => (e === 0 ? 'You' : (TDM_NAMES[e - first] ?? `Bot ${e}`)),
+    name: (e) => (e === 0 ? playerName() : (TDM_NAMES[e - first] ?? `Bot ${e}`)),
     color: (e) => (e === 0 ? '#ffc94a' : TEAM_CSS[mode.teamOf(e) === 0 ? 0 : 1]),
   };
   const tdmHud = new TdmHud(root, names, config.rules.tdmKills);
@@ -82,7 +88,9 @@ export function createTdmSetup(
   match.onRespawn = (entity, yaw) => {
     if (entity === 0) setup.onPlayerFacing?.(yaw);
   };
+  const tally = new MatchTally();
   mode.onScore = (killer, victim, reason, assists) => {
+    tally.note(killer, victim);
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
     const mine = assists.includes(0);
     tdmHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '', mine);
@@ -92,6 +100,15 @@ export function createTdmSetup(
   };
   mode.onFinish = (winner) => {
     addXp(XP.tdmPlayed + (winner === 0 ? XP.tdmWin : 0));
+    const result = winner === 0 ? 'win' : winner < 0 ? 'draw' : 'loss';
+    recordMatch(
+      'tdm',
+      mapNameOf(level),
+      result,
+      tally,
+      `${mode.teamKills[0]} : ${mode.teamKills[1]}`,
+    );
+    tally.reset();
     const show = (): void => setup.onTdmFinish?.(winner, mode.teamKills, mode.scores);
     if (setup.beforeFinish) setup.beforeFinish(show);
     else show();

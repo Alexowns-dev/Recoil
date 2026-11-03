@@ -1,3 +1,5 @@
+import { MatchTally, recordMatch } from './stats';
+import { mapNameOf } from './clips';
 import { updateProfile } from './profile';
 import { addXp, XP } from './xp';
 import { showXpToast } from '../ui/xpLine';
@@ -179,8 +181,11 @@ export function createModeSetup(
     duel.onRespawn = (side, yaw) => {
       if (side === 0) setup.onPlayerFacing?.(yaw);
     };
+    // The player's kills and deaths this match, for the profile (v3 M30).
+    const tally = new MatchTally();
     duel.mode.onScore = (side, reason) => {
       dh.flashScore(side);
+      tally.note(side === 0 ? 0 : duel.botEntity, side === 0 ? duel.botEntity : 0);
       setup.onDuelScore?.(side, reason);
       const scorer = side === 0 ? 0 : duel.botEntity;
       setup.onKill?.(scorer, scorer === 0 ? duel.botEntity : 0);
@@ -188,6 +193,9 @@ export function createModeSetup(
     duel.mode.onFinish = (scores) => {
       // Progress first: the result screen shows the XP it brought.
       const won = scores[0] > scores[1];
+      const result = won ? 'win' : scores[0] === scores[1] ? 'draw' : 'loss';
+      recordMatch('duel', mapNameOf(level), result, tally, `${scores[0]} : ${scores[1]}`);
+      tally.reset();
       updateProfile((p) => {
         p.xp += XP.duelPlayed + (won ? XP.duelWin[botLevel] : 0);
         if (!won) return;
