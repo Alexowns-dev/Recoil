@@ -6,16 +6,20 @@ import { createInputCmd } from '../src/sim/input';
 import { SimEventKind, type EntityState, type LevelDef } from '../src/sim/types';
 import { GUN_NAMES } from '../src/ui/weaponHud';
 import { ClimbPhase } from '../src/bot/climb';
+import { Mode } from '../src/bot/tactics';
 
 /**
  * Headless Team Deathmatch (v3 M28): bot-only 4 vs 4 matches per TDM map. Prints team
  * wins, score, how many deaths came within 3 s of a respawn (spawn kills), lane use, spawn
  * flips and the tick cost; how the bots play (v3 M29): kills per gun, slides, recoil
  * boosts and lane changes per bot and minute; climbs to the high ground and the share of
- * time up there (v3 M29 playtest).
+ * time up there (v3 M29 playtest); time standing still outside a fight, the mean speed
+ * and hit / head shot rates per gun (v3 M30 playtest: "they camp, and sometimes aim like
+ * gods"). `npm run tdms -- 6 hard` plays at another difficulty.
  */
 const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'freighter')];
 const MATCHES = Number(process.argv[2] ?? 6);
+const LEVEL = (process.argv[3] ?? 'medium') as keyof typeof botDifficulties;
 for (const level of maps) {
   const wins = [0, 0, 0];
   let kills = 0;
@@ -33,8 +37,12 @@ for (const level of maps) {
   let climbs = 0;
   let onTop = 0;
   let botTicks = 0;
+  let still = 0;
+  let calmTicks = 0;
+  let speedSum = 0;
+  const shots = new Map<string, [number, number, number]>();
   for (let seed = 1; seed <= MATCHES; seed++) {
-    const skill = botDifficulties.medium;
+    const skill = botDifficulties[LEVEL];
     const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, skill);
     const world = m.session.world;
     const born: number[] = [];
@@ -53,7 +61,16 @@ for (const level of maps) {
       const dz = shot.end.z - shot.origin.z;
       const dy = shot.end.y - shot.origin.y;
       // Straight down from the air: a recoil boost (not a shot at someone below).
-      if (shot.recoil && !e.onGround && dy < -2 * Math.hypot(dx, dz)) boosts++;
+      if (shot.recoil && !e.onGround && dy < -2 * Math.hypot(dx, dz)) {
+        boosts++;
+        return;
+      }
+      const gun = GUN_NAMES[shot.weapon] ?? '?';
+      const t = shots.get(gun) ?? [0, 0, 0];
+      t[0]++;
+      if (shot.hitEntity >= 0) t[1]++;
+      if (shot.headshot) t[2]++;
+      shots.set(gun, t);
     };
     m.mode.onScore = (k, v, reason) => {
       if (k >= 0 && reason === 'kill') {
@@ -80,6 +97,13 @@ for (const level of maps) {
         if (top && lastClimb[i] !== ClimbPhase.top) climbs++;
         lastClimb[i] = bot.climbPhase;
         botTicks++;
+        const body = world.entities[m.entityOf(i)] as EntityState;
+        if (body.alive && bot.mode !== Mode.fight) {
+          calmTicks++;
+          const v = Math.hypot(body.vel.x, body.vel.z);
+          speedSum += v;
+          if (v < 1) still++;
+        }
       }
       if (ticks % 60 === 0) {
         for (let i = 0; i < m.botCount; i++) {
@@ -110,5 +134,15 @@ for (const level of maps) {
     `         kills by gun ${[...byGun].map(([g, n]) => `${g} ${Math.round((100 * n) / total)} %`).join(', ')} | ` +
       `per bot and minute: slides ${perBotMinute(slides)}, boosts ${perBotMinute(boosts)}, lane changes ${perBotMinute(laneChanges)}, ` +
       `climbs ${perBotMinute(climbs)} | on high ground ${((100 * onTop) / Math.max(1, botTicks)).toFixed(1)} % of the time`,
+  );
+  console.log(
+    `         out of fights: still ${((100 * still) / Math.max(1, calmTicks)).toFixed(1)} % of the time, ` +
+      `mean speed ${(speedSum / Math.max(1, calmTicks)).toFixed(2)} m/s | hits / head shots per shot: ` +
+      [...shots]
+        .map(
+          ([g, [n, h, hs]]) =>
+            `${g} ${Math.round((100 * h) / n)} / ${Math.round((100 * hs) / n)} %`,
+        )
+        .join(', '),
   );
 }

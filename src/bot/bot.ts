@@ -49,6 +49,8 @@ const BOOST_TICKS = 42;
  */
 const RECOIL_CHECK_GROUND = 3;
 const RECOIL_CHECK_AIR = 9;
+/** Ticks of one jiggle step or pause while holding an angle (0.4 s). */
+const JIGGLE_TICKS = 24;
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
@@ -106,6 +108,8 @@ export class Bot {
   private historyCount = 0;
   private historyNext = 0;
 
+  /** Where in its jiggle a holding bot starts (by seed: bots jiggle out of step). */
+  private readonly jiggleOffset: number;
   constructor(
     private readonly duel: DuelDef,
     private readonly skill: BotDifficulty,
@@ -113,6 +117,7 @@ export class Bot {
   ) {
     this.rng = new Prng(seed);
     this.climbRng = new Prng((seed ^ 0x5bd1e995) >>> 0);
+    this.jiggleOffset = seed % (4 * JIGGLE_TICKS);
     this.arms = skill.weapons;
     this.personality = rollPersonality(this.rng, this.arms);
     for (const w of duel.waypoints) {
@@ -365,6 +370,18 @@ export class Bot {
         this.glanceYaw = glance ? this.rng.spread(50 * DEG) : 0;
       }
       wantYaw = Math.atan2(-wish.x, -wish.z) + this.glanceYaw;
+    }
+
+    // Holding an angle it jiggles like a player (v3 M30 playtest: they stood still in
+    // corners): a step to one side, a pause, a step to the other, across its view. By the
+    // tick, so the rest of the bot rolls as before.
+    if (holding && !reacting) {
+      const phase = Math.floor((tick + this.jiggleOffset) / JIGGLE_TICKS) % 4;
+      if (phase === 0 || phase === 2) {
+        const side = phase === 0 ? 1 : -1;
+        wish.x = Math.cos(wantYaw) * side;
+        wish.z = -Math.sin(wantYaw) * side;
+      }
     }
 
     // Now and then up onto a perch for the high ground: it takes over the walk, the view

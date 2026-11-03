@@ -520,7 +520,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.15,
     tremor: 0.04,
     tactics: 0.75,
-    settle: 0.4,
+    // v3 M30 playtest (aim "like a god" now and then): settle 0.4 -> 0.55 s.
+    settle: 0.55,
   },
   // M20, user: "hard is beatable", a level above it. Fast, precise, aims for the head,
   // keeps moving, controls its recoil almost fully. Still human limits (reaction, lag).
@@ -544,7 +545,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.08,
     tremor: 0.025,
     tactics: 1.0,
-    settle: 0.28,
+    // v3 M30 playtest: settle 0.28 -> 0.4 s.
+    settle: 0.4,
   },
 };
 

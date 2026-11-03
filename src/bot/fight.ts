@@ -4,8 +4,11 @@ import type { EntityState, Vec3 } from '../sim/types';
 import type { Personality } from './personality';
 
 const DEG = Math.PI / 180;
-/** Share of the first aim error left once the aim has settled. */
-const SETTLED = 0.18;
+/**
+ * Share of the first aim error left once the aim has settled (v3 M30 playtest: 0.18 ->
+ * 0.26, a settled bot at range aimed "like a god").
+ */
+const SETTLED = 0.26;
 /** m: the target's half width for the trigger check (the hit box is 0.8 m). */
 const TARGET_HALF = 0.4;
 /** m: closer than this the bot shoots hastily, from `CARE_FULL` on it takes its time. */

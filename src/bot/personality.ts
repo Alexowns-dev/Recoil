@@ -37,7 +37,9 @@ const PERSONALITIES: readonly Personality[] = [
   {
     name: 'lurker',
     aggression: 0.3,
-    holdTime: 2.5,
+    // v3 M30 playtest ("they camp in corners"): hold times lurker 2.5 -> 1.2 s, sniper
+    // 3 -> 1.5 s, jumper 1.2 -> 0.8 s.
+    holdTime: 1.2,
     flank: 1,
     jumpy: 0.3,
     rangeScale: 1,
@@ -47,7 +49,7 @@ const PERSONALITIES: readonly Personality[] = [
   {
     name: 'sniper',
     aggression: 0.2,
-    holdTime: 3,
+    holdTime: 1.5,
     flank: 0.7,
     jumpy: 0.2,
     rangeScale: 1.6,
@@ -57,7 +59,7 @@ const PERSONALITIES: readonly Personality[] = [
   {
     name: 'jumper',
     aggression: 0.7,
-    holdTime: 1.2,
+    holdTime: 0.8,
     flank: 0.5,
     jumpy: 3,
     rangeScale: 1,

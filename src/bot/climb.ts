@@ -14,8 +14,9 @@ const CHANCE_OTHER = 0.2;
 const MAX_WALK = 32;
 /** s it gives up the walk there (plus a second per 4 m of the way), and stays on top. */
 const WALK_TIMEOUT = 6;
-const STAY_MIN = 5;
-const STAY_MAX = 12;
+// v3 M30 playtest: 5-12 -> 3-6 s (they stayed up there like campers).
+const STAY_MIN = 3;
+const STAY_MAX = 6;
 /** s after one climb before it thinks of the next. */
 const REST_MIN = 10;
 const REST_MAX = 22;
