@@ -36,8 +36,11 @@ const SWAP_MS = 180;
 /** ms of an arena's fly-in; the warm-up waits until the shown one rested `CALM_SHOWN`. */
 const FLY_MS = 1800;
 const CALM_SHOWN = 2000;
-/** ms without mouse or key input before the warm-up goes on. */
-const CALM_INPUT = 1000;
+/**
+ * ms without mouse or key input before the warm-up builds the next arena (v3 M30 playtest:
+ * 1 s was too strict, a player moves the mouse in the menu almost all the time).
+ */
+const CALM_INPUT = 400;
 /** ms between two arenas of the warm-up, and between two map pictures. */
 const WARM_GAP = 300;
 const THUMB_GAP = 500;
@@ -107,6 +110,8 @@ export class MenuPreview {
   /** Textures to hand to the GPU, one per frame; `done` after an arena's last one. */
   private readonly uploads: { texture: Texture; done: (() => void) | null }[] = [];
   private lastInput = 0;
+  /** The arena last asked for (a quick run of hovers swaps in only the last). */
+  private wanted = '';
   private readonly thumbCamera = new PerspectiveCamera(48, THUMB_W / THUMB_H, 0.05, 500);
   private readonly viewSize = new Vector2();
   /** A map's preview picture is ready (an object URL), v2 M27 playtest. */
@@ -189,11 +194,13 @@ export class MenuPreview {
   }
 
   /**
-   * Prepares the other arenas in the background (bake in the worker, then build and
-   * compile), one at a time and only while the menu is calm. Map pictures an earlier visit
-   * kept show at once.
+   * Prepares the other arenas in the background, in this order: all light bakes go to the
+   * worker at once (off the main thread), then each arena is built and compiled in a calm
+   * moment. Map pictures an earlier visit kept show at once.
    */
-  warm(levels: readonly LevelDef[], texel: number): void {
+  warm(levels: readonly LevelDef[]): void {
+    const texel = this.quality.lightTexel;
+    for (const level of levels) void prebakeLevel(level, texel);
     void (async () => {
       await Promise.all(
         levels.map(async (level) => {
@@ -205,7 +212,6 @@ export class MenuPreview {
       );
       for (const level of levels) {
         if (this.scenes.has(level.id)) continue;
-        await this.calm();
         await prebakeLevel(level, texel);
         await this.calm();
         if (!this.scenes.has(level.id)) await this.prepare(level).ready;
@@ -214,14 +220,29 @@ export class MenuPreview {
     })();
   }
 
-  /** The shown arena has flown in, the player left mouse and keys alone, no upload waits. */
+  /**
+   * Gets `levels` ready now, whatever the menu does (a picker is open: the player is about
+   * to switch to one of them). Each waits for its bake in the worker first.
+   */
+  prioritize(levels: readonly LevelDef[]): void {
+    void (async () => {
+      for (const level of levels) {
+        if (this.scenes.has(level.id)) continue;
+        await prebakeLevel(level, this.quality.lightTexel);
+        await idle();
+        if (!this.scenes.has(level.id)) await this.prepare(level).ready;
+      }
+    })();
+  }
+
+  /** The shown arena has flown in and no upload waits (map pictures may be taken). */
+  private get restful(): boolean {
+    return performance.now() - this.shownAt >= CALM_SHOWN && this.uploads.length === 0;
+  }
+
+  /** Restful, and the player left mouse and keys alone a moment (the next arena may build). */
   private get settled(): boolean {
-    const now = performance.now();
-    return (
-      now - this.shownAt >= CALM_SHOWN &&
-      now - this.lastInput >= CALM_INPUT &&
-      this.uploads.length === 0
-    );
+    return this.restful && performance.now() - this.lastInput >= CALM_INPUT;
   }
 
   /** Resolves in an idle moment while the menu is settled. */
@@ -233,23 +254,31 @@ export class MenuPreview {
     }
   }
 
-  /** Shows `level`: a short dim, the swap in its middle, then the fly-in. */
+  /**
+   * Shows `level`: a short dim, the swap in its middle, then the fly-in. An arena whose
+   * light is not baked yet waits in the dim for the worker (v3 M30 playtest: Duel -> Team
+   * Deathmatch on a first visit baked Freighter on the main thread, the menu hung).
+   */
   show(level: LevelDef): void {
-    const next = this.prepare(level);
+    this.wanted = level.id;
     if (!this.current) {
-      this.current = next;
+      this.current = this.prepare(level);
       this.shownAt = performance.now();
       return;
     }
-    if (next === this.current) return;
+    if (this.scenes.get(level.id) === this.current) return;
     this.fade.classList.add('dim');
     clearTimeout(this.swapTimer);
     this.swapTimer = window.setTimeout(() => {
-      void next.ready.then(() => {
-        this.current = next;
-        this.shownAt = performance.now();
-        this.fade.classList.remove('dim');
-      });
+      void prebakeLevel(level, this.quality.lightTexel)
+        .then(() => (this.wanted === level.id ? this.prepare(level).ready : null))
+        .then(() => {
+          // Meanwhile another arena was asked for: that one swaps in instead.
+          if (this.wanted !== level.id) return;
+          this.current = this.scenes.get(level.id) ?? this.current;
+          this.shownAt = performance.now();
+          this.fade.classList.remove('dim');
+        });
     }, SWAP_MS / 2);
   }
 
@@ -262,7 +291,7 @@ export class MenuPreview {
     }
     // A preview picture is drawn into the canvas and copied out before the frame itself
     // overwrites it, in the same task: nobody ever sees it on screen.
-    if (this.thumbQueue.length > 0 && now >= this.nextThumbAt && this.settled) {
+    if (this.thumbQueue.length > 0 && now >= this.nextThumbAt && this.restful) {
       this.nextThumbAt = now + THUMB_GAP;
       this.takeThumb(this.thumbQueue.shift() as Prepared, now);
     }

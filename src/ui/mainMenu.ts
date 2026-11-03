@@ -313,11 +313,14 @@ export function startMainMenu(root: HTMLElement): void {
     goTo(id, bot, undefined, mode === 'brawl' || mode === 'tdm' ? mode : undefined);
   };
   showArena();
-  // Meanwhile every arena gets ready in the background: a later switch is instant.
-  preview.warm(
-    ARENAS.map((a) => a.level),
-    quality.lightTexel,
-  );
+  // Meanwhile every arena gets ready in the background: a later switch is instant. First
+  // this mode's maps, then the first map of each other mode (a mode switch shows it).
+  const firstOfModes = (): LevelDef[] =>
+    MODE_CARDS.flatMap((m) => (m.mode ? [arenasFor(fightOf(m.mode))[0]?.level] : [])).filter(
+      (l): l is LevelDef => l !== undefined,
+    );
+  const order = [...pool().map((a) => a.level), ...firstOfModes(), ...ARENAS.map((a) => a.level)];
+  preview.warm([...new Set(order)]);
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
     settingsMenu.setVisible(false);
@@ -370,8 +373,11 @@ export function startMainMenu(root: HTMLElement): void {
     }
     const el = target.closest<HTMLButtonElement>('button');
     if (!el || el.disabled) return;
-    if (el.dataset.click === 'pick-mode') openPicker('mode');
-    else if (el.dataset.click === 'pick-map') openPicker('map');
+    if (el.dataset.click === 'pick-mode') {
+      // About to switch modes: their maps get ready now.
+      preview.prioritize(firstOfModes());
+      openPicker('mode');
+    } else if (el.dataset.click === 'pick-map') openPicker('map');
     else if (el.dataset.click === 'close-picker') openPicker(null);
     else if (el.dataset.mode) {
       mode = el.dataset.mode as MenuMode;

@@ -3,7 +3,8 @@
  * long tasks (> 50 ms) and frame gaps (> 50 ms) in the first seconds after the menu shows,
  * on a first visit (empty browser storage) and a later one. Needs a running server:
  * `npm run menujank -- http://localhost:5173` (default: the Vite preview). `GPU=1` uses the
- * machine's GPU instead of SwiftShader (closer to a player's PC), `HEADED=1` a visible window.
+ * machine's GPU instead of SwiftShader (closer to a player's PC), `HEADED=1` a visible window,
+ * `SWITCH=tdm` switches the mode 1 s after the start.
  */
 import { chromium } from '@playwright/test';
 
@@ -61,7 +62,16 @@ for (const visit of ['first visit', 'later visit']) {
       })()`),
     );
   }
-  await page.waitForTimeout(SECONDS * 1000);
+  if (process.env.SWITCH) {
+    // A mode switch soon after the start (`SWITCH=tdm`, `brawl`, ...), as a player does it.
+    await page.waitForTimeout(1000);
+    await page.click('[data-click="pick-mode"]');
+    await page.waitForTimeout(600);
+    await page.click(`[data-mode="${process.env.SWITCH}"]`);
+    const at = await page.evaluate<number>(`Math.round(performance.now() - ${first})`);
+    console.log(`  switched to ${process.env.SWITCH} at ${(at / 1000).toFixed(1)}s`);
+    await page.waitForTimeout(SECONDS * 1000 - 1600);
+  } else await page.waitForTimeout(SECONDS * 1000);
   const jank = await page.evaluate<{
     long: [number, number][];
     gaps: [number, number][];
