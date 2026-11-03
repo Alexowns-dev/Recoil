@@ -147,6 +147,10 @@ function farIslands(
   const topColor = new Color(w.islandTop);
   const rock = new Color(w.rockLight);
   const pillar = new Color(style.materials.wall);
+  const trunk = new Color(0x5b4632);
+  const canopy = new Color(w.islandTop).multiplyScalar(0.7);
+  const canopyTop = new Color(w.islandTop);
+  const waterfall = new Color(0xdcefff);
   for (let i = 0; i < FAR_ISLANDS; i++) {
     const angle = (i / FAR_ISLANDS) * Math.PI * 2 + rng.spread(0.15);
     const dist = radius + 140 + rng.next() * 160;
@@ -161,6 +165,36 @@ function farIslands(
     };
     out.push({ ...slab, side: rock, top: topColor });
     rocks.addUnder(slab);
+    // Trees and waterfalls on some (v3 M29 playtest: more life in the distance).
+    const trees = Math.floor(rng.next() * 4);
+    for (let k = 0; k < trees; k++) {
+      const tx = x + rng.spread(0.6) * half;
+      const tz = z + rng.spread(0.6) * depth;
+      const h = 3 + rng.next() * 4;
+      const c = 2.2 + rng.next() * 2;
+      out.push({
+        min: { x: tx - 0.5, y, z: tz - 0.5 },
+        max: { x: tx + 0.5, y: y + h, z: tz + 0.5 },
+        side: trunk,
+        top: trunk,
+      });
+      out.push({
+        min: { x: tx - c, y: y + h - 0.5, z: tz - c },
+        max: { x: tx + c, y: y + h + c * 1.3, z: tz + c },
+        side: canopy,
+        top: canopyTop,
+      });
+    }
+    if (rng.next() < 0.35) {
+      const wx = x + rng.spread(0.5) * half;
+      const fall = 18 + rng.next() * 22;
+      out.push({
+        min: { x: wx - 1.4, y: y - 2.5 - fall, z: z + depth },
+        max: { x: wx + 1.4, y: y + 0.05, z: z + depth + 0.5 },
+        side: waterfall,
+        top: waterfall,
+      });
+    }
     const pillars = Math.floor(rng.next() * 4);
     for (let k = 0; k < pillars; k++) {
       const px = x + rng.spread(0.4) * half;

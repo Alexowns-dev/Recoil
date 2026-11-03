@@ -3,6 +3,7 @@ import type { Box, LevelDef } from '../sim/types';
 import type { ColoredBox } from './levelMesh';
 import type { StyleDef } from './style';
 import { SurfaceLayer } from './textures';
+import { levelProps } from './decorProps';
 
 /** m: how far trims stand out of a face, and their height. */
 const CORNICE_OUT = 0.06;
@@ -130,5 +131,7 @@ export function levelTrims(level: LevelDef, style: StyleDef): ColoredBox[] {
       }
     }
   }
+  // Props on the first arenas (v3 M29 playtest): baked with the trims, one mesh.
+  out.push(...levelProps(level, style));
   return out;
 }
