@@ -983,6 +983,11 @@
   - Offline duels have no class pick any more (the user's wish): the start screen lists
     the four guns with their bound keys, every gun is in hand, the bot uses what its
     difficulty knows. Online duels keep the class pick until the online test.
+- **Locker tidied (v3 M30 playtest).** A stage on the left (gun tabs as one segmented bar,
+  the turning gun, the shown skin's name, state or unlock goal with its progress) beside a
+  compact 3-column grid (swatch, name, Equipped or a small lock, progress bar), the same
+  look as the profile; an unlock count in the title. The duel stats line moved out (the
+  profile's Stats tab has them). The lock icon is shared (`ui/icons.ts`).
 
 ## Decisions
 

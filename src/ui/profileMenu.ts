@@ -9,6 +9,7 @@ import { partUnlocked, robotUnlocked, unlockFacts } from '../game/unlocks';
 import { levelFor } from '../game/xp';
 import { robotInfo, ROBOTS, type RobotId } from '../render/robots';
 import { downloadBlob } from './download';
+import { LOCK_ICON as LOCK } from './icons';
 import { formatTicks } from './raceHud';
 import { RobotPreview } from './robotPreview';
 
@@ -25,9 +26,6 @@ const MODE_NAMES: Record<StatMode, string> = {
   brawl: 'Brawl',
   tdm: 'Team Deathmatch',
 };
-
-const LOCK =
-  '<svg class="lock" viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1v11H6V10zm2 0h6V7a3 3 0 0 0-6 0z"/></svg>';
 
 function hexColor(c: number): string {
   return `#${c.toString(16).padStart(6, '0')}`;

@@ -19,6 +19,7 @@ import {
 import { createEnvironment } from '../render/environment';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from '../render/gunModels';
 import { activeStyle } from '../render/style';
+import { LOCK_ICON } from './icons';
 import { GUN_NAMES } from './weaponHud';
 
 function hex(n: number): string {
@@ -29,12 +30,15 @@ function colorsOf(skin: Skin): GunColors {
   return skin.colors ?? activeStyle().weapon;
 }
 
-/**
- * Locker (M17): weapon skins with a turning 3D preview, how to unlock the locked ones and
- * the player's stats. The preview renders only while the locker is open.
- */
 /** Preview zoom per `WeaponId` (on top of each gun's own size). */
 const PREVIEW_ZOOM = [1.75, 0.94, 1.55, 1.9];
+
+/**
+ * Locker (M17): weapon skins with a turning 3D preview and how to unlock the locked ones.
+ * Tidied in the v3 M30 playtest: a stage with the gun tabs and the shown skin's details,
+ * beside a compact grid (the stats moved to the profile). The preview renders only while
+ * the locker is open.
+ */
 
 export class Locker {
   private readonly root: HTMLDivElement;
@@ -58,18 +62,18 @@ export class Locker {
     this.root.innerHTML = `
       <div class="menu-panel wide locker-panel">
         <div class="set-header">
-          <h2>Locker</h2>
+          <h2>Locker <small class="locker-count"></small></h2>
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <div class="locker-body">
           <div class="locker-preview">
-            <canvas></canvas>
             <div class="locker-gun-tabs">${GUN_NAMES.map(
-              (n, i) => `<button class="chip" data-gun="${i}">${n}</button>`,
+              (n, i) => `<button data-gun="${i}">${n}</button>`,
             ).join('')}</div>
-            <div class="locker-stats"></div>
+            <canvas></canvas>
+            <div class="locker-detail"></div>
           </div>
-          <div class="locker-grid"></div>
+          <div class="locker-scroll"><div class="locker-grid"></div></div>
         </div>
       </div>`;
     parent.appendChild(this.root);
@@ -175,25 +179,37 @@ export class Locker {
     this.root.querySelectorAll<HTMLElement>('[data-gun]').forEach((b) => {
       b.classList.toggle('active', Number(b.dataset.gun) === this.gun);
     });
-    const { wins, kills, headshots } = p.profile;
-    (this.root.querySelector('.locker-stats') as HTMLElement).innerHTML = `
-      <span><b>${wins.easy + wins.medium + wins.hard + wins.insane}</b> duels won</span>
-      <span><b>${kills}</b> opponents defeated</span>
-      <span><b>${headshots}</b> headshots</span>`;
+    const unlockedCount = SKINS.filter((skin) => isUnlocked(skin, p)).length;
+    (this.root.querySelector('.locker-count') as HTMLElement).textContent =
+      `${unlockedCount} / ${SKINS.length}`;
+    const bar = (skin: Skin): string => {
+      if (isUnlocked(skin, p) || !skin.unlock) return '';
+      const [current, goal] = skin.unlock.progress(p);
+      return `<span class="skin-bar"><span style="transform: scaleX(${Math.min(1, current / goal)})"></span></span>`;
+    };
+    const shown = this.previewSkin;
+    const shownOpen = isUnlocked(shown, p);
+    const legendary = (skin: Skin): string =>
+      skin.animated ? ' <em class="legendary">Legendary</em>' : '';
+    (this.root.querySelector('.locker-detail') as HTMLElement).innerHTML = `
+      <b>${shown.name}${legendary(shown)}</b>
+      <small class="${shown.id === equipped ? 'on' : ''}">${
+        shown.id === equipped
+          ? 'Equipped'
+          : shownOpen
+            ? 'Unlocked'
+            : `${LOCK_ICON} ${shown.unlock?.label ?? ''}`
+      }</small>${bar(shown)}`;
     (this.root.querySelector('.locker-grid') as HTMLElement).innerHTML = SKINS.map((skin) => {
       const c = colorsOf(skin);
       const unlocked = isUnlocked(skin, p);
-      const [current, goal] = skin.unlock ? skin.unlock.progress(p) : [1, 1];
-      const state = skin.id === equipped ? 'Equipped' : unlocked ? 'Select' : skin.unlock?.label;
-      const bar = unlocked
-        ? ''
-        : `<span class="skin-bar"><span style="transform: scaleX(${Math.min(1, current / goal)})"></span></span>`;
-      return `<button class="skin-card${skin.animated ? ' animated' : ''}${unlocked ? '' : ' locked'}${skin.id === equipped ? ' equipped' : ''}${skin.id === this.previewSkin.id ? ' previewed' : ''}" data-skin="${skin.id}">
+      const on = skin.id === equipped;
+      return `<button class="skin-card${skin.animated ? ' animated' : ''}${unlocked ? '' : ' locked'}${on ? ' equipped' : ''}${skin.id === shown.id ? ' previewed' : ''}" data-skin="${skin.id}" title="${unlocked ? skin.name : (skin.unlock?.label ?? '')}">
         <span class="skin-swatch">${[c.light, c.dark, c.metal, c.core]
           .map((col) => `<i style="background:${hex(col)}"></i>`)
           .join('')}</span>
-        <b>${skin.name}${skin.animated ? ' <em class="legendary">Legendary</em>' : ''}</b>
-        <small>${state ?? ''}</small>${bar}
+        <b>${skin.name}${legendary(skin)}</b>
+        <small>${on ? 'Equipped' : unlocked ? '' : LOCK_ICON}</small>${bar(skin)}
       </button>`;
     }).join('');
   }
