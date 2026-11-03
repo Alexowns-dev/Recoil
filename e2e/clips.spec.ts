@@ -15,7 +15,9 @@ test('clips: K saves, the menu lists it, it plays and downloads', async ({ page 
   await page.waitForTimeout(2500);
   // Then the sniper, scoped in: the clip must zoom and show the scope too.
   await page.evaluate(() => window.__kickflip!.holdInput({ buttons: (2 << 6) | 16 }));
-  await page.waitForTimeout(1500);
+  // Until the scope is fully up (under load the page runs few frames).
+  await expect(page.locator('.scope.on')).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(500);
   await page.keyboard.press('KeyK');
   await expect(page.locator('.clip-toast')).toContainText('Clip saved');
 

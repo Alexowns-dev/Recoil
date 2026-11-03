@@ -944,6 +944,32 @@
     (~6 mm). Now every kind has its own depth, 2 cm apart, and banners and vines take
     spans of their own on a face (they had landed on top of each other); a test checks
     that no broad faces lie closer than 1.5 cm where they overlap.
+- **Bots take the high ground (v3 M29 playtest).** `bot/perches.ts` finds per arena the
+  box tops a two-charge recoil climb reaches from the bot graph (rise 1.3-5.5 m, room to
+  land, a free column beside the face, a view over at least 20 % of the waypoints):
+  3-17 per arena (Freighter: containers, wagons, gantries). `bot/climb.ts`: now and then,
+  out of a fight, a bot walks to one (jumpers often, others sometimes), jumps beside the
+  face, shoots straight down twice, lands on top, holds 5-12 s (looking over the arena,
+  crouching at the edge now and then; in a fight it stands and shoots), then walks on and
+  drops down. Its own PRNG and route planner: the rest of the bot is bit for bit as
+  before while it does not climb. TDM: 0.2-0.3 climbs per bot and minute, 1.7-2.4 % of
+  the time on high ground; duels: hard vs medium 31:2, insane vs hard 34:3.
+- **v3 M30 (profile) done.** The top bar's chip (emblem, name, level) opens the profile:
+  - The player card (`game/cards.ts`): background (8), emblem (8), title (8), unlocked by
+    level, kills, head shots, duel wins, an Insane win or a gold medal; locked parts say
+    what unlocks them. The name (2-16 characters, cleaned) is used on name tags and in
+    kill feeds.
+  - Six robots (`render/robots.ts`, reshaped base blocks, looks only, inside the body):
+    Automaton, Scout, Brute free; Sentinel (level 5), Ronin (10), Warden (20), each with
+    its own glow color; a turning 3D preview. Bots wear the free ones (every bot looks a
+    little different); the player's robot shows in kill cams and the clip chase view.
+  - Records (best time and medal per course) and stats (`game/stats.ts`): per mode played,
+    won, win rate, kills, deaths, K/D, best streak; the last 20 matches.
+  - Backup (decision A, user): everything stays in the browser; "Save progress file"
+    writes every `kickflip.*` key (level, XP, unlocks, card, stats, records with ghosts,
+    settings) to a JSON file, "Load progress file" takes it back (another browser or PC).
+    Clips stay out. Real accounts on a server: a later milestone (M31) with the online
+    test.
 
 ## Decisions
 
