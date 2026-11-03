@@ -13,8 +13,8 @@ export interface StoredBake {
 
 const DB = 'recoil-cache';
 const STORE = 'bakes';
-/** Bakes kept; the oldest go (every map at two presets fits). */
-const KEEP = 24;
+/** Entries kept (bakes, surfaces, map pictures); the oldest go. */
+const KEEP = 40;
 
 let opening: Promise<IDBDatabase | null> | null = null;
 
