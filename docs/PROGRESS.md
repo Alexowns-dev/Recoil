@@ -1016,6 +1016,31 @@
 - **Lobby column bigger on desktop (v3 M30 playtest).** From 1200 x 760 the left column
   (mode, map, difficulty, Play) is 25 % of the width (340-460 px); its cards, map picture,
   buttons and Play grow with it (clamped). 1920 x 1080 and 1366 x 768 fit without scrolling.
+- **Movement, menu and bots after the next playtest (v3 M30).**
+  - Air: W+A after a forward jump did nothing (the diagonal already had more speed than
+    the 3.5 m/s air cap). Each key axis now steers on its own: W+A = W and A; single keys
+    feel as before, never faster than before the tick.
+  - Slide ("dash"): also out of a walk, in the keys' direction (forward, back, sideways,
+    diagonal); min speed 4.5 -> 2.5 m/s, no sprint needed. A crouch standing still stays
+    a crouch; a crouch while walking is now a slide (the user's choice).
+  - Momentum slide: entered faster than the 11 m/s burst (out of a recoil boost) it keeps
+    the run's speed with friction 0.7 for up to 1.2 s (like before M29), ends at 4.5 m/s.
+  - Practice (playground, time trial): endless slides (`movement.infiniteSlides`, off in
+    duels, Brawl, TDM and online), no slide bars there.
+  - Menu: a switch to an arena whose light is not baked yet waits in the dim for the
+    worker (on a first visit Duel -> TDM baked Freighter on the main thread, 2-4 s);
+    every bake goes to the worker at once; this mode's maps first, then each mode's first
+    map; opening the mode picker gets those ready; the calm wait for a build 1 -> 0.4 s;
+    map pictures only wait for the fly-in, not for a still mouse.
+  - Bots (`npm run tdms -- 4 <level>` now reports still time out of fights, mean speed and
+    hit / head shot rates): most still time was "hold". Holds lurker 2.5 -> 1.2 s, sniper
+    3 -> 1.5 s, jumper 1.2 -> 0.8 s; while holding a bot jiggles (0.4 s steps left, pause,
+    right, by the tick: no extra randomness); perch stays 5-12 -> 3-6 s. Still out of
+    fights 28-34 % -> 11-20 %, mean speed 4.1 -> 4.9 m/s.
+  - Aim: a settled bot kept only 0.18 of its error (near-perfect at range): 0.26; settle
+    hard 0.4 -> 0.55 s, insane 0.28 -> 0.4 s. Insane head shots per shot 19-22 % ->
+    14-17 %. Duels keep the order: hard vs medium 33:2 (was 31:2), insane vs hard 32:6
+    (34:3); spawn kills insane vs hard 14 % (known 16-22 %).
 
 ## Decisions
 
