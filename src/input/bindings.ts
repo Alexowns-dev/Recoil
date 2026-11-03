@@ -17,6 +17,7 @@ export const ACTIONS = [
   'weapon4',
   'lastWeapon',
   'debug',
+  'clip',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -40,6 +41,7 @@ export const ACTION_LABELS: Record<Action, string> = {
   weapon4: 'Knife',
   lastWeapon: 'Last weapon',
   debug: 'Debug overlay',
+  clip: 'Save clip (last 30 s)',
 };
 
 /** SPEC 5.9 defaults. No Ctrl combinations (Ctrl+W closes the tab). */
@@ -58,6 +60,7 @@ export const defaultBindings: Bindings = {
   weapon4: ['Digit4'],
   lastWeapon: ['KeyQ'],
   debug: ['KeyH'],
+  clip: ['KeyK'],
 };
 
 /** Keys that never become game keys: menus, modifiers and browser shortcuts need them. */

@@ -1,6 +1,7 @@
 import { loadProfile } from './profile';
 import { levelFor } from './xp';
 import { createKillCam } from './killCamSetup';
+import { createClips } from './clips';
 import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
@@ -204,6 +205,8 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
         : null;
     };
   }
+  // Clips (v3 M29): offline the last 30 s are always on tape; K keeps them.
+  const clips = online ? null : createClips(session, session.world.config, root);
   const killCam = fight
     ? createKillCam(
         session,
@@ -488,6 +491,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
       restart();
     }
     if (settings.bindings.debug.includes(e.code)) debug.setVisible(!debug.isVisible);
+    if (settings.bindings.clip.includes(e.code)) clips?.request();
   });
   window.addEventListener('resize', () => {
     ctx.resize();
@@ -548,6 +552,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();
     if (!replaying) killCam?.record(now, alpha, camera);
+    if (!replaying) clips?.record();
     // The ears follow the camera (3D sound, v2 M26).
     camera.getWorldDirection(earDir);
     audioEngine.listen(
@@ -569,6 +574,7 @@ export function startApp(root: HTMLElement, level: LevelDef, online: string | nu
     }
     // The kill cam shows the killer's gun, without speed lines.
     ctx.render(replaying ? killCamOverlays : overlays);
+    clips?.afterRender(canvas);
   };
 
   let hook: KickflipTestHook | undefined;

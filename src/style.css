@@ -6084,3 +6084,48 @@ body {
     animation: none !important;
   }
 }
+
+/* Clip saved (v3 M29 playtest): a small pill at the top, gone after two seconds. */
+.clip-toast {
+  position: absolute;
+  top: 92px;
+  left: 50%;
+  z-index: 30;
+  padding: 7px 14px 7px 30px;
+  border: 1px solid rgba(111, 245, 220, 0.5);
+  border-radius: 999px;
+  background: rgba(10, 14, 16, 0.78);
+  color: #dffcf6;
+  font:
+    700 13px/1 system-ui,
+    sans-serif;
+  letter-spacing: 0.04em;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  pointer-events: none;
+}
+
+.clip-toast::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: #ff4d5e;
+  box-shadow: 0 0 8px #ff4d5e;
+}
+
+.clip-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.clip-toast.bad {
+  border-color: rgba(255, 140, 120, 0.5);
+}
