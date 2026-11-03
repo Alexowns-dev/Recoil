@@ -45,6 +45,39 @@ export interface ClipViewer {
   readonly eyes: boolean;
   /** Per frame before drawing: plays on and puts the camera. */
   frame(now: number, camera: PerspectiveCamera): void;
+  /** Right after the frame was drawn; `scoped`: the sniper scope is up. */
+  afterRender(scoped: boolean): void;
+}
+
+/**
+ * The frame for the video: the picture plus the scope, which is HTML on screen and so
+ * not in the canvas's own stream. Only while a video is being recorded.
+ */
+function compose(g: CanvasRenderingContext2D, from: HTMLCanvasElement, scoped: boolean): void {
+  const { width: w, height: h } = from;
+  if (g.canvas.width !== w || g.canvas.height !== h) {
+    g.canvas.width = w;
+    g.canvas.height = h;
+  }
+  g.drawImage(from, 0, 0);
+  if (!scoped) return;
+  // As in style.css: a lens of 42 % of the shorter side, dark around it, a fine cross.
+  const r = Math.min(w, h) * 0.42;
+  const cx = w / 2;
+  const cy = h / 2;
+  const px = Math.max(1, Math.round(h / 720));
+  g.fillStyle = 'rgba(6, 8, 10, 0.94)';
+  g.beginPath();
+  g.rect(0, 0, w, h);
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.fill('evenodd');
+  g.fillStyle = 'rgba(0, 0, 0, 0.85)';
+  g.fillRect(cx - r, cy - px / 2, r * 2, px);
+  g.fillRect(cx - px / 2, cy - r, px, r * 2);
+  g.fillStyle = '#ff3d4a';
+  g.beginPath();
+  g.arc(cx, cy, 2.5 * px, 0, Math.PI * 2);
+  g.fill();
 }
 
 function clock(ms: number): string {
@@ -89,6 +122,8 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
   const exportEl = q('.clip-export');
   const dir = new Vector3();
   let exporting = false;
+  const frameCanvas = document.createElement('canvas');
+  const frameG = frameCanvas.getContext('2d') as CanvasRenderingContext2D;
   let shownSecond = -1;
   let lastNow = performance.now();
 
@@ -127,7 +162,8 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     bar.classList.add('exporting');
     exportEl.hidden = false;
     d.engine.unlock();
-    const stream = d.canvas.captureStream(60);
+    compose(frameG, d.canvas, false);
+    const stream = frameCanvas.captureStream(60);
     for (const track of d.engine.captureStream()?.getAudioTracks() ?? []) stream.addTrack(track);
     const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
     const parts: Blob[] = [];
@@ -200,6 +236,9 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     player,
     get eyes() {
       return player.camera === 'eyes';
+    },
+    afterRender: (scoped) => {
+      if (exporting) compose(frameG, d.canvas, scoped);
     },
     frame: (now, camera) => {
       const dt = now - lastNow;

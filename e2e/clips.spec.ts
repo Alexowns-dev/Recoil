@@ -13,7 +13,9 @@ test('clips: K saves, the menu lists it, it plays and downloads', async ({ page 
   // A few seconds on tape, the player walking and shooting.
   await page.evaluate(() => window.__kickflip!.holdInput({ moveZ: 1, buttons: 4 }));
   await page.waitForTimeout(2500);
-  await page.evaluate(() => window.__kickflip!.holdInput(null));
+  // Then the sniper, scoped in: the clip must zoom and show the scope too.
+  await page.evaluate(() => window.__kickflip!.holdInput({ buttons: (2 << 6) | 16 }));
+  await page.waitForTimeout(1500);
   await page.keyboard.press('KeyK');
   await expect(page.locator('.clip-toast')).toContainText('Clip saved');
 
@@ -29,12 +31,14 @@ test('clips: K saves, the menu lists it, it plays and downloads', async ({ page 
   await expect(page).toHaveURL(/clip=/, { timeout: 15_000 });
   const bar = page.locator('.clip-bar');
   await expect(bar).toBeVisible({ timeout: 20_000 });
-  await expect(page.locator('.hud')).toBeHidden();
+  await expect(page.locator('.hud-weapon')).toBeHidden();
   await expect(page.locator('.clip-export')).toBeHidden();
-  await page.waitForTimeout(800);
+  // Played to the end it rests on the last frame: scoped in.
+  await expect(page.locator('.scope.on')).toBeVisible({ timeout: 20_000 });
   await page.screenshot({ path: 'artifacts/m29-clip-eyes.png' });
   await bar.getByRole('button', { name: 'Eyes' }).click();
   await expect(bar.getByRole('button', { name: 'Chase' })).toBeVisible();
+  await expect(page.locator('.scope.on')).toBeHidden();
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'artifacts/m29-clip-chase.png' });
 

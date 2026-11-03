@@ -6298,7 +6298,12 @@ body {
 }
 
 /* Watching a clip: only the picture and the bar. */
-.clip-view > *:not(.game-canvas, .clip-bar, .vignette) {
+.clip-view > *:not(.game-canvas, .clip-bar, .vignette, .hud) {
+  display: none !important;
+}
+
+/* Of the HUD only the sniper scope stays: the clip zooms in with the player. */
+.clip-view > .hud > *:not(.scope) {
   display: none !important;
 }
 

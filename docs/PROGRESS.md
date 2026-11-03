@@ -937,6 +937,13 @@
     grass fringes over the island edges, banners on tall walls, a mosaic around the
     middle; trees and waterfalls on the far islands. All flat on faces (a test checks it),
     in the existing meshes: draw calls unchanged (23-26), the bake +/- 10 ms.
+  - Playtest fixes: clips show the sniper scope through the player's eyes (the HTML
+    overlay stays in the viewer; the video composes it into each frame on a 2D canvas,
+    only while recording). The props flickered: the grass band sat 1 cm in front of the
+    floors' edge trim and some leaves 5 mm apart, finer than the depth buffer at 70 m
+    (~6 mm). Now every kind has its own depth, 2 cm apart, and banners and vines take
+    spans of their own on a face (they had landed on top of each other); a test checks
+    that no broad faces lie closer than 1.5 cm where they overlap.
 
 ## Decisions
 

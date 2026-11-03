@@ -595,6 +595,7 @@ export function startApp(
     // The gun shows through someone's eyes only (not behind them in the clip's chase view).
     ctx.render(replaying ? (viewer && !viewer.eyes ? [] : killCamOverlays) : overlays);
     clips?.afterRender(canvas);
+    viewer?.afterRender(lastScoped);
   };
 
   let hook: KickflipTestHook | undefined;
@@ -725,7 +726,7 @@ export function startApp(
     else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing && !viewer) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) {
-        modes.step(sampler.sample());
+        modes.step(heldInput ?? sampler.sample());
         clips?.record();
       }
     }
@@ -794,8 +795,9 @@ export function startApp(
     if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.weapon);
     weaponMotion.ads = adsView;
     // The scope shows exactly when the sniper is precise: what you see is what you hit.
+    // A clip seen from behind (chase camera) shows no scope.
     const scoped = kc
-      ? kc.weapon === WeaponId.sniper && kc.ads >= 1
+      ? kc.weapon === WeaponId.sniper && kc.ads >= 1 && (viewer?.eyes ?? true)
       : p.weapon === WeaponId.sniper && adsTarget >= 1;
     weaponMotion.scoped = scoped;
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
