@@ -975,6 +975,14 @@
     (name, Equipped or lock and level) beside a stage with the preview, name and blurb;
     card parts sit 8 per row with small lock icons and no sideways scroll. Accounts and
     online: later, the user has no server yet.
+- **Per-gun sensitivity and duels with every gun (v3 M30 playtest).**
+  - Settings > Controls: pistol, SMG and sniper sensitivity, each a factor (0.2-3, default
+    1) on the mouse sensitivity, applied to the gun in hand. Decision: a factor instead of
+    an own absolute value, so a new mouse or DPI needs one change only; the sniper's works
+    on top of the zoom scaling, so 1 keeps the scoped feel. The knife uses the base.
+  - Offline duels have no class pick any more (the user's wish): the start screen lists
+    the four guns with their bound keys, every gun is in hand, the bot uses what its
+    difficulty knows. Online duels keep the class pick until the online test.
 
 ## Decisions
 

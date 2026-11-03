@@ -19,7 +19,7 @@ import { Footsteps } from './footsteps';
 import { Minimap } from '../ui/minimap';
 import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
-import { boundCodes } from '../input/bindings';
+import { boundCodes, keyLabel } from '../input/bindings';
 import { InputSampler } from '../input/inputSampler';
 import { Keyboard } from '../input/keyboard';
 import { MouseLook } from '../input/mouseLook';
@@ -59,7 +59,7 @@ import { createModeSetup, parseBotLevel } from './modeSetup';
 import { parseAimMode } from './modes/aimTraining';
 import { createOnlineSetup } from './onlineSetup';
 import { activeSkin, loadProgress } from './skins';
-import { loadSettings, saveSettings, type Settings } from './settings';
+import { gunSensitivity, loadSettings, saveSettings, type Settings } from './settings';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 import { activeStyle } from '../render/style';
 
@@ -344,9 +344,11 @@ export function startApp(
     modes.duel && !online && flowWanted
       ? new DuelFlow(root, {
           subtitle: `${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
-          startRound: (weapon) => {
-            restart(weapon);
-          },
+          gunKeys: () =>
+            (['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const).map((a) =>
+              keyLabel(settings.bindings[a][0] ?? ''),
+            ),
+          startRound: () => restart(),
           requestLock: () => {
             audioEngine.unlock();
             if (!testMode) void lock.request();
@@ -780,6 +782,7 @@ export function startApp(
     const viewFov = (fovNow + slideFov) * zoom;
     if (Math.abs(viewFov - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(viewFov);
     look.zoomScale = Math.tan((viewFov * DEG) / 2) / Math.tan((fovNow * DEG) / 2);
+    look.gunScale = gunSensitivity(settings, p.weapon);
     speedLines.update(speed, dt, now / 1000, camera.aspect, settings.speedLines);
     frameAlpha = manual || modes.drive ? 1 : loop.alpha;
     renderFrame(frameAlpha);

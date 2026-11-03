@@ -10,7 +10,7 @@ import {
   sanitizeBindings,
 } from '../input/bindings';
 import { isDefaultConfig } from './records';
-import { defaultSettings, sanitizeSettings } from './settings';
+import { defaultSettings, gunSensitivity, sanitizeSettings } from './settings';
 
 describe('settings', () => {
   it('fall back to defaults for missing or broken data', () => {
@@ -24,6 +24,12 @@ describe('settings', () => {
     expect(s.sensitivity).toBe(0.1);
     expect(s.masterVolume).toBe(1);
     expect(s.sfxVolume).toBe(0.5);
+  });
+
+  it('keep a sensitivity per gun (the knife uses the base)', () => {
+    const s = sanitizeSettings({ sensPistol: 0.8, sensSniper: 9, sensSmg: 'fast' });
+    expect([s.sensPistol, s.sensSniper, s.sensSmg]).toEqual([0.8, 3, 1]);
+    expect([0, 1, 2, 3].map((w) => gunSensitivity(s, w))).toEqual([0.8, 3, 1, 1]);
   });
 
   it('round-trip through JSON', () => {

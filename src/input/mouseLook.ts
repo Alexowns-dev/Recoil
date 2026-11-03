@@ -15,12 +15,14 @@ export class MouseLook {
   sensitivity = DEFAULT_SENSITIVITY;
   /** Extra factor while zoomed (aiming down sights): keeps the feel at any zoom (M16). */
   zoomScale = 1;
+  /** The held gun's own factor from the settings. */
+  gunScale = 1;
   enabled = false;
 
   constructor(target: Document) {
     target.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
-      const radPerCount = DEGREES_PER_COUNT * this.sensitivity * this.zoomScale * DEG;
+      const radPerCount = DEGREES_PER_COUNT * this.sensitivity * this.zoomScale * this.gunScale * DEG;
       this.yaw -= e.movementX * radPerCount;
       this.pitch -= e.movementY * radPerCount;
       if (this.pitch > MAX_PITCH) this.pitch = MAX_PITCH;

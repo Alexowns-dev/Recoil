@@ -3,8 +3,8 @@ import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
 
 /**
- * The classes of a duel round (v3 M29 playtest): the pistol always, with the sniper or the
- * SMG, the knife comes along. Stat bars of the class gun (0..1) and a one-line role.
+ * The classes of an online duel round (v3 M29 playtest): the pistol always, with the sniper
+ * or the SMG, the knife comes along. Offline duels have every gun (v3 M30 playtest). Stat bars of the class gun (0..1) and a one-line role.
  */
 export const DUEL_CLASSES: {
   gun: number;
@@ -75,23 +75,28 @@ export function emptyRoundStats(): RoundStats {
 export interface DuelFlowDeps {
   /** Shown over the cards, e.g. "Sky Crown · vs Hard bot". */
   subtitle: string;
-  /** Start a round with this weapon (resets the duel); called before the countdown. */
-  startRound: (weapon: number) => void;
+  /** The keys of the four guns, as labels ("1", "Q"). */
+  gunKeys: () => readonly string[];
+  /** Start a round (resets the duel); called before the countdown. */
+  startRound: () => void;
   /** Capture the mouse for playing (a click or key press is the user gesture). */
   requestLock: () => void;
   releaseLock: () => void;
   mainMenu: () => void;
 }
 
+/** The guns of an offline duel, all in hand from the start, in key order. */
+const DUEL_GUNS = ['Pistol', 'Sniper', 'SMG', 'Knife'];
+
 /**
- * The duel's round flow (M21): pick a weapon, a 3-2-1 countdown, play, then a result
- * screen where R (or a click) starts the rematch, optionally with another weapon. While
- * it shows a screen the game does not step and the pause menu stays away.
+ * The duel's round flow (M21): a start screen, a 3-2-1 countdown, play, then a result
+ * screen where R (or a click) starts the rematch. Every gun is in hand (v3 M30 playtest:
+ * no class pick). While it shows a screen the game does not step and the pause menu stays
+ * away.
  */
 export class DuelFlow {
   state: FlowState = 'pick';
   readonly stats: RoundStats = emptyRoundStats();
-  private weapon: number = WeaponId.sniper;
   private readonly root: HTMLDivElement;
   private countdownAt = 0;
 
@@ -99,7 +104,6 @@ export class DuelFlow {
     parent: HTMLElement,
     private readonly deps: DuelFlowDeps,
   ) {
-    this.weapon = loadPickedWeapon();
     this.root = document.createElement('div');
     this.root.className = 'duel-flow';
     parent.appendChild(this.root);
@@ -108,15 +112,12 @@ export class DuelFlow {
       const el = (e.target as HTMLElement).closest<HTMLElement>('[data-flow]');
       if (!el) return;
       const what = el.dataset.flow;
-      if (what === 'gun') this.select(Number(el.dataset.gun));
-      else if (what === 'go') this.go();
+      if (what === 'go') this.go();
       else if (what === 'menu') deps.mainMenu();
     });
     window.addEventListener('keydown', (e) => {
       if (this.state !== 'pick' && this.state !== 'over') return;
-      if (e.code === 'Digit1' || e.code === 'Digit2') {
-        this.select(DUEL_CLASSES[Number(e.code.slice(5)) - 1]?.gun ?? -1);
-      } else if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') {
+      if (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyR') {
         e.preventDefault();
         this.go();
       } else if (e.code === 'KeyM' && this.state === 'over') deps.mainMenu();
@@ -133,7 +134,7 @@ export class DuelFlow {
     return this.state !== 'playing';
   }
 
-  /** Opens the weapon pick before the first round. */
+  /** Opens the start screen before the first round. */
   start(): void {
     this.state = 'pick';
     this.countdownAt = 0;
@@ -168,19 +169,10 @@ export class DuelFlow {
     }
   }
 
-  private select(weapon: number): void {
-    if (!DUEL_CLASSES.some((c) => c.gun === weapon)) return;
-    this.weapon = weapon;
-    savePickedWeapon(weapon);
-    this.root.querySelectorAll<HTMLElement>('[data-gun]').forEach((card) => {
-      card.classList.toggle('active', Number(card.dataset.gun) === weapon);
-    });
-  }
-
   private go(): void {
     Object.assign(this.stats, emptyRoundStats());
     markRound();
-    this.deps.startRound(this.weapon);
+    this.deps.startRound();
     this.deps.requestLock();
     this.state = 'countdown';
     this.countdownAt = performance.now();
@@ -188,21 +180,12 @@ export class DuelFlow {
   }
 
   private render(scores?: readonly [number, number]): void {
-    const cards = DUEL_CLASSES.map((info, i) => {
-      const bars = info.stats
-        .map(
-          ([label, v]) =>
-            `<span class="flow-stat"><small>${label}</small><i><b style="transform:scaleX(${v})"></b></i></span>`,
-        )
-        .join('');
-      return `<button class="flow-gun${info.gun === this.weapon ? ' active' : ''}" data-flow="gun" data-gun="${info.gun}">
-        <span class="flow-key">${i + 1}</span>
-        <b class="flow-gun-name">${info.name}</b>
-        <small class="flow-role">${info.role}</small>
-        ${bars}
-      </button>`;
-    }).join('');
-    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Choose your class</h2>`;
+    const keys = this.deps.gunKeys();
+    const guns = DUEL_GUNS.map(
+      (name, i) => `<span class="flow-arm"><kbd>${keys[i] ?? ''}</kbd>${name}</span>`,
+    ).join('');
+    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Duel</h2>
+      <div class="flow-sub">Every gun in hand: switch with the keys or the mouse wheel</div>`;
     let actions = `<button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button>`;
     if (scores) {
       const [you, them] = scores;
@@ -221,8 +204,7 @@ export class DuelFlow {
           <div><dt>Deaths</dt><dd>${s.deaths}</dd></div>
           <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
           <div><dt>Headshots</dt><dd>${s.headshots}</dd></div>
-        </dl>
-        <div class="flow-sub">Next round</div>`;
+        </dl>`;
       actions = `
         <button class="menu-button primary flow-go" data-flow="go">Rematch <kbd>R</kbd></button>
         <button class="menu-button flow-menu" data-flow="menu">Main menu <kbd>M</kbd></button>`;
@@ -230,7 +212,7 @@ export class DuelFlow {
     this.root.innerHTML = `
       <div class="flow-panel${scores ? ' result' : ''}">
         ${head}
-        <div class="flow-guns">${cards}</div>
+        ${scores ? '' : `<div class="flow-arms">${guns}</div>`}
         <div class="flow-actions">${actions}</div>
       </div>`;
   }

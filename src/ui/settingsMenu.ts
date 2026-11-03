@@ -17,6 +17,7 @@ import {
   CROSSHAIR_SIZE_RANGE,
   CROSSHAIR_THICKNESS_RANGE,
   defaultSettings,
+  GUN_SENS_RANGE,
   SENSITIVITY_RANGE,
   type Settings,
 } from '../game/settings';
@@ -34,6 +35,9 @@ const CREDITS = `RECOIL ${VERSION} · Game by Alexandros Gaitanidis`;
 
 type NumberKey =
   | 'sensitivity'
+  | 'sensPistol'
+  | 'sensSniper'
+  | 'sensSmg'
   | 'fovDeg'
   | 'masterVolume'
   | 'sfxVolume'
@@ -73,6 +77,9 @@ const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
     0.05,
     'controls',
   ],
+  ['sensPistol', 'Pistol sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
+  ['sensSmg', 'SMG sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
+  ['sensSniper', 'Sniper sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
   ['fovDeg', 'Field of view', MIN_FOV_H_DEG, MAX_FOV_H_DEG, 1, 'video'],
   ['masterVolume', 'Master volume', 0, 1, 0.01, 'audio'],
   ['sfxVolume', 'Effects volume', 0, 1, 0.01, 'audio'],
@@ -100,6 +107,7 @@ const TOGGLES: [ToggleKey, string, string, Tab][] = [
 function format(key: NumberKey, v: number): string {
   if (key === 'fovDeg') return `${v.toFixed(0)}°`;
   if (key === 'sensitivity') return v.toFixed(2);
+  if (key === 'sensPistol' || key === 'sensSniper' || key === 'sensSmg') return `× ${v.toFixed(2)}`;
   if (key === 'crosshairSize' || key === 'crosshairThickness' || key === 'crosshairGap') {
     return `${v} px`;
   }

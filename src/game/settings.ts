@@ -1,5 +1,6 @@
 import { cloneBindings, defaultBindings, sanitizeBindings, type Bindings } from '../input/bindings';
 import { DEFAULT_SENSITIVITY } from '../input/mouseLook';
+import { WeaponId } from '../sim/config';
 import { DEFAULT_FOV_H_DEG, MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
 import { isQualitySetting, type QualitySetting } from '../render/quality';
 import {
@@ -17,6 +18,13 @@ export interface Settings {
    */
   version: number;
   sensitivity: number;
+  /**
+   * Per gun on top of `sensitivity` (v3 M30 playtest): 1 = the same. The sniper's applies
+   * on top of the zoom scaling, so 1 keeps the scoped feel as before.
+   */
+  sensPistol: number;
+  sensSniper: number;
+  sensSmg: number;
   fovDeg: number;
   masterVolume: number;
   sfxVolume: number;
@@ -53,6 +61,7 @@ export interface Settings {
 }
 
 export const SENSITIVITY_RANGE = [0.1, 10] as const;
+export const GUN_SENS_RANGE = [0.2, 3] as const;
 export const CROSSHAIR_SIZE_RANGE = [2, 14] as const;
 export const CROSSHAIR_THICKNESS_RANGE = [1, 4] as const;
 export const CROSSHAIR_GAP_RANGE = [0, 12] as const;
@@ -63,6 +72,9 @@ const SETTINGS_VERSION = 3;
 export const defaultSettings: Settings = {
   version: SETTINGS_VERSION,
   sensitivity: DEFAULT_SENSITIVITY,
+  sensPistol: 1,
+  sensSniper: 1,
+  sensSmg: 1,
   fovDeg: DEFAULT_FOV_H_DEG,
   masterVolume: 0.8,
   sfxVolume: 1,
@@ -110,6 +122,9 @@ export function sanitizeSettings(raw: unknown): Settings {
   return {
     version: SETTINGS_VERSION,
     sensitivity: num(r.sensitivity, d.sensitivity, ...SENSITIVITY_RANGE),
+    sensPistol: num(r.sensPistol, d.sensPistol, ...GUN_SENS_RANGE),
+    sensSniper: num(r.sensSniper, d.sensSniper, ...GUN_SENS_RANGE),
+    sensSmg: num(r.sensSmg, d.sensSmg, ...GUN_SENS_RANGE),
     fovDeg: num(r.fovDeg, d.fovDeg, MIN_FOV_H_DEG, MAX_FOV_H_DEG),
     masterVolume: num(r.masterVolume, d.masterVolume, 0, 1),
     sfxVolume: num(r.sfxVolume, d.sfxVolume, 0, 1),
@@ -156,4 +171,12 @@ export function saveSettings(s: Settings): void {
   } catch {
     // Storage blocked: settings last for this page only.
   }
+}
+
+/** The held gun's sensitivity factor (`WeaponId`; the knife keeps the base). */
+export function gunSensitivity(s: Settings, weapon: number): number {
+  if (weapon === WeaponId.pistol) return s.sensPistol;
+  if (weapon === WeaponId.sniper) return s.sensSniper;
+  if (weapon === WeaponId.smg) return s.sensSmg;
+  return 1;
 }
