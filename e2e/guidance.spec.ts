@@ -10,6 +10,7 @@ const VIEWS = [
   { level: 'course-1', passed: 3, pos: [0, 1, -64], yaw: 0, pitch: 0.12, climb: true },
   { level: 'spire-run', passed: 7, pos: [0, 18, -70], yaw: 0, pitch: 0, climb: true },
   { level: 'rooftops', passed: 1, pos: [0, -0.5, -38.5], yaw: 0, pitch: -0.1, climb: false },
+  { level: 'rooftops', passed: 8, pos: [0, 2, -192], yaw: 0, pitch: 0.15, climb: true },
 ] as const;
 
 for (const view of VIEWS) {

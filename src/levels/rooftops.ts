@@ -32,11 +32,13 @@ function roof(minX: number, minZ: number, maxX: number, maxZ: number, top: numbe
  * Rooftops (v2 M25): a long, flowing run over the roofs along -Z, about 200 m. Gaps
  * within a running jump, two vents to slide under (1.2 m clearance), a platform across
  * the wide street, a pad onto the tall block with the gate, a recoil long jump and a
- * row of chimneys. Sizes from the reach limits (jump 4.7 m, long jump 10.4 m).
+ * row of chimneys. v2 adds a hard finale (about 300 m in all): a double recoil step, a
+ * slide right into a jump, a narrow moving platform and a last long jump that needs the
+ * shot backwards. Sizes from the reach limits (climb 6.9 m, jump 4.7 m, long jump 10.4 m).
  */
 export const rooftops: LevelDef = {
   id: 'rooftops',
-  version: 1,
+  version: 2, // v2 (v3 M29 playtest: "longer or harder"): a hard finale after vent 2
   name: 'Rooftops',
   theme: 'sunset',
   boxes: [
@@ -58,8 +60,18 @@ export const rooftops: LevelDef = {
     roof(-4, -180, 4, -158, 5),
     // Vent 2.
     box(-4, 6.2, -170, 4, 9, -166, 'wall'),
-    // The last roof with the finish.
+    // The roof after vent 2.
     roof(-4, -200, 4, -184, 2),
+    // Finale (v3 M29 playtest). A double step: two recoil climbs in a row (5.5 m, 6 m).
+    roof(-4, -210, 4, -200, 7.5),
+    roof(-4, -232, 4, -210, 13.5),
+    // A vent to slide under, right before a 4 m gap: slide into the jump.
+    box(-4, 14.7, -228, 4, 17.5, -224, 'wall'),
+    roof(-4, -250, 4, -236, 13),
+    // A narrow platform (1.5 m) carries you over the next street.
+    roof(-4, -280, 4, -266, 13),
+    // The last long jump (9.5 m) needs the shot backwards; the finish roof.
+    roof(-4, -305, 4, -289.5, 12),
   ],
   movers: [
     {
@@ -67,6 +79,12 @@ export const rooftops: LevelDef = {
       max: { x: 2.5, y: -0.5, z: -56 },
       travel: { x: 0, y: 0, z: -8 },
       period: 5,
+    },
+    {
+      min: { x: -0.75, y: 12, z: -254 },
+      max: { x: 0.75, y: 13, z: -252 },
+      travel: { x: 0, y: 0, z: -10 },
+      period: 6,
     },
   ],
   pads: [
@@ -96,9 +114,13 @@ export const rooftops: LevelDef = {
       gate(-107, 6, 4, -106), // through the gate
       gate(-123, 4, 4, -122), // after the long jump
       gate(-161, 5, 4, -160), // after the chimneys
-      gate(-196, 2, 4, -195), // finish
+      gate(-190, 2, 4, -189), // after vent 2
+      gate(-214, 13.5, 4, -213), // on top of the double step
+      gate(-270, 13, 4, -269), // after the narrow platform
+      gate(-300, 12, 4, -299), // finish, after the last long jump
     ],
-    medals: { gold: 30, silver: 38, bronze: 50 },
+    // v2: about 105 m more and the hardest part last; provisional until real runs.
+    medals: { gold: 44, silver: 55, bronze: 72 },
     medalsProvisional: true,
     // Arrows only where the way is not obvious (v3 M29 playtest: "a few are enough").
     hints: [
@@ -116,6 +138,13 @@ export const rooftops: LevelDef = {
       sign('slide', 0, 7.6, -166),
       ...arrows(0, 5, -176),
       ...arrows(0, 2, -188),
+      sign('climb', 0, 4.8, -200),
+      sign('climb', 0, 10.5, -210),
+      ...arrows(0, 13.5, -218),
+      sign('slide', 0, 16.1, -224),
+      ...arrows(0, 13, -246),
+      ...arrows(0, 13, -277),
+      ...arrows(0, 12, -293),
     ],
   },
 };
