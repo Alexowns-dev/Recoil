@@ -12,8 +12,8 @@ const CHANCE_JUMPER = 0.6;
 const CHANCE_OTHER = 0.2;
 /** m: perches further than this are not worth the walk. */
 const MAX_WALK = 32;
-/** s it gives up the walk there, and stays on top. */
-const WALK_TIMEOUT = 14;
+/** s it gives up the walk there (plus a second per 4 m of the way), and stays on top. */
+const WALK_TIMEOUT = 6;
 const STAY_MIN = 5;
 const STAY_MAX = 12;
 /** s after one climb before it thinks of the next. */
@@ -54,6 +54,7 @@ export class Climber {
   private perch: Perch | null = null;
   private nav: Navigator;
   private ticks = 0;
+  private walkLimit = 0;
   private thinkTicks = 0;
   private restTicks = 0;
   private shots = 0;
@@ -94,6 +95,7 @@ export class Climber {
     this.perch = perch;
     this.phase = ClimbPhase.walk;
     this.ticks = 0;
+    this.walkLimit = secondsToTicks(WALK_TIMEOUT + flat(perch.approach, me.pos) / 4);
     this.nav.setGoal(me.pos, perch.waypoint);
   }
 
@@ -130,7 +132,7 @@ export class Climber {
     this.ticks++;
     if (this.phase === ClimbPhase.walk) {
       // Shot at on the way: forget it, fight like always.
-      if (fighting || this.ticks > secondsToTicks(WALK_TIMEOUT)) return this.stop(rng);
+      if (fighting || this.ticks > this.walkLimit) return this.stop(rng);
       const dx = perch.approach.x - me.pos.x;
       const dz = perch.approach.z - me.pos.z;
       const d = Math.hypot(dx, dz);

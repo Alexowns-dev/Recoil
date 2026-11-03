@@ -67,6 +67,8 @@ export class Bot {
   private nav: Navigator | null = null;
   /** Taking the high ground now and then (v3 M29 playtest). */
   private climber: Climber | null = null;
+  /** Its own randomness: the rest of the bot rolls exactly as before the climbs came. */
+  private readonly climbRng: Prng;
   private tactics: Tactics | null = null;
   private readonly memory = new BotMemory();
   private readonly aim = new BotAim();
@@ -110,6 +112,7 @@ export class Bot {
     seed: number,
   ) {
     this.rng = new Prng(seed);
+    this.climbRng = new Prng((seed ^ 0x5bd1e995) >>> 0);
     this.arms = skill.weapons;
     this.personality = rollPersonality(this.rng, this.arms);
     for (const w of duel.waypoints) {
@@ -166,7 +169,7 @@ export class Bot {
     this.hurtTicks = 0;
     this.boostTicks = 0;
     this.tactics?.reset();
-    this.climber?.reset(this.rng);
+    this.climber?.reset(this.climbRng);
   }
 
   /** Where it is in a climb to the high ground (tests and tools). */
@@ -249,7 +252,7 @@ export class Bot {
         new Navigator(this.duel.waypoints, level.boxes, config),
         this.center,
       );
-      this.climber.reset(this.rng);
+      this.climber.reset(this.climbRng);
     }
     const nav = this.nav;
     const tactics = this.tactics;
@@ -367,7 +370,8 @@ export class Bot {
     // Now and then up onto a perch for the high ground: it takes over the walk, the view
     // out of a fight and the jump.
     const free = !reacting && !visible && mode !== Mode.retreat && mode !== Mode.hold;
-    const climb = this.climber?.update(me, free, reacting, p.name === 'jumper', this.rng) ?? null;
+    const climb =
+      this.climber?.update(me, free, reacting, p.name === 'jumper', this.climbRng) ?? null;
     const climbing = this.climber !== null && this.climber.phase === ClimbPhase.jump;
     if (climb) {
       wish.x = climb.wish.x;
