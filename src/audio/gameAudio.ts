@@ -14,8 +14,8 @@ export interface SoundPlayer {
 const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot', 'knifeSwing'];
 const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg', 'enemyKnife'];
 
-/** Multi-kill layers by count (v3 M31): a double, a triple, four or more. */
-const MULTI: SoundName[] = ['multi2', 'multi3', 'multi4'];
+/** Multi-kill layers by count (v3 M31): 2, 3, 4, 5, then 6 and more. */
+const MULTI: SoundName[] = ['multi2', 'multi3', 'multi4', 'multi5', 'multi6'];
 
 /** Landings slower than this stay silent (stepping off a curb). */
 const QUIET_LANDING = 3;
@@ -41,7 +41,7 @@ export class GameAudio {
       const multi = this.streak.kill(tick);
       this.player.play('kill');
       this.player.play('shatter');
-      if (multi >= 2) this.player.play(MULTI[Math.min(multi, 4) - 2] as SoundName);
+      if (multi >= 2) this.player.play(MULTI[Math.min(multi, 6) - 2] as SoundName);
       if (this.streak.spreeMark) this.player.play('spree');
       return;
     }

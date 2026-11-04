@@ -10,7 +10,8 @@ import { prepareSurfaces } from './render/surfacePrep';
 import { QUALITY } from './render/quality';
 import { pickQuality } from './game/graphics';
 import { loadSettings } from './game/settings';
-import { bootProgress, bootTitle } from './ui/boot';
+import { bootDone, bootProgress, bootTitle } from './ui/boot';
+import { startSoundTest } from './ui/soundTest';
 import { ARENAS } from './levels/arenas';
 import type { LevelDef } from './sim/types';
 import { loadClip } from './game/clipStore';
@@ -58,7 +59,10 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
 
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
-if (online) {
+if (params.get('sounds')) {
+  bootDone();
+  startSoundTest(root);
+} else if (online) {
   // Online starts at once, as before: waiting for the workers first made both clients'
   // inputs reach the server too late in the two-browser e2e (cause not found yet).
   useLevelTheme(levelById('duel-1'));

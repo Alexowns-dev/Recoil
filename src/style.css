@@ -7137,66 +7137,130 @@ body {
   }
 }
 
-/* v3 M31: multi-kill feedback. A head-shot kill marks gold; banners grow with the count. */
+/* v3 M31: multi-kill feedback. A head-shot kill marks gold. Banners stay clean: white type
+   with a fine line drawing out under it, a little larger and warmer per count; no frame. */
 .hit-marker.kill.head {
   --tick: #ffc933;
 }
 
+.brawl-banner {
+  padding-bottom: 8px;
+  color: #f4f6f8;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.brawl-banner::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--streak, #fff) 50%, transparent);
+  transform: scaleX(0);
+}
+
+.brawl-banner.pop::after {
+  animation: banner-line 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) 0.05s forwards;
+}
+
+@keyframes banner-line {
+  to {
+    transform: scaleX(1);
+  }
+}
+
 .brawl-banner[data-tier='3'] {
-  font-size: 36px;
-  color: #ffb02e;
+  --streak: #ffd27a;
+  font-size: 25px;
 }
 
 .brawl-banner[data-tier='4'] {
-  font-size: 44px;
-  color: #ff8a2e;
-  text-shadow:
-    0 0 18px rgba(255, 150, 40, 0.75),
-    0 2px 12px rgba(0, 0, 0, 0.6);
+  --streak: #ffb347;
+  font-size: 28px;
+  color: #fff4e0;
 }
 
 .brawl-banner[data-tier='5'] {
-  font-size: 40px;
-  color: #fff1b8;
-  text-shadow:
-    0 0 22px rgba(255, 200, 70, 0.9),
-    0 2px 12px rgba(0, 0, 0, 0.6);
+  --streak: #ff9440;
+  font-size: 28px;
+  color: #fff0d6;
 }
 
-.brawl-banner.pop[data-tier='4'],
-.brawl-banner.pop[data-tier='5'] {
-  animation-duration: 2.2s;
+/* The time left for the next kill to count: slim, under the score. */
+.streak-bar {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  width: 150px;
+  margin-left: -75px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  color: #f4f6f8;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.16s ease-out,
+    transform 0.16s ease-out;
+  pointer-events: none;
 }
 
-.hud-streak {
+.streak-bar.on {
+  opacity: 1;
+  transform: none;
+}
+
+.streak-bar b {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  opacity: 0.75;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.streak-bar > i {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.streak-bar > i > i {
   position: absolute;
   inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: inset 0 0 90px 18px rgba(255, 190, 60, 0.6);
+  background: #f4f6f8;
+  transform-origin: center;
 }
 
-.hud-streak.big {
-  box-shadow: inset 0 0 150px 40px rgba(255, 170, 40, 0.8);
+.streak-bar[data-tier='3'] > i > i {
+  background: #ffd27a;
 }
 
-.hud-streak.flash {
-  animation: streak-glow 0.9s ease-out;
+.streak-bar[data-tier='4'] > i > i,
+.streak-bar[data-tier='5'] > i > i,
+.streak-bar[data-tier='6'] > i > i {
+  background: #ffb347;
 }
 
-.hud-streak.big.flash {
-  animation-duration: 1.4s;
+.streak-bar.flare > i {
+  animation: streak-flare 0.5s ease-out;
 }
 
-@keyframes streak-glow {
+@keyframes streak-flare {
   0% {
-    opacity: 0;
-  }
-  15% {
-    opacity: 1;
+    box-shadow: 0 0 14px 3px rgba(255, 210, 122, 0.9);
   }
   100% {
-    opacity: 0;
+    box-shadow: 0 0 0 0 rgba(255, 210, 122, 0);
   }
 }
 
@@ -7235,4 +7299,25 @@ body {
 
 .clip-start:hover {
   background: rgba(30, 38, 46, 0.92);
+}
+
+/* `?sounds=1`: every kill sound on a button. */
+.sound-test {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 40px;
+  background: #0d1014;
+  color: #eef1f4;
+}
+
+.sound-test h3 {
+  margin: 24px 0 8px;
+  opacity: 0.7;
+}
+
+.sound-test div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

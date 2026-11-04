@@ -140,7 +140,6 @@ export class FeedbackController {
       d.hud.damageFrom(this.relative(attacker.pos.x, attacker.pos.z).side);
     } else if (event.kind === SimEventKind.kill && event.other === 0 && event.entity !== 0) {
       d.hud.flashKill(this.lastOwnHead);
-      d.hud.flashStreak(d.audio.streak.multi, d.audio.streak.spreeMark);
       if (event.entity >= d.session.firstBot) {
         updateProfile((p) => {
           p.kills++;

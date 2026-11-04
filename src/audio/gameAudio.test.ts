@@ -25,7 +25,7 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
 }
 
 describe('GameAudio', () => {
-  it('multi-kills grow: double, triple, four and more, a streak every 5 (v3 M31)', () => {
+  it('multi-kills keep growing up to 6, a streak every 5 (v3 M31)', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
     const kill = (victim: number, tick: number): string[] => {
@@ -37,12 +37,14 @@ describe('GameAudio', () => {
     expect(kill(2, 120)).toEqual(['multi2']);
     expect(kill(3, 300)).toEqual(['multi3']);
     expect(kill(4, 400)).toEqual(['multi4']);
-    expect(kill(5, 500)).toEqual(['multi4', 'spree']);
-    // More than 4 s later: a single kill again, the spree goes on.
-    expect(kill(6, 800)).toEqual([]);
+    expect(kill(5, 500)).toEqual(['multi5', 'spree']);
+    expect(kill(5, 600)).toEqual(['multi6']);
+    expect(kill(5, 700)).toEqual(['multi6']);
+    // More than 3.5 s later: a single kill again, the spree goes on.
+    expect(kill(6, 1000)).toEqual([]);
     // Dying ends both.
-    audio.onSimEvent({ kind: SimEventKind.kill, entity: 0, value: 0, other: 1 }, 810);
-    expect(kill(7, 820)).toEqual([]);
+    audio.onSimEvent({ kind: SimEventKind.kill, entity: 0, value: 0, other: 1 }, 1010);
+    expect(kill(7, 1020)).toEqual([]);
     expect(audio.streak.spree).toBe(1);
   });
 

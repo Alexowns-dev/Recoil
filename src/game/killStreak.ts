@@ -2,9 +2,9 @@ import { secondsToTicks } from '../sim/config';
 
 /**
  * s between kills that still count as one multi-kill (double, triple ...), as in most
- * shooters (v3 M31 playtest).
+ * shooters. v3 M31 playtest (fast kills pay more): 4 -> 3.5 s.
  */
-export const MULTI_WINDOW = 4;
+export const MULTI_WINDOW = 3.5;
 /** Kills in one life that make a streak, with its own sound. */
 export const SPREE_KILLS = 5;
 
@@ -25,6 +25,13 @@ export class KillStreak {
     this.lastTick = tick;
     this.spree++;
     return this.multi;
+  }
+
+  /** Share of the window left at `tick` to extend the multi-kill (0: it has run out). */
+  remaining(tick: number): number {
+    if (this.multi === 0) return 0;
+    const window = secondsToTicks(MULTI_WINDOW);
+    return Math.max(0, Math.min(1, 1 - (tick - this.lastTick) / window));
   }
 
   /** The spree reached a mark this kill (every `SPREE_KILLS`). */

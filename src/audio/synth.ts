@@ -34,7 +34,10 @@ export type SoundName =
   | 'multi2'
   | 'multi3'
   | 'multi4'
-  | 'spree';
+  | 'multi5'
+  | 'multi6'
+  | 'spree'
+  | 'heal';
 
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
 type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
@@ -292,12 +295,14 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       boom(o, t, 90, 40, 0.55, 0.12);
       crunch(o, t, 1100, 0.3, 0.09);
       break;
-    case 'kill': // you finished them (v2 M26): a meaty thunk, a deep drop, a clean ding
-      crunch(o, t, 3000, 0.5, 0.06, 0.2);
-      boom(o, t, 110, 28, 0.85, 0.38, 0.25);
-      tone(o, t + 0.03, 'sine', 1975, 1970, 0.22, 0.4, 0.3);
-      tone(o, t + 0.03, 'sine', 2960, 2955, 0.09, 0.28);
-      tone(o, t + 0.03, 'triangle', 988, 985, 0.1, 0.25);
+    case 'kill': // you finished them (v3 M31: more punch): a slam, a deep drop, a clean ding
+      crunch(o, t, 3400, 0.58, 0.06, 0.2);
+      hiss(o, t, 'highpass', 6000, 3000, 0.26, 0.03);
+      stab(o, t, 82.4, 0.2, 0.2, 0.15);
+      boom(o, t, 120, 26, 0.95, 0.42, 0.25);
+      tone(o, t + 0.03, 'sine', 1975, 1970, 0.2, 0.36, 0.3);
+      tone(o, t + 0.03, 'sine', 2960, 2955, 0.08, 0.26);
+      tone(o, t + 0.03, 'triangle', 988, 985, 0.1, 0.22);
       break;
     case 'shatter': // a robot breaks apart: stone cracks and rattling pieces
       hiss(o, t, 'highpass', 3500, 1200, 0.35, 0.12);
@@ -330,47 +335,111 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t, 'sine', 220, 330, 0.09, 0.16);
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
-    // Multi-kills (v3 M31), layered on the kill sound and growing with the count: more
-    // notes climbing higher, more ring, a deeper punch.
-    case 'multi2': // two bright bells, a fourth apart
-      bell(o, t + 0.09, 1568, 0.22, 0.5);
-      bell(o, t + 0.17, 2093, 0.26, 0.65);
+    case 'heal': // health back after a kill (v3 M31): a soft, low rise, under everything else
+      tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);
+      tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);
       break;
-    case 'multi3': // three rising bells and a punch under the last
-      bell(o, t + 0.08, 1319, 0.22, 0.45);
-      bell(o, t + 0.15, 1568, 0.24, 0.5);
-      bell(o, t + 0.22, 2093, 0.3, 0.8);
-      boom(o, t + 0.22, 150, 40, 0.6, 0.3, 0.3);
-      tone(o, t + 0.22, 'sine', 4186, 4180, 0.05, 0.6, 0.5);
+    // Multi-kills (v3 M31 playtest: bells sounded like an arcade; heavier, more epic): on top
+    // of the kill sound a pitched slam that climbs and thickens with every kill.
+    case 'multi2':
+      slam(o, t + 0.05, 2);
       break;
-    case 'multi4': // a quick run up, then a ringing major chord with shimmer and a deep drop
-      [1047, 1319, 1568, 2093].forEach((f, i) => bell(o, t + 0.07 + i * 0.045, f, 0.18, 0.3));
-      for (const f of [2093, 2637, 3136]) {
-        tone(o, t + 0.25, 'sine', f, f, 0.14, 1.3, 0.55);
-        tone(o, t + 0.25, 'sine', f * 1.004, f * 1.004, 0.07, 1.1, 0.55);
-      }
-      tone(o, t + 0.25, 'triangle', 523, 521, 0.18, 0.9, 0.4);
-      boom(o, t + 0.25, 110, 25, 0.95, 0.6, 0.35);
-      hiss(o, t + 0.2, 'highpass', 7000, 2500, 0.2, 0.6, 0.6);
+    case 'multi3':
+      slam(o, t + 0.05, 3);
       break;
-    case 'spree': // a streak: a rising sweep into a wide, long chord, the deepest drop
-      tone(o, t + 0.05, 'triangle', 440, 880, 0.16, 0.35, 0.3);
-      for (const f of [880, 1109, 1319, 1760, 2637]) {
-        tone(o, t + 0.38, 'sine', f, f, 0.12, 1.7, 0.6);
-        tone(o, t + 0.38, 'sine', f * 0.997, f * 0.997, 0.06, 1.5, 0.6);
-      }
-      tone(o, t + 0.38, 'triangle', 220, 219, 0.2, 1.2, 0.4);
-      boom(o, t + 0.38, 90, 20, 1, 0.9, 0.4);
-      hiss(o, t + 0.3, 'highpass', 8000, 2000, 0.22, 0.9, 0.7);
+    case 'multi4':
+      slam(o, t + 0.05, 4);
+      break;
+    case 'multi5':
+      slam(o, t + 0.05, 5);
+      break;
+    case 'multi6':
+      slam(o, t + 0.05, 6);
+      break;
+    case 'spree': // a streak: three hits rising into a wide, long chord over the deepest drop
+      stab(o, t + 0.18, 98, 0.3, 0.32, 0.3);
+      impact(o, t + 0.18, 0.5, 0.3);
+      stab(o, t + 0.33, 123.5, 0.34, 0.34, 0.3);
+      impact(o, t + 0.33, 0.6, 0.35);
+      stab(o, t + 0.48, 146.8, 0.42, 1.5, 0.6);
+      stab(o, t + 0.48, 293.7, 0.2, 1.3, 0.6);
+      impact(o, t + 0.48, 0.85, 0.6);
+      boom(o, t + 0.48, 85, 22, 0.8, 1.0, 0.3);
+      hiss(o, t + 0.46, 'highpass', 7000, 1800, 0.14, 1.0, 0.7);
       break;
   }
 }
 
-/** A struck bell: a sine with an inharmonic overtone and a soft octave below. */
-function bell(o: Out, t: number, f: number, peak: number, decay: number): void {
-  tone(o, t, 'sine', f, f * 0.998, peak, decay, 0.4);
-  tone(o, t, 'sine', f * 2.76, f * 2.75, peak * 0.25, decay * 0.5, 0.4);
-  tone(o, t, 'triangle', f / 2, f / 2, peak * 0.3, decay * 0.7);
+/**
+ * A short, heavy transient: a distorted crack with a falling sub under it. `peak` scales
+ * it, `send` how much rings in the room.
+ */
+function impact(o: Out, t: number, peak: number, send = 0): void {
+  crunch(o, t, 3800, 0.55 * peak, 0.05, send);
+  hiss(o, t, 'highpass', 5200, 2600, 0.3 * peak, 0.035, send);
+  boom(o, t, 130, 36, 0.9 * peak, 0.24, send * 0.5);
+}
+
+/**
+ * A power chord (root, fifth, octave of saws) through a closing filter and the clipper:
+ * thick and warm, no melody toy. `f` Hz, `peak`, `decay` s.
+ */
+function stab(o: Out, t: number, f: number, peak: number, decay: number, send = 0): void {
+  const filter = o.ctx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(Math.min(5200, f * 26), t);
+  filter.frequency.exponentialRampToValueAtTime(Math.max(180, f * 2.2), t + decay);
+  const pre = o.ctx.createGain();
+  pre.gain.value = 0.32;
+  const shaper = drive(o.ctx);
+  pre.connect(filter);
+  filter.connect(shaper);
+  shaper.connect(envelope(o, t, peak, decay, 0.003, send));
+  for (const [ratio, detune] of [
+    [1, -5],
+    [1, 6],
+    [1.5, 0],
+    [2, 4],
+  ] as const) {
+    const osc = o.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.value = f * ratio;
+    osc.detune.value = detune;
+    osc.connect(pre);
+    osc.start(t);
+    osc.stop(t + decay + 0.05);
+  }
+}
+
+/** Root of the slam per multi-kill count, in a rising minor line (A, C, D, E, G). */
+const SLAM_ROOT = [0, 0, 110, 130.8, 146.8, 164.8, 196];
+
+/**
+ * The multi-kill sound: each count a higher root, a longer ring, a deeper tail; from 3 kills
+ * a pre-hit (da-DUM), from 4 the octave and air on top, from 5 a third hit.
+ */
+function slam(o: Out, t: number, n: number): void {
+  const f = SLAM_ROOT[n] as number;
+  const grow = (n - 2) / 4;
+  let at = t;
+  if (n >= 5) {
+    stab(o, at, f * 0.75, 0.22, 0.1);
+    impact(o, at, 0.42);
+    at += 0.075;
+  }
+  if (n >= 3) {
+    stab(o, at, f * 0.89, 0.24, 0.1);
+    impact(o, at, 0.46);
+    at += 0.085;
+  }
+  stab(o, at, f, 0.3 + 0.1 * grow, 0.34 + 0.6 * grow, 0.25 + 0.3 * grow);
+  impact(o, at, 0.62 + 0.3 * grow, 0.2 + 0.3 * grow);
+  boom(o, at, 95, 26, 0.5 + 0.35 * grow, 0.3 + 0.45 * grow, 0.2);
+  if (n >= 4) {
+    stab(o, at, f * 2, 0.13 + 0.08 * grow, 0.5 + 0.5 * grow, 0.5);
+    hiss(o, at - 0.01, 'highpass', 7000, 2200, 0.08 + 0.08 * grow, 0.45 + 0.4 * grow, 0.6);
+  }
 }
 
 /**

@@ -872,6 +872,7 @@ export function startApp(
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
     lastCharges = p.charges;
     hud.setSpeed(speed);
+    if (fight) hud.setStreak(audio.streak.remaining(session.world.tick), audio.streak.multi);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     // No slide bars where slides are endless (practice).
     hud.setSlides(

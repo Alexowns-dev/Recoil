@@ -1,4 +1,7 @@
 /** HUD: crosshair, hit marker, kick charges and horizontal speed. */
+/** What the next kill would make, by the kills so far. */
+const STREAK_NEXT = ['', 'Double', 'Triple', 'Quad', 'Rampage', 'Rampage'];
+
 export class Hud {
   private readonly speedEl: HTMLDivElement;
   private readonly chargesEl: HTMLDivElement;
@@ -11,6 +14,10 @@ export class Hud {
   private readonly hpEl: HTMLDivElement;
   private readonly damageEl: HTMLDivElement;
   private readonly streakEl: HTMLDivElement;
+  private readonly streakNext: HTMLElement;
+  private readonly streakFill: HTMLElement;
+  private streakOn = false;
+  private streakShown = 0;
   private shownHp = -1;
   private shownRingOuts = -1;
   private shownSpeedTenths = -1;
@@ -27,7 +34,7 @@ export class Hud {
       <div class="hud-charges"></div>
       <div class="hud-slides"></div>
       <div class="hud-damage"></div>
-      <div class="hud-streak"></div>
+      <div class="streak-bar"><b></b><i><i></i></i></div>
       <div class="hud-hp" hidden><span class="hud-hp-label">HP</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
       <div class="hud-ringouts" hidden>Ring-outs <span class="hud-ringouts-value">0</span></div>
       <div class="hud-speed"><span class="hud-speed-value">0.0</span><span class="hud-unit">m/s</span></div>`;
@@ -40,7 +47,9 @@ export class Hud {
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
     this.hpEl = hud.querySelector('.hud-hp') as HTMLDivElement;
     this.damageEl = hud.querySelector('.hud-damage') as HTMLDivElement;
-    this.streakEl = hud.querySelector('.hud-streak') as HTMLDivElement;
+    this.streakEl = hud.querySelector('.streak-bar') as HTMLDivElement;
+    this.streakNext = this.streakEl.querySelector('b') as HTMLElement;
+    this.streakFill = this.streakEl.querySelector('i i') as HTMLElement;
   }
 
   showHp(on: boolean): void {
@@ -77,13 +86,29 @@ export class Hud {
   }
 
   /**
-   * A multi-kill or streak (v3 M31): from a triple on, the screen edges glow in gold, a
-   * four-kill or a streak brighter and longer.
+   * The multi-kill bar (v3 M31 playtest), slim under the score like CoD's: after a kill it
+   * runs down the time left for the next one, showing what that would be. `left`: share
+   * of the window (0: hidden), `multi`: kills so far. Per frame, only while it shows.
    */
-  flashStreak(multi: number, spree: boolean): void {
-    if (multi < 3 && !spree) return;
-    this.streakEl.classList.toggle('big', multi >= 4 || spree);
-    restartAnimation(this.streakEl, 'flash');
+  setStreak(left: number, multi: number): void {
+    const on = left > 0 && multi > 0;
+    if (on !== this.streakOn) {
+      this.streakOn = on;
+      this.streakEl.classList.toggle('on', on);
+    }
+    if (!on) {
+      this.streakShown = 0;
+      return;
+    }
+    if (multi !== this.streakShown) {
+      if (multi > this.streakShown && this.streakShown > 0) {
+        restartAnimation(this.streakEl, 'flare');
+      }
+      this.streakShown = multi;
+      this.streakNext.textContent = STREAK_NEXT[Math.min(multi, STREAK_NEXT.length - 1)] as string;
+      this.streakEl.dataset.tier = String(Math.min(multi, 6));
+    }
+    this.streakFill.style.transform = `scaleX(${left.toFixed(3)})`;
   }
 
   showRingOuts(on: boolean): void {
