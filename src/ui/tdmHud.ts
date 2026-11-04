@@ -1,3 +1,4 @@
+import { MULTI_WINDOW } from '../game/killStreak';
 import { TICK_RATE } from '../sim/config';
 import type { TdmReason, TdmScore } from '../game/modes/tdm';
 import type { BrawlNames } from './brawlHud';
@@ -5,8 +6,6 @@ import type { BrawlNames } from './brawlHud';
 /** s a killfeed line stays. */
 const FEED_TIME = 5;
 const FEED_LINES = 6;
-/** s between kills that still count as one streak (double, triple ...). */
-const MULTI_WINDOW = 4;
 const MULTI_NAMES = ['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Rampage'];
 const SPREE_NAMES: Record<number, string> = { 5: 'Killing spree', 8: 'Unstoppable', 12: 'Godlike' };
 
@@ -142,7 +141,9 @@ export class TdmHud {
       this.multi >= 2
         ? (MULTI_NAMES[Math.min(this.multi, MULTI_NAMES.length - 1)] as string)
         : (SPREE_NAMES[this.spree] ?? '');
-    if (text) this.showBanner(text, false);
+    // v3 M31: the banner grows with the count (2, 3, 4+), a spree has its own look.
+    const tier = this.multi >= 2 ? Math.min(this.multi, 4) : 5;
+    if (text) this.showBanner(text, false, tier);
   }
 
   hide(): void {
@@ -161,8 +162,9 @@ export class TdmHud {
     this.boardVersion = -1;
   }
 
-  private showBanner(text: string, small: boolean): void {
+  private showBanner(text: string, small: boolean, tier = 0): void {
     this.banner.textContent = text;
+    this.banner.dataset.tier = String(tier);
     this.banner.classList.toggle('small', small);
     this.banner.classList.remove('pop');
     void this.banner.offsetWidth;

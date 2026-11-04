@@ -7106,3 +7106,66 @@ body {
     font-size: clamp(12px, 0.85vw, 14px);
   }
 }
+
+/* v3 M31: multi-kill feedback. A head-shot kill marks gold; banners grow with the count. */
+.hit-marker.kill.head {
+  --tick: #ffc933;
+}
+
+.brawl-banner[data-tier='3'] {
+  font-size: 36px;
+  color: #ffb02e;
+}
+
+.brawl-banner[data-tier='4'] {
+  font-size: 44px;
+  color: #ff8a2e;
+  text-shadow:
+    0 0 18px rgba(255, 150, 40, 0.75),
+    0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.brawl-banner[data-tier='5'] {
+  font-size: 40px;
+  color: #fff1b8;
+  text-shadow:
+    0 0 22px rgba(255, 200, 70, 0.9),
+    0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.brawl-banner.pop[data-tier='4'],
+.brawl-banner.pop[data-tier='5'] {
+  animation-duration: 2.2s;
+}
+
+.hud-streak {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 90px 10px rgba(255, 190, 60, 0.45);
+}
+
+.hud-streak.big {
+  box-shadow: inset 0 0 140px 24px rgba(255, 170, 40, 0.6);
+}
+
+.hud-streak.flash {
+  animation: streak-glow 0.9s ease-out;
+}
+
+.hud-streak.big.flash {
+  animation-duration: 1.4s;
+}
+
+@keyframes streak-glow {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

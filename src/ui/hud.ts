@@ -10,6 +10,7 @@ export class Hud {
   private readonly ringOutEl: HTMLDivElement;
   private readonly hpEl: HTMLDivElement;
   private readonly damageEl: HTMLDivElement;
+  private readonly streakEl: HTMLDivElement;
   private shownHp = -1;
   private shownRingOuts = -1;
   private shownSpeedTenths = -1;
@@ -26,6 +27,7 @@ export class Hud {
       <div class="hud-charges"></div>
       <div class="hud-slides"></div>
       <div class="hud-damage"></div>
+      <div class="hud-streak"></div>
       <div class="hud-hp" hidden><span class="hud-hp-label">HP</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
       <div class="hud-ringouts" hidden>Ring-outs <span class="hud-ringouts-value">0</span></div>
       <div class="hud-speed"><span class="hud-speed-value">0.0</span><span class="hud-unit">m/s</span></div>`;
@@ -38,6 +40,7 @@ export class Hud {
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
     this.hpEl = hud.querySelector('.hud-hp') as HTMLDivElement;
     this.damageEl = hud.querySelector('.hud-damage') as HTMLDivElement;
+    this.streakEl = hud.querySelector('.hud-streak') as HTMLDivElement;
   }
 
   showHp(on: boolean): void {
@@ -66,11 +69,21 @@ export class Hud {
     restartAnimation(this.damageEl, 'flash');
   }
 
-  /** Kill confirmation at the crosshair (gold ring; red-gold after a head hit). */
+  /** Kill confirmation at the crosshair (red ticks; gold after a head hit). */
   flashKill(head: boolean): void {
     this.hitEl.classList.toggle('head', head);
     this.hitEl.classList.add('kill');
     restartAnimation(this.hitEl, 'flash');
+  }
+
+  /**
+   * A multi-kill or streak (v3 M31): from a triple on, the screen edges glow in gold, a
+   * four-kill or a streak brighter and longer.
+   */
+  flashStreak(multi: number, spree: boolean): void {
+    if (multi < 3 && !spree) return;
+    this.streakEl.classList.toggle('big', multi >= 4 || spree);
+    restartAnimation(this.streakEl, 'flash');
   }
 
   showRingOuts(on: boolean): void {

@@ -1,11 +1,10 @@
+import { MULTI_WINDOW } from '../game/killStreak';
 import { TICK_RATE } from '../sim/config';
 import type { BrawlReason, BrawlScore } from '../game/modes/brawl';
 
 /** s a killfeed line stays. */
 const FEED_TIME = 5;
 const FEED_LINES = 5;
-/** s between kills that still count as one streak (double, triple ...). */
-const MULTI_WINDOW = 4;
 const MULTI_NAMES = ['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Rampage'];
 const SPREE_NAMES: Record<number, string> = { 5: 'Killing spree', 8: 'Unstoppable', 12: 'Godlike' };
 
@@ -131,7 +130,8 @@ export class BrawlHud {
       this.multi >= 2
         ? (MULTI_NAMES[Math.min(this.multi, MULTI_NAMES.length - 1)] as string)
         : (SPREE_NAMES[this.spree] ?? '');
-    if (text) this.showBanner(text);
+    // v3 M31: the banner grows with the count (2, 3, 4+), a spree has its own look.
+    if (text) this.showBanner(text, this.multi >= 2 ? Math.min(this.multi, 4) : 5);
   }
 
   hide(): void {
@@ -149,8 +149,9 @@ export class BrawlHud {
     this.shownRanking = null;
   }
 
-  private showBanner(text: string): void {
+  private showBanner(text: string, tier: number): void {
     this.banner.textContent = text;
+    this.banner.dataset.tier = String(tier);
     this.banner.classList.remove('pop');
     void this.banner.offsetWidth;
     this.banner.classList.add('pop');

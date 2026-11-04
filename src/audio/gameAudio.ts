@@ -1,5 +1,6 @@
 import { WeaponId } from '../sim/config';
 import { SimEventKind, type ShotEvent, type SimEvent } from '../sim/types';
+import { KillStreak } from '../game/killStreak';
 import type { SoundName } from './synth';
 
 /** Anything that can play a named sound (the synth, or a fake in tests). */
@@ -13,6 +14,9 @@ export interface SoundPlayer {
 const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot', 'knifeSwing'];
 const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg', 'enemyKnife'];
 
+/** Multi-kill layers by count (v3 M31): a double, a triple, four or more. */
+const MULTI: SoundName[] = ['multi2', 'multi3', 'multi4'];
+
 /** Landings slower than this stay silent (stepping off a curb). */
 const QUIET_LANDING = 3;
 /** Landings at this speed or faster play at full intensity. */
@@ -23,17 +27,25 @@ const HARD_LANDING = 18;
  * players' shots and steps play where they happen, in 3D (v2 M26).
  */
 export class GameAudio {
+  /** The local player's multi-kills and spree (the HUD reads it too). */
+  readonly streak = new KillStreak();
+
   constructor(
     private readonly player: SoundPlayer,
     private readonly localEntity = 0,
   ) {}
 
-  onSimEvent(e: Readonly<SimEvent>): void {
+  /** `tick`: the sim tick of the event (multi-kills count by it). */
+  onSimEvent(e: Readonly<SimEvent>, tick = 0): void {
     if (e.kind === SimEventKind.kill && e.other === this.localEntity && e.entity !== e.other) {
+      const multi = this.streak.kill(tick);
       this.player.play('kill');
       this.player.play('shatter');
+      if (multi >= 2) this.player.play(MULTI[Math.min(multi, 4) - 2] as SoundName);
+      if (this.streak.spreeMark) this.player.play('spree');
       return;
     }
+    if (e.kind === SimEventKind.kill && e.entity === this.localEntity) this.streak.death();
     // v2 M25: a gate's target was hit (anyone's shot opens it for everyone).
     if (e.kind === SimEventKind.gateOpen) {
       this.player.play('checkpoint');

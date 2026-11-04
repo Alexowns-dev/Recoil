@@ -126,7 +126,7 @@ export class FeedbackController {
       this.head.set(e.pos.x, e.pos.y + 2.05, e.pos.z);
       d.damage?.show(this.head, event.value, this.lastOwnHead, d.camera);
     }
-    d.audio.onSimEvent(event);
+    d.audio.onSimEvent(event, d.session.world.tick);
     if (event.kind === SimEventKind.land && event.entity === 0) d.landing.kick(event.value);
     const e = d.session.world.entities[event.entity];
     if (e) {
@@ -140,6 +140,7 @@ export class FeedbackController {
       d.hud.damageFrom(this.relative(attacker.pos.x, attacker.pos.z).side);
     } else if (event.kind === SimEventKind.kill && event.other === 0 && event.entity !== 0) {
       d.hud.flashKill(this.lastOwnHead);
+      d.hud.flashStreak(d.audio.streak.multi, d.audio.streak.spreeMark);
       if (event.entity >= d.session.firstBot) {
         updateProfile((p) => {
           p.kills++;

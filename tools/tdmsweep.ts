@@ -52,7 +52,13 @@ for (const level of maps) {
   let visits = 0;
   for (let seed = 1; seed <= MATCHES; seed++) {
     const skill = botDifficulties[LEVEL];
-    const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, CAMP ? undefined : skill);
+    const m = new TdmMatch(
+      level,
+      cloneConfig(defaultConfig),
+      skill,
+      seed,
+      CAMP ? undefined : skill,
+    );
     const near: boolean[] = [];
     const world = m.session.world;
     const born: number[] = [];
@@ -173,6 +179,8 @@ for (const level of maps) {
   console.log(
     `         in the enemy half ${((100 * enemyHalf) / Math.max(1, aliveTicks)).toFixed(1)} % of the time, ` +
       `deep in it (> 0.5) ${((100 * deep) / Math.max(1, aliveTicks)).toFixed(1)} %` +
-      (CAMP ? ` | enemies within ${NEAR} m of a player in its base: ${(visits / (seconds / 60)).toFixed(2)} per minute` : ''),
+      (CAMP
+        ? ` | enemies within ${NEAR} m of a player in its base: ${(visits / (seconds / 60)).toFixed(2)} per minute`
+        : ''),
   );
 }

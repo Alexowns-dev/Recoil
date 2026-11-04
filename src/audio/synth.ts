@@ -30,7 +30,11 @@ export type SoundName =
   | 'charge'
   /** v2 M26: own footstep (quiet, centered) and another player's (placed in 3D). */
   | 'step'
-  | 'enemyStep';
+  | 'enemyStep'
+  | 'multi2'
+  | 'multi3'
+  | 'multi4'
+  | 'spree';
 
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
 type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
@@ -326,7 +330,47 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t, 'sine', 220, 330, 0.09, 0.16);
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
+    // Multi-kills (v3 M31), layered on the kill sound and growing with the count: more
+    // notes climbing higher, more ring, a deeper punch.
+    case 'multi2': // two bright bells, a fourth apart
+      bell(o, t + 0.09, 1568, 0.22, 0.5);
+      bell(o, t + 0.17, 2093, 0.26, 0.65);
+      break;
+    case 'multi3': // three rising bells and a punch under the last
+      bell(o, t + 0.08, 1319, 0.22, 0.45);
+      bell(o, t + 0.15, 1568, 0.24, 0.5);
+      bell(o, t + 0.22, 2093, 0.3, 0.8);
+      boom(o, t + 0.22, 150, 40, 0.6, 0.3, 0.3);
+      tone(o, t + 0.22, 'sine', 4186, 4180, 0.05, 0.6, 0.5);
+      break;
+    case 'multi4': // a quick run up, then a ringing major chord with shimmer and a deep drop
+      [1047, 1319, 1568, 2093].forEach((f, i) => bell(o, t + 0.07 + i * 0.045, f, 0.18, 0.3));
+      for (const f of [2093, 2637, 3136]) {
+        tone(o, t + 0.25, 'sine', f, f, 0.14, 1.3, 0.55);
+        tone(o, t + 0.25, 'sine', f * 1.004, f * 1.004, 0.07, 1.1, 0.55);
+      }
+      tone(o, t + 0.25, 'triangle', 523, 521, 0.18, 0.9, 0.4);
+      boom(o, t + 0.25, 110, 25, 0.95, 0.6, 0.35);
+      hiss(o, t + 0.2, 'highpass', 7000, 2500, 0.2, 0.6, 0.6);
+      break;
+    case 'spree': // a streak: a rising sweep into a wide, long chord, the deepest drop
+      tone(o, t + 0.05, 'triangle', 440, 880, 0.16, 0.35, 0.3);
+      for (const f of [880, 1109, 1319, 1760, 2637]) {
+        tone(o, t + 0.38, 'sine', f, f, 0.12, 1.7, 0.6);
+        tone(o, t + 0.38, 'sine', f * 0.997, f * 0.997, 0.06, 1.5, 0.6);
+      }
+      tone(o, t + 0.38, 'triangle', 220, 219, 0.2, 1.2, 0.4);
+      boom(o, t + 0.38, 90, 20, 1, 0.9, 0.4);
+      hiss(o, t + 0.3, 'highpass', 8000, 2000, 0.22, 0.9, 0.7);
+      break;
   }
+}
+
+/** A struck bell: a sine with an inharmonic overtone and a soft octave below. */
+function bell(o: Out, t: number, f: number, peak: number, decay: number): void {
+  tone(o, t, 'sine', f, f * 0.998, peak, decay, 0.4);
+  tone(o, t, 'sine', f * 2.76, f * 2.75, peak * 0.25, decay * 0.5, 0.4);
+  tone(o, t, 'triangle', f / 2, f / 2, peak * 0.3, decay * 0.7);
 }
 
 /**

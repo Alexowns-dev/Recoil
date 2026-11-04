@@ -46,7 +46,10 @@ export function tryJump(e: EntityState, cmd: Readonly<InputCmd>, m: MovementConf
  */
 function hopFatigue(e: EntityState, m: MovementConfig): number {
   if (!e.onGround || e.landTicks <= 0) return 1;
-  e.hopChain = Math.min(e.hopChain + 1, m.hopFreeHops + Math.ceil((1 - m.hopMinJump) / m.hopJumpLoss));
+  e.hopChain = Math.min(
+    e.hopChain + 1,
+    m.hopFreeHops + Math.ceil((1 - m.hopMinJump) / m.hopJumpLoss),
+  );
   e.hopRestTicks = secondsToTicks(m.hopRecover);
   const steps = e.hopChain - m.hopFreeHops;
   if (steps <= 0) return 1;

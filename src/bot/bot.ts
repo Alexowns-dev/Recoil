@@ -370,8 +370,7 @@ export class Bot {
       // holds fire meanwhile; with an SMG it walks in firing. Otherwise it aims down
       // sights at range.
       // A bot with pressure (Hard, Insane) walks in firing instead (v3 M31 playtest).
-      rushing =
-        fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg && s.pressure < 0.2;
+      rushing = fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg && s.pressure < 0.2;
       if (rushing) c.buttons |= Buttons.sprint;
       else if (fight.ads) c.buttons |= Buttons.aim;
       if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;

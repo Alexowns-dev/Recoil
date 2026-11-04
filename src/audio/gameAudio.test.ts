@@ -25,6 +25,27 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
 }
 
 describe('GameAudio', () => {
+  it('multi-kills grow: double, triple, four and more, a streak every 5 (v3 M31)', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    const kill = (victim: number, tick: number): string[] => {
+      f.played.length = 0;
+      audio.onSimEvent({ kind: SimEventKind.kill, entity: victim, value: 0, other: 0 }, tick);
+      return f.played.map(([n]) => n).filter((n) => n !== 'kill' && n !== 'shatter');
+    };
+    expect(kill(1, 0)).toEqual([]);
+    expect(kill(2, 120)).toEqual(['multi2']);
+    expect(kill(3, 300)).toEqual(['multi3']);
+    expect(kill(4, 400)).toEqual(['multi4']);
+    expect(kill(5, 500)).toEqual(['multi4', 'spree']);
+    // More than 4 s later: a single kill again, the spree goes on.
+    expect(kill(6, 800)).toEqual([]);
+    // Dying ends both.
+    audio.onSimEvent({ kind: SimEventKind.kill, entity: 0, value: 0, other: 1 }, 810);
+    expect(kill(7, 820)).toEqual([]);
+    expect(audio.streak.spree).toBe(1);
+  });
+
   it('plays each gun its own shot, the whoosh only for a spent charge (M16)', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
