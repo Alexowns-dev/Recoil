@@ -1,3 +1,4 @@
+import { floorBelow } from './deathCamera';
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -249,7 +250,12 @@ export class EntityView {
   private updateFigure(f: Figure, i: number, e: EntityState, now: number, dt: number): void {
     const { body } = f;
     if (f.wasAlive && !e.alive) {
-      if (i !== this.hidden) this.debris.burst(f.geometry, this.pos, e.yaw, e.vel, f.color);
+      if (i !== this.hidden) {
+        // The pieces land on the real ground: in the air, feet height is no floor.
+        const pos = this.pos;
+        const floor = floorBelow(this.session.world.dynamic.solids, pos.x, pos.y + 0.5, pos.z);
+        this.debris.burst(f.geometry, pos, e.yaw, e.vel, f.color, floor ?? -Infinity);
+      }
     } else if (!f.wasAlive && e.alive) {
       f.spawnedAt = now;
       f.animator.snap(f.pose, e.yaw);

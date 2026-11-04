@@ -80,6 +80,10 @@ function roundSlots(gun: number): number[] {
   return (roundSlotCache[gun] ??= [...new Set([WeaponId.pistol, gun, WeaponId.knife])]);
 }
 
+/** m/s of falling, and m above the level's kill line, from which a fall fades to black. */
+const VOID_FALL_SPEED = 12;
+const VOID_FADE = 10;
+
 /** `?mode=`: a duel arena played as a Brawl or a Team Deathmatch (else a duel). */
 function fightParam(mode: string | null): 'duel' | 'brawl' | 'tdm' {
   return mode === 'brawl' || mode === 'tdm' ? mode : 'duel';
@@ -217,8 +221,17 @@ export function startApp(
     e === 0 ? activeStyle().accent : (modes.brawlNames?.color(e) ?? activeStyle().opponentText);
   // Death and respawn (v3 M29 playtest): the view falls, a card names who got you, the
   // picture fades back in on the respawn.
-  const deathCam = new DeathCamera();
+  const deathCam = new DeathCamera(() => session.world.dynamic.solids);
   const deathScreen = new DeathScreen(root);
+  const mode = new URLSearchParams(window.location.search).get('mode');
+  const rules = session.world.config.rules;
+  deathScreen.setRespawnTime(
+    mode === 'tdm'
+      ? rules.tdmRespawnDelay
+      : mode === 'brawl'
+        ? rules.brawlRespawnDelay
+        : rules.duelRespawnDelay,
+  );
   let killer: KillerInfo | null = null;
   let wasAlive = true;
   {
@@ -578,11 +591,24 @@ export function startApp(
       killer = null;
     }
     wasAlive = alive;
-    deathCam.update(frameDt, alive || replaying || manual);
+    deathCam.update(
+      frameDt,
+      alive || replaying || manual,
+      eye,
+      session.player.vel,
+      eyeHeight.value,
+      look.yaw,
+      look.pitch,
+    );
     if (replaying) deathScreen.reset();
-    else if (fight) deathScreen.update(alive, killer);
-    if (!replaying)
-      camera.position.set(eye.x, eye.y + eyeHeight.value + dip + deathCam.drop, eye.z);
+    else if (fight) {
+      // A long fall out of the map fades out before it ends (no endless drop).
+      const p = session.player;
+      const dropping = alive && p.vel.y < -VOID_FALL_SPEED && p.pos.y < level.killY + VOID_FADE;
+      deathScreen.update(alive, killer, dropping || (!alive && deathCam.overVoid));
+    }
+    if (deathCam.active) camera.position.set(deathCam.x, deathCam.y, deathCam.z);
+    else if (!replaying) camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     // The view kick of recent shots rides on top of the aim (the sim shoots along both).
     if (replaying) {
@@ -590,12 +616,9 @@ export function startApp(
     } else if (manual) {
       const p = session.player;
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
-    } else
-      camera.rotation.set(
-        look.pitch + punchPitch + deathCam.pitch,
-        look.yaw + punchYaw,
-        cameraMotion.roll + deathCam.roll,
-      );
+    } else if (deathCam.active) {
+      camera.rotation.set(deathCam.pitch, deathCam.yaw, deathCam.roll);
+    } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
     // Mode overlays (enemy health bars) test sight lines from this frame's camera: with
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();

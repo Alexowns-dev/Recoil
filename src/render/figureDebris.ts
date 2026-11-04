@@ -73,6 +73,8 @@ export class FigureDebris {
     yaw: number,
     vel: { x: number; y: number; z: number },
     color: Color,
+    /** Height of the ground the pieces land on. */
+    floor: number,
   ): void {
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -97,7 +99,7 @@ export class FigureDebris {
       piece.spin = (Math.random() - 0.5) * 16;
       piece.angle = 0;
       piece.size.set(...p.size);
-      piece.floor = feet.y;
+      piece.floor = floor;
       this.mesh.setColorAt(i, this.c.copy(color).multiplyScalar(p.shade));
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
