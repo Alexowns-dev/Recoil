@@ -1041,6 +1041,36 @@
     hard 0.4 -> 0.55 s, insane 0.28 -> 0.4 s. Insane head shots per shot 19-22 % ->
     14-17 %. Duels keep the order: hard vs medium 33:2 (was 31:2), insane vs hard 32:6
     (34:3); spawn kills insane vs hard 14 % (known 16-22 %).
+- **v3 M31 playtest pass (user, 2026-11-04: bunny hops, TDM map use, bot levels, kill feedback).**
+  - Bunny-hop fatigue (`movement.hopFatigue`, on in duels, Brawl, TDM and online): a jump
+    within the 0.15 s landing window is a chained hop. Hops 1-3 are full; each further one
+    jumps 10 % lower (floor 70 %) and keeps 85 % of its speed above sprint (7.4 m/s), so a
+    chain never drops below sprint speed. Every 0.9 s without a chained hop one step comes
+    back; fully fresh after 3.6 s. Plain jumps, slides and recoil boosts cost nothing.
+    Entity state +2 fields (`hopChain`, `hopRestTicks`, serialized and hashed).
+  - TDM: fronts 0.3 -> 0.5 deep, rotations 10-22 -> 6-14 s to depth 0.3-1.0, a kill pushes
+    up to 1.0. While an enemy has had no contact for 6 s, a team sends one bot every 5 s
+    on a 20 s push to depth 1.0-1.2 on a rolled lane (no position known): it ignores
+    callouts, far shots and enemies beyond 25 m. Bots fought at long range from their own
+    halves (most kills at 20-30 m+, 64 % of the time standing still at range): a driven
+    bot now walks in beyond its range instead. `npm run tdms` reports the time in the
+    enemy half; `CAMP=1` leaves the player's seat empty in its base and counts enemy
+    visits within 25 m per minute (12 matches, before -> after): Foundry hard 1.06 -> 1.50,
+    insane 1.11 -> 1.57; Freighter hard 1.97 -> 2.26, insane 1.28 -> 1.31. Time in the
+    enemy half stays at 11-30 %: the teams still meet in the middle.
+  - Bot levels: new `aggression` (0 / 0.3 / 0.6 / 0.9: shifts each style's aggression by
+    (a - 0.5) x 0.6, holds shorter, fights closer), `pressure` (0 / 0.1 / 0.25 / 0.45:
+    fires at range before the aim has settled, a wider trigger cone; Hard and Insane walk in
+    firing instead of sprinting in silent) and `fightSlide` (side slides in fights). Insane
+    reaction 0.2 -> 0.18 s, aim error 2.2 -> 2.6 deg, hops 0.025 -> 0.05, slides 0.006 ->
+    0.01; Brawl insane 2.85 deg / 0.2 s / settle 0.44 s. Bot vs bot hit rates per shot
+    (TDM): hard pistol 31-34 -> 27-30 %, insane 22-24 % (head 9-10 %): the targets move
+    more now. Duels keep the order: hard vs medium 31:5, insane vs hard 29:3.
+  - Kill feedback (`src/game/killStreak.ts`): kills within 4 s count as one multi-kill (by
+    sim tick). Sounds on top of the kill: double (two bells), triple (three rising bells and
+    a punch), four or more (a run, a ringing chord, a deep drop), every 5 kills without dying
+    a streak sound (a sweep into a wide chord). Banners in TDM and Brawl grow per tier; from
+    a triple on the screen edges glow gold; a head-shot kill marks gold.
 
 ## Decisions
 
@@ -1135,8 +1165,18 @@
 - **M10:** figures are visual only; the hit box stays the 0.8 x 1.8 m column. The new figures
   are slimmer than the hit box (fairness check: nothing but thin visors sticks out). Sprinting
   is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
+- **v3 M31 TDM map use:** behavior (pushes, deeper fronts) instead of new spawns. Reason: the
+  spawns already score sight, distance and the own half and flip when the enemy holds the
+  base; a team spawning in the middle would mix the halves toward a free-for-all.
+- **v3 M31 bunny hops:** fatigue instead of a cooldown (no hard stop: a chain only sheds the
+  speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- v3 M31 pass: the multi-kill sounds and the edge glow were checked by unit tests and a
+  screenshot, not by ear. Bunny-hop fatigue changes the sim: online clients and servers of
+  different builds must not play together. TDM teams still meet in the middle most of the
+  time; spawns were left as they were (approach A, behavior).
 
 - v3 M29 fourth pass: a clip shows what the figures did, not the HUD; sounds in the video
   are the replayed shots only (no footsteps or announcer). Watching a clip of a match
