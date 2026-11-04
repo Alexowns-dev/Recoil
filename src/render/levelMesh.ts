@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3, type ShaderMater
 import type { Box, LevelDef, Material, BoxLook } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
-import { bakeCache, bakeKey, rememberBake } from './prebake';
+import { bakeCache, bakeKey, drawnBoxes, rememberBake, shadowBoxes } from './prebake';
 import { activeStyle } from './style';
 import { SurfaceLayer } from './textures';
 
@@ -161,7 +161,7 @@ export function createLevelMesh(
     new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
   const layersOf = (m: Material): { top: number; side: number } => style.layers?.[m] ?? LAYERS[m];
   // Painted boxes (v3 M28 containers) keep their color on top, a little darker.
-  const boxes: ColoredBox[] = level.boxes.map((b) => ({
+  const boxes: ColoredBox[] = drawnBoxes(level).map((b) => ({
     min: b.min,
     max: b.max,
     side: b.color !== undefined ? new Color(b.color) : colorOf(b.material, false),
@@ -179,7 +179,7 @@ export function createLevelMesh(
   const key = bakeKey(level, lightTexel, style, decoration.length);
   let bake = lightTexel > 0 ? (bakeCache.get(key) ?? null) : null;
   if (lightTexel > 0 && !bake) {
-    bake = bakeLight(all, level.boxes, sun, lightTexel);
+    bake = bakeLight(all, shadowBoxes(level), sun, lightTexel);
     rememberBake(key, bake);
   }
   return createBoxMesh(all, createLevelMaterial(undefined, bake?.texture ?? null), bake);

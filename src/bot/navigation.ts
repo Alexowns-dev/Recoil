@@ -7,6 +7,12 @@ import type { Prng } from '../sim/prng';
 const REACHED = 1.2;
 /** Extra cost (m) for a waypoint the threat can see: flank routes avoid open ground. */
 const EXPOSED_COST = 14;
+/** m of flat distance one meter of height counts as, when finding the nearest waypoint. */
+const FLOOR_WEIGHT = 3;
+/** m under a waypoint at which it counts as on another floor. */
+const FLOOR_GAP = 1.5;
+/** Ticks under a waypoint before the path is planned again. */
+const UNDER_TICKS = 45;
 
 function flatDist(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
@@ -24,6 +30,8 @@ const dir = { x: 0, y: 0, z: 0 };
 export class Navigator {
   private readonly path: number[] = [];
   private goal = -1;
+  /** Ticks spent right under the next waypoint. */
+  private under = 0;
   private readonly n: number;
   /** n x n: 1 if waypoint i sees waypoint j at eye height. */
   private readonly sees: Uint8Array;
@@ -102,7 +110,9 @@ export class Navigator {
     let best = 0;
     let bestDist = Infinity;
     for (let i = 0; i < this.n; i++) {
-      const d = flatDist((this.waypoints[i] as Waypoint).pos, p);
+      const wp = (this.waypoints[i] as Waypoint).pos;
+      // Another floor is far away, even straight overhead.
+      const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
       if (d < bestDist) {
         bestDist = d;
         best = i;
@@ -199,15 +209,8 @@ export class Navigator {
       if (u < 0 || u === goal) break;
       done[u] = 1;
       const wu = this.waypoints[u] as Waypoint;
-      for (const v of wu.links) {
-        if (done[v]) continue;
-        let c = flatDist(wu.pos, this.pos(v)) * (this.mul[v] as number);
-        if (threat >= 0 && v !== goal && this.canSee(threat, v)) c += EXPOSED_COST;
-        if (best + c < (dist[v] as number)) {
-          dist[v] = best + c;
-          prev[v] = u;
-        }
-      }
+      this.relax(u, wu, wu.links, best, goal, threat);
+      if (wu.jumps) this.relax(u, wu, wu.jumps, best, goal, threat);
     }
     this.path.length = 0;
     let at = Number.isFinite(dist[goal] as number) ? goal : s;
@@ -218,11 +221,42 @@ export class Navigator {
     this.path.reverse();
   }
 
+  private relax(
+    u: number,
+    wu: Waypoint,
+    next: readonly number[],
+    best: number,
+    goal: number,
+    threat: number,
+  ): void {
+    const { dist, prev, done } = this;
+    for (const v of next) {
+      if (done[v]) continue;
+      let c = flatDist(wu.pos, this.pos(v)) * (this.mul[v] as number);
+      if (threat >= 0 && v !== goal && this.canSee(threat, v)) c += EXPOSED_COST;
+      if (best + c < (dist[v] as number)) {
+        dist[v] = best + c;
+        prev[v] = u;
+      }
+    }
+  }
+
   /** Point to walk toward (null when the path is done). Drops waypoints once reached. */
   steer(start: Readonly<Vec3>): Readonly<Vec3> | null {
     while (this.path.length > 0) {
       const wp = this.waypoints[this.path[0] as number] as Waypoint;
-      if (flatDist(wp.pos, start) > REACHED || this.path.length === 1) return wp.pos;
+      const near = flatDist(wp.pos, start) <= REACHED;
+      // Under a waypoint upstairs (knocked down, missed the pad): that is not there yet.
+      if (near && start.y < wp.pos.y - FLOOR_GAP) {
+        if (++this.under > UNDER_TICKS) {
+          // Plan again from here at the next `setGoal`.
+          this.under = 0;
+          this.goal = -1;
+        }
+        return wp.pos;
+      }
+      this.under = 0;
+      if (!near || this.path.length === 1) return wp.pos;
       this.path.shift();
     }
     return null;

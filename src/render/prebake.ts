@@ -1,4 +1,4 @@
-import type { LevelDef, Vec3 } from '../sim/types';
+import type { Box, LevelDef, Vec3 } from '../sim/types';
 import type { BakeRequest } from './bakeWorker';
 import { levelTrims } from './decor';
 import { loadBake, saveBake } from './bakeStore';
@@ -13,6 +13,16 @@ import { themedStyle, type StyleDef } from './style';
 export const bakeCache = new Map<string, LightBake>();
 
 const DEFAULT_SUN: [number, number, number] = [0.45, 1.0, 0.3];
+
+/** The level's boxes that are drawn as boxes (the others look like their scenery). */
+export function drawnBoxes(level: LevelDef): Box[] {
+  return level.boxes.filter((b) => !b.hidden);
+}
+
+/** The boxes that shade the level: hidden tree crowns and roofs do, the outer wall not. */
+export function shadowBoxes(level: LevelDef): Box[] {
+  return level.boxes.filter((b) => !b.noShadow);
+}
 
 /** Bump when the bake itself changes: stored bakes of an older version are not used. */
 const BAKE_VERSION = 1;
@@ -108,8 +118,8 @@ export function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
   });
   const request: BakeRequest = {
     key,
-    boxes: [...level.boxes, ...trims].map(plain),
-    occluders: level.boxes.map((b) => ({ ...b, min: { ...b.min }, max: { ...b.max } })),
+    boxes: [...drawnBoxes(level), ...trims].map(plain),
+    occluders: shadowBoxes(level).map((b) => ({ ...b, min: { ...b.min }, max: { ...b.max } })),
     sun: style.world?.sunDir ?? DEFAULT_SUN,
     texel,
   };

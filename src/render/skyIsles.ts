@@ -16,6 +16,7 @@ import { createWaterMaterial, farHarbor } from './harborScenery';
 import { createLevelMaterial } from './levelMaterial';
 import { createBoxMesh, type ColoredBox } from './levelMesh';
 import { RockBuilder } from './rocks';
+import { buildScenery } from './scenery';
 import type { IslesWorld, StyleDef } from './style';
 
 const SKY_RADIUS = 450;
@@ -145,11 +146,13 @@ function farHills(cx: number, cz: number, radius: number): ColoredBox[] {
   const earth = new Color(0x5c6b3e);
   for (let i = 0; i < 46; i++) {
     const angle = (i / 46) * Math.PI * 2 + rng.spread(0.05);
-    const dist = radius + 30 + rng.next() * 230;
-    const x = cx + Math.cos(angle) * dist;
-    const z = cz + Math.sin(angle) * dist;
     const half = 22 + rng.next() * 46;
     const depth = 16 + rng.next() * 34;
+    // Clear of the map: these have no collision, and being inside one shows through it
+    // (v3 M31 playtest). The whole box stays out, whatever its direction.
+    const dist = radius + 40 + Math.hypot(half, depth) + rng.next() * 230;
+    const x = cx + Math.cos(angle) * dist;
+    const z = cz + Math.sin(angle) * dist;
     const green = new Color(0x4f8238).lerp(new Color(0x8aa657), rng.next());
     let h = 0;
     for (let k = 0; k < 4; k++) {
@@ -360,7 +363,7 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
           ? farTowers(cx, cz, radius, level.killY)
           : farIslands(level, style, w, farRocks);
   const far = createBoxMesh(farBoxes, createLevelMaterial(farFog));
-  const meshes: Object3D[] = [sky, clouds, far];
+  const meshes: Object3D[] = [sky, clouds, far, ...buildScenery(level, style, farFog)];
   const rocks =
     water !== undefined ? [] : [levelRocks(level, style, w), farRocks.build(style, farFog)];
   for (const m of rocks) if (m) meshes.push(m);

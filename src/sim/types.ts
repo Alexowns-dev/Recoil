@@ -14,6 +14,10 @@ export interface Box {
   min: Vec3;
   max: Vec3;
   material: Material;
+  /** Render only (v3 M31): collides, but its looks come from `LevelDef.scenery`. */
+  hidden?: boolean;
+  /** Render only (v3 M31): casts no shadow (the invisible wall around a map). */
+  noShadow?: boolean;
   /** Render only (v3 M28): own side and top colors instead of the material's (containers). */
   color?: number;
   topColor?: number;
@@ -95,7 +99,34 @@ export interface SpawnPoint {
 export interface Waypoint {
   pos: Vec3;
   links: readonly number[];
+  /** One way, not a walk (v3 M31): a jump pad's launch or a drop off a ledge. */
+  jumps?: readonly number[];
 }
+
+/**
+ * Render only (v3 M31): shapes that are no boxes. They never collide: a hidden box inside
+ * each keeps bodies and the camera out, so nothing can be walked through.
+ */
+export type SceneryDef =
+  /** A rounded mass of leaves filling the box between `min` and `max`. */
+  | { kind: 'lump'; min: Vec3; max: Vec3; color: number }
+  /** An upright cylinder: trunks, silos. */
+  | {
+      kind: 'cylinder';
+      x: number;
+      z: number;
+      y0: number;
+      y1: number;
+      r: number;
+      color: number;
+      top?: number;
+    }
+  /** A pitched roof: eaves at `min.y`, the ridge along `axis` at `max.y`. */
+  | { kind: 'gable'; min: Vec3; max: Vec3; axis: 'x' | 'z'; color: number; end: number }
+  /** A plain thin box: beams, rails, windows; `glow` lights it from within (lamps). */
+  | { kind: 'slab'; min: Vec3; max: Vec3; color: number; glow?: number }
+  /** Rolling hills with trees rising from a square of half size `inner` around the middle. */
+  | { kind: 'hills'; inner: number; color: number; color2: number; tree: number };
 
 export interface DuelDef {
   /** Player and bot spawn here; after a death, at the spawn farthest from the opponent. */
@@ -121,6 +152,8 @@ export interface LevelDef {
   version: number;
   /** Look of the surroundings; default noon. */
   theme?: LevelTheme;
+  /** Render only (v3 M31): trees, roofs, hills and details beyond boxes. */
+  scenery?: readonly SceneryDef[];
   /** Render only (v3 M28): water at this height around the level instead of clouds. */
   water?: number;
   boxes: readonly Box[];

@@ -2,6 +2,7 @@ import {
   BufferAttribute,
   Color,
   ConeGeometry,
+  DoubleSide,
   Mesh,
   ShaderMaterial,
   Vector3,
@@ -171,20 +172,25 @@ export class RockBuilder {
     const geometry = mergeGeometries(this.parts);
     for (const p of this.parts) p.dispose();
     if (!geometry) return null;
-    const sun = style.world?.sunDir ?? [0.45, 1, 0.3];
-    const material = new ShaderMaterial({
-      vertexShader: rockVertex,
-      fragmentShader: rockFragment,
-      uniforms: {
-        uLightDir: { value: new Vector3(...sun).normalize() },
-        uShade: { value: new Vector3(...style.shade) },
-        uFogColor: { value: new Color(style.sky) },
-        uFogNear: { value: fog.near },
-        uFogFar: { value: fog.far },
-      },
-    });
-    const mesh = new Mesh(geometry, material);
+    const mesh = new Mesh(geometry, rockMaterial(style, fog));
     mesh.matrixAutoUpdate = false;
     return mesh;
   }
+}
+
+/** Low-poly shapes with flat facets, seen from both sides (v3 M31: never see-through). */
+export function rockMaterial(style: StyleDef, fog: { near: number; far: number }): ShaderMaterial {
+  const sun = style.world?.sunDir ?? [0.45, 1, 0.3];
+  return new ShaderMaterial({
+    vertexShader: rockVertex,
+    fragmentShader: rockFragment,
+    side: DoubleSide,
+    uniforms: {
+      uLightDir: { value: new Vector3(...sun).normalize() },
+      uShade: { value: new Vector3(...style.shade) },
+      uFogColor: { value: new Color(style.sky) },
+      uFogNear: { value: fog.near },
+      uFogFar: { value: fog.far },
+    },
+  });
 }

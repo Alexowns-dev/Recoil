@@ -101,6 +101,9 @@ function validateDuel(level: LevelDef, body: BodyConfig): string[] {
     if (!standsOnGround(level, wp.pos, -WAYPOINT_MARGIN)) {
       errors.push(`waypoint ${i} is not ${WAYPOINT_MARGIN} m inside a surface`);
     }
+    for (const j of wp.jumps ?? []) {
+      if (!duel.waypoints[j]) errors.push(`waypoint ${i} jumps to missing ${j}`);
+    }
     for (const j of wp.links) {
       const other = duel.waypoints[j];
       if (!other) {

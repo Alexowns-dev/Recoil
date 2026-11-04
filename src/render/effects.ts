@@ -10,7 +10,7 @@ import {
   type Camera,
   type Scene,
 } from 'three';
-import type { EntityState, LevelDef, Vec3 } from '../sim/types';
+import type { Box, EntityState, LevelDef, Vec3 } from '../sim/types';
 import { Beams } from './beams';
 import { Decals } from './decals';
 import { createDustPool, createLightPool, type EmitOptions, type ParticlePool } from './particles';
@@ -30,6 +30,7 @@ const CLOUD_ABOVE_KILL = 5;
  * per frame.
  */
 export class Effects {
+  private readonly airWalls: readonly Box[];
   private readonly beams: Beams;
   private readonly decals: Decals;
   private readonly dust: ParticlePool;
@@ -59,6 +60,7 @@ export class Effects {
   private readonly t2 = new Vector3();
 
   constructor(scene: Scene, level: LevelDef) {
+    this.airWalls = level.boxes.filter((b) => b.noShadow);
     const style = activeStyle();
     this.beams = new Beams(scene);
     this.decals = new Decals(scene, new Color(style.weapon.core));
@@ -145,6 +147,17 @@ export class Effects {
    * of `mark` m (0: none).
    */
   impact(point: Readonly<Vec3>, normal: Readonly<Vec3>, mark = 0.14): void {
+    // The invisible wall around a map stops a bullet, but shows no hole in the air.
+    for (const b of this.airWalls) {
+      if (
+        point.x >= b.min.x - 0.05 &&
+        point.x <= b.max.x + 0.05 &&
+        point.z >= b.min.z - 0.05 &&
+        point.z <= b.max.z + 0.05
+      ) {
+        return;
+      }
+    }
     if (mark > 0) this.decals.add(point, normal, mark);
     for (let n = 0; n < 7; n++) {
       const out = 1.5 + Math.random() * 2.5;

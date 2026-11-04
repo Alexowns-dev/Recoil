@@ -17,7 +17,7 @@ const GRADES: Record<LevelTheme, Grade> = {
   // Freighter (v3 M29): dusk, warm light against cool shadows, deeper contrast.
   evening: { gain: [1.05, 0.99, 0.95], saturation: 1.1, contrast: 1.1 },
   // Hollow Farm (v3 M31): fresh morning light, lively greens.
-  meadow: { gain: [1.02, 1.02, 0.97], saturation: 1.14, contrast: 1.05 },
+  meadow: { gain: [1.05, 1.03, 0.97], saturation: 0.98, contrast: 1.1 },
   // Skyline Hotel (v3 M31): golden hour, warm rooms against a cool sky.
   skyline: { gain: [1.05, 1.0, 0.96], saturation: 1.06, contrast: 1.08 },
 };

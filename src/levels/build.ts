@@ -1,4 +1,4 @@
-import type { Box, BoxLook, Material, Waypoint } from '../sim/types';
+import type { Box, BoxLook, Material, SceneryDef, Waypoint } from '../sim/types';
 
 /** m: one container's height. */
 export const CONTAINER_H = 2.6;
@@ -45,10 +45,103 @@ export class MirrorBuilder {
     this.add(x0, y0, -z1, x1, y1, -z0, material, color, topColor, look);
   }
 
+  /** A box that collides and is not drawn (`LevelDef.scenery` shows what is there). */
+  hidden(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    castsShadow = true,
+  ): void {
+    const b: Box = {
+      min: { x: x0, y: y0, z: z0 },
+      max: { x: x1, y: y1, z: z1 },
+      material: 'wall',
+      hidden: true,
+    };
+    if (!castsShadow) b.noShadow = true;
+    this.boxes.push(b);
+  }
+
+  hiddenBoth(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    castsShadow = true,
+  ): void {
+    this.hidden(x0, y0, z0, x1, y1, z1, castsShadow);
+    this.hidden(x0, y0, -z1, x1, y1, -z0, castsShadow);
+  }
+
   /** A stack of `levels` containers on both sides (each its own box: the seams show). */
   containers(x0: number, z0: number, x1: number, z1: number, levels: number, color: number): void {
     for (let k = 0; k < levels; k++) {
       this.both(x0, k * CONTAINER_H, z0, x1, (k + 1) * CONTAINER_H, z1, 'platform', color);
+    }
+  }
+}
+
+/** `s` and its mirror image across the middle line (z = 0). */
+export function mirrored(s: SceneryDef): SceneryDef[] {
+  if (s.kind === 'hills') return [s];
+  if (s.kind === 'cylinder') return [s, { ...s, z: -s.z }];
+  return [
+    s,
+    { ...s, min: { ...s.min, z: -s.max.z }, max: { ...s.max, z: -s.min.z } } as SceneryDef,
+  ];
+}
+
+/** m a roof's hidden steps rise, each. Under the eye height over any step, so the view stays out. */
+const ROOF_STEP = 0.5;
+
+/**
+ * A pitched roof on both sides of the middle line: the shape to see, hidden steps inside it
+ * to stand on. A flat slab under it stays the ceiling. `[x0, x1] x [z0, z1]` includes the
+ * overhang, the ridge runs along `axis`.
+ */
+export function pitchedRoof(
+  b: MirrorBuilder,
+  out: SceneryDef[],
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  eave: number,
+  ridge: number,
+  axis: 'x' | 'z',
+  color: number,
+  end: number,
+): void {
+  out.push(
+    ...mirrored({
+      kind: 'gable',
+      min: { x: x0, y: eave, z: z0 },
+      max: { x: x1, y: ridge, z: z1 },
+      axis,
+      color,
+      end,
+    }),
+  );
+  const rise = ridge - eave;
+  const steps = Math.floor(rise / ROOF_STEP);
+  for (let k = 0; k < steps; k++) {
+    // How much of the width is left at the top of this step (inside the slopes).
+    const left = 1 - ((k + 1) * ROOF_STEP) / rise;
+    const y0 = eave + k * ROOF_STEP;
+    const y1 = y0 + ROOF_STEP;
+    if (axis === 'x') {
+      const mid = (z0 + z1) / 2;
+      const half = ((z1 - z0) / 2) * left;
+      if (half > 0.2) b.hiddenBoth(x0, y0, mid - half, x1, y1, mid + half);
+    } else {
+      const mid = (x0 + x1) / 2;
+      const half = ((x1 - x0) / 2) * left;
+      if (half > 0.2) b.hiddenBoth(mid - half, y0, z0, mid + half, y1, z1);
     }
   }
 }
