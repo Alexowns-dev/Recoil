@@ -21,3 +21,30 @@ for (const [id, mode] of [
     expect(errors).toEqual([]);
   });
 }
+
+test('skyline-hotel: a jump pad lands on the upper floor; hollow-farm: the valley holds (v3 M31)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.goto('/?test=1&level=skyline-hotel&mode=tdm&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  const landed = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setManual(true);
+    hook.setPlayer({ pos: { x: 5.3, y: 0.05, z: 6.5 }, vel: { x: 0, y: 0, z: 0 } });
+    hook.step({ yaw: 0 }, 150);
+    return hook.getPlayer();
+  });
+  expect(landed.pos.y).toBeCloseTo(4.5, 1);
+  expect(landed.onGround).toBe(true);
+
+  await page.goto('/?test=1&level=hollow-farm&mode=tdm&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  const edge = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setManual(true);
+    hook.setPlayer({ pos: { x: 43, y: 0, z: 0 }, vel: { x: 30, y: 0, z: 0 } });
+    return hook.step({}, 60).pos.x;
+  });
+  expect(edge).toBeLessThan(45);
+});

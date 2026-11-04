@@ -306,7 +306,8 @@ export function buildScenery(
     }
   });
   const out: Mesh[] = [];
-  if (!near.empty) out.push(near.mesh(style, { near: 40, far: 140 }));
+  // Trees stay green across the valley, like the floors under them.
+  if (!near.empty) out.push(near.mesh(style, farFog));
   if (!far.empty) out.push(far.mesh(style, farFog));
   return out;
 }

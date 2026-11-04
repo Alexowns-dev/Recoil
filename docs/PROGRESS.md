@@ -1126,6 +1126,31 @@
     far hills and far towers instead of islands; 420 tufts of thin grass blades, render only,
     knee-low, not baked. Bots walk the ground floor (no slopes in the sim, steps need a
     jump): upstairs only by recoil climbs.
+- **v3 M31 third pass (playtest: "Hollow Farm verbugt", sounds "random"):**
+  - Kill sound: one sound in 5 stages (`kill`, `kill2`..`kill5`, each replaces the last), rising
+    D5, F5, G5, A5, D6, 1 dB per stage, no spree chord. It was random because ring-outs had
+    no kill event (no sound, no stage), falls did not end the count, and the 5-kill chord
+    ignored the window. `GameAudio.ownKill` / `ownDeath`, `ModeSetup.onOwnRingOut`; a new
+    match no longer continues a count. Measured: -22.7, -21.8, -21.1, -19.5, -18.8 dB.
+  - The giant see-through leaves: far hills had no collision and could reach into the map.
+    They now stay out (test by construction), and all shapes that are no boxes have hidden
+    boxes close inside. `Box.hidden`, `Box.noShadow`, `LevelDef.scenery`
+    (`src/render/scenery.ts`: leaves, cylinders, pitched roofs, thin details, hills), seen from
+    both sides. `drawnFaces.test.ts`: no two drawn faces share a plane and area (the flicker).
+  - Hollow Farm v2: hills, hedges and a hidden 40 m wall instead of the earth walls (bullets
+    leave no mark on it), rounded trees, pitched roofs, a round silo, fences; houses with a
+    back door and a way behind them; no checkered meadow; blades as triangles.
+  - Skyline Hotel v2: 4 jump pads and stairs, a bridge, galleries, rooms and drops upstairs;
+    `Waypoint.jumps` (one way), `mirroredGraph` knows floors; spawns on both floors; Brawl
+    7 -> 10 bots. Measured (3 matches of 2 min, hard): upstairs 28.5 % in Brawl, 16.6 % in TDM,
+    pads 9-14 launches per minute. Windows, lamps, planters; surface `plaster` (10 layers)
+    and look `stone`; far towers with window rows.
+  - Navigator: floors count in `nearest`; a walk starts at the nearest waypoint in plain
+    sight, not through a wall (bots stood in room corners: 67 -> 25 samples standing still
+    for 2 s on the hotel); under a waypoint upstairs it plans again. Enemy half, hard, 3
+    matches: Foundry 21 %, Freighter 20 %, Hollow Farm 26 %, Skyline Hotel 44 %.
+  - Light: Hollow Farm's and the hotel's shade darker and warmer, higher sun on the farm;
+    hidden crowns and roofs cast the shadows.
 
 ## Decisions
 
@@ -1231,9 +1256,13 @@
 
 ## Known issues
 
+- v3 M31 third pass: nobody heard the kill stages. Online duels: a ring-out still plays no
+  kill sound (the client only sees the score). Scenery has flat facets and no baked
+  shadows on itself. Bots use pads only when their route asks for it, stairs never.
+
 - v3 M31 second pass: nobody heard the new sounds: `?sounds=1` is for the user's ears. After a
   NEW map picture Vitest may not see it (its transform cache is keyed by mapThumbs.ts's
-  content): edit that file once. Bots rarely go upstairs on Skyline Hotel. In Brawl all
+  content): edit that file once. In Brawl all
   bots may carry the rifle, so kills lean to the sniper. Pierce and heal were not played
   online. Insane's hit rate was measured against moving bots, not against a player.
 
