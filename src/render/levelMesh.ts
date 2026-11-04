@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3, type ShaderMaterial } from 'three';
-import type { Box, LevelDef, Material } from '../sim/types';
+import type { Box, LevelDef, Material, BoxLook } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
 import { bakeCache, bakeKey, rememberBake } from './prebake';
@@ -27,6 +27,16 @@ const LAYERS: Record<Material, { top: number; side: number }> = {
   floor: { top: SurfaceLayer.tiles, side: SurfaceLayer.blocks },
   wall: { top: SurfaceLayer.concrete, side: SurfaceLayer.concrete },
   platform: { top: SurfaceLayer.moss, side: SurfaceLayer.blocks },
+};
+
+/** Texture layers per box look (v3 M31): top and side. */
+const LOOKS: Record<BoxLook, { top: number; side: number }> = {
+  grass: { top: SurfaceLayer.moss, side: SurfaceLayer.dirt },
+  dirt: { top: SurfaceLayer.dirt, side: SurfaceLayer.dirt },
+  wood: { top: SurfaceLayer.planks, side: SurfaceLayer.planks },
+  parquet: { top: SurfaceLayer.planks, side: SurfaceLayer.concrete },
+  brick: { top: SurfaceLayer.concrete, side: SurfaceLayer.brick },
+  plaster: { top: SurfaceLayer.concrete, side: SurfaceLayer.concrete },
 };
 
 function axisValue(b: ColoredBox | Box, which: 'min' | 'max', axis: number): number {
@@ -161,8 +171,8 @@ export function createLevelMesh(
         : b.color !== undefined
           ? new Color(b.color).multiplyScalar(0.86)
           : colorOf(b.material, true),
-    layerTop: layersOf(b.material).top,
-    layerSide: layersOf(b.material).side,
+    layerTop: (b.look ? LOOKS[b.look] : layersOf(b.material)).top,
+    layerSide: (b.look ? LOOKS[b.look] : layersOf(b.material)).side,
   }));
   const all = [...boxes, ...decoration];
   const sun = new Vector3(...(style.world?.sunDir ?? [0.45, 1.0, 0.3]));

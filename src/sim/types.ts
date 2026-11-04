@@ -6,6 +6,9 @@ export interface Vec3 {
 
 export type Material = 'floor' | 'wall' | 'platform';
 
+/** Render only (v3 M31): what a box is made of, beyond its material's default surfaces. */
+export type BoxLook = 'grass' | 'dirt' | 'wood' | 'parquet' | 'brick' | 'plaster';
+
 /** Axis-aligned box, the only level geometry primitive. */
 export interface Box {
   min: Vec3;
@@ -14,6 +17,7 @@ export interface Box {
   /** Render only (v3 M28): own side and top colors instead of the material's (containers). */
   color?: number;
   topColor?: number;
+  look?: BoxLook;
 }
 
 /** Time-trial checkpoint: a trigger box plus where to respawn after passing it. */
@@ -109,7 +113,8 @@ export interface DuelDef {
 }
 
 /** Time of day / palette of a level's look (render only, M21). */
-export type LevelTheme = 'noon' | 'sunset' | 'dusk' | 'industrial' | 'evening';
+export type LevelTheme =
+  'noon' | 'sunset' | 'dusk' | 'industrial' | 'evening' | 'meadow' | 'skyline';
 
 export interface LevelDef {
   id: string;

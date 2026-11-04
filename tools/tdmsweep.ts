@@ -22,7 +22,8 @@ import { Mode } from '../src/bot/tactics';
  */
 const CAMP = !!process.env.CAMP;
 const NEAR = 25;
-const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'freighter')];
+const TDM_MAPS = new Set(['freighter', 'hollow-farm', 'skyline-hotel']);
+const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => TDM_MAPS.has(l.id))];
 const MATCHES = Number(process.argv[2] ?? 6);
 const LEVEL = (process.argv[3] ?? 'medium') as keyof typeof botDifficulties;
 for (const level of maps) {

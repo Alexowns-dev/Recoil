@@ -37,6 +37,8 @@ const NAMES: Record<string, string> = {
   'duel-3': 'Sky Crown',
   foundry: 'Foundry',
   freighter: 'Freighter',
+  'hollow-farm': 'Hollow Farm',
+  'skyline-hotel': 'Skyline Hotel',
   'test-room': 'Test room',
   'aim-range': 'Aim training',
 };

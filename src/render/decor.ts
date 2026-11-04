@@ -87,6 +87,8 @@ export function levelTrims(level: LevelDef, style: StyleDef): ColoredBox[] {
   const out: ColoredBox[] = [];
   const boxes = level.boxes;
   for (const b of boxes) {
+    // Earth, leaves and boards have no stone trim (v3 M31).
+    if (b.look === 'grass' || b.look === 'dirt' || b.look === 'wood') continue;
     const base = new Color(b.color ?? style.materials[b.material]);
     const light = base.clone().lerp(new Color(style.edgeColor), 0.25);
     const dark = base.clone().multiplyScalar(0.72);

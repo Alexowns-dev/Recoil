@@ -1,4 +1,4 @@
-import type { Box, Material, Waypoint } from '../sim/types';
+import type { Box, BoxLook, Material, Waypoint } from '../sim/types';
 
 /** m: one container's height. */
 export const CONTAINER_H = 2.6;
@@ -20,10 +20,12 @@ export class MirrorBuilder {
     material: Material,
     color?: number,
     topColor?: number,
+    look?: BoxLook,
   ): void {
     const b: Box = { min: { x: x0, y: y0, z: z0 }, max: { x: x1, y: y1, z: z1 }, material };
     if (color !== undefined) b.color = color;
     if (topColor !== undefined) b.topColor = topColor;
+    if (look !== undefined) b.look = look;
     this.boxes.push(b);
   }
 
@@ -37,9 +39,10 @@ export class MirrorBuilder {
     material: Material,
     color?: number,
     topColor?: number,
+    look?: BoxLook,
   ): void {
-    this.add(x0, y0, z0, x1, y1, z1, material, color, topColor);
-    this.add(x0, y0, -z1, x1, y1, -z0, material, color, topColor);
+    this.add(x0, y0, z0, x1, y1, z1, material, color, topColor, look);
+    this.add(x0, y0, -z1, x1, y1, -z0, material, color, topColor, look);
   }
 
   /** A stack of `levels` containers on both sides (each its own box: the seams show). */

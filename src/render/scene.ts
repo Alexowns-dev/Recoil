@@ -1,3 +1,4 @@
+import { fieldDetail } from './fieldDetail';
 import {
   Color,
   NeutralToneMapping,
@@ -11,10 +12,10 @@ import { createEnvironment } from './environment';
 import { createIslesScenery, type IslesScenery } from './skyIsles';
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
-import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
+import { createLevelMaterial, setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
 import { levelTrims } from './decor';
 import { useGrading } from './grading';
-import { createLevelMesh } from './levelMesh';
+import { createBoxMesh, createLevelMesh } from './levelMesh';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 
@@ -74,6 +75,8 @@ export function buildWorldScene(
   const trims = world ? levelTrims(level, style) : [];
   const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0, trims);
   scene.add(levelMesh);
+  const field = world ? fieldDetail(level) : [];
+  if (field.length > 0) scene.add(createBoxMesh(field, createLevelMaterial()));
   const scenery = world ? createIslesScenery(level, style, world) : null;
   if (scenery) scene.add(...scenery.meshes);
   return { scene, environment, scenery, levelMaterial: levelMesh.material as ShaderMaterial };

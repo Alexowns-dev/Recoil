@@ -4,6 +4,8 @@ import { duel2 } from './duel2';
 import { duel3 } from './duel3';
 import { foundry } from './foundry';
 import { freighter } from './freighter';
+import { hollowFarm } from './hollowFarm';
+import { skylineHotel } from './skylineHotel';
 
 /** The fights a map is made for (v3 M28: the big ones host Team Deathmatch). */
 export type ArenaMode = 'duel' | 'brawl' | 'tdm';
@@ -66,6 +68,26 @@ export const ARENAS: readonly ArenaInfo[] = [
       'A freighter across the middle of the dock. Through the hold or over the deck, past the dry dock or through the rail yard.',
     brawlBots: 7,
     modes: ['tdm'],
+  },
+  {
+    level: hollowFarm,
+    name: 'Hollow Farm',
+    size: 'Huge',
+    mood: 'Morning',
+    blurb:
+      'A farm in a green valley. Dirt tracks to slide on, the orchard, the barn with its loft, the silo over it all.',
+    brawlBots: 7,
+    modes: ['brawl', 'tdm'],
+  },
+  {
+    level: skylineHotel,
+    name: 'Skyline Hotel',
+    size: 'Huge',
+    mood: 'Golden hour',
+    blurb:
+      'Two floors around an atrium above the clouds. Terraces with open edges, decks a dash away. Mind the drop.',
+    brawlBots: 7,
+    modes: ['brawl', 'tdm'],
   },
 ];
 

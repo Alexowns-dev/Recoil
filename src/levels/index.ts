@@ -6,6 +6,8 @@ import { duel2 } from './duel2';
 import { duel3 } from './duel3';
 import { foundry } from './foundry';
 import { freighter } from './freighter';
+import { hollowFarm } from './hollowFarm';
+import { skylineHotel } from './skylineHotel';
 import { playground } from './playground';
 import { rooftops } from './rooftops';
 import { spireRun } from './spireRun';
@@ -22,6 +24,8 @@ export const levels: Readonly<Record<string, LevelDef>> = {
   [duel3.id]: duel3,
   [foundry.id]: foundry,
   [freighter.id]: freighter,
+  [hollowFarm.id]: hollowFarm,
+  [skylineHotel.id]: skylineHotel,
   [testRoom.id]: testRoom,
   [aimRange.id]: aimRange,
 };

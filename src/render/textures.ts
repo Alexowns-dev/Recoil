@@ -29,8 +29,14 @@ export const SurfaceLayer = {
   plates: 4,
   /** Industrial walls: vertical corrugated cladding in 1 x 2 m sheets. */
   cladding: 5,
+  /** Bare earth (v3 M31): clods, pebbles and ruts. */
+  dirt: 6,
+  /** Boards (v3 M31): barns, parquet, desks. */
+  planks: 7,
+  /** Brick and laid stone (v3 M31): 0.5 x 0.25 m courses with mortar. */
+  brick: 8,
 } as const;
-const LAYERS = 6;
+const LAYERS = 9;
 
 export interface SurfaceTextures {
   detail: DataArrayTexture;
@@ -227,7 +233,37 @@ function painters(rng: Prng): Painter[] {
     t.cavity = 1 - seam * 0.55 - (1 - rib) * 0.18;
     t.height = rib * 0.8 - seam * 0.4;
   };
-  return [tiles, concrete, blocks, moss, plates, cladding];
+  const dirt: Painter = (u, v, t) => {
+    const big = coarse.at(u, v);
+    const small = fine.at(u, v);
+    const grit = pores.at(u, v);
+    const pebble = smooth(0.72, 0.8, blades.at(u, v));
+    t.albedo = 0.4 + (big - 0.5) * 0.3 + (small - 0.5) * 0.28 + pebble * 0.14;
+    t.rough = 0.86 + (grit - 0.5) * 0.16;
+    t.cavity = 1 - (1 - small) * 0.28;
+    t.height = big * 0.45 + small * 0.4 + pebble * 0.25;
+  };
+  const planks: Painter = (u, v, t) => {
+    // Boards 0.25 m wide, staggered butt joints every 2 m.
+    const { edge, id } = bricks(u, v, TEXTURE_METERS / 2, TEXTURE_METERS * 4, true);
+    const gap = 1 - smooth(0.004, 0.012, edge);
+    const grain = Math.sin((v * 90 + fine.at(u * 0.4, v * 3) * 9) * Math.PI);
+    const tint = 0.46 + (hash(id) - 0.5) * 0.2 + grain * 0.05 + (coarse.at(u, v) - 0.5) * 0.1;
+    t.albedo = mix(tint, 0.18, gap);
+    t.rough = 0.6 + (pores.at(u, v) - 0.5) * 0.16;
+    t.cavity = 1 - gap * 0.7;
+    t.height = (1 - gap) * (0.82 + grain * 0.03);
+  };
+  const brick: Painter = (u, v, t) => {
+    const { edge, id } = bricks(u, v, TEXTURE_METERS * 2, TEXTURE_METERS * 4, true);
+    const mortar = 1 - smooth(0.006, 0.016, edge);
+    const tint = 0.46 + (hash(id) - 0.5) * 0.22 + (fine.at(u, v) - 0.5) * 0.14;
+    t.albedo = mix(tint, 0.62, mortar);
+    t.rough = mix(0.78, 0.92, mortar);
+    t.cavity = 1 - mortar * 0.5;
+    t.height = (1 - mortar) * (0.8 + (fine.at(u, v) - 0.5) * 0.12);
+  };
+  return [tiles, concrete, blocks, moss, plates, cladding, dirt, planks, brick];
 }
 
 function smooth(e0: number, e1: number, x: number): number {
@@ -255,7 +291,7 @@ function arrayTexture(data: Uint8Array, size: number, anisotropy: number): DataA
 
 export const SURFACE_LAYERS = LAYERS;
 /** Bump when a painter changes: browsers keep painted surfaces (surfacePrep.ts). */
-export const SURFACE_VERSION = 1;
+export const SURFACE_VERSION = 2;
 
 /** Painted texels of some layers (RGBA, layer-major), as a worker hands them back. */
 export interface SurfacePixels {
@@ -296,7 +332,7 @@ export function paintLayers(size: number, from: number, to: number): SurfacePixe
   const height = new Float32Array(size * size);
   const t: Texel = { albedo: 0, rough: 0, cavity: 0, height: 0 };
   // Height differences per texel -> normal slope; stronger for coarse surfaces.
-  const bump = [5, 3, 6, 2.5, 4, 3.5];
+  const bump = [5, 3, 6, 2.5, 4, 3.5, 4.5, 2.5, 4.5];
   for (let layer = from; layer < to; layer++) {
     const painter = paint[layer] as Painter;
     const base = (layer - from) * size * size * 4;

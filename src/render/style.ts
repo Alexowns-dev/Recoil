@@ -237,6 +237,48 @@ const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorl
     },
   },
   evening: EVENING,
+  // Hollow Farm (v3 M31): a green valley under a clear morning sky.
+  meadow: {
+    sky: 0xb8dcf2,
+    materials: { floor: 0x5f9440, wall: 0x9a8a70, platform: 0x8a6a45 },
+    topColors: { floor: 0x5f9440, wall: 0x7d6a50, platform: 0x8a6a45 },
+    shade: [0.5, 0.56, 0.62],
+    gridColor: 0x1a2412,
+    grid: [0.0, 0.0],
+    edgeColor: 0xf4efd8,
+    edgeAmount: 0.1,
+    world: {
+      skyTop: 0x3f86cc,
+      sunDir: [0.55, 0.62, 0.35],
+      sunColor: 0xfff0d2,
+      cloudLight: 0xffffff,
+      cloudShadow: 0xb0c4d4,
+      rockLight: 0x6d7d55,
+      rockDark: 0x46553a,
+      islandTop: 0x5f9440,
+    },
+  },
+  // Skyline Hotel (v3 M31): golden hour above the clouds.
+  skyline: {
+    sky: 0xf0c8a8,
+    materials: { floor: 0x8a5a3a, wall: 0xdcd5c6, platform: 0x6a5c50 },
+    topColors: { floor: 0x8a5a3a, wall: 0xc9c2b4, platform: 0x7a6a5c },
+    shade: [0.54, 0.5, 0.56],
+    gridColor: 0x1a1612,
+    grid: [0.0, 0.0],
+    edgeColor: 0xfff0d8,
+    edgeAmount: 0.14,
+    world: {
+      skyTop: 0x3a4f8c,
+      sunDir: [-0.65, 0.34, 0.45],
+      sunColor: 0xffbf82,
+      cloudLight: 0xffe6cc,
+      cloudShadow: 0xa8889a,
+      rockLight: 0x6a6f7c,
+      rockDark: 0x3c404c,
+      islandTop: 0x7a7f88,
+    },
+  },
 };
 
 /** The active style with a level's theme applied (the look of everything built after it). */

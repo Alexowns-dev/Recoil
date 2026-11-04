@@ -1,3 +1,4 @@
+import { SurfaceLayer } from './textures';
 import {
   BackSide,
   Color,
@@ -134,6 +135,91 @@ function levelRocks(level: LevelDef, style: StyleDef, w: IslesWorld): Mesh | nul
   return rocks.build(style, { near: 40, far: 140 });
 }
 
+/**
+ * Rolling hills and tree lines around a valley map (v3 M31): low, wide steps of green
+ * that fade into the distance, no floating islands.
+ */
+function farHills(cx: number, cz: number, radius: number): ColoredBox[] {
+  const rng = new Prng(91);
+  const out: ColoredBox[] = [];
+  const earth = new Color(0x5c6b3e);
+  for (let i = 0; i < 46; i++) {
+    const angle = (i / 46) * Math.PI * 2 + rng.spread(0.05);
+    const dist = radius + 30 + rng.next() * 230;
+    const x = cx + Math.cos(angle) * dist;
+    const z = cz + Math.sin(angle) * dist;
+    const half = 22 + rng.next() * 46;
+    const depth = 16 + rng.next() * 34;
+    const green = new Color(0x4f8238).lerp(new Color(0x8aa657), rng.next());
+    let h = 0;
+    for (let k = 0; k < 4; k++) {
+      const shrink = 1 - k * 0.22;
+      const next = h + 3 + rng.next() * 7;
+      out.push({
+        min: { x: x - half * shrink, y: h - 2, z: z - depth * shrink },
+        max: { x: x + half * shrink, y: next, z: z + depth * shrink },
+        side: earth,
+        top: green,
+        layerTop: SurfaceLayer.moss,
+        layerSide: SurfaceLayer.moss,
+      });
+      h = next;
+    }
+    // A clump of trees on top.
+    const dark = new Color(0x2f5f2a);
+    for (let k = 0; k < 3; k++) {
+      const tx = x + rng.spread(0.3) * half;
+      const tz = z + rng.spread(0.3) * depth;
+      const size = 2.2 + rng.next() * 2.4;
+      for (const [grow, y0, y1] of [
+        [1, 1.2, 2.4],
+        [0.62, 2.4, 3.2],
+      ] as const) {
+        out.push({
+          min: { x: tx - size * grow, y: h + y0 * size, z: tz - size * grow },
+          max: { x: tx + size * grow, y: h + y1 * size, z: tz + size * grow },
+          side: dark,
+          top: dark,
+          layerTop: SurfaceLayer.moss,
+          layerSide: SurfaceLayer.moss,
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** The tops of other towers around the hotel (v3 M31), rising out of the clouds. */
+function farTowers(cx: number, cz: number, radius: number, killY: number): ColoredBox[] {
+  const rng = new Prng(57);
+  const out: ColoredBox[] = [];
+  for (let i = 0; i < 38; i++) {
+    const angle = (i / 38) * Math.PI * 2 + rng.spread(0.07);
+    const dist = radius + 70 + rng.next() * 300;
+    const x = cx + Math.cos(angle) * dist;
+    const z = cz + Math.sin(angle) * dist;
+    const half = 9 + rng.next() * 18;
+    const depth = 9 + rng.next() * 18;
+    const top = -8 + rng.next() * 70;
+    const side = new Color(0x6c7486).lerp(new Color(0xc0a890), rng.next());
+    out.push({
+      min: { x: x - half, y: killY - 10, z: z - depth },
+      max: { x: x + half, y: top, z: z + depth },
+      side,
+      top: side.clone().multiplyScalar(0.6),
+    });
+    if (rng.next() < 0.5) {
+      out.push({
+        min: { x: x - half * 0.55, y: top, z: z - depth * 0.55 },
+        max: { x: x + half * 0.55, y: top + 6 + rng.next() * 10, z: z + depth * 0.55 },
+        side,
+        top: side.clone().multiplyScalar(0.6),
+      });
+    }
+  }
+  return out;
+}
+
 /** Far islands around the level, in the haze (some with ruined pillars). */
 function farIslands(
   level: LevelDef,
@@ -266,7 +352,13 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
   const farRocks = new RockBuilder(new Prng(78), w.rockLight, w.rockDark);
   const { cx, cz, radius } = levelBounds(level);
   const farBoxes =
-    water !== undefined ? farHarbor(cx, cz, radius, water) : farIslands(level, style, w, farRocks);
+    water !== undefined
+      ? farHarbor(cx, cz, radius, water)
+      : level.theme === 'meadow'
+        ? farHills(cx, cz, radius)
+        : level.theme === 'skyline'
+          ? farTowers(cx, cz, radius, level.killY)
+          : farIslands(level, style, w, farRocks);
   const far = createBoxMesh(farBoxes, createLevelMaterial(farFog));
   const meshes: Object3D[] = [sky, clouds, far];
   const rocks =

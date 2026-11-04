@@ -4,6 +4,7 @@
  * no download and no rendering. `npm run thumbs` makes them from the maps' real scenes; a
  * test checks every map has one. Run it again after changing how a map looks.
  */
+// (one file per map)
 const files = import.meta.glob<string>('../assets/thumbs/*.jpg', {
   eager: true,
   query: '?inline',

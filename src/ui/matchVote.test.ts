@@ -16,14 +16,13 @@ describe('map vote (v3 M29)', () => {
     }
   });
 
-  it('offers the map again only when the mode has no other (Team Deathmatch)', () => {
-    const o = voteOptions('freighter', 'tdm');
-    expect(
-      o
-        .slice(0, 2)
-        .map((x) => x.level)
-        .sort(),
-    ).toEqual(['foundry', 'freighter']);
+  it('Team Deathmatch offers two other maps (v3 M31: there are enough now)', () => {
+    const o = voteOptions('freighter', 'tdm')
+      .slice(0, 2)
+      .map((x) => x.level);
+    expect(o).toHaveLength(2);
+    expect(o).not.toContain('freighter');
+    expect(new Set(o).size).toBe(2);
   });
 
   it('a won Random is a map that was not on the cards', () => {
