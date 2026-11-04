@@ -205,18 +205,32 @@ function farTowers(cx: number, cz: number, radius: number, killY: number): Color
     const depth = 9 + rng.next() * 18;
     const top = -8 + rng.next() * 70;
     const side = new Color(0x6c7486).lerp(new Color(0xc0a890), rng.next());
+    const smooth = { layerTop: SurfaceLayer.plaster, layerSide: SurfaceLayer.plaster };
     out.push({
       min: { x: x - half, y: killY - 10, z: z - depth },
       max: { x: x + half, y: top, z: z + depth },
       side,
       top: side.clone().multiplyScalar(0.6),
+      ...smooth,
     });
+    // Rows of windows: a dark band around the tower, every floor or two.
+    const glass = side.clone().lerp(new Color(0x39506a), 0.7);
+    for (let y = top - 2; y > -12; y -= 4) {
+      out.push({
+        min: { x: x - half - 0.15, y: y - 1.4, z: z - depth - 0.15 },
+        max: { x: x + half + 0.15, y, z: z + depth + 0.15 },
+        side: glass,
+        top: glass,
+        ...smooth,
+      });
+    }
     if (rng.next() < 0.5) {
       out.push({
         min: { x: x - half * 0.55, y: top, z: z - depth * 0.55 },
         max: { x: x + half * 0.55, y: top + 6 + rng.next() * 10, z: z + depth * 0.55 },
         side,
         top: side.clone().multiplyScalar(0.6),
+        ...smooth,
       });
     }
   }

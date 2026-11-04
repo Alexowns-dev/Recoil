@@ -21,7 +21,7 @@ const HEAR_SHOT = 45;
 const GRUDGE = 3;
 
 /** Names of the Brawl bots (v2 M24), in entity order. */
-export const BRAWL_NAMES = ['Vex', 'Kilo', 'Nova', 'Rook', 'Juno', 'Ash', 'Zed', 'Mako'];
+export const BRAWL_NAMES = ['Vex', 'Kilo', 'Nova', 'Rook', 'Juno', 'Ash', 'Zed', 'Mako', 'Echo', 'Flux'];
 
 /**
  * A Brawl (v2 M24): the player and `botCount` bots, everyone against everyone. Each bot

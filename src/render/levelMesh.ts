@@ -34,9 +34,10 @@ const LOOKS: Record<BoxLook, { top: number; side: number }> = {
   grass: { top: SurfaceLayer.moss, side: SurfaceLayer.dirt },
   dirt: { top: SurfaceLayer.dirt, side: SurfaceLayer.dirt },
   wood: { top: SurfaceLayer.planks, side: SurfaceLayer.planks },
-  parquet: { top: SurfaceLayer.planks, side: SurfaceLayer.concrete },
+  parquet: { top: SurfaceLayer.planks, side: SurfaceLayer.plaster },
   brick: { top: SurfaceLayer.concrete, side: SurfaceLayer.brick },
-  plaster: { top: SurfaceLayer.concrete, side: SurfaceLayer.concrete },
+  plaster: { top: SurfaceLayer.plaster, side: SurfaceLayer.plaster },
+  stone: { top: SurfaceLayer.tiles, side: SurfaceLayer.plaster },
 };
 
 function axisValue(b: ColoredBox | Box, which: 'min' | 'max', axis: number): number {

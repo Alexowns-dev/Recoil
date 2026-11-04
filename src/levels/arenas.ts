@@ -85,8 +85,8 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Huge',
     mood: 'Golden hour',
     blurb:
-      'Two floors around an atrium above the clouds. Terraces with open edges, decks a dash away. Mind the drop.',
-    brawlBots: 7,
+      'Two floors around an atrium above the clouds, jump pads and a bridge between them. Terraces with open edges. Mind the drop.',
+    brawlBots: 10,
     modes: ['brawl', 'tdm'],
   },
 ];

@@ -13,6 +13,8 @@ const FLOOR_WEIGHT = 3;
 const FLOOR_GAP = 1.5;
 /** Ticks under a waypoint before the path is planned again. */
 const UNDER_TICKS = 45;
+/** Nearest waypoints tried for one in plain sight, when a walk starts. */
+const START_TRIES = 6;
 
 function flatDist(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
@@ -42,7 +44,7 @@ export class Navigator {
 
   constructor(
     private readonly waypoints: readonly Waypoint[],
-    boxes: readonly Box[] = [],
+    private readonly boxes: readonly Box[] = [],
     config?: GameConfig,
   ) {
     const n = waypoints.length;
@@ -122,6 +124,49 @@ export class Navigator {
   }
 
   /**
+   * Where a walk from `p` starts: the nearest waypoint in plain sight, not one through a wall
+   * (v3 M31 playtest: bots stood in room corners, pressing against the wall toward it).
+   */
+  private startNode(p: Readonly<Vec3>): number {
+    let after = -1;
+    let first = 0;
+    for (let tries = 0; tries < START_TRIES; tries++) {
+      let best = -1;
+      let bestDist = Infinity;
+      for (let i = 0; i < this.n; i++) {
+        const wp = (this.waypoints[i] as Waypoint).pos;
+        const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
+        if (d > after && d < bestDist) {
+          bestDist = d;
+          best = i;
+        }
+      }
+      if (best < 0) break;
+      if (tries === 0) first = best;
+      if (this.clearTo(p, best)) return best;
+      after = bestDist;
+    }
+    return first;
+  }
+
+  /** Nothing in the way from `p` to waypoint `i`, at knee and head height of a body. */
+  private clearTo(p: Readonly<Vec3>, i: number): boolean {
+    const wp = (this.waypoints[i] as Waypoint).pos;
+    dir.x = wp.x - p.x;
+    dir.y = wp.y - p.y;
+    dir.z = wp.z - p.z;
+    const len = Math.hypot(dir.x, dir.y, dir.z);
+    if (len < 1e-6) return true;
+    dir.x /= len;
+    dir.y /= len;
+    dir.z /= len;
+    from.x = p.x;
+    from.y = p.y + 1;
+    from.z = p.z;
+    return !raycastLevel(from, dir, this.boxes, len);
+  }
+
+  /**
    * Waypoint whose distance to `target` is closest to `range`, preferring ones near
    * `from` (the bot): it takes its range on its own side instead of walking around.
    */
@@ -191,7 +236,7 @@ export class Navigator {
   setGoal(start: Readonly<Vec3>, goal: number, threat = -1): void {
     if (goal === this.goal && this.path.length > 0) return;
     this.goal = goal;
-    const s = this.nearest(start);
+    const s = this.startNode(start);
     const { dist, prev, done, n } = this;
     dist.fill(Infinity);
     prev.fill(-1);

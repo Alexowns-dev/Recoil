@@ -263,7 +263,7 @@ const THEMES: Record<LevelTheme, Partial<StyleDef> & { world?: Partial<IslesWorl
     sky: 0xf0c8a8,
     materials: { floor: 0x8a5a3a, wall: 0xdcd5c6, platform: 0x6a5c50 },
     topColors: { floor: 0x8a5a3a, wall: 0xc9c2b4, platform: 0x7a6a5c },
-    shade: [0.54, 0.5, 0.56],
+    shade: [0.56, 0.48, 0.44],
     gridColor: 0x1a1612,
     grid: [0.0, 0.0],
     edgeColor: 0xfff0d8,

@@ -35,8 +35,10 @@ export const SurfaceLayer = {
   planks: 7,
   /** Brick and laid stone (v3 M31): 0.5 x 0.25 m courses with mortar. */
   brick: 8,
+  /** Smooth painted plaster (v3 M31 playtest): rooms, not bunkers. */
+  plaster: 9,
 } as const;
-const LAYERS = 9;
+const LAYERS = 10;
 
 export interface SurfaceTextures {
   detail: DataArrayTexture;
@@ -263,7 +265,13 @@ function painters(rng: Prng): Painter[] {
     t.cavity = 1 - mortar * 0.5;
     t.height = (1 - mortar) * (0.8 + (fine.at(u, v) - 0.5) * 0.12);
   };
-  return [tiles, concrete, blocks, moss, plates, cladding, dirt, planks, brick];
+  const plaster: Painter = (u, v, t) => {
+    t.albedo = 0.5 + (coarse.at(u, v) - 0.5) * 0.05 + (fine.at(u, v) - 0.5) * 0.025;
+    t.rough = 0.84;
+    t.cavity = 1;
+    t.height = 0.5 + (fine.at(u, v) - 0.5) * 0.015;
+  };
+  return [tiles, concrete, blocks, moss, plates, cladding, dirt, planks, brick, plaster];
 }
 
 function smooth(e0: number, e1: number, x: number): number {
@@ -291,7 +299,7 @@ function arrayTexture(data: Uint8Array, size: number, anisotropy: number): DataA
 
 export const SURFACE_LAYERS = LAYERS;
 /** Bump when a painter changes: browsers keep painted surfaces (surfacePrep.ts). */
-export const SURFACE_VERSION = 2;
+export const SURFACE_VERSION = 3;
 
 /** Painted texels of some layers (RGBA, layer-major), as a worker hands them back. */
 export interface SurfacePixels {

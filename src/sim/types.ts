@@ -7,7 +7,7 @@ export interface Vec3 {
 export type Material = 'floor' | 'wall' | 'platform';
 
 /** Render only (v3 M31): what a box is made of, beyond its material's default surfaces. */
-export type BoxLook = 'grass' | 'dirt' | 'wood' | 'parquet' | 'brick' | 'plaster';
+export type BoxLook = 'grass' | 'dirt' | 'wood' | 'parquet' | 'brick' | 'plaster' | 'stone';
 
 /** Axis-aligned box, the only level geometry primitive. */
 export interface Box {

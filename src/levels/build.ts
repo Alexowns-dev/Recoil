@@ -146,26 +146,32 @@ export function pitchedRoof(
   }
 }
 
+/** A bot graph's point: x, z and (other floors) the floor's height. */
+export type GraphPoint = readonly [number, number] | readonly [number, number, number];
+
 /**
  * A bot graph for a map mirrored in z: points north of the middle (mirrored south), points
  * on the middle line once; links among the north points (mirrored), from north points to
- * middle points (and from their mirror images), and among the middle points.
+ * middle points (and from their mirror images), and among the middle points. `jumps`: one
+ * way from a north point to a north point (mirrored), a jump pad's launch or a drop.
  */
 export function mirroredGraph(
-  north: readonly [number, number][],
-  middle: readonly [number, number][],
+  north: readonly GraphPoint[],
+  middle: readonly GraphPoint[],
   northLinks: readonly [number, number][],
   toMiddle: readonly [number, number][],
   middleLinks: readonly [number, number][],
+  jumps: readonly [number, number][] = [],
 ): Waypoint[] {
   const n = north.length;
   // Index: north 0..n-1, south n..2n-1, middle 2n...
-  const points: [number, number][] = [
+  const points: GraphPoint[] = [
     ...north,
-    ...north.map(([x, z]): [number, number] => [x, -z]),
+    ...north.map((p): GraphPoint => [p[0], -p[1], p[2] ?? 0]),
     ...middle,
   ];
   const links: number[][] = points.map(() => []);
+  const oneWay: number[][] = points.map(() => []);
   const link = (a: number, b: number): void => {
     (links[a] as number[]).push(b);
     (links[b] as number[]).push(a);
@@ -179,5 +185,16 @@ export function mirroredGraph(
     link(a + n, 2 * n + b);
   }
   for (const [a, b] of middleLinks) link(2 * n + a, 2 * n + b);
-  return points.map(([x, z], i) => ({ pos: { x, y: 0, z }, links: links[i] as number[] }));
+  for (const [a, b] of jumps) {
+    (oneWay[a] as number[]).push(b);
+    (oneWay[a + n] as number[]).push(b + n);
+  }
+  return points.map((p, i) => {
+    const wp: Waypoint = {
+      pos: { x: p[0], y: p[2] ?? 0, z: p[1] },
+      links: links[i] as number[],
+    };
+    if ((oneWay[i] as number[]).length > 0) wp.jumps = oneWay[i] as number[];
+    return wp;
+  });
 }
