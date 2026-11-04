@@ -14,6 +14,10 @@ export const CLIP_FIELDS = 11;
 export const SHOT_FIELDS = 11;
 /** Shots kept (eight SMGs firing the whole half minute fit). */
 const MAX_SHOTS = 4096;
+/** Per sound: time, name index, intensity, pan, placed (0/1), x, y, z. */
+export const SOUND_FIELDS = 8;
+/** Sounds kept (shots with their hits, steps of eight runners, for the half minute). */
+const MAX_SOUNDS = 12000;
 
 export const ALIVE = 1;
 export const GROUND = 2;
@@ -30,6 +34,13 @@ export interface ClipTrack {
   states: Float32Array;
   shotCount: number;
   shots: Float32Array;
+  /**
+   * Every sound the game played, as it played it (v3 M31 playtest: clips only had the
+   * shots). Clips from before that have none and replay the shots' sounds instead.
+   */
+  soundCount?: number;
+  sounds?: Float32Array;
+  soundNames?: string[];
 }
 
 /**
@@ -47,6 +58,10 @@ export class ClipRecorder {
   private head = 0;
   private shotCount = 0;
   private shotHead = 0;
+  private readonly sounds = new Float32Array(MAX_SOUNDS * SOUND_FIELDS);
+  private readonly soundIds = new Map<string, number>();
+  private soundCount = 0;
+  private soundHead = 0;
   private lastTick = -1;
   private readonly n: number;
 
@@ -111,9 +126,31 @@ export class ClipRecorder {
     this.shotCount = Math.min(MAX_SHOTS, this.shotCount + 1);
   }
 
+  /** Every sound as the game plays it; `at`: placed in the world there. */
+  noteSound(name: string, intensity: number, pan: number, x = 0, y = 0, z = 0, at = false): void {
+    let id = this.soundIds.get(name);
+    if (id === undefined) {
+      id = this.soundIds.size;
+      this.soundIds.set(name, id);
+    }
+    const o = this.soundHead * SOUND_FIELDS;
+    const s = this.sounds;
+    s[o] = (this.session.world.tick * 1000) / TICK_RATE;
+    s[o + 1] = id;
+    s[o + 2] = intensity;
+    s[o + 3] = pan;
+    s[o + 4] = at ? 1 : 0;
+    s[o + 5] = x;
+    s[o + 6] = y;
+    s[o + 7] = z;
+    this.soundHead = (this.soundHead + 1) % MAX_SOUNDS;
+    this.soundCount = Math.min(MAX_SOUNDS, this.soundCount + 1);
+  }
+
   reset(): void {
     this.frames = 0;
     this.shotCount = 0;
+    this.soundCount = 0;
     this.lastTick = -1;
   }
 
@@ -150,6 +187,29 @@ export class ClipRecorder {
       );
       shots[i * SHOT_FIELDS] = (shots[i * SHOT_FIELDS] as number) - t0;
     });
-    return { n, frames, time, states, shotCount: kept.length, shots };
+    const heard: number[] = [];
+    for (let i = 0; i < this.soundCount; i++) {
+      const slot = (this.soundHead - this.soundCount + i + MAX_SOUNDS) % MAX_SOUNDS;
+      if ((this.sounds[slot * SOUND_FIELDS] as number) >= t0) heard.push(slot);
+    }
+    const sounds = new Float32Array(heard.length * SOUND_FIELDS);
+    heard.forEach((slot, i) => {
+      sounds.set(
+        this.sounds.subarray(slot * SOUND_FIELDS, slot * SOUND_FIELDS + SOUND_FIELDS),
+        i * SOUND_FIELDS,
+      );
+      sounds[i * SOUND_FIELDS] = (sounds[i * SOUND_FIELDS] as number) - t0;
+    });
+    return {
+      n,
+      frames,
+      time,
+      states,
+      shotCount: kept.length,
+      shots,
+      soundCount: heard.length,
+      sounds,
+      soundNames: [...this.soundIds.keys()],
+    };
   }
 }

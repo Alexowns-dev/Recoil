@@ -10,6 +10,7 @@ import {
   SHIELD,
   SHOT_FIELDS,
   SLIDE,
+  SOUND_FIELDS,
   type ClipTrack,
 } from './clipTape';
 import type { KillCamShot } from './killCam';
@@ -38,6 +39,18 @@ export class ClipPlayer implements ViewSession {
   onShot: null = null;
   onEvent: null = null;
   onReplayShot: ((shot: Readonly<KillCamShot>) => void) | null = null;
+  /** Each recorded sound as playback passes it; `at`: placed at x, y, z. */
+  onReplaySound:
+    | ((
+        name: string,
+        intensity: number,
+        pan: number,
+        at: boolean,
+        x: number,
+        y: number,
+        z: number,
+      ) => void)
+    | null = null;
   /** The view: player's gun and its aim at this moment. */
   weapon = 0;
   ads = 0;
@@ -49,6 +62,9 @@ export class ClipPlayer implements ViewSession {
   readonly duration: number;
   private cursor = 0;
   private shotCursor = 0;
+  private soundCursor = 0;
+  /** Figures on the tape that this scene also has (an old clip may hold more). */
+  private readonly count: number;
   private a = 0;
   private b = 0;
   private k = 0;
@@ -73,6 +89,7 @@ export class ClipPlayer implements ViewSession {
     const entities = session.world.entities
       .slice(0, track.n)
       .map((e, i) => createEntity(i, e.pos, e.yaw, 0, config.weapon.maxHp, config.guns));
+    this.count = entities.length;
     this.world = { ...session.world, entities };
     this.player = entities[0] as EntityState;
     this.level = session.level;
@@ -101,8 +118,23 @@ export class ClipPlayer implements ViewSession {
     ) {
       this.shotCursor++;
     }
+    this.soundCursor = 0;
+    const sounds = track.sounds;
+    const heard = track.soundCount ?? 0;
+    while (
+      sounds &&
+      this.soundCursor < heard &&
+      (sounds[this.soundCursor * SOUND_FIELDS] as number) < this.t
+    ) {
+      this.soundCursor++;
+    }
     this.fresh = true;
     this.place();
+  }
+
+  /** The clip has its own sounds: its shots need not make theirs. */
+  get hasSounds(): boolean {
+    return this.track.sounds !== undefined;
   }
 
   /** Per frame: advances by `dtMs` of real time (when playing) and places the figures. */
@@ -119,7 +151,10 @@ export class ClipPlayer implements ViewSession {
       this.cursor++;
     }
     this.place();
-    if (this.playing) this.emitShots();
+    if (this.playing) {
+      this.emitShots();
+      this.emitSounds();
+    }
   }
 
   /** Puts the camera in the player's eyes or behind them. */
@@ -172,7 +207,7 @@ export class ClipPlayer implements ViewSession {
     const ta = track.time[this.a] as number;
     const tb = track.time[this.b] as number;
     this.k = tb > ta ? Math.min(1, Math.max(0, (this.t - ta) / (tb - ta))) : 0;
-    for (let i = 0; i < track.n; i++) this.unpack(i);
+    for (let i = 0; i < this.count; i++) this.unpack(i);
     this.weapon = this.player.weapon;
     this.ads = track.states[this.b * track.n * CLIP_FIELDS + 10] as number;
   }
@@ -196,6 +231,25 @@ export class ClipPlayer implements ViewSession {
     e.slideTicks = (flags & SLIDE) !== 0 ? 1 : 0;
     e.invulnerable = (flags & SHIELD) !== 0;
     e.weapon = s[o + 9] as number;
+  }
+
+  private emitSounds(): void {
+    const { sounds, soundNames, soundCount } = this.track;
+    if (!sounds || !soundNames) return;
+    while (this.soundCursor < (soundCount ?? 0)) {
+      const o = this.soundCursor * SOUND_FIELDS;
+      if ((sounds[o] as number) > this.t) return;
+      this.soundCursor++;
+      this.onReplaySound?.(
+        soundNames[sounds[o + 1] as number] as string,
+        sounds[o + 2] as number,
+        sounds[o + 3] as number,
+        sounds[o + 4] === 1,
+        sounds[o + 5] as number,
+        sounds[o + 6] as number,
+        sounds[o + 7] as number,
+      );
+    }
   }
 
   private emitShots(): void {

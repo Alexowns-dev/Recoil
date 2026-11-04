@@ -33,6 +33,7 @@ export class AudioEngine {
   private limiter: DynamicsCompressorNode | null = null;
   private masterVolume = 0.8;
   private sfxVolume = 1;
+  private failed = false;
 
   /** Call from a click or key handler. Safe to call repeatedly. */
   unlock(): void {
@@ -40,6 +41,7 @@ export class AudioEngine {
       try {
         this.ctx = new AudioContext();
       } catch {
+        this.failed = true;
         return; // no audio support
       }
       this.master = this.ctx.createGain();
@@ -79,6 +81,29 @@ export class AudioEngine {
       this.applyVolumes();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
+  /** Sound can play now; false while the browser holds it back (no click yet, interrupted). */
+  get running(): boolean {
+    return this.ctx?.state === 'running';
+  }
+
+  /** This browser has no audio at all (nothing to wait for). */
+  get unsupported(): boolean {
+    return this.failed;
+  }
+
+  /**
+   * Unlocks and waits until sound really runs: true once it does, false if the browser
+   * still holds it back after `ms` (it needs a click first).
+   */
+  async ready(ms = 400): Promise<boolean> {
+    this.unlock();
+    if (!this.ctx) return false;
+    if (this.ctx.state === 'running') return true;
+    const resumed = this.ctx.resume().then(() => true);
+    const late = new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), ms));
+    return Promise.race([resumed, late]);
   }
 
   /**

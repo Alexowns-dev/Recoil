@@ -7169,3 +7169,40 @@ body {
     opacity: 0;
   }
 }
+
+/* v3 M31: a clip waits here until the browser lets its sound play. */
+.clip-start {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  background: rgba(10, 14, 18, 0.82);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(6px);
+}
+
+.clip-start[hidden] {
+  display: none;
+}
+
+.clip-start i {
+  width: 0;
+  height: 0;
+  border-left: 12px solid #fff;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+}
+
+.clip-start:hover {
+  background: rgba(30, 38, 46, 0.92);
+}

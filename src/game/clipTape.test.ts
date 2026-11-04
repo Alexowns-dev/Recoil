@@ -48,4 +48,43 @@ describe('clips', () => {
     expect(player.player.pos.z).toBeLessThan(start);
     expect(player.player.pos.z).toBeGreaterThan(end.z);
   });
+
+  it('keeps every sound and plays it back in order, also after a seek (v3 M31 playtest)', () => {
+    const { session, recorder } = recorded(120);
+    recorder.noteSound('kill', 1, 0);
+    recorder.noteSound('enemyStep', 0.5, 0, 1, 2, 3, true);
+    for (let i = 0; i < 60; i++) {
+      session.tick(createInputCmd());
+      recorder.record();
+    }
+    const track = recorder.take()!;
+    const player = new ClipPlayer(session, track, session.world.config);
+    const heard: [string, boolean][] = [];
+    player.onReplaySound = (name, _i, _p, at) => heard.push([name, at]);
+    expect(player.hasSounds).toBe(true);
+    player.seek(0);
+    player.playing = true;
+    for (let i = 0; i < 400 && player.playing; i++) player.update(16);
+    expect(heard).toEqual([
+      ['kill', false],
+      ['enemyStep', true],
+    ]);
+    // Seeked past them: they do not sound again.
+    heard.length = 0;
+    player.seek(player.duration - 100);
+    player.playing = true;
+    for (let i = 0; i < 20 && player.playing; i++) player.update(16);
+    expect(heard).toEqual([]);
+  });
+
+  it('a clip with more figures than the scene does not break (old clips)', () => {
+    const { session, recorder } = recorded(120);
+    const track = recorder.take()!;
+    const wide = {
+      ...track,
+      n: track.n + 2,
+      states: new Float32Array(track.frames * (track.n + 2) * 11),
+    };
+    expect(() => new ClipPlayer(session, wide, session.world.config)).not.toThrow();
+  });
 });

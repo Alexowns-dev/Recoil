@@ -31,6 +31,16 @@ export function modeNameOf(level: LevelDef, query: URLSearchParams): string {
 export interface ClipControl {
   /** After every sim tick. */
   record(): void;
+  /** Every sound the game plays; `at`: placed in the world there. */
+  noteSound(
+    name: string,
+    intensity: number,
+    pan: number,
+    x?: number,
+    y?: number,
+    z?: number,
+    at?: boolean,
+  ): void;
   /** K: keeps the last 30 s (the picture is taken after the next frame is drawn). */
   request(): void;
   /** Right after a frame was drawn to `canvas`: takes a waiting picture and saves. */
@@ -74,6 +84,8 @@ export function createClips(
 
   return {
     record: () => recorder.record(),
+    noteSound: (name, intensity, pan, x, y, z, at) =>
+      recorder.noteSound(name, intensity, pan, x, y, z, at),
     request: () => {
       if (busy || pending) return;
       pending = recorder.take();
@@ -105,13 +117,17 @@ export function createClips(
         thumb,
         pinned: false,
       };
-      void saveClip(meta, track).then((ok) => {
-        busy = false;
-        say(
-          ok ? `Clip saved · ${Math.min(seconds, CLIP_SECONDS)} s` : 'Clip not saved (storage off)',
-          ok,
-        );
-      });
+      void saveClip(meta, track)
+        .catch(() => false)
+        .then((ok) => {
+          busy = false;
+          say(
+            ok
+              ? `Clip saved · ${Math.min(seconds, CLIP_SECONDS)} s`
+              : 'Clip not saved (storage off)',
+            ok,
+          );
+        });
     },
   };
 }

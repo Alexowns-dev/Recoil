@@ -3,7 +3,7 @@ import { robotUnlocked } from './unlocks';
 import { loadProfile } from './profile';
 import { levelFor } from './xp';
 import { createKillCam } from './killCamSetup';
-import { createClips } from './clips';
+import { createClips, type ClipControl } from './clips';
 import { createClipViewer, type LoadedClip } from './clipViewer';
 import type { KillCamShot } from './killCam';
 import { DynamicView } from '../render/dynamicView';
@@ -13,7 +13,7 @@ import { adsFraction, gunOf, gunSpread } from '../sim/gun';
 import { Buttons, SimEventKind, type InputCmd, type LevelDef } from '../sim/types';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
-import { GameAudio } from '../audio/gameAudio';
+import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
 import { playSound, playSoundAt } from '../audio/synth';
 import { Footsteps } from './footsteps';
 import { Minimap } from '../ui/minimap';
@@ -122,7 +122,10 @@ export function startApp(
   const audioEngine = new AudioEngine();
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
-  const audio = new GameAudio({
+  // What a clip keeps of the sound: all of it, as it plays (set once the clips exist).
+  let soundTape: ClipControl | null = null;
+  let tapePaused = false;
+  const speakers: SoundPlayer = {
     play: (name, intensity, pan) => {
       const out = audioEngine.output;
       if (out) playSound(out, name, intensity, pan);
@@ -130,6 +133,16 @@ export function startApp(
     playAt: (name, intensity, x, y, z) => {
       const out = audioEngine.output;
       if (out) playSoundAt(out, name, intensity, x, y, z);
+    },
+  };
+  const audio = new GameAudio({
+    play: (name, intensity, pan) => {
+      if (!tapePaused) soundTape?.noteSound(name, intensity ?? 1, pan ?? 0);
+      speakers.play(name, intensity, pan);
+    },
+    playAt: (name, intensity, x, y, z) => {
+      if (!tapePaused) soundTape?.noteSound(name, intensity, 0, x, y, z, true);
+      speakers.playAt?.(name, intensity, x, y, z);
     },
   });
   const botParam = new URLSearchParams(window.location.search).get('bot');
@@ -222,10 +235,13 @@ export function startApp(
   }
   // Clips (v3 M29): offline the last 30 s are always on tape; K keeps them.
   const clips = online || clip ? null : createClips(session, session.world.config, root);
+  soundTape = clips;
   // A replayed shot of the one whose eyes we see: out of the gun in view, with its kick.
-  const ownReplayShot = (shot: Readonly<KillCamShot>, weight: number): void => {
+  const ownReplayShot = (shot: Readonly<KillCamShot>, weight: number, silent = false): void => {
     weaponView.onFire();
-    audio.onShot({ ...shot, recoil: false, hitSomething: false, normal: shot.end, shooter: 0 });
+    if (!silent) {
+      audio.onShot({ ...shot, recoil: false, hitSomething: false, normal: shot.end, shooter: 0 });
+    }
     if (weight > 0) effects.shot(weaponView.muzzleWorld(camera, muzzle), shot.end, true, weight);
   };
   const killCam = fight
@@ -261,6 +277,7 @@ export function startApp(
         effects,
         sparks,
         audio,
+        speakers,
         engine: audioEngine,
         ownShot: ownReplayShot,
         exportFirst: new URLSearchParams(window.location.search).get('export') === '1',
@@ -545,6 +562,7 @@ export function startApp(
     lastRenderAt = now;
     viewer?.frame(now, camera);
     const replaying = viewer !== null || (killCam?.frame(now, camera) ?? false);
+    tapePaused = replaying; // a kill cam's sounds are not part of the game's tape
     session.interpolatedPosition(0, alpha, eye);
     entityView.update(alpha);
     dynamicView.update(session.world, alpha, performance.now() / 1000);

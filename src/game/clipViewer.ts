@@ -1,6 +1,7 @@
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { AudioEngine } from '../audio/engine';
-import type { GameAudio } from '../audio/gameAudio';
+import type { GameAudio, SoundPlayer } from '../audio/gameAudio';
+import type { SoundName } from '../audio/synth';
 import type { Effects } from '../render/effects';
 import type { EntityView } from '../render/entities';
 import type { HitBurst } from '../render/hitBurst';
@@ -14,8 +15,22 @@ import type { ViewSession } from './viewSession';
 
 /** Tracer weight per `WeaponId` (as in feedback.ts; the knife leaves none). */
 const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
-/** Video formats to try, best first (MP4 where the browser can record it). */
-const FORMATS = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+/**
+ * Video formats to try, best first (MP4 where the browser can record it). The sound's codec
+ * is named too: without it a browser may leave the sound out (v3 M31 playtest).
+ */
+const FORMATS = [
+  'video/mp4;codecs=avc1.640028,mp4a.40.2',
+  'video/mp4;codecs=avc1,opus',
+  'video/webm;codecs=vp9,opus',
+  'video/webm;codecs=vp8,opus',
+  'video/mp4',
+  'video/webm',
+];
+/** ms the recording runs on after the end, so the last sounds ring out. */
+const TAIL = 500;
+/** ms a video may take beyond the clip's length before it is given up. */
+const EXPORT_SLACK = 15000;
 
 export interface LoadedClip {
   meta: ClipMeta;
@@ -32,9 +47,11 @@ export interface ClipViewerDeps {
   effects: Effects;
   sparks: HitBurst;
   audio: GameAudio;
+  /** Plays the clip's recorded sounds. */
+  speakers: SoundPlayer;
   engine: AudioEngine;
   /** The player's own shot through the eyes: out of the gun in view, with its kick. */
-  ownShot(shot: Readonly<KillCamShot>, weight: number): void;
+  ownShot(shot: Readonly<KillCamShot>, weight: number, silent: boolean): void;
   /** Open the download panel at once (the menu's Download button). */
   exportFirst: boolean;
 }
@@ -112,6 +129,12 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     </div>
     <div class="clip-export" hidden><i></i><span>Recording video…</span></div>`;
   d.root.appendChild(bar);
+  // Browsers hold sound back until a click: then the clip waits, or its sound is lost.
+  const gate = document.createElement('button');
+  gate.className = 'clip-start';
+  gate.hidden = true;
+  gate.innerHTML = '<i></i><b>Click to play with sound</b>';
+  d.root.appendChild(gate);
   const q = <T extends HTMLElement>(sel: string): T => bar.querySelector(sel) as T;
   q('.clip-title b').textContent = d.clip.meta.mapName;
   q('.clip-title small').textContent = d.clip.meta.modeName;
@@ -129,10 +152,18 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
 
   player.onReplayShot = (shot) => {
     const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
-    if (shot.shooter === 0 && player.camera === 'eyes') d.ownShot(shot, weight);
+    if (shot.shooter === 0 && player.camera === 'eyes') d.ownShot(shot, weight, player.hasSounds);
     else {
       if (weight > 0) d.effects.shot(shot.origin, shot.end, false, weight);
-      d.audio.onShot({ ...shot, recoil: false, hitSomething: false, normal: shot.end, shooter: 1 });
+      if (!player.hasSounds) {
+        d.audio.onShot({
+          ...shot,
+          recoil: false,
+          hitSomething: false,
+          normal: shot.end,
+          shooter: 1,
+        });
+      }
     }
     if (shot.hitEntity >= 0) {
       dir.set(shot.end.x - shot.origin.x, shot.end.y - shot.origin.y, shot.end.z - shot.origin.z);
@@ -140,6 +171,29 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
       d.view.flash(shot.hitEntity, shot.headshot);
     }
   };
+
+  player.onReplaySound = (name, intensity, pan, at, x, y, z) => {
+    const sound = name as SoundName;
+    if (at) d.speakers.playAt?.(sound, intensity, x, y, z);
+    else d.speakers.play(sound, intensity, pan);
+  };
+
+  /** Plays once sound runs; until the browser allows it the clip waits behind the gate. */
+  const startWithSound = async (): Promise<void> => {
+    player.playing = false;
+    const ok = d.engine.unsupported || (await d.engine.ready());
+    gate.hidden = ok;
+    if (ok && !exporting) player.playing = true;
+  };
+  const openGate = (): void => {
+    if (gate.hidden) return;
+    void d.engine.ready(1000).then((ok) => {
+      if (!ok) return;
+      gate.hidden = true;
+      if (!exporting) player.playing = true;
+    });
+  };
+  gate.addEventListener('click', openGate);
 
   const setCamera = (cam: 'eyes' | 'chase'): void => {
     player.camera = cam;
@@ -150,50 +204,95 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     window.location.href = '?menu=clips';
   };
 
-  const download = async (): Promise<void> => {
-    if (exporting) return;
-    const type = FORMATS.find((f) => MediaRecorder.isTypeSupported(f));
-    if (!type) {
-      exportEl.hidden = false;
-      q('.clip-export span').textContent = 'This browser cannot record video.';
-      return;
-    }
-    exporting = true;
-    bar.classList.add('exporting');
-    exportEl.hidden = false;
-    d.engine.unlock();
+  const say = (text: string): void => {
+    q('.clip-export span').textContent = text;
+  };
+  /** Records one run through the clip. The result says what happened, for the bar. */
+  const record = async (type: string): Promise<string> => {
+    // Sound first: a recording started before it runs is silent or out of step.
+    const sound = await d.engine.ready(1000);
     compose(frameG, d.canvas, false);
     const stream = frameCanvas.captureStream(60);
-    for (const track of d.engine.captureStream()?.getAudioTracks() ?? []) stream.addTrack(track);
-    const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+    if (sound) {
+      for (const track of d.engine.captureStream()?.getAudioTracks() ?? []) stream.addTrack(track);
+    }
+    const stopTracks = (): void => {
+      for (const t of stream.getTracks()) t.stop();
+    };
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
+    } catch {
+      stopTracks();
+      return 'This browser cannot record video.';
+    }
     const parts: Blob[] = [];
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) parts.push(e.data);
     };
-    const done = new Promise<void>((resolve) => (recorder.onstop = () => resolve()));
+    const done = new Promise<void>((resolve) => {
+      recorder.onstop = () => resolve();
+      recorder.onerror = () => resolve();
+    });
     player.speed = 1;
     q('[data-click="speed"]').textContent = '1×';
+    player.playing = false;
     player.seek(0);
-    player.playing = true;
+    // The clip starts when the recorder really runs: picture and sound start together.
+    const started = new Promise<void>((resolve) => (recorder.onstart = () => resolve()));
     recorder.start(1000);
-    await new Promise<void>((resolve) => {
+    await started;
+    player.playing = true;
+    // Ends with the clip. A hidden tab draws nothing and would never get there.
+    const outcome = await new Promise<'done' | 'hidden' | 'late'>((resolve) => {
+      const giveUpAt = performance.now() + player.duration + EXPORT_SLACK;
       const wait = (): void => {
-        if (player.playing) window.setTimeout(wait, 100);
-        else resolve();
+        if (document.hidden) resolve('hidden');
+        else if (performance.now() > giveUpAt) resolve('late');
+        else if (player.playing) window.setTimeout(wait, 100);
+        else resolve('done');
       };
       wait();
     });
-    recorder.stop();
+    player.playing = false;
+    if (outcome === 'done') await new Promise((resolve) => window.setTimeout(resolve, TAIL));
+    if (recorder.state !== 'inactive') recorder.stop();
     await done;
-    for (const t of stream.getTracks()) t.stop();
+    stopTracks();
+    if (outcome === 'hidden') return 'Stopped: keep this tab open while it records.';
+    if (outcome === 'late') return 'Stopped: recording took too long.';
+    if (parts.length === 0) return 'The recording came out empty.';
     const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
     const stamp = new Date(d.clip.meta.createdAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const name = `recoil-${d.clip.meta.levelId}-${stamp}.${ext}`;
     downloadBlob(name, new Blob(parts, { type: type.split(';')[0] ?? type }));
+    return sound ? `Saved ${name}` : `Saved ${name} (no sound: the browser held it back)`;
+  };
+
+  const download = async (): Promise<void> => {
+    if (exporting) return;
+    const type = FORMATS.find((f) => MediaRecorder.isTypeSupported(f));
+    exportEl.hidden = false;
+    if (!type) {
+      say('This browser cannot record video.');
+      return;
+    }
+    exporting = true;
+    gate.hidden = true;
+    bar.classList.add('exporting');
+    say('Recording video…');
+    let result = 'The recording failed.';
+    try {
+      result = await record(type);
+    } catch {
+      player.playing = false;
+    }
     exporting = false;
     bar.classList.remove('exporting');
-    q('.clip-export span').textContent = `Saved ${name}`;
-    window.setTimeout(() => (exportEl.hidden = true), 3000);
+    say(result);
+    window.setTimeout(() => {
+      if (!exporting) exportEl.hidden = true;
+    }, 4000);
   };
 
   bar.addEventListener('click', (e) => {
@@ -202,6 +301,7 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     d.engine.unlock();
     if (el.dataset.click === 'back') back();
     if (exporting) return;
+    gate.hidden = true;
     if (el.dataset.click === 'toggle') {
       if (!player.playing && player.t >= player.duration) player.seek(0);
       player.playing = !player.playing;
@@ -218,6 +318,11 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') back();
     if (exporting) return;
+    if (!gate.hidden) {
+      e.preventDefault();
+      openGate();
+      return;
+    }
     if (e.code === 'Space') {
       e.preventDefault();
       q<HTMLButtonElement>('.clip-toggle').click();
@@ -230,7 +335,7 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     exportEl.hidden = false;
     q('.clip-export span').textContent = 'Click Download video to save it.';
     q('[data-click="download"]').classList.add('pulse');
-  }
+  } else void startWithSound();
 
   return {
     player,
@@ -243,6 +348,10 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     frame: (now, camera) => {
       const dt = now - lastNow;
       lastNow = now;
+      // Sound taken away while playing (the browser suspended it): wait for it, in step.
+      if (player.playing && !exporting && !d.engine.running && !d.engine.unsupported) {
+        void startWithSound();
+      }
       player.update(dt);
       player.aim(camera, dt);
       toggle.classList.toggle('playing', player.playing);
