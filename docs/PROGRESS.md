@@ -1071,6 +1071,61 @@
     a punch), four or more (a run, a ringing chord, a deep drop), every 5 kills without dying
     a streak sound (a sweep into a wide chord). Banners in TDM and Brawl grow per tier; from
     a triple on the screen edges glow gold; a head-shot kill marks gold.
+- **v3 M31 second pass (user, 2026-11-04: streak bar, sounds, death, map pictures, two maps, heal,
+  bot types, sniper pierce, clips).** Check 374 tests, build green; e2e without online 82 of 88
+  on the first run under load, the failures passed alone (one test expected the old count of
+  map cards, fixed).
+  - Clips: every sound the game plays goes on the tape as it plays (`ClipRecorder.noteSound`;
+    shots only before, so hits, kills, steps and reloads were missing); old clips replay
+    their shots' sounds. Causes of silent clips: a clip opens on a new page, where the
+    browser holds sound back until a click, and sounds in that time were lost; the video
+    recorder started before sound ran and named no audio codec. Now a clip waits behind
+    "Click to play with sound", a video starts when the recorder runs and sound is ready,
+    its formats name the audio codec, it cannot hang (hidden tab or timeout stop it with a
+    message). An e2e test decodes the downloaded file and checks it holds sound. A clip with
+    more figures than the scene no longer breaks.
+  - Death: the camera sank a fixed 1.25 m from any eye height (a crouch or slide went under
+    the floor) and hung in the air. Now it looks for the real ground at the moment of death
+    and rests 0.34 m above it, folding from standing height, falling (at most 1.3 s) from
+    higher, with a short skid that stops at walls; the view freezes at that moment and looks
+    down at most 0.5 rad. Over the void it holds still; a fast fall fades to black 10 m
+    above the kill line. Debris lands on the real ground (feet height was its floor in the
+    air). Death screen: grey and dim, a slim strip with a hairline filling to the respawn.
+  - Map pictures: no longer rendered by the menu. `npm run thumbs` (dev server running)
+    saves `src/assets/thumbs/<id>.jpg`, inlined in the code (`mapThumbs.ts`, about 140 kB), so
+    they show on a first visit's first frame. The warm-up keeps building arenas.
+  - Multi-kills: window 4 -> 3.5 s; a slim bar under the score runs down the time left and
+    names the next step. Sounds rebuilt: slams (power chords through a clipper, a transient,
+    a sub drop) climbing a minor line from 2 to 6 kills, pre-hits from 3, octave and air from
+    4, a third hit from 5; a three-hit streak sound. `npm run soundcheck`: loudness of the
+    first 0.5 s -18.6 (kill) -17.8 -14.5 -13.7 -12.3 -11.7 dB (kill + 2..6), rings 0.28 ->
+    0.86 s, bass share 47-51 %, peak <= 0.93 after the limiter. `?sounds=1` plays them all.
+    The gold frame is gone: clean white banners with a line drawing out, warmer per count.
+  - Heal: 50 HP per scored kill (ring-outs too) in Team Deathmatch and Brawl, bots too, not
+    in duels (`rules.killHeal`, `healKiller`); a green pulse on the bar and a soft sound.
+  - Sniper pierce (`gun.pierce` 2, `pierceDamage` 0.8; others 0): after the first body the
+    bullet goes on through up to 2 more, walls stop it, each body has its own head check
+    (head 150, 120, 96; body 80, 64, 51). Each further piece is a `pierced` ShotEvent (no
+    sound, no kick, not heard by bots), also online (protocol 11) and on clip tapes (the
+    flag rides on the weapon field, saved clips keep their layout).
+  - Bot types (`personality.ts`): rusher, flanker (was lurker), sniper, duelist (was jumper),
+    support (new, follows its nearest teammate). `rollTeam` mixes them per match and per
+    rematch: at most 2 of a type, 1 support, 1 sniper (2 from team size 5). Each type has
+    how deep it goes, how often it goes straight there (scaled by level: Easy about 40 % of
+    Insane) past far fights and callouts (this replaces the quiet-team pushes), and how
+    much it likes the high ground; climbs rest 10-22 -> 6-14 s; teams walk less near the
+    front (75 -> 40 % at most). Spawns: own half weight 10 -> 5. Enemy half, hard, 8 matches:
+    Foundry 18 %, Freighter 31 %; 4 matches: Hollow Farm 20 %, Skyline Hotel 37 %. Enemies
+    near a player in its base per minute: Foundry 2.63 (was 1.06 before the first pass), Freighter
+    2.53 (1.97), Hollow Farm 2.26, Skyline Hotel 2.64. Flips per match: 4, 12, 2, 18 of
+    about 90 respawns. High ground 1.3-4 % of the time: still low. Duels: hard vs medium
+    29:7, insane vs hard 34:3.
+  - Maps: Hollow Farm (`hollowFarm.ts`, theme `meadow`, 90 x 90 m) and Skyline Hotel
+    (`skylineHotel.ts`, theme `skyline`, 76 x 60 m plus decks), Brawl and TDM, 34-35 draw
+    calls. `Box.look`; surfaces dirt, planks, brick (6 -> 9 layers: +50 % texture memory);
+    far hills and far towers instead of islands; 420 tufts of thin grass blades, render only,
+    knee-low, not baked. Bots walk the ground floor (no slopes in the sim, steps need a
+    jump): upstairs only by recoil climbs.
 
 ## Decisions
 
@@ -1165,6 +1220,9 @@
 - **M10:** figures are visual only; the hit box stays the 0.8 x 1.8 m column. The new figures
   are slimmer than the hit box (fairness check: nothing but thin visors sticks out). Sprinting
   is state-free in the sim (a button per tick), so double-tap lives only in the input layer.
+- **v3 M31 second pass:** heal and pierce apply to bots too (same rules for all); no slopes in the
+  sim, terrain is low steps; map pictures are files in the project. The kill sound was made
+  stronger, the head shot sound kept.
 - **v3 M31 TDM map use:** behavior (pushes, deeper fronts) instead of new spawns. Reason: the
   spawns already score sight, distance and the own half and flip when the enemy holds the
   base; a team spawning in the middle would mix the halves toward a free-for-all.
@@ -1172,6 +1230,12 @@
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- v3 M31 second pass: nobody heard the new sounds: `?sounds=1` is for the user's ears. After a
+  NEW map picture Vitest may not see it (its transform cache is keyed by mapThumbs.ts's
+  content): edit that file once. Bots rarely go upstairs on Skyline Hotel. In Brawl all
+  bots may carry the rifle, so kills lean to the sniper. Pierce and heal were not played
+  online. Insane's hit rate was measured against moving bots, not against a player.
 
 - v3 M31 pass: the multi-kill sounds and the edge glow were checked by unit tests and a
   screenshot, not by ear. Bunny-hop fatigue changes the sim: online clients and servers of

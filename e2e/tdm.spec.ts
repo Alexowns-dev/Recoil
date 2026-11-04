@@ -56,7 +56,7 @@ test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v
   await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="tdm"]').click();
   await page.locator('[data-click="pick-map"]').click();
-  await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(3);
+  await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(5);
   await expect(page.locator('button[data-arena="duel-1"]')).toBeHidden();
   await page.locator('button[data-arena="freighter"]').click();
   await expect(page.locator('.play-sub')).toContainText('Freighter · 4 vs 4');

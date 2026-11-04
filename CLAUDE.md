@@ -20,6 +20,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - `npm run metrics`: movement metrics table for the current config
 - `npm run bench`: sim tick benchmark
 - `npm run duels`: 280 headless bot duels: exchange length, spawn kills, route variety (M7, v2 M22)
+- `npm run thumbs`: map pictures into `src/assets/thumbs` (dev server running; after changing a map's look)
+- `npm run soundcheck`: loudness and bass of the kill sounds (dev server running); `?sounds=1` plays them
 - `npm run spawns`: per duel arena, how many spawns are safe (out of sight) from each floor spot
 - `npm run server` / `dev:server`: online game server on :8787 (`-- --static dist` also serves
   the client); `test:e2e` starts it too
