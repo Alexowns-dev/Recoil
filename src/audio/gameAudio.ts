@@ -14,8 +14,8 @@ export interface SoundPlayer {
 const OWN_SHOT: SoundName[] = ['shot', 'sniperShot', 'smgShot', 'knifeSwing'];
 const ENEMY_SHOT: SoundName[] = ['enemyShot', 'enemySniper', 'enemySmg', 'enemyKnife'];
 
-/** Multi-kill layers by count (v3 M31): 2, 3, 4, 5, then 6 and more. */
-const MULTI: SoundName[] = ['multi2', 'multi3', 'multi4', 'multi5', 'multi6'];
+/** The kill sound by multi-kill count (v3 M31): 1, 2, 3, 4, then 5 and more. */
+const KILL_STAGES: SoundName[] = ['kill', 'kill2', 'kill3', 'kill4', 'kill5'];
 
 /** Landings slower than this stay silent (stepping off a curb). */
 const QUIET_LANDING = 3;
@@ -38,11 +38,8 @@ export class GameAudio {
   /** `tick`: the sim tick of the event (multi-kills count by it). */
   onSimEvent(e: Readonly<SimEvent>, tick = 0): void {
     if (e.kind === SimEventKind.kill && e.other === this.localEntity && e.entity !== e.other) {
-      const multi = this.streak.kill(tick);
-      this.player.play('kill');
+      this.ownKill(tick);
       this.player.play('shatter');
-      if (multi >= 2) this.player.play(MULTI[Math.min(multi, 6) - 2] as SoundName);
-      if (this.streak.spreeMark) this.player.play('spree');
       return;
     }
     if (e.kind === SimEventKind.kill && e.entity === this.localEntity) this.streak.death();
@@ -65,6 +62,17 @@ export class GameAudio {
       const intensity = Math.min(1, (e.value - QUIET_LANDING) / (HARD_LANDING - QUIET_LANDING));
       this.player.play('land', intensity);
     }
+  }
+
+  /** A kill of ours (ring-outs come here directly): the next stage of the kill sound. */
+  ownKill(tick: number): void {
+    const multi = this.streak.kill(tick);
+    this.player.play(KILL_STAGES[Math.min(multi, KILL_STAGES.length) - 1] as SoundName);
+  }
+
+  /** We are dead, by whatever (a fall leaves no kill event): the stages start over. */
+  ownDeath(): void {
+    this.streak.death();
   }
 
   /** `pan` and `distance` (m) place other players' shots; own shots ignore them. */

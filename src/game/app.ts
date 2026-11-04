@@ -451,6 +451,11 @@ export function startApp(
       nextMatch.start();
     };
   }
+  // A ring-out pays like a kill: the kill sound's next stage, the kill marker.
+  modes.onOwnRingOut = () => {
+    audio.ownKill(session.world.tick);
+    hud.flashKill(false);
+  };
   // After a fall or a duel respawn, face the direction of the respawn point.
   modes.onPlayerFacing = (yaw) => {
     look.yaw = yaw;
@@ -879,6 +884,8 @@ export function startApp(
     lastHp = p.hp;
     lastCharges = p.charges;
     hud.setSpeed(speed);
+    // Any death ends the multi-kill: a fall or a ring-out comes without a kill event.
+    if (!p.alive) audio.ownDeath();
     if (fight) hud.setStreak(audio.streak.remaining(session.world.tick), audio.streak.multi);
     hud.setCharges(p.charges, config.weapon.maxCharges);
     // No slide bars where slides are endless (practice).

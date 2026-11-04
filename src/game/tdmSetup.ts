@@ -96,6 +96,7 @@ export function createTdmSetup(
     tdmHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '', mine);
     if (mine) addXp(XP.assist);
     setup.onTdmScore?.(killer, victim, mine);
+    if (killer === 0 && reason === 'ringOut') setup.onOwnRingOut?.();
     if (killer >= 0) setup.onKill?.(killer, victim);
   };
   mode.onFinish = (winner) => {

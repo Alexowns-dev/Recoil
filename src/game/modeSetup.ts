@@ -63,6 +63,8 @@ export interface ModeSetup {
   /** Duels with the round flow (M21): scores and the end go there instead of the HUD. */
   onDuelScore?: ((side: 0 | 1, reason: 'kill' | 'ringOut') => void) | null;
   onDuelFinish?: ((scores: readonly [number, number]) => void) | null;
+  /** v3 M31: the player knocked someone off the map (no kill event, the same reward). */
+  onOwnRingOut?: (() => void) | null;
   /** v2 M26 (final kill cam): a point scored, `killer` entity over `victim` entity. */
   onKill?: ((killer: number, victim: number) => void) | null;
   /** v2 M26: runs before the result screen (the final kill cam), then `done`. */
@@ -187,6 +189,7 @@ export function createModeSetup(
       dh.flashScore(side);
       tally.note(side === 0 ? 0 : duel.botEntity, side === 0 ? duel.botEntity : 0);
       setup.onDuelScore?.(side, reason);
+      if (side === 0 && reason === 'ringOut') setup.onOwnRingOut?.();
       const scorer = side === 0 ? 0 : duel.botEntity;
       setup.onKill?.(scorer, scorer === 0 ? duel.botEntity : 0);
     };

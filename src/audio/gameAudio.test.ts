@@ -26,27 +26,56 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
 }
 
 describe('GameAudio', () => {
-  it('multi-kills keep growing up to 6, a streak every 5 (v3 M31)', () => {
+  it('climbs the stages of the kill sound within the window, up to 5 (v3 M31)', () => {
     const f = fake();
     const audio = new GameAudio(f.player);
     const kill = (victim: number, tick: number): string[] => {
       f.played.length = 0;
       audio.onSimEvent({ kind: SimEventKind.kill, entity: victim, value: 0, other: 0 }, tick);
-      return f.played.map(([n]) => n).filter((n) => n !== 'kill' && n !== 'shatter');
+      return f.played.map(([n]) => n).filter((n) => n !== 'shatter');
     };
-    expect(kill(1, 0)).toEqual([]);
-    expect(kill(2, 120)).toEqual(['multi2']);
-    expect(kill(3, 300)).toEqual(['multi3']);
-    expect(kill(4, 400)).toEqual(['multi4']);
-    expect(kill(5, 500)).toEqual(['multi5', 'spree']);
-    expect(kill(5, 600)).toEqual(['multi6']);
-    expect(kill(5, 700)).toEqual(['multi6']);
-    // More than 3.5 s later: a single kill again, the spree goes on.
-    expect(kill(6, 1000)).toEqual([]);
-    // Dying ends both.
-    audio.onSimEvent({ kind: SimEventKind.kill, entity: 0, value: 0, other: 1 }, 1010);
-    expect(kill(7, 1020)).toEqual([]);
-    expect(audio.streak.spree).toBe(1);
+    expect(kill(1, 0)).toEqual(['kill']);
+    expect(kill(2, 120)).toEqual(['kill2']);
+    expect(kill(3, 300)).toEqual(['kill3']);
+    expect(kill(4, 400)).toEqual(['kill4']);
+    expect(kill(5, 500)).toEqual(['kill5']);
+    expect(kill(5, 600)).toEqual(['kill5']);
+    // More than 3.5 s later: stage 1 again.
+    expect(kill(6, 1000)).toEqual(['kill']);
+  });
+
+  it('starts the stages over on every death, also a fall without a kill event', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    const kill = (tick: number): SoundName => {
+      f.played.length = 0;
+      audio.onSimEvent({ kind: SimEventKind.kill, entity: 1, value: 0, other: 0 }, tick);
+      return f.played[0]![0];
+    };
+    kill(0);
+    expect(kill(60)).toBe('kill2');
+    audio.onSimEvent({ kind: SimEventKind.kill, entity: 0, value: 0, other: 1 }, 70);
+    expect(kill(80)).toBe('kill');
+    expect(kill(90)).toBe('kill2');
+    audio.ownDeath();
+    expect(kill(100)).toBe('kill');
+  });
+
+  it('counts a ring-out as a kill for the stages', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.ownKill(0);
+    audio.onSimEvent({ kind: SimEventKind.kill, entity: 1, value: 0, other: 0 }, 60);
+    audio.ownKill(120);
+    expect(f.played.map(([n]) => n)).toEqual(['kill', 'kill2', 'shatter', 'kill3']);
+  });
+
+  it('a new match (ticks from 0 again) is no multi-kill', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.ownKill(5000);
+    audio.ownKill(10);
+    expect(f.played.map(([n]) => n)).toEqual(['kill', 'kill']);
   });
 
   it('plays each gun its own shot, the whoosh only for a spent charge (M16)', () => {

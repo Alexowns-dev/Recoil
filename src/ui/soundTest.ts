@@ -3,16 +3,16 @@ import { playSound, type SoundName } from '../audio/synth';
 import { loadSettings } from '../game/settings';
 
 const SETS: [string, SoundName[]][] = [
-  ['Kills', ['kill', 'headshot', 'multi2', 'multi3', 'multi4', 'multi5', 'multi6', 'spree']],
-  ['Hits and guns', ['hit', 'hurt', 'shot', 'sniperShot', 'smgShot', 'heal']],
+  ['Kill stages', ['kill', 'kill2', 'kill3', 'kill4', 'kill5']],
+  ['Hits and guns', ['hit', 'headshot', 'hurt', 'shot', 'sniperShot', 'smgShot', 'heal']],
 ];
-/** The kill sounds as they come in a streak: each kill with its layer, 0.7 s apart. */
-const STREAK: SoundName[] = ['multi2', 'multi3', 'multi4', 'multi5', 'multi6'];
+/** The kill sounds as they come in a streak, 0.7 s apart. */
+const STREAK: SoundName[] = ['kill', 'kill2', 'kill3', 'kill4', 'kill5'];
 
 /**
  * `?sounds=1` (v3 M31): every kill sound on a button, to listen and judge, at the game's
- * volume and through its mixer. A real kill plays `kill` and its layer together; the
- * buttons with a + do that.
+ * volume and through its mixer. A real kill also breaks the robot and marks the hit: the
+ * "As in a game" buttons play those along.
  */
 export function startSoundTest(root: HTMLElement): void {
   const engine = new AudioEngine();
@@ -33,16 +33,15 @@ export function startSoundTest(root: HTMLElement): void {
     row(title, names.map((n) => button(n, n)).join('')),
   ).join('')}${row(
     'As in a game',
-    STREAK.map((n, i) => button(`+${n}`, `kill + ${i + 2}`)).join('') +
+    STREAK.map((n, i) => button(`+${n}`, `Stage ${i + 1}`)).join('') +
       button('run', 'A whole streak'),
   )}`;
   panel.addEventListener('click', (e) => {
     const key = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound;
     if (!key) return;
     if (key === 'run') {
-      play('kill');
-      STREAK.forEach((n, i) => setTimeout(() => play('kill', n), 700 * (i + 1)));
-    } else if (key.startsWith('+')) play('kill', key.slice(1) as SoundName);
+      STREAK.forEach((n, i) => setTimeout(() => play(n, 'shatter', 'hit'), 700 * i));
+    } else if (key.startsWith('+')) play(key.slice(1) as SoundName, 'shatter', 'hit');
     else play(key as SoundName);
   });
   root.appendChild(panel);

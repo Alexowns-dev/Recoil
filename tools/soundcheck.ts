@@ -11,7 +11,7 @@ const page = await browser.newPage();
 await page.goto(`${base}/?sounds=1`);
 const rows = await page.evaluate(`(async () => {
   const { playSound } = await import('/src/audio/synth.ts');
-  const SETS = [['kill'], ['kill','multi2'], ['kill','multi3'], ['kill','multi4'], ['kill','multi5'], ['kill','multi6'], ['kill','multi5','spree'], ['headshot'], ['heal']];
+  const SETS = [['kill'], ['kill2'], ['kill3'], ['kill4'], ['kill5'], ['kill','shatter','hit'], ['kill5','shatter','hit'], ['kill','shatter','headshot'], ['headshot'], ['heal']];
   const out = [];
   for (const names of SETS) {
     const rate = 44100;

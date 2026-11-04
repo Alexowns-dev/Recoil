@@ -88,6 +88,7 @@ export function createBrawlSetup(
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
     brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
     setup.onBrawlScore?.(killer, victim, reason);
+    if (killer === 0 && reason === 'ringOut') setup.onOwnRingOut?.();
     if (killer >= 0) setup.onKill?.(killer, victim);
   };
   match.mode.onFinish = (ranking) => {

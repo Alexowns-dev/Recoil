@@ -31,12 +31,11 @@ export type SoundName =
   /** v2 M26: own footstep (quiet, centered) and another player's (placed in 3D). */
   | 'step'
   | 'enemyStep'
-  | 'multi2'
-  | 'multi3'
-  | 'multi4'
-  | 'multi5'
-  | 'multi6'
-  | 'spree'
+  /** The kill sound's stages (v3 M31): `kill` is the first, each replaces the one before. */
+  | 'kill2'
+  | 'kill3'
+  | 'kill4'
+  | 'kill5'
   | 'heal';
 
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
@@ -295,21 +294,27 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       boom(o, t, 90, 40, 0.55, 0.12);
       crunch(o, t, 1100, 0.3, 0.09);
       break;
-    case 'kill': // you finished them (v3 M31: more punch): a slam, a deep drop, a clean ding
-      crunch(o, t, 3400, 0.58, 0.06, 0.2);
-      hiss(o, t, 'highpass', 6000, 3000, 0.26, 0.03);
-      stab(o, t, 82.4, 0.2, 0.2, 0.15);
-      boom(o, t, 120, 26, 0.95, 0.42, 0.25);
-      tone(o, t + 0.03, 'sine', 1975, 1970, 0.2, 0.36, 0.3);
-      tone(o, t + 0.03, 'sine', 2960, 2955, 0.08, 0.26);
-      tone(o, t + 0.03, 'triangle', 988, 985, 0.1, 0.22);
+    case 'kill':
+      killStage(o, t, 1);
       break;
-    case 'shatter': // a robot breaks apart: stone cracks and rattling pieces
-      hiss(o, t, 'highpass', 3500, 1200, 0.35, 0.12);
-      tone(o, t, 'sine', 120, 40, 0.45, 0.25);
+    case 'kill2':
+      killStage(o, t, 2);
+      break;
+    case 'kill3':
+      killStage(o, t, 3);
+      break;
+    case 'kill4':
+      killStage(o, t, 4);
+      break;
+    case 'kill5':
+      killStage(o, t, 5);
+      break;
+    case 'shatter': // a robot breaks apart, under the kill sound: stone cracks, rattling pieces
+      hiss(o, t, 'highpass', 3500, 1200, 0.16, 0.1);
+      tone(o, t, 'sine', 120, 40, 0.18, 0.2);
       for (let i = 0; i < 6; i++) {
         const at = t + 0.04 + Math.random() * 0.35;
-        tone(o, at, 'square', 900 + Math.random() * 1400, 600, 0.05, 0.04);
+        tone(o, at, 'square', 900 + Math.random() * 1400, 600, 0.025, 0.04);
       }
       break;
     case 'slide': // soft rush of sand under the feet
@@ -339,107 +344,38 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);
       break;
-    // Multi-kills (v3 M31 playtest: bells sounded like an arcade; heavier, more epic): on top
-    // of the kill sound a pitched slam that climbs and thickens with every kill.
-    case 'multi2':
-      slam(o, t + 0.05, 2);
-      break;
-    case 'multi3':
-      slam(o, t + 0.05, 3);
-      break;
-    case 'multi4':
-      slam(o, t + 0.05, 4);
-      break;
-    case 'multi5':
-      slam(o, t + 0.05, 5);
-      break;
-    case 'multi6':
-      slam(o, t + 0.05, 6);
-      break;
-    case 'spree': // a streak: three hits rising into a wide, long chord over the deepest drop
-      stab(o, t + 0.18, 98, 0.3, 0.32, 0.3);
-      impact(o, t + 0.18, 0.5, 0.3);
-      stab(o, t + 0.33, 123.5, 0.34, 0.34, 0.3);
-      impact(o, t + 0.33, 0.6, 0.35);
-      stab(o, t + 0.48, 146.8, 0.42, 1.5, 0.6);
-      stab(o, t + 0.48, 293.7, 0.2, 1.3, 0.6);
-      impact(o, t + 0.48, 0.85, 0.6);
-      boom(o, t + 0.48, 85, 22, 0.8, 1.0, 0.3);
-      hiss(o, t + 0.46, 'highpass', 7000, 1800, 0.14, 1.0, 0.7);
-      break;
   }
 }
 
-/**
- * A short, heavy transient: a distorted crack with a falling sub under it. `peak` scales
- * it, `send` how much rings in the room.
- */
-function impact(o: Out, t: number, peak: number, send = 0): void {
-  crunch(o, t, 3800, 0.55 * peak, 0.05, send);
-  hiss(o, t, 'highpass', 5200, 2600, 0.3 * peak, 0.035, send);
-  boom(o, t, 130, 36, 0.9 * peak, 0.24, send * 0.5);
+/** Semitones over the first stage: a rising line that ends an octave up. */
+const STAGE_STEPS = [0, 3, 5, 7, 12];
+/** Hz of the first stage's main note (D5). */
+const STAGE_ROOT = 587.3;
+/** dB louder per stage: the climb is in the pitch, not in the volume. */
+const STAGE_DB = 1;
+
+/** One synth pluck: a warm triangle, a little detuned sine and the octave very quietly. */
+function pluck(o: Out, t: number, f: number, peak: number, decay: number): void {
+  tone(o, t, 'triangle', f, f, 0.2 * peak, decay, 0.3);
+  tone(o, t, 'sine', f * 1.004, f * 1.004, 0.12 * peak, decay * 0.9, 0.3);
+  tone(o, t, 'sine', f * 2, f * 2, 0.05 * peak, decay * 0.5);
 }
 
 /**
- * A power chord (root, fifth, octave of saws) through a closing filter and the clipper:
- * thick and warm, no melody toy. `f` Hz, `peak`, `decay` s.
+ * The kill sound, stage 1 to 5 (v3 M31 playtest: climbing like a skin's kill sound in other
+ * shooters): always the same small hit and two rising notes, each stage higher and ringing
+ * a little longer. From stage 4 the top octave answers, so the last ones open up without
+ * getting heavy.
  */
-function stab(o: Out, t: number, f: number, peak: number, decay: number, send = 0): void {
-  const filter = o.ctx.createBiquadFilter();
-  filter.type = 'lowpass';
-  filter.Q.value = 1.2;
-  filter.frequency.setValueAtTime(Math.min(5200, f * 26), t);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(180, f * 2.2), t + decay);
-  const pre = o.ctx.createGain();
-  pre.gain.value = 0.32;
-  const shaper = drive(o.ctx);
-  pre.connect(filter);
-  filter.connect(shaper);
-  shaper.connect(envelope(o, t, peak, decay, 0.003, send));
-  for (const [ratio, detune] of [
-    [1, -5],
-    [1, 6],
-    [1.5, 0],
-    [2, 4],
-  ] as const) {
-    const osc = o.ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.value = f * ratio;
-    osc.detune.value = detune;
-    osc.connect(pre);
-    osc.start(t);
-    osc.stop(t + decay + 0.05);
-  }
-}
-
-/** Root of the slam per multi-kill count, in a rising minor line (A, C, D, E, G). */
-const SLAM_ROOT = [0, 0, 110, 130.8, 146.8, 164.8, 196];
-
-/**
- * The multi-kill sound: each count a higher root, a longer ring, a deeper tail; from 3 kills
- * a pre-hit (da-DUM), from 4 the octave and air on top, from 5 a third hit.
- */
-function slam(o: Out, t: number, n: number): void {
-  const f = SLAM_ROOT[n] as number;
-  const grow = (n - 2) / 4;
-  let at = t;
-  if (n >= 5) {
-    stab(o, at, f * 0.75, 0.22, 0.1);
-    impact(o, at, 0.42);
-    at += 0.075;
-  }
-  if (n >= 3) {
-    stab(o, at, f * 0.89, 0.24, 0.1);
-    impact(o, at, 0.46);
-    at += 0.085;
-  }
-  stab(o, at, f, 0.3 + 0.1 * grow, 0.34 + 0.6 * grow, 0.25 + 0.3 * grow);
-  impact(o, at, 0.62 + 0.3 * grow, 0.2 + 0.3 * grow);
-  boom(o, at, 95, 26, 0.5 + 0.35 * grow, 0.3 + 0.45 * grow, 0.2);
-  if (n >= 4) {
-    stab(o, at, f * 2, 0.13 + 0.08 * grow, 0.5 + 0.5 * grow, 0.5);
-    hiss(o, at - 0.01, 'highpass', 7000, 2200, 0.08 + 0.08 * grow, 0.45 + 0.4 * grow, 0.6);
-  }
+function killStage(o: Out, t: number, stage: number): void {
+  const f = STAGE_ROOT * 2 ** ((STAGE_STEPS[stage - 1] as number) / 12);
+  const peak = 10 ** (((stage - 1) * STAGE_DB) / 20);
+  const ring = 0.2 + 0.04 * stage;
+  crunch(o, t, 2600, 0.2 * peak, 0.04, 0.1);
+  boom(o, t, 130, 55, 0.34 * peak, 0.13, 0.1);
+  pluck(o, t + 0.012, f * 0.75, 0.8 * peak, 0.09);
+  pluck(o, t + 0.07, f, peak, ring);
+  if (stage >= 4) pluck(o, t + 0.128, f * 2, (stage === 5 ? 0.5 : 0.35) * peak, ring);
 }
 
 /**
