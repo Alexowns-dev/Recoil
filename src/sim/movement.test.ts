@@ -336,6 +336,67 @@ describe('auto-hop', () => {
   });
 });
 
+describe('bunny-hop fatigue (v3 M31 playtest)', () => {
+  /** Holds jump from a fast fall: per takeoff the jump speed and the horizontal speed. */
+  function hops(fatigue: boolean, count: number) {
+    const config = cloneConfig(defaultConfig);
+    config.movement.autoHop = true; // a held jump re-jumps on every landing
+    config.movement.hopFatigue = fatigue;
+    const s = createScenario(flatLevel(), config);
+    placeInAir(s, 0.5);
+    s.player.vel.x = 12;
+    s.cmd.buttons = Buttons.jump;
+    s.player.prevButtons = Buttons.jump;
+    const takeoffs: { up: number; speed: number }[] = [];
+    let wasGround = false;
+    run(s, 60 * 10, () => {
+      if (wasGround && !s.player.onGround && takeoffs.length < count) {
+        // The jump speed before this tick's gravity.
+        const up = s.player.vel.y + m.gravity * TICK_DT;
+        takeoffs.push({ up, speed: horizontalSpeed(s.player.vel) });
+      }
+      if (takeoffs.length >= count) s.cmd.buttons = 0;
+      wasGround = s.player.onGround;
+    });
+    return { s, takeoffs };
+  }
+
+  it('the first three hops are full, later ones lower and slower, never below the floor', () => {
+    const { takeoffs } = hops(true, 7);
+    const free = hops(false, 7).takeoffs;
+    for (let i = 0; i < 3; i++) expect(takeoffs[i]).toEqual(free[i]);
+    const up = takeoffs.map((t) => t.up / m.jumpVelocity);
+    expect(up[3]).toBeCloseTo(0.9, 9);
+    expect(up[4]).toBeCloseTo(0.8, 9);
+    expect(up[5]).toBeCloseTo(0.7, 9);
+    expect(up[6]).toBeCloseTo(0.7, 9);
+    for (let i = 3; i < 7; i++) {
+      expect(takeoffs[i]?.speed).toBeLessThan(free[i]?.speed as number);
+      expect(takeoffs[i]?.speed).toBeGreaterThanOrEqual(m.sprintMaxSpeed - 1e-9);
+    }
+  });
+
+  it('a few seconds without hopping bring it fully back', () => {
+    const { s } = hops(true, 7);
+    // hops() stopped hopping and ran on: the chain is gone after 3.6 s.
+    expect(s.player.hopChain).toBe(0);
+  });
+
+  it('jumps that are not chained hops cost nothing', () => {
+    const config = cloneConfig(defaultConfig);
+    config.movement.hopFatigue = true;
+    const s = createScenario(flatLevel(), config);
+    for (let i = 0; i < 6; i++) {
+      s.cmd.buttons = Buttons.jump;
+      run(s, 1);
+      expect(s.player.vel.y + m.gravity * TICK_DT).toBeCloseTo(m.jumpVelocity, 9);
+      s.cmd.buttons = 0;
+      runUntil(s, () => s.player.onGround);
+      run(s, 20); // a moment on the ground between jumps
+    }
+  });
+});
+
 describe('soft speed cap', () => {
   it('decays excess speed but never below the cap', () => {
     const s = createScenario();

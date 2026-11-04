@@ -27,6 +27,8 @@ export function hashWorld(world: World): number {
     mix(e.ticksSinceGrounded);
     mix(e.jumpedSinceGrounded ? 1 : 0);
     mix(e.jumpBufferTicks);
+    mix(e.hopChain);
+    mix(e.hopRestTicks);
     mix(e.prevButtons);
     mix(e.crouched ? 1 : 0);
     mix(e.slideTicks);

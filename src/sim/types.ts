@@ -208,6 +208,9 @@ export interface EntityState {
   jumpedSinceGrounded: boolean;
   /** Remaining ticks in which a buffered jump press is still honored. */
   jumpBufferTicks: number;
+  /** Chained bunny hops (v3 M31) and ticks until one step of fatigue comes back. */
+  hopChain: number;
+  hopRestTicks: number;
   prevButtons: number;
   /** Collision box is crouch height (also while sliding). */
   crouched: boolean;

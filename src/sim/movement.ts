@@ -33,11 +33,30 @@ export function tryJump(e: EntityState, cmd: Readonly<InputCmd>, m: MovementConf
   const coyote = e.ticksSinceGrounded <= secondsToTicks(m.coyoteTime) && !e.jumpedSinceGrounded;
   if (!wants || !(e.onGround || coyote)) return false;
 
-  e.vel.y = m.jumpVelocity;
+  e.vel.y = m.jumpVelocity * (m.hopFatigue ? hopFatigue(e, m) : 1);
   e.onGround = false;
   e.jumpedSinceGrounded = true;
   e.jumpBufferTicks = 0;
   return true;
+}
+
+/**
+ * A jump right on a landing chains a bunny hop (v3 M31): past the free hops it costs
+ * speed above sprint and returns a lower jump factor. Other jumps cost nothing.
+ */
+function hopFatigue(e: EntityState, m: MovementConfig): number {
+  if (!e.onGround || e.landTicks <= 0) return 1;
+  e.hopChain = Math.min(e.hopChain + 1, m.hopFreeHops + Math.ceil((1 - m.hopMinJump) / m.hopJumpLoss));
+  e.hopRestTicks = secondsToTicks(m.hopRecover);
+  const steps = e.hopChain - m.hopFreeHops;
+  if (steps <= 0) return 1;
+  const speed = Math.hypot(e.vel.x, e.vel.z);
+  if (speed > m.sprintMaxSpeed) {
+    const keep = (m.sprintMaxSpeed + (speed - m.sprintMaxSpeed) * (1 - m.hopSpeedLoss)) / speed;
+    e.vel.x *= keep;
+    e.vel.z *= keep;
+  }
+  return Math.max(m.hopMinJump, 1 - steps * m.hopJumpLoss);
 }
 
 /** Builds the horizontal wish direction from move axes and yaw (0 looks along -Z) into `wish`. */

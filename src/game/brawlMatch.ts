@@ -53,6 +53,7 @@ export class BrawlMatch {
     this.mode = new BrawlMode(arena, seed);
     config.weapon.infiniteAmmo = false;
     config.movement.infiniteSlides = false; // slides cost charges in fights
+    config.movement.hopFatigue = true; // endless bunny hops weaken
     this.session = new Session(level, config, this.mode, botCount);
     for (let i = 0; i < botCount; i++) this.bots.push(new Bot(arena, skill, seed * 31 + i + 1));
     this.playerBot = playerBot ? new Bot(arena, playerBot, seed * 31 + 999) : null;

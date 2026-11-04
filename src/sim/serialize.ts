@@ -6,7 +6,7 @@ import type { EntityState } from './types';
  * sim treats the same: it never divides by or takes the sign of a state value). Everything
  * the sim reads must be here, or client prediction drifts after reconciliation.
  */
-export const ENTITY_FIELDS = 49;
+export const ENTITY_FIELDS = 51;
 
 export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o] = e.pos.x;
@@ -58,6 +58,8 @@ export function writeEntity(e: EntityState, out: number[], o: number): void {
   out[o + 46] = e.slideDirX;
   out[o + 47] = e.slideDirZ;
   out[o + 48] = e.landTicks;
+  out[o + 49] = e.hopChain;
+  out[o + 50] = e.hopRestTicks;
 }
 
 export function readEntity(d: readonly number[], o: number, e: EntityState): void {
@@ -110,4 +112,6 @@ export function readEntity(d: readonly number[], o: number, e: EntityState): voi
   e.slideDirX = n(46);
   e.slideDirZ = n(47);
   e.landTicks = n(48);
+  e.hopChain = n(49);
+  e.hopRestTicks = n(50);
 }

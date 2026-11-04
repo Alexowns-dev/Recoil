@@ -107,6 +107,11 @@ function integrate(world: World, index: number, e: EntityState, cmd: Readonly<In
   }
   tickSlide(e, m);
   if (e.jumpBufferTicks > 0) e.jumpBufferTicks--;
+  if (e.hopChain > 0 && --e.hopRestTicks <= 0) {
+    // One step of hop fatigue back; within the free hops the chain is over.
+    e.hopChain = e.hopChain > m.hopFreeHops ? e.hopChain - 1 : 0;
+    e.hopRestTicks = secondsToTicks(m.hopRecover);
+  }
   if (e.staggerTicks > 0) e.staggerTicks--;
   if (e.landTicks > 0 && e.onGround) e.landTicks--;
 }

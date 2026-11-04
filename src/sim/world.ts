@@ -97,6 +97,8 @@ export function createEntity(
     ticksSinceGrounded: 0,
     jumpedSinceGrounded: false,
     jumpBufferTicks: 0,
+    hopChain: 0,
+    hopRestTicks: 0,
     prevButtons: 0,
     crouched: false,
     slideTicks: 0,
@@ -162,6 +164,8 @@ export function resetEntity(
   e.ticksSinceGrounded = 0;
   e.jumpedSinceGrounded = false;
   e.jumpBufferTicks = 0;
+  e.hopChain = 0;
+  e.hopRestTicks = 0;
   e.prevButtons = 0;
   e.crouched = false;
   e.slideTicks = 0;

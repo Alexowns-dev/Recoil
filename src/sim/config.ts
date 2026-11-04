@@ -60,6 +60,19 @@ export interface MovementConfig {
   jumpBuffer: number;
   /** Holding jump re-jumps on landing. */
   autoHop: boolean;
+  /**
+   * Bunny-hop fatigue (fights only, v3 M31 playtest): a jump within `landingTime` of a
+   * landing is a chained hop. The first `hopFreeHops` are full; each further one jumps
+   * `hopJumpLoss` lower (down to `hopMinJump` of the jump) and keeps only `1 - hopSpeedLoss`
+   * of its speed above sprint speed. Every `hopRecover` s without a chained hop one step
+   * comes back; below the free hops the chain resets.
+   */
+  hopFatigue: boolean;
+  hopFreeHops: number;
+  hopJumpLoss: number;
+  hopMinJump: number;
+  hopSpeedLoss: number;
+  hopRecover: number;
   /** m/s; ground speed limit while crouched (not sliding). */
   crouchMaxSpeed: number;
   /** m/s; minimum horizontal speed to start a slide. */
@@ -357,6 +370,13 @@ export const defaultConfig: GameConfig = {
     coyoteTime: 0.1,
     jumpBuffer: 0.1,
     autoHop: false,
+    // v3 M31 playtest (endless bunny hops too strong in fights): hops 4+ weaken, back in 3.6 s.
+    hopFatigue: false,
+    hopFreeHops: 3,
+    hopJumpLoss: 0.1,
+    hopMinJump: 0.7,
+    hopSpeedLoss: 0.15,
+    hopRecover: 0.9,
     crouchMaxSpeed: 3,
     // v3 M30 playtest: the slide also out of a walk, in the keys' direction (min speed
     // 4.5 -> 2.5, no sprint needed); faster than the burst it keeps its momentum (friction

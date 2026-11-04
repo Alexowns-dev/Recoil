@@ -29,6 +29,7 @@ export class DuelMatch {
     this.mode = new DuelMode(duel, seed);
     config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)
     config.movement.infiniteSlides = false; // slides cost charges in fights
+    config.movement.hopFatigue = true; // endless bunny hops weaken
     this.session = new Session(level, config, this.mode, 1);
     this.bot = new Bot(duel, botSkill, seed);
     this.playerBot = opponent ? new Bot(duel, opponent.skill, opponent.seed) : null;

@@ -96,6 +96,7 @@ export class TdmMatch {
     this.mode = new TdmMode(arena, teamSize, seed);
     config.weapon.infiniteAmmo = false;
     config.movement.infiniteSlides = false; // slides cost charges in fights
+    config.movement.hopFatigue = true; // endless bunny hops weaken
     this.lanes = arena.lanes ? [...arena.lanes] : laneGuess(arena, this.mode.axis);
     // Guns by role: only the sniper carries the rifle (v3 M29: snipers took over half the
     // kills when everyone had one); the others pick between pistol and SMG.
