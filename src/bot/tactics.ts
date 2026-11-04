@@ -84,6 +84,11 @@ export class Tactics {
     if (on) this.replanTicks = 0;
   }
 
+  repull(): void {
+    this.repick = true;
+    if (this.mode === Mode.roam) this.replanTicks = 0;
+  }
+
   /** Marks the waypoints in view from `meNode` as checked (every few ticks). */
   look(meNode: number, tick: number): void {
     this.tick = tick;

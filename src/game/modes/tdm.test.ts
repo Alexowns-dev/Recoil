@@ -142,16 +142,24 @@ describe('team deathmatch (v3 M28)', () => {
     for (let i = 0; i < m.botCount; i++) expect(m.laneOf[m.entityOf(i)]).toBeGreaterThanOrEqual(0);
   });
 
-  it('gives each team fixed roles, the rifle only to its sniper (v3 M29)', () => {
-    const m = match(4);
-    const roles = [0, 1].map((t) =>
-      m.mode.scores
-        .filter((s) => s.team === t && s.entity !== 0)
-        .map((s) => m.roleOf(s.entity))
-        .sort(),
-    );
-    expect(roles[0]).toEqual(['jumper', 'rusher', 'sniper']);
-    expect(roles[1]).toEqual(['jumper', 'lurker', 'rusher', 'sniper']);
+  it('mixes the bot types per match, never one type, the rifle only to a sniper (v3 M31)', () => {
+    const mixes = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const mixed = match(seed);
+      for (const t of [0, 1]) {
+        const team = mixed.mode.scores
+          .filter((s) => s.team === t && s.entity !== 0)
+          .map((s) => mixed.roleOf(s.entity));
+        expect(new Set(team).size).toBeGreaterThan(1);
+        expect(team.filter((r) => r === 'sniper').length).toBeLessThanOrEqual(1);
+        mixes.add(team.slice().sort().join());
+      }
+    }
+    expect(mixes.size).toBeGreaterThan(3);
+    // A seed with a sniper in it.
+    let seed = 1;
+    while (![...Array(7).keys()].some((i) => match(seed).roleOf(i + 1) === 'sniper')) seed++;
+    const m = match(seed);
     let rifles = 0;
     let other = 0;
     m.session.onShot = (shot) => {

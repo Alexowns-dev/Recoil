@@ -341,7 +341,8 @@ export class TdmMode implements GameMode {
       const score =
         Math.min(enemy, 45) +
         Math.max(0, 25 - mate) * 0.6 +
-        side * 10 +
+        // v3 M31 playtest: the own half counts less (10 -> 5): shorter ways to the front.
+        side * 5 +
         hash01(world.tick, entity * 131 + i, this.seed) * 12;
       if (score > bestScore) {
         bestScore = score;

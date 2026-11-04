@@ -137,6 +137,16 @@ export class Bot {
     return { ...p, aggression };
   }
 
+  /** Its style's numbers (with the level's drive). */
+  get traits(): Readonly<Personality> {
+    return this.personality;
+  }
+
+  /** The next roam plan drops the goal it walks to: its pull has moved (following someone). */
+  repull(): void {
+    this.tactics?.repull();
+  }
+
   /** Its style this round. */
   get style(): Personality['name'] {
     return this.personality.name;
@@ -408,8 +418,7 @@ export class Bot {
     // Now and then up onto a perch for the high ground: it takes over the walk, the view
     // out of a fight and the jump.
     const free = !reacting && !visible && mode !== Mode.retreat && mode !== Mode.hold;
-    const climb =
-      this.climber?.update(me, free, reacting, p.name === 'jumper', this.climbRng) ?? null;
+    const climb = this.climber?.update(me, free, reacting, p.highGround, this.climbRng) ?? null;
     const climbing = this.climber !== null && this.climber.phase === ClimbPhase.jump;
     if (climb) {
       wish.x = climb.wish.x;
@@ -428,7 +437,7 @@ export class Bot {
     // A recoil boost: jump, look straight down, fire once in the air (charged guns only).
     if (!climb && this.boostTicks === 0 && !reacting && me.onGround && mode !== Mode.hold) {
       // In a team match boosting is the jumper's thing; the others boost now and then.
-      const team = this.teamPlay && p.name !== 'jumper' ? 0.3 : 1;
+      const team = this.teamPlay && p.name !== 'duelist' ? 0.3 : 1;
       const roll = this.rng.next() < 0.0025 * p.jumpy * s.tactics * team;
       if (roll && gun.usesCharge && me.charges > 0 && safeAround(level.boxes, me, wish.x, wish.z)) {
         this.boostTicks = BOOST_TICKS;
@@ -537,7 +546,8 @@ export class Bot {
   private teamPace(me: EntityState, mode: Mode, p: Personality): void {
     if (--this.paceTicks <= 0) {
       this.paceTicks = secondsToTicks(this.rng.range(1.5, 4));
-      this.walking = this.rng.next() < 0.75 - p.aggression * 0.7;
+      // v3 M31 playtest: they walked up to 75 % of that time.
+      this.walking = this.rng.next() < 0.4 - p.aggression * 0.4;
     }
     const pull = this.pull;
     const near = pull !== null && Math.hypot(me.pos.x - pull.x, me.pos.z - pull.z) < 14;

@@ -7,9 +7,6 @@ import type { Perch } from './perches';
 const DEG = Math.PI / 180;
 /** s between two thoughts about going up (it is a thing a player does now and then). */
 const THINK_EVERY = 1.5;
-/** Chance per thought, by style: the jumper loves it, the others do it sometimes. */
-const CHANCE_JUMPER = 0.6;
-const CHANCE_OTHER = 0.2;
 /** m: perches further than this are not worth the walk. */
 const MAX_WALK = 32;
 /** s it gives up the walk there (plus a second per 4 m of the way), and stays on top. */
@@ -18,8 +15,8 @@ const WALK_TIMEOUT = 6;
 const STAY_MIN = 3;
 const STAY_MAX = 6;
 /** s after one climb before it thinks of the next. */
-const REST_MIN = 10;
-const REST_MAX = 22;
+const REST_MIN = 6;
+const REST_MAX = 14;
 /** m from the approach spot at which it starts the jump. */
 const AT_APPROACH = 0.8;
 
@@ -101,14 +98,14 @@ export class Climber {
   }
 
   /**
-   * Per tick. `free`: out of a fight and not falling back (it may go up now). `jumper`:
-   * its style. Returns the order, or null when the bot does as it would anyway.
+   * Per tick. `free`: out of a fight and not falling back (it may go up now). `chance`:
+   * how much its style likes the high ground, per think. Returns the order, or null when the bot does as it would anyway.
    */
   update(
     me: EntityState,
     free: boolean,
     fighting: boolean,
-    jumper: boolean,
+    chance: number,
     rng: Prng,
   ): ClimbOrder | null {
     const o = this.order;
@@ -124,7 +121,7 @@ export class Climber {
     if (this.phase === ClimbPhase.idle) {
       if (!free || this.restTicks > 0 || --this.thinkTicks > 0) return null;
       this.thinkTicks = secondsToTicks(THINK_EVERY);
-      if (rng.next() >= (jumper ? CHANCE_JUMPER : CHANCE_OTHER)) return null;
+      if (rng.next() >= chance) return null;
       const pick = this.pick(me, rng);
       if (pick < 0) return null;
       this.start(pick, me);

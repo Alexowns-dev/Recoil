@@ -7,7 +7,7 @@ import { addEntity, createWorld } from '../sim/world';
 import { BotAim } from '../bot/aim';
 import { BotMemory } from '../bot/memory';
 import { Navigator } from '../bot/navigation';
-import { rollPersonality } from '../bot/personality';
+import { rollPersonality, rollTeam } from '../bot/personality';
 
 const DEG = Math.PI / 180;
 
@@ -116,6 +116,16 @@ describe('bot navigation', () => {
 });
 
 describe('bot personality', () => {
+  it('draws mixed teams with at most one sniper (v3 M31)', () => {
+    const rng = new Prng(5);
+    for (let i = 0; i < 100; i++) {
+      const team = rollTeam(rng, 4);
+      expect(team).toHaveLength(4);
+      expect(new Set(team).size).toBeGreaterThan(1);
+      expect(team.filter((t) => t === 'sniper').length).toBeLessThanOrEqual(1);
+    }
+  });
+
   it('only plays sniper with a sniper', () => {
     const rng = new Prng(9);
     for (let i = 0; i < 50; i++) {

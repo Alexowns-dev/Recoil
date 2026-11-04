@@ -1,7 +1,8 @@
 import { Bot } from '../bot/bot';
-import type { Personality } from '../bot/personality';
+import { rollTeam, type Personality } from '../bot/personality';
 import { WeaponId } from '../sim/config';
 import { hash01 } from '../sim/gun';
+import { Prng } from '../sim/prng';
 import { visibleHeight } from '../bot/perception';
 import type { BotDifficulty, GameConfig } from '../sim/config';
 import {
@@ -27,32 +28,13 @@ const HEAR_SHOT = 45;
 /** s: a bot keeps hunting whoever hit it this long ago. */
 const GRUDGE = 3;
 /** How deep into the enemy half a lane's front lies (0 middle, 1 enemy base). */
-// v3 M31 playtest ("they stay in their own half"): front 0.3 -> 0.5, rotations 10-22 ->
-// 6-14 s and to depth 0.3-1.0 (was 0.05-0.7), a kill pushes up to the base (was 0.8).
-const FRONT_DEPTH = 0.5;
-/** s without contact before a bot rotates to another lane or depth (rolled in between). */
+/** s without contact before a bot moves on to another lane or depth (rolled in between). */
 const ROTATE_MIN = 6;
 const ROTATE_MAX = 14;
-/**
- * s an enemy goes without contact (a hit given or taken) before a team sends one bot deep
- * into the enemy half to look for it, and how often it sends one.
- */
-const PUSH_QUIET = 6;
-const PUSH_EVERY = 5;
-/**
- * s a push lasts at most: till then the bot ignores callouts, far shots and enemies it sees
- * beyond `PUSH_IGNORE` m (no long-range duel across the middle on its way).
- */
-const PUSH_TIME = 20;
+/** m: going straight for the enemy half, a bot ignores enemies further away than this. */
 const PUSH_IGNORE = 25;
-/**
- * Roles per team (v3 M29 playtest: too many snipers, all alike). The player's team has
- * three bots, the other four. Each role keeps its style and favorite gun all match.
- */
-const ROLES: readonly (readonly Personality['name'][])[] = [
-  ['rusher', 'jumper', 'sniper'],
-  ['sniper', 'rusher', 'jumper', 'lurker'],
-];
+/** Ticks between a support bot's looks at where its teammates went. */
+const FOLLOW_TICKS = 120;
 const MAX_ENTITIES = 32;
 
 /** Bot names (v3 M28): the player's teammates first, then the enemy team. */
@@ -84,12 +66,8 @@ export class TdmMatch {
   private readonly rotateAt: number[] = [];
   /** How deep each bot pushes (0 middle, 1 enemy base). */
   private readonly depth: number[] = [];
-  /** Tick of each entity's last hit given or taken; per team its next push and who goes. */
-  private readonly contact: number[] = [];
-  /** Tick until which each bot is on a push (see `push`). */
-  private readonly pushUntil: number[] = [];
-  private readonly pushAt = [0, 0];
-  private pushTurn = 0;
+  /** This stretch the bot goes straight for its pull, past far fights and callouts. */
+  private readonly forward: boolean[] = [];
   /** Per team and enemy: tick of the last sighting and where (x, y, z). */
   private readonly spotTick = [
     new Float64Array(MAX_ENTITIES).fill(-1e9),
@@ -106,7 +84,7 @@ export class TdmMatch {
   constructor(
     level: LevelDef,
     config: GameConfig,
-    skill: BotDifficulty,
+    private readonly skill: BotDifficulty,
     private readonly seed: number,
     playerBot?: BotDifficulty,
     readonly teamSize = 4,
@@ -118,18 +96,12 @@ export class TdmMatch {
     config.movement.infiniteSlides = false; // slides cost charges in fights
     config.movement.hopFatigue = true; // endless bunny hops weaken
     this.lanes = arena.lanes ? [...arena.lanes] : laneGuess(arena, this.mode.axis);
-    // Guns by role: only the sniper carries the rifle (v3 M29: snipers took over half the
-    // kills when everyone had one); the others pick between pistol and SMG.
+    // Types are drawn per match (v3 M31 playtest). Guns by type: only the sniper carries the
+    // rifle (v3 M29: snipers took over half the kills when everyone had one).
+    const roles = this.rollRoles(0);
     for (let i = 0; i < this.botCount; i++) {
-      const team = i + 1 < teamSize ? 0 : 1;
-      const roles = ROLES[team] as readonly Personality['name'][];
-      const k = team === 0 ? i : i + 1 - teamSize;
-      const role = roles[k % roles.length] as Personality['name'];
-      const weapons =
-        role === 'sniper'
-          ? [WeaponId.pistol, WeaponId.smg, WeaponId.sniper]
-          : [WeaponId.pistol, WeaponId.smg];
-      const bot = new Bot(arena, { ...skill, weapons }, seed * 31 + i + 1);
+      const role = roles[i] as Personality['name'];
+      const bot = new Bot(arena, { ...skill, weapons: this.gunsOf(role) }, seed * 31 + i + 1);
       bot.teamPlay = true;
       bot.setPersonality(role);
       this.bots.push(bot);
@@ -140,12 +112,24 @@ export class TdmMatch {
       : null;
     if (this.playerBot) {
       this.playerBot.teamPlay = true;
-      this.playerBot.setPersonality('lurker');
+      this.playerBot.setPersonality('flanker');
     }
     // The mode places everyone while the session is built: hook up afterwards.
     this.session = new Session(level, config, this.mode, this.botCount);
     this.mode.onRespawn = (entity, yaw) => this.respawned(entity, yaw);
     this.resetBots();
+  }
+
+  /** Each bot's type, the player's team first (`restarts`: a new mix for a new match). */
+  private rollRoles(restarts: number): Personality['name'][] {
+    const rng = new Prng((this.seed + restarts * 104729) >>> 0);
+    return [...rollTeam(rng, this.teamSize - 1), ...rollTeam(rng, this.teamSize)];
+  }
+
+  private gunsOf(role: Personality['name']): number[] {
+    return role === 'sniper'
+      ? [WeaponId.pistol, WeaponId.smg, WeaponId.sniper]
+      : [WeaponId.pistol, WeaponId.smg];
   }
 
   /** The role of `entity`'s bot (tools and tests). */
@@ -187,7 +171,13 @@ export class TdmMatch {
 
   restart(): void {
     this.mode.reseed(this.seed + ++this.restarts * 7919);
-    for (const b of this.bots) b.newRound();
+    const roles = this.rollRoles(this.restarts);
+    this.bots.forEach((b, i) => {
+      const role = roles[i] as Personality['name'];
+      b.setArms(this.gunsOf(role));
+      b.setPersonality(role);
+      b.newRound();
+    });
     this.playerBot?.newRound();
     this.session.restart();
     this.resetBots();
@@ -197,14 +187,11 @@ export class TdmMatch {
     const bot = this.botFor(entity);
     this.targets[entity] = -1;
     this.lives[entity] = (this.lives[entity] ?? 0) + 1;
-    this.contact[entity] = this.session.world.tick;
-    this.pushUntil[entity] = 0;
     if (bot) {
       bot.reset(yaw);
       // A new lane each life, spread over the team: its place in the team plus its lives.
       const lane = (entity + (this.lives[entity] as number)) % this.lanes.length;
-      this.depth[entity] = FRONT_DEPTH;
-      this.aim(entity, lane);
+      this.plan(entity, bot, lane);
     }
     this.onRespawn?.(entity, yaw);
   }
@@ -216,7 +203,7 @@ export class TdmMatch {
     const tick = this.session.world.tick;
     this.laneOf[entity] = lane;
     const across = this.lanes[lane] as number;
-    const along = this.mode.front(this.mode.teamOf(entity), this.depth[entity] ?? FRONT_DEPTH);
+    const along = this.mode.front(this.mode.teamOf(entity), this.depth[entity] ?? 0.5);
     if (this.mode.axis === 'z') bot.setPull(across, along);
     else bot.setPull(along, across);
     const roll = hash01(tick, entity * 17 + lane, this.seed);
@@ -224,15 +211,35 @@ export class TdmMatch {
   }
 
   /**
+   * Where `entity` goes next, by its type: how deep, whether straight there, which lane. A
+   * flanker keeps to the outer lanes, the others take what they are given.
+   */
+  private plan(entity: number, bot: Bot, lane: number): void {
+    const tick = this.session.world.tick;
+    const p = bot.traits;
+    const rollDepth = hash01(tick, entity, this.seed + 4);
+    const rollGo = hash01(tick, entity, this.seed + 6);
+    this.depth[entity] = p.reachMin + rollDepth * (p.reachMax - p.reachMin);
+    // The level scales the drive: Easy bots go a bit less than half as often as Insane ones.
+    this.forward[entity] = rollGo < p.drive * (0.4 + 0.7 * this.skill.aggression);
+    const n = this.lanes.length;
+    const outer = rollDepth < 0.5 ? 0 : n - 1;
+    this.aim(entity, p.name === 'flanker' ? outer : lane);
+  }
+
+  /**
    * Like players in a team match, bots do not stay on one spot: after a while without
-   * contact each one rotates, to the lane next door or deeper or back on its own (rolled).
+   * contact each one moves on, to the lane next door or across, and how deep its type likes.
    */
   private rotate(): void {
     const world = this.session.world;
     const tick = world.tick;
     for (let i = 0; i < this.botCount; i++) {
       const e = this.entityOf(i);
-      if (tick < (this.rotateAt[e] ?? 0) || !(world.entities[e] as EntityState).alive) continue;
+      if (!(world.entities[e] as EntityState).alive) continue;
+      const bot = this.bots[i] as Bot;
+      if (bot.traits.name === 'support' && tick % FOLLOW_TICKS === 0) this.follow(e, bot);
+      if (tick < (this.rotateAt[e] ?? 0)) continue;
       // Fighting or just hit: not now.
       if (tick - (this.lastHitTick[e] ?? -1e9) < 180) {
         this.rotateAt[e] = tick + 120;
@@ -241,39 +248,35 @@ export class TdmMatch {
       const roll = hash01(tick, e, this.seed + 3);
       const lane = this.laneOf[e] ?? 0;
       const n = this.lanes.length;
-      const next = roll < 0.55 ? (lane + (roll < 0.275 ? 1 : n - 1)) % n : lane;
-      this.depth[e] = 0.3 + hash01(tick, e, this.seed + 4) * 0.7;
-      this.aim(e, next);
+      this.plan(e, bot, roll < 0.7 ? (lane + (roll < 0.35 ? 1 : n - 1)) % n : lane);
     }
-    for (const team of [0, 1]) this.push(team, tick);
   }
 
   /**
-   * While an enemy has met nobody for a while (often the player holding back in its
-   * half), the team sends one bot deep into the enemy half on a rolled lane, like a
-   * player going to look for them; it knows no position (v3 M31 playtest).
+   * A support bot goes where its nearest teammate goes, sniper aside: it fights beside
+   * them. Alone it plays like the others (its own lane and depth).
    */
-  private push(team: number, tick: number): void {
-    if (tick < (this.pushAt[team] as number)) return;
+  private follow(entity: number, bot: Bot): void {
     const world = this.session.world;
-    const quiet = this.mode.scores.some(
-      (s) =>
-        s.team !== team &&
-        (world.entities[s.entity] as EntityState).alive &&
-        tick - (this.contact[s.entity] ?? 0) > PUSH_QUIET * 60,
-    );
-    if (!quiet) return;
-    for (let k = 0; k < this.botCount; k++) {
-      const e = this.entityOf((this.pushTurn + k) % this.botCount);
-      if (this.mode.teamOf(e) !== team || !(world.entities[e] as EntityState).alive) continue;
-      this.pushTurn = (this.pushTurn + k + 1) % this.botCount;
-      const roll = hash01(tick, e, this.seed + 5);
-      this.depth[e] = 1 + roll * 0.2;
-      this.pushUntil[e] = tick + PUSH_TIME * 60;
-      this.aim(e, Math.floor(roll * this.lanes.length * 7) % this.lanes.length);
-      this.pushAt[team] = tick + PUSH_EVERY * 60;
-      return;
+    const me = world.entities[entity] as EntityState;
+    const team = this.mode.teamOf(entity);
+    let best: EntityState | null = null;
+    let bestDist = Infinity;
+    for (const s of this.mode.scores) {
+      if (s.team !== team || s.entity === entity) continue;
+      const mate = world.entities[s.entity] as EntityState;
+      if (!mate.alive || this.botFor(s.entity)?.traits.name === 'sniper') continue;
+      const d = Math.hypot(mate.pos.x - me.pos.x, mate.pos.z - me.pos.z);
+      if (d < bestDist) {
+        bestDist = d;
+        best = mate;
+      }
     }
+    if (!best) return;
+    bot.setPull(best.pos.x, best.pos.z);
+    bot.repull();
+    // Not moved away by its schedule right after.
+    this.rotateAt[entity] = world.tick + FOLLOW_TICKS * 2;
   }
 
   private resetBots(): void {
@@ -284,9 +287,7 @@ export class TdmMatch {
     this.lives.length = 0;
     this.rotateAt.length = 0;
     this.depth.length = 0;
-    this.contact.length = 0;
-    this.pushUntil.length = 0;
-    this.pushAt.fill(0);
+    this.forward.length = 0;
     for (const t of this.spotTick) t.fill(-1e9);
     for (const e of this.mode.fighters(this.session)) {
       this.respawned(e, (entities[e] as EntityState).yaw);
@@ -301,12 +302,10 @@ export class TdmMatch {
       if (ev.kind === SimEventKind.damage && ev.other >= 0 && ev.other !== ev.entity) {
         this.lastAttacker[ev.entity] = ev.other;
         this.lastHitTick[ev.entity] = world.tick;
-        this.contact[ev.entity] = world.tick;
-        this.contact[ev.other] = world.tick;
       }
       // A kill: the killer pushes on into the gap it opened.
       if (ev.kind === SimEventKind.kill && ev.other >= 0 && this.botFor(ev.other)) {
-        this.depth[ev.other] = Math.min(1, (this.depth[ev.other] ?? FRONT_DEPTH) + 0.25);
+        this.depth[ev.other] = Math.min(1.2, (this.depth[ev.other] ?? 0.5) + 0.25);
         this.aim(ev.other, this.laneOf[ev.other] ?? 0);
       }
     }
@@ -349,7 +348,7 @@ export class TdmMatch {
   }
 
   private pushing(entity: number): boolean {
-    return this.session.world.tick < (this.pushUntil[entity] ?? 0);
+    return this.forward[entity] === true;
   }
 
   private isEnemy(self: number, other: number): boolean {
