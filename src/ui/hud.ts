@@ -52,6 +52,11 @@ export class Hud {
     this.streakFill = this.streakEl.querySelector('i i') as HTMLElement;
   }
 
+  /** Health came back: a soft green pulse on the bar. */
+  flashHeal(): void {
+    restartAnimation(this.hpEl, 'heal');
+  }
+
   showHp(on: boolean): void {
     this.hpEl.hidden = !on;
   }

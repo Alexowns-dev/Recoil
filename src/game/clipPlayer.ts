@@ -7,6 +7,7 @@ import {
   CLIP_FIELDS,
   CROUCH,
   GROUND,
+  PIERCED_SHOT,
   SHIELD,
   SHOT_FIELDS,
   SLIDE,
@@ -79,6 +80,7 @@ export class ClipPlayer implements ViewSession {
     hitEntity: -1,
     headshot: false,
     weapon: 0,
+    pierced: false,
   };
 
   constructor(
@@ -269,7 +271,9 @@ export class ClipPlayer implements ViewSession {
       shot.end.z = s[o + 7] as number;
       shot.hitEntity = s[o + 8] as number;
       shot.headshot = s[o + 9] === 1;
-      shot.weapon = s[o + 10] as number;
+      const weapon = s[o + 10] as number;
+      shot.pierced = weapon >= PIERCED_SHOT;
+      shot.weapon = shot.pierced ? weapon - PIERCED_SHOT : weapon;
       this.onReplayShot?.(shot);
     }
   }

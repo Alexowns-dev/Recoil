@@ -152,10 +152,11 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
 
   player.onReplayShot = (shot) => {
     const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
-    if (shot.shooter === 0 && player.camera === 'eyes') d.ownShot(shot, weight, player.hasSounds);
-    else {
+    if (shot.shooter === 0 && player.camera === 'eyes' && !shot.pierced) {
+      d.ownShot(shot, weight, player.hasSounds);
+    } else {
       if (weight > 0) d.effects.shot(shot.origin, shot.end, false, weight);
-      if (!player.hasSounds) {
+      if (!player.hasSounds && !shot.pierced) {
         d.audio.onShot({
           ...shot,
           recoil: false,

@@ -146,6 +146,12 @@ export interface GunConfig {
   recoilImpulse: number;
   /** The push needs and spends a kick charge (else every shot pushes a little, no charge). */
   usesCharge: boolean;
+  /**
+   * How many bodies a shot goes through and on to the next (v3 M31 playtest; 0: it stops in
+   * the first), and the share of damage and push left after each. Walls stop it.
+   */
+  pierce: number;
+  pierceDamage: number;
   /** m/s; pushes a hit entity along the shot direction, plus `impactUp` upward. */
   impactImpulse: number;
   impactUp: number;
@@ -197,6 +203,8 @@ export interface RulesConfig {
   tdmKills: number;
   tdmDuration: number;
   tdmRespawnDelay: number;
+  /** HP a kill gives back (v3 M31 playtest; Team Deathmatch and Brawl, up to `maxHp`). */
+  killHeal: number;
 }
 
 export interface GameConfig {
@@ -225,6 +233,8 @@ export const defaultGuns: GunConfig[] = [
     falloffMin: 1,
     recoilImpulse: 9,
     usesCharge: true,
+    pierce: 0,
+    pierceDamage: 1,
     impactImpulse: 6,
     impactUp: 2.5,
     magazine: 8,
@@ -252,6 +262,8 @@ export const defaultGuns: GunConfig[] = [
     falloffMin: 1,
     recoilImpulse: 11,
     usesCharge: true,
+    pierce: 2,
+    pierceDamage: 0.8,
     impactImpulse: 9,
     impactUp: 3,
     magazine: 5,
@@ -280,6 +292,8 @@ export const defaultGuns: GunConfig[] = [
     falloffMin: 0.6,
     recoilImpulse: 1.1,
     usesCharge: false,
+    pierce: 0,
+    pierceDamage: 1,
     impactImpulse: 1.4,
     impactUp: 0.4,
     magazine: 30,
@@ -309,6 +323,8 @@ export const defaultGuns: GunConfig[] = [
     falloffMin: 1,
     recoilImpulse: 0,
     usesCharge: false,
+    pierce: 0,
+    pierceDamage: 1,
     impactImpulse: 7,
     impactUp: 2,
     magazine: 0,
@@ -415,6 +431,7 @@ export const defaultConfig: GameConfig = {
     tdmKills: 50,
     tdmDuration: 480,
     tdmRespawnDelay: 2.5,
+    killHeal: 50,
   },
 };
 

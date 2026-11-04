@@ -72,6 +72,7 @@ for (const level of maps) {
       if (e.kind === SimEventKind.slideStart) slides++;
     };
     m.session.onShot = (shot) => {
+      if (shot.pierced) return;
       const e = world.entities[shot.shooter] as EntityState;
       const dx = shot.end.x - shot.origin.x;
       const dz = shot.end.z - shot.origin.z;

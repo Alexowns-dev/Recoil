@@ -7321,3 +7321,29 @@ body {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* v3 M31: health back after a kill. */
+.hud-hp.heal .hud-hp-fill {
+  animation: heal-pulse 0.7s ease-out;
+}
+
+.hud-hp.heal .hud-hp-value {
+  animation: heal-value 0.7s ease-out;
+}
+
+@keyframes heal-pulse {
+  0% {
+    box-shadow: 0 0 14px 3px rgba(120, 255, 170, 0.85);
+    filter: brightness(1.5);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(120, 255, 170, 0);
+    filter: brightness(1);
+  }
+}
+
+@keyframes heal-value {
+  0% {
+    color: #9dffc0;
+  }
+}

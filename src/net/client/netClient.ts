@@ -125,6 +125,7 @@ export class NetClient {
     headshot: false,
     recoil: false,
     weapon: 0,
+    pierced: false,
   };
   private readonly event: SimEvent = { kind: 0, entity: 0, value: 0, other: -1 };
 
@@ -240,7 +241,7 @@ export class NetClient {
     this.step(copy, tick);
     for (let i = 0; i < world.shotCount; i++) {
       const s = world.shots[i] as ShotEvent;
-      if (s.shooter !== ME) continue;
+      if (s.shooter !== ME || s.pierced) continue;
       // Hits only count once the server confirms them: no false hit markers.
       this.onShot?.({
         ...s,
@@ -433,6 +434,7 @@ export class NetClient {
     s.headshot = w[11] === 1;
     s.recoil = w[12] === 1;
     s.weapon = w[13] ?? 0;
+    s.pierced = w[14] === 1;
     s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
     if (s.shooter === ME) {
       if (s.hitEntity >= 0) this.onConfirmedHit?.(s);

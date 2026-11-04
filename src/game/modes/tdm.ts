@@ -1,6 +1,7 @@
 import { canSee } from '../../bot/perception';
 import { secondsToTicks } from '../../sim/config';
 import { hash01 } from '../../sim/gun';
+import { healKiller } from '../../sim/weapon';
 import {
   SimEventKind,
   type DuelDef,
@@ -247,6 +248,7 @@ export class TdmMode implements GameMode {
     assists.length = 0;
     if (k) {
       k.kills++;
+      healKiller(session.world, killer);
       this.teamKills[k.team] = (this.teamKills[k.team] as number) + 1;
       const window = secondsToTicks(ASSIST_TIME);
       for (const s of this.scores) {

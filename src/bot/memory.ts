@@ -80,7 +80,7 @@ export class BotMemory {
     // Shots of the last tick: the opponent's are loud.
     for (let i = 0; i < world.shotCount; i++) {
       const s = world.shots[i] as ShotEvent;
-      if (s.shooter !== foeIndex) continue;
+      if (s.shooter !== foeIndex || s.pierced) continue;
       this.hear(s.origin.x, s.origin.y - 1.6, s.origin.z, me, HEAR_SHOT * awareness, tick, rng);
     }
     // Landings and sprint steps nearby; a hit from the opponent tells roughly where it

@@ -42,6 +42,7 @@ function createShotEvent(): ShotEvent {
     headshot: false,
     recoil: false,
     weapon: 0,
+    pierced: false,
   };
 }
 

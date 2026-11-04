@@ -82,6 +82,10 @@ export class FeedbackController {
   private onShot(shot: Readonly<ShotEvent>): void {
     const { d } = this;
     const own = shot.shooter === 0;
+    if (shot.pierced) {
+      this.onPierced(shot, own);
+      return;
+    }
     // The ray starts at the eye; the player's beam starts visibly at the muzzle.
     const from = own ? d.weapon.muzzleWorld(d.camera, this.muzzle) : shot.origin;
     // The knife leaves no tracer.
@@ -117,6 +121,33 @@ export class FeedbackController {
       const { side, distance } = this.relative(shot.origin.x, shot.origin.z);
       d.audio.onShot(shot, Math.sin(side), distance);
     }
+  }
+
+  /** The bullet goes on through a body (v3 M31): its line, its next hit, no new shot. */
+  private onPierced(shot: Readonly<ShotEvent>, own: boolean): void {
+    const { d } = this;
+    const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
+    if (weight > 0) d.effects.shot(shot.origin, shot.end, own, weight);
+    this.dir.set(
+      shot.end.x - shot.origin.x,
+      shot.end.y - shot.origin.y,
+      shot.end.z - shot.origin.z,
+    );
+    this.dir.normalize();
+    if (shot.hitSomething && shot.hitEntity < 0) {
+      d.effects.impact(shot.end, shot.normal, MARK_SIZE[shot.weapon] ?? 0.14);
+    }
+    if (shot.hitEntity >= 0) {
+      d.sparks.spawn(shot.end, this.dir, shot.headshot);
+      d.entities.flash(shot.hitEntity, shot.headshot);
+      if (own) {
+        this.onOwnShot?.(true, shot.headshot);
+        d.hud.flashHit(shot.headshot);
+        this.countHeadshot(shot);
+        this.lastOwnHead = shot.headshot;
+      }
+    }
+    d.audio.onShot(shot);
   }
 
   private onEvent(event: Readonly<SimEvent>): void {

@@ -154,7 +154,8 @@ export class BrawlMatch {
       let heard = HEAR_SHOT;
       for (let i = 0; i < world.shotCount; i++) {
         const shot = world.shots[i] as ShotEvent;
-        if (shot.shooter === self || !(world.entities[shot.shooter] as EntityState).alive) continue;
+        if (shot.pierced || shot.shooter === self) continue;
+        if (!(world.entities[shot.shooter] as EntityState).alive) continue;
         const d = Math.hypot(shot.origin.x - me.pos.x, shot.origin.z - me.pos.z);
         if (d < heard) {
           heard = d;

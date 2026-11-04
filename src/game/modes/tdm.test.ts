@@ -165,26 +165,45 @@ describe('team deathmatch (v3 M28)', () => {
   });
 
   it('enemies come to a player who stays back in its base (v3 M31 playtest)', () => {
-    // No player bot: the player's seat stands where it spawned and never fights.
-    const m = new TdmMatch(foundry, cloneConfig(defaultConfig), medium, 4);
-    const world = m.session.world;
-    const me = world.entities[0] as EntityState;
-    const idle = createInputCmd();
     let visits = 0;
-    const near: boolean[] = [];
-    for (let t = 0; t < secondsToTicks(120); t++) {
-      m.tick(idle);
-      for (let i = 0; i < m.botCount; i++) {
-        const e = m.entityOf(i);
-        const b = world.entities[e] as EntityState;
-        const close =
-          m.mode.teamOf(e) === 1 &&
-          b.alive &&
-          Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z) < 25;
-        if (close && !near[i]) visits++;
-        near[i] = close;
+    for (let seed = 1; seed <= 4; seed++) {
+      // No player bot: the player's seat stands where it spawned and never fights.
+      const m = new TdmMatch(foundry, cloneConfig(defaultConfig), medium, seed);
+      const world = m.session.world;
+      const me = world.entities[0] as EntityState;
+      const idle = createInputCmd();
+      const near: boolean[] = [];
+      for (let t = 0; t < secondsToTicks(90); t++) {
+        m.tick(idle);
+        for (let i = 0; i < m.botCount; i++) {
+          const e = m.entityOf(i);
+          const b = world.entities[e] as EntityState;
+          const close =
+            m.mode.teamOf(e) === 1 &&
+            b.alive &&
+            Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z) < 25;
+          if (close && !near[i]) visits++;
+          near[i] = close;
+        }
       }
     }
-    expect(visits).toBeGreaterThanOrEqual(3);
+    expect(visits).toBeGreaterThanOrEqual(4);
+  });
+
+  it('a kill heals the killer once: 50 HP, up to the maximum (v3 M31 playtest)', () => {
+    const m = match(2);
+    const world = m.session.world;
+    const killer = world.entities[0] as EntityState;
+    const victim = world.entities[m.entityOf(m.botCount - 1)] as EntityState;
+    const idle = createInputCmd();
+    m.tick(idle);
+    killer.hp = 20;
+    victim.pendingDamage = 500;
+    victim.pendingDamageFrom = 0;
+    const before = m.mode.teamKills[0] as number;
+    m.tick(idle);
+    expect(m.mode.teamKills[0]).toBe(before + 1);
+    expect(killer.hp).toBeGreaterThanOrEqual(60);
+    expect(killer.hp).toBeLessThanOrEqual(70);
   });
 });

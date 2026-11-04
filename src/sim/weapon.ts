@@ -28,6 +28,17 @@ export function falloffDamage(gun: GunConfig, base: number, distance: number): n
   return Math.round(base * (1 - (1 - gun.falloffMin) * t));
 }
 
+/**
+ * A kill gives the killer health back, up to the maximum (v3 M31 playtest, Team Deathmatch
+ * and Brawl). Called once per scored kill, so once per kill; a killer who died in the same
+ * moment gets nothing.
+ */
+export function healKiller(world: World, killer: number): void {
+  const e = world.entities[killer];
+  if (!e?.alive) return;
+  e.hp = Math.min(world.config.weapon.maxHp, e.hp + world.config.rules.killHeal);
+}
+
 /** Unit view direction from yaw/pitch (yaw 0 looks along -Z, positive pitch looks up). */
 export function viewDirection(yaw: number, pitch: number, out = dir): typeof dir {
   const cp = Math.cos(pitch);
@@ -126,32 +137,17 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   viewDirection(yaw, pitch, dir);
 
   raycastLevel(origin, dir, world.dynamic.solids, gun.range ?? w.range);
-  const { entities } = world;
-  for (let i = 0; i < entities.length; i++) {
-    if (i === index) continue;
-    const target = entities[i] as EntityState;
-    if (!target.alive) continue;
-    // No friendly fire (v3 M28): the shot passes through a teammate.
-    if (e.team >= 0 && target.team === e.team) continue;
-    const seen = world.hitPosition?.(index, i) ?? target.pos;
-    raycastEntity(origin, dir, seen, hitExtents(target, config, targetExtents), i);
-  }
+  wall.hit = rayHit.hit;
+  wall.t = rayHit.t;
+  wall.nx = rayHit.nx;
+  wall.ny = rayHit.ny;
+  wall.nz = rayHit.nz;
+  wall.box = rayHit.box;
+  nearestTarget(world, index, 0);
 
   let headshot = false;
-  if (rayHit.entity >= 0) {
-    const target = entities[rayHit.entity] as EntityState;
-    // Head zone: the top `headZone` m of the target's (crouch-aware) box.
-    const top = target.pos.y + hitExtents(target, config, targetExtents).height;
-    headshot = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
-    if (!target.invulnerable) {
-      const base = headshot ? gun.headDamage : gun.damage;
-      target.pendingDamage += falloffDamage(gun, base, rayHit.t);
-      target.pendingDamageFrom = index;
-    }
-    target.pendingImpulse.x += dir.x * gun.impactImpulse;
-    target.pendingImpulse.y += dir.y * gun.impactImpulse + gun.impactUp;
-    target.pendingImpulse.z += dir.z * gun.impactImpulse;
-  } else if (rayHit.hit && rayHit.box >= 0) hitSolid(world, rayHit.box);
+  if (rayHit.entity >= 0) headshot = strike(world, index, gun, 1);
+  else if (rayHit.hit && rayHit.box >= 0) hitSolid(world, rayHit.box);
 
   // Charged guns push only with a charge left; the others push a little on every shot.
   const recoil = gun.recoilImpulse > 0 && (!gun.usesCharge || e.charges > 0);
@@ -169,6 +165,96 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
   kickView(e, gun, world.tick, key);
 
   recordShot(world, index, recoil, headshot, e.weapon);
+  if (rayHit.entity >= 0 && gun.pierce > 0) pierceOn(world, index, gun, e.weapon);
+}
+
+/** The level hit of the current shot (the ray test overwrites `rayHit`). */
+const wall = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, box: -1 };
+/** Who the current shot already went through. */
+const struck: number[] = [];
+
+/** Into `rayHit`: the wall or the nearest target before it, without the first `count` struck. */
+function nearestTarget(world: World, index: number, count: number): void {
+  rayHit.hit = wall.hit;
+  rayHit.t = wall.t;
+  rayHit.nx = wall.nx;
+  rayHit.ny = wall.ny;
+  rayHit.nz = wall.nz;
+  rayHit.box = wall.box;
+  rayHit.entity = -1;
+  const { entities, config } = world;
+  const e = entities[index] as EntityState;
+  for (let i = 0; i < entities.length; i++) {
+    if (i === index) continue;
+    const target = entities[i] as EntityState;
+    if (!target.alive) continue;
+    // No friendly fire (v3 M28): the shot passes through a teammate.
+    if (e.team >= 0 && target.team === e.team) continue;
+    let done = false;
+    for (let k = 0; k < count; k++) if (struck[k] === i) done = true;
+    if (done) continue;
+    const seen = world.hitPosition?.(index, i) ?? target.pos;
+    raycastEntity(origin, dir, seen, hitExtents(target, config, targetExtents), i);
+  }
+}
+
+/** Damage and push on the target in `rayHit`, `share` of them; true: in the head zone. */
+function strike(world: World, index: number, gun: GunConfig, share: number): boolean {
+  const { config } = world;
+  const target = world.entities[rayHit.entity] as EntityState;
+  // Head zone: the top `headZone` m of the target's (crouch-aware) box.
+  const top = target.pos.y + hitExtents(target, config, targetExtents).height;
+  const head = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
+  if (!target.invulnerable) {
+    const base = head ? gun.headDamage : gun.damage;
+    target.pendingDamage += Math.round(falloffDamage(gun, base, rayHit.t) * share);
+    target.pendingDamageFrom = index;
+  }
+  target.pendingImpulse.x += dir.x * gun.impactImpulse * share;
+  target.pendingImpulse.y += (dir.y * gun.impactImpulse + gun.impactUp) * share;
+  target.pendingImpulse.z += dir.z * gun.impactImpulse * share;
+  return head;
+}
+
+/**
+ * The bullet goes on along its line after the first body (v3 M31 playtest): through up to
+ * `gun.pierce` more, each with less damage, each with its own head check; a wall stops it.
+ */
+function pierceOn(world: World, index: number, gun: GunConfig, weapon: number): void {
+  struck[0] = rayHit.entity;
+  let count = 1;
+  let from = rayHit.t;
+  let share = 1;
+  for (let k = 0; k < gun.pierce; k++) {
+    nearestTarget(world, index, count);
+    share *= gun.pierceDamage;
+    if (rayHit.entity < 0) {
+      if (rayHit.hit && rayHit.box >= 0) hitSolid(world, rayHit.box);
+      recordPierced(world, index, from, false, weapon);
+      return;
+    }
+    const head = strike(world, index, gun, share);
+    recordPierced(world, index, from, head, weapon);
+    struck[count++] = rayHit.entity;
+    from = rayHit.t;
+  }
+}
+
+function recordPierced(
+  world: World,
+  shooter: number,
+  from: number,
+  headshot: boolean,
+  weapon: number,
+): void {
+  const before = world.shotCount;
+  recordShot(world, shooter, false, headshot, weapon);
+  if (world.shotCount === before) return;
+  const s = world.shots[before] as ShotEvent;
+  s.origin.x = origin.x + dir.x * from;
+  s.origin.y = origin.y + dir.y * from;
+  s.origin.z = origin.z + dir.z * from;
+  s.pierced = true;
 }
 
 function recordShot(
@@ -196,4 +282,5 @@ function recordShot(
   s.headshot = headshot;
   s.recoil = recoil;
   s.weapon = weapon;
+  s.pierced = false;
 }

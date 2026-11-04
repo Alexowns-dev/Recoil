@@ -126,6 +126,7 @@ export function startApp(
   const audioEngine = new AudioEngine();
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
+  let lastHp = 0;
   // What a clip keeps of the sound: all of it, as it plays (set once the clips exist).
   let soundTape: ClipControl | null = null;
   let tapePaused = false;
@@ -870,6 +871,12 @@ export function startApp(
     if (!killCam?.cam.playing && !paused) footsteps.update(dt, frameAlpha);
     minimap?.update(now, camera.rotation.y, p, session.world.entities);
     if (lastCharges >= 0 && p.charges > lastCharges && p.alive) audio.chargeReady();
+    // Health back after a kill (v3 M31): not the refill of a respawn.
+    if (p.alive && lastHp > 0 && p.hp > lastHp && !viewer) {
+      audio.heal();
+      hud.flashHeal();
+    }
+    lastHp = p.hp;
     lastCharges = p.charges;
     hud.setSpeed(speed);
     if (fight) hud.setStreak(audio.streak.remaining(session.world.tick), audio.streak.multi);

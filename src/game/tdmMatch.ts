@@ -393,7 +393,7 @@ export class TdmMatch {
       let heard = HEAR_SHOT;
       for (let i = 0; i < world.shotCount; i++) {
         const shot = world.shots[i] as ShotEvent;
-        if (!this.isEnemy(self, shot.shooter)) continue;
+        if (shot.pierced || !this.isEnemy(self, shot.shooter)) continue;
         if (!(world.entities[shot.shooter] as EntityState).alive) continue;
         const d = Math.hypot(shot.origin.x - me.pos.x, shot.origin.z - me.pos.z);
         if (d < heard) {

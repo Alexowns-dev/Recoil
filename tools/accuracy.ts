@@ -85,7 +85,7 @@ for (const [name, gun] of GUNS) {
         const w = m.session.world;
         for (let i = 0; i < w.shotCount; i++) {
           const s = w.shots[i];
-          if (!s || s.shooter !== m.botEntity || s.weapon !== gun) continue;
+          if (!s || s.pierced || s.shooter !== m.botEntity || s.weapon !== gun) continue;
           shots++;
           if (s.hitEntity === 0) {
             hits++;

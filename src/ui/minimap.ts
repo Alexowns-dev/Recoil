@@ -84,6 +84,7 @@ export class Minimap {
 
   /** Every shot: the shooter shows on the radar for a moment. */
   noteShot(shot: Readonly<ShotEvent>, now: number): void {
+    if (shot.pierced) return;
     this.pingAt[shot.shooter] = now;
     this.pingX[shot.shooter] = shot.origin.x;
     this.pingZ[shot.shooter] = shot.origin.z;

@@ -69,6 +69,13 @@ export class GameAudio {
 
   /** `pan` and `distance` (m) place other players' shots; own shots ignore them. */
   onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0): void {
+    // The bullet going on through a body: only your hit marker's sound.
+    if (shot.pierced) {
+      if (shot.shooter === this.localEntity && shot.hitEntity >= 0) {
+        this.player.play(shot.headshot ? 'headshot' : 'hit');
+      }
+      return;
+    }
     if (shot.shooter !== this.localEntity) {
       const name = ENEMY_SHOT[shot.weapon] ?? 'enemyShot';
       // Placed where it was fired: the distance falloff happens in 3D.
@@ -87,6 +94,11 @@ export class GameAudio {
   step(entity: number, x: number, y: number, z: number, intensity: number): void {
     if (entity === this.localEntity) this.player.play('step', intensity);
     else if (this.player.playAt) this.player.playAt('enemyStep', intensity, x, y + 0.1, z);
+  }
+
+  /** Health came back after a kill (v3 M31). */
+  heal(): void {
+    this.player.play('heal');
   }
 
   /** Online: hit sound once the server confirms an own hit. */

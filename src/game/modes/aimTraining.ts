@@ -105,7 +105,7 @@ export class AimTrainingMode implements GameMode {
     const player = world.entities[0] as EntityState;
     for (let i = 0; i < world.shotCount; i++) {
       const shot = world.shots[i];
-      if (!shot || shot.shooter !== 0) continue;
+      if (!shot || shot.shooter !== 0 || shot.pierced) continue;
       if (this.started) this.shots++;
       const d = this.rayDistance(shot.origin, shot.end);
       if (d === null) continue;

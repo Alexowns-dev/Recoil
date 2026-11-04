@@ -20,6 +20,7 @@ function shot(over: Partial<ShotEvent>): ShotEvent {
     headshot: false,
     recoil: true,
     weapon: 0,
+    pierced: false,
     ...over,
   };
 }

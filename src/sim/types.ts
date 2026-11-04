@@ -290,6 +290,11 @@ export interface ShotEvent {
   recoil: boolean;
   /** `WeaponId` that fired (M16). */
   weapon: number;
+  /**
+   * The same bullet going on through a body (v3 M31): `origin` is where it came out, one
+   * event per further target and one for its way on. No shot of its own: no sound, no kick.
+   */
+  pierced: boolean;
 }
 
 /** Kinds of `SimEvent`. */

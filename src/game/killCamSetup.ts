@@ -57,7 +57,7 @@ export function createKillCam(
   cam.onReplayShot = (shot) => {
     const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
     // The killer's own shots come out of the gun in view, with its kick.
-    if (shot.shooter === cam.killer) ownShot(shot, weight);
+    if (shot.shooter === cam.killer && !shot.pierced) ownShot(shot, weight);
     else if (weight > 0) effects.shot(shot.origin, shot.end, false, weight);
     if (shot.hitEntity >= 0) {
       dir.set(shot.end.x - shot.origin.x, shot.end.y - shot.origin.y, shot.end.z - shot.origin.z);

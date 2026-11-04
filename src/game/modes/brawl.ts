@@ -1,6 +1,8 @@
 import { canSee } from '../../bot/perception';
 import { secondsToTicks } from '../../sim/config';
 import { hash01 } from '../../sim/gun';
+import { healKiller } from '../../sim/weapon';
+import type { World } from '../../sim/world';
 import {
   SimEventKind,
   type DuelDef,
@@ -116,7 +118,7 @@ export class BrawlMode implements GameMode {
       }
       if (e.kind !== SimEventKind.kill || !this.isFighter(e.entity)) continue;
       const killer = this.isFighter(e.other) && e.other !== e.entity ? e.other : -1;
-      this.score(killer, e.entity, 'kill');
+      this.score(world, killer, e.entity, 'kill');
       this.respawnAt[e.entity] = world.tick + delay;
     }
 
@@ -126,7 +128,12 @@ export class BrawlMode implements GameMode {
       ent.alive = false;
       const by = this.lastHitBy[s.entity] as number;
       const recent = world.tick - (this.lastHitAt[s.entity] as number) <= credit;
-      this.score(recent && by >= 0 ? by : -1, s.entity, recent && by >= 0 ? 'ringOut' : 'fall');
+      this.score(
+        world,
+        recent && by >= 0 ? by : -1,
+        s.entity,
+        recent && by >= 0 ? 'ringOut' : 'fall',
+      );
       this.respawnAt[s.entity] = world.tick + delay;
     }
 
@@ -152,11 +159,14 @@ export class BrawlMode implements GameMode {
     return this.scoreOf(entity) !== undefined;
   }
 
-  private score(killer: number, victim: number, reason: BrawlReason): void {
+  private score(world: World, killer: number, victim: number, reason: BrawlReason): void {
     const v = this.scoreOf(victim);
     if (v) v.deaths++;
     const k = killer >= 0 ? this.scoreOf(killer) : undefined;
-    if (k) k.kills++;
+    if (k) {
+      k.kills++;
+      healKiller(world, killer);
+    }
     this.lastHitBy[victim] = -1;
     this.version++;
     this.onScore?.(killer, victim, reason);
