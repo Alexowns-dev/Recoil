@@ -102,6 +102,11 @@ export class Bot {
    * jumps out of slides, hops on the way, and its role stays fixed for the match.
    */
   teamPlay = false;
+  /**
+   * Team Deathmatch (v3 M31): on a push into the enemy half. Out of sight of its target it
+   * forgets what it heard and goes on toward its pull (no detour to the middle's fights).
+   */
+  pushing = false;
   private walking = false;
   private paceTicks = 0;
   private readonly history = new Float64Array(HISTORY * 3);
@@ -119,11 +124,17 @@ export class Bot {
     this.climbRng = new Prng((seed ^ 0x5bd1e995) >>> 0);
     this.jiggleOffset = seed % (4 * JIGGLE_TICKS);
     this.arms = skill.weapons;
-    this.personality = rollPersonality(this.rng, this.arms);
+    this.personality = this.driven(rollPersonality(this.rng, this.arms));
     for (const w of duel.waypoints) {
       this.center.x += w.pos.x / duel.waypoints.length;
       this.center.z += w.pos.z / duel.waypoints.length;
     }
+  }
+
+  /** A style with the difficulty's drive: higher levels push harder in every style (v3 M31). */
+  private driven(p: Personality): Personality {
+    const aggression = Math.max(0, Math.min(1, p.aggression + (this.skill.aggression - 0.5) * 0.6));
+    return { ...p, aggression };
   }
 
   /** Its style this round. */
@@ -139,7 +150,7 @@ export class Bot {
   /** A fixed role (Team Deathmatch): kept over rounds until set again. */
   setPersonality(name: Personality['name']): void {
     this.role = name;
-    this.personality = personalityNamed(name);
+    this.personality = this.driven(personalityNamed(name));
     if (this.tactics) this.tactics.personality = this.personality;
   }
 
@@ -150,15 +161,15 @@ export class Bot {
   /** The guns of a duel round's class (v3 M29); its style is rolled again to fit them. */
   setArms(weapons: readonly number[]): void {
     this.arms = weapons;
-    if (!this.role) this.personality = rollPersonality(this.rng, weapons);
+    if (!this.role) this.personality = this.driven(rollPersonality(this.rng, weapons));
     if (this.tactics) this.tactics.personality = this.personality;
   }
 
   /** A new round: a new personality (unless it has a fixed role). */
   newRound(): void {
-    this.personality = this.role
-      ? personalityNamed(this.role)
-      : rollPersonality(this.rng, this.arms);
+    this.personality = this.driven(
+      this.role ? personalityNamed(this.role) : rollPersonality(this.rng, this.arms),
+    );
     if (this.tactics) this.tactics.personality = this.personality;
   }
 
@@ -191,6 +202,13 @@ export class Bot {
   setPull(x: number | null, z = 0): void {
     this.pull = x === null ? null : { x, z };
     if (this.tactics) this.tactics.pull = this.pull;
+  }
+
+  /** Starts or ends a push (see `pushing`). */
+  setPushing(on: boolean): void {
+    if (on === this.pushing) return;
+    this.pushing = on;
+    this.tactics?.setPushing(on);
   }
 
   /** Picks a gun for the distance to the target, with some patience before switching. */
@@ -250,6 +268,7 @@ export class Bot {
       this.nav = new Navigator(this.duel.waypoints, level.boxes, config);
       this.tactics = new Tactics(this.nav, this.skill, this.memory, this.rng, this.personality);
       this.tactics.pull = this.pull;
+      this.tactics.setPushing(this.pushing);
       this.tactics.reset();
       // Its own route planner: the tactics replan theirs every half second.
       this.climber = new Climber(
@@ -271,6 +290,7 @@ export class Bot {
     const visible = seenAt >= 0;
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
     if (hint && !visible) this.memory.tell(hint.x, hint.y, hint.z, world.tick, this.rng);
+    if (this.pushing && !visible) this.memory.reset();
     if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
     this.lastHp = me.hp;
     if (this.hurtTicks > 0) this.hurtTicks--;
@@ -349,7 +369,9 @@ export class Bot {
       // An aggressive bot sprints in (it faces the target, so the push is forward) and
       // holds fire meanwhile; with an SMG it walks in firing. Otherwise it aims down
       // sights at range.
-      rushing = fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg;
+      // A bot with pressure (Hard, Insane) walks in firing instead (v3 M31 playtest).
+      rushing =
+        fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg && s.pressure < 0.2;
       if (rushing) c.buttons |= Buttons.sprint;
       else if (fight.ads) c.buttons |= Buttons.aim;
       if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;
@@ -471,8 +493,13 @@ export class Bot {
     if (mode === Mode.hunt && (mem.age(tick) > 2 || p.aggression > 0.6)) {
       c.buttons |= Buttons.sprint;
     }
-    if (this.teamPlay && !reacting) this.teamPace(me, mode, p);
+    if (this.teamPlay && !reacting && !this.pushing) this.teamPace(me, mode, p);
     if (climb?.walk) c.buttons &= ~Buttons.sprint;
+    // Side-stepping in a fight, a mobile bot now and then slides sideways (out of a walk,
+    // in its keys' direction) and jumps out of it like the slides on its way (v3 M31).
+    if (reacting && me.onGround && this.slideHold === 0 && (c.moveX !== 0 || c.moveZ !== 0)) {
+      if (this.rng.next() < s.fightSlide * (0.5 + p.jumpy * 0.5)) this.slideHold = SLIDE_HOLD;
+    }
     if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);
       const slides = s.slideChance * p.jumpy * (this.teamPlay ? 2.5 : 1);

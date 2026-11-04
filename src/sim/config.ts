@@ -469,6 +469,20 @@ export interface BotDifficulty {
   tactics: number;
   /** s for its aim error to settle after acquiring a target (v2 M22 playtest). */
   settle: number;
+  /**
+   * How hard it pushes (v3 M31 playtest: the level shows in movement and drive, not only
+   * aim): shifts every style's aggression by `(aggression - 0.5) * 0.6`, holds angles
+   * shorter and fights closer.
+   */
+  aggression: number;
+  /**
+   * Fires before its aim has settled at range (0..1): more shots, the early ones miss more
+   * often, instead of waiting and then hitting (v3 M31 playtest: "they do not shoot at all,
+   * or they hit every shot").
+   */
+  pressure: number;
+  /** Chance per tick to slide while side-stepping in a fight (0..1, v3 M31). */
+  fightSlide: number;
 }
 
 export type BotLevel = 'easy' | 'medium' | 'hard' | 'insane';
@@ -497,6 +511,9 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tremor: 0.08,
     tactics: 0.15,
     settle: 0.9,
+    aggression: 0,
+    pressure: 0,
+    fightSlide: 0,
   },
   medium: {
     reaction: 0.48,
@@ -519,6 +536,9 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tremor: 0.06,
     tactics: 0.45,
     settle: 0.6,
+    aggression: 0.3,
+    pressure: 0.1,
+    fightSlide: 0.002,
   },
   hard: {
     reaction: 0.32,
@@ -542,23 +562,28 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tactics: 0.75,
     // v3 M30 playtest (aim "like a god" now and then): settle 0.4 -> 0.55 s.
     settle: 0.55,
+    aggression: 0.6,
+    pressure: 0.25,
+    fightSlide: 0.006,
   },
   // M20, user: "hard is beatable", a level above it. Fast, precise, aims for the head,
   // keeps moving, controls its recoil almost fully. Still human limits (reaction, lag).
   insane: {
-    reaction: 0.2,
-    aimError: 2.2,
+    // v3 M31 playtest (movement and drive over aim): reaction 0.2 -> 0.18 s, aim error
+    // 2.2 -> 2.6 deg, hops 0.025 -> 0.05, slides 0.006 -> 0.01.
+    reaction: 0.18,
+    aimError: 2.6,
     turnRate: 520,
     fireCone: 2,
     aimHeight: 1.5,
     strafe: true,
     strafeDuty: 0.85,
-    hopChance: 0.025,
+    hopChance: 0.05,
     rangeMin: 8,
     rangeMax: 14,
     trackLag: 0.05,
     moveSpread: 0.15,
-    slideChance: 0.006,
+    slideChance: 0.01,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
     recoilControl: 0.95,
     awareness: 1.1,
@@ -567,6 +592,9 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tactics: 1.0,
     // v3 M30 playtest: settle 0.28 -> 0.4 s.
     settle: 0.4,
+    aggression: 0.9,
+    pressure: 0.45,
+    fightSlide: 0.012,
   },
 };
 
@@ -577,9 +605,10 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
  */
 export const brawlInsane: BotDifficulty = {
   ...botDifficulties.insane,
-  reaction: 0.22,
-  aimError: 2.4,
+  // v3 M31: kept about 10 % below the new Insane (was 0.22 s, 2.4 deg, settle 0.31 s).
+  reaction: 0.2,
+  aimError: 2.85,
   turnRate: 470,
-  settle: 0.31,
+  settle: 0.44,
   tremor: 0.028,
 };

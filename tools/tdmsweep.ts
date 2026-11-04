@@ -15,8 +15,13 @@ import { Mode } from '../src/bot/tactics';
  * boosts and lane changes per bot and minute; climbs to the high ground and the share of
  * time up there (v3 M29 playtest); time standing still outside a fight, the mean speed
  * and hit / head shot rates per gun (v3 M30 playtest: "they camp, and sometimes aim like
- * gods"). `npm run tdms -- 6 hard` plays at another difficulty.
+ * gods"). `npm run tdms -- 6 hard` plays at another difficulty. Where the bots are (v3 M31
+ * playtest: "they stay in their own half"): the share of time in the enemy half and deep in
+ * it; `CAMP=1` leaves the player's seat empty in its base and counts the enemies that come
+ * within 25 m of it per minute.
  */
+const CAMP = !!process.env.CAMP;
+const NEAR = 25;
 const maps: LevelDef[] = [foundry, ...Object.values(levels).filter((l) => l.id === 'freighter')];
 const MATCHES = Number(process.argv[2] ?? 6);
 const LEVEL = (process.argv[3] ?? 'medium') as keyof typeof botDifficulties;
@@ -41,9 +46,14 @@ for (const level of maps) {
   let calmTicks = 0;
   let speedSum = 0;
   const shots = new Map<string, [number, number, number]>();
+  let enemyHalf = 0;
+  let deep = 0;
+  let aliveTicks = 0;
+  let visits = 0;
   for (let seed = 1; seed <= MATCHES; seed++) {
     const skill = botDifficulties[LEVEL];
-    const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, skill);
+    const m = new TdmMatch(level, cloneConfig(defaultConfig), skill, seed, CAMP ? undefined : skill);
+    const near: boolean[] = [];
     const world = m.session.world;
     const born: number[] = [];
     let done = false;
@@ -98,6 +108,21 @@ for (const level of maps) {
         lastClimb[i] = bot.climbPhase;
         botTicks++;
         const body = world.entities[m.entityOf(i)] as EntityState;
+        if (body.alive) {
+          // Depth toward the enemy base: 0 the middle, 1 the enemy base.
+          const team = m.mode.teamOf(m.entityOf(i));
+          const mid = m.mode.front(team, 0);
+          const depth = (body.pos[m.mode.axis] - mid) / (m.mode.front(team, 1) - mid);
+          aliveTicks++;
+          if (depth > 0) enemyHalf++;
+          if (depth > 0.5) deep++;
+          if (CAMP && team === 1) {
+            const me = world.entities[0] as EntityState;
+            const close = Math.hypot(body.pos.x - me.pos.x, body.pos.z - me.pos.z) < NEAR;
+            if (close && !near[i]) visits++;
+            near[i] = close;
+          }
+        }
         if (body.alive && bot.mode !== Mode.fight) {
           calmTicks++;
           const v = Math.hypot(body.vel.x, body.vel.z);
@@ -144,5 +169,10 @@ for (const level of maps) {
             `${g} ${Math.round((100 * h) / n)} / ${Math.round((100 * hs) / n)} %`,
         )
         .join(', '),
+  );
+  console.log(
+    `         in the enemy half ${((100 * enemyHalf) / Math.max(1, aliveTicks)).toFixed(1)} % of the time, ` +
+      `deep in it (> 0.5) ${((100 * deep) / Math.max(1, aliveTicks)).toFixed(1)} %` +
+      (CAMP ? ` | enemies within ${NEAR} m of a player in its base: ${(visits / (seconds / 60)).toFixed(2)} per minute` : ''),
   );
 }

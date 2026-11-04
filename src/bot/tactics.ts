@@ -50,6 +50,10 @@ export class Tactics {
    * over the lanes instead of meeting in the middle. Null: roam the whole arena.
    */
   pull: { x: number; z: number } | null = null;
+  /** On a push (v3 M31): the pull outweighs everything else when it picks where to go. */
+  pushing = false;
+  /** A push began: the next roam plan drops the goal it walks to. */
+  private repick = false;
 
   constructor(
     private readonly nav: Navigator,
@@ -72,6 +76,12 @@ export class Tactics {
     this.searched.fill(0);
     this.viewed.fill(-1e9);
     this.nav.reroll(this.rng, this.personality.variety);
+  }
+
+  setPushing(on: boolean): void {
+    this.pushing = on;
+    this.repick = on;
+    if (on) this.replanTicks = 0;
   }
 
   /** Marks the waypoints in view from `meNode` as checked (every few ticks). */
@@ -149,7 +159,10 @@ export class Tactics {
   private startHold(scale: number): void {
     this.mode = Mode.hold;
     this.holdTicks = secondsToTicks(
-      this.personality.holdTime * scale * (0.6 + this.skill.tactics * 0.6),
+      this.personality.holdTime *
+        scale *
+        (0.6 + this.skill.tactics * 0.6) *
+        (1 - this.skill.aggression * 0.4),
     );
   }
 
@@ -165,7 +178,8 @@ export class Tactics {
     this.plannedMode = this.mode;
     this.planVersion = mem.version;
     if (fresh) {
-      this.fightRange = this.rng.range(s.rangeMin, s.rangeMax) * p.rangeScale;
+      this.fightRange =
+        this.rng.range(s.rangeMin, s.rangeMax) * p.rangeScale * (1 - s.aggression * 0.25);
       this.flank = this.rng.next() < p.flank * s.tactics;
     }
     switch (this.mode) {
@@ -214,7 +228,9 @@ export class Tactics {
    */
   private planRoam(me: EntityState, meNode: number, tick: number): void {
     const nav = this.nav;
-    if (nav.currentGoal >= 0 && nav.currentGoal !== meNode && !nav.arrived(me.pos)) return;
+    const keep = nav.currentGoal >= 0 && nav.currentGoal !== meNode && !nav.arrived(me.pos);
+    if (keep && !this.repick) return;
+    this.repick = false;
     let best = -1;
     let bestScore = -Infinity;
     for (let tries = 0; tries < 12; tries++) {
@@ -223,7 +239,7 @@ export class Tactics {
       if (Math.hypot(at.x - me.pos.x, at.z - me.pos.z) < 8) continue;
       const stale = Math.min(20, (tick - (this.viewed[goal] as number)) / 60);
       const centre = this.pull
-        ? Math.hypot(at.x - this.pull.x, at.z - this.pull.z) * 0.6
+        ? Math.hypot(at.x - this.pull.x, at.z - this.pull.z) * (this.pushing ? 2 : 0.6)
         : Math.hypot(at.x, at.z) * 0.15;
       const score = stale * 0.5 + nav.overlook(goal) * 10 - centre + this.rng.next();
       if (score > bestScore) {

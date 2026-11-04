@@ -10,6 +10,7 @@ import {
 } from '../../sim/config';
 import { hashWorld } from '../../sim/hash';
 import { createInputCmd } from '../../sim/input';
+import type { EntityState } from '../../sim/types';
 import { TdmMatch } from '../tdmMatch';
 
 const medium = botDifficulties.medium;
@@ -161,5 +162,29 @@ describe('team deathmatch (v3 M28)', () => {
     play(m, secondsToTicks(60));
     expect(other).toBe(0);
     expect(rifles).toBeGreaterThan(0);
+  });
+
+  it('enemies come to a player who stays back in its base (v3 M31 playtest)', () => {
+    // No player bot: the player's seat stands where it spawned and never fights.
+    const m = new TdmMatch(foundry, cloneConfig(defaultConfig), medium, 4);
+    const world = m.session.world;
+    const me = world.entities[0] as EntityState;
+    const idle = createInputCmd();
+    let visits = 0;
+    const near: boolean[] = [];
+    for (let t = 0; t < secondsToTicks(120); t++) {
+      m.tick(idle);
+      for (let i = 0; i < m.botCount; i++) {
+        const e = m.entityOf(i);
+        const b = world.entities[e] as EntityState;
+        const close =
+          m.mode.teamOf(e) === 1 &&
+          b.alive &&
+          Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z) < 25;
+        if (close && !near[i]) visits++;
+        near[i] = close;
+      }
+    }
+    expect(visits).toBeGreaterThanOrEqual(3);
   });
 });

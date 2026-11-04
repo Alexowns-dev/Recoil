@@ -47,6 +47,8 @@ export class Fighter {
   private settleTicks = 0;
   private strafeDir = 1;
   private strafeTicks = 0;
+  /** This stretch it walks in instead of standing to shoot beyond its range. */
+  private advance = false;
   private readonly intent: FightIntent = { far: false, ads: false, onTarget: false };
 
   /** Side-step the other way (an edge on this side). */
@@ -113,7 +115,8 @@ export class Fighter {
     // target; a sloppy bot accepts a miss of up to ~2.5 target widths.
     const half = Math.atan(TARGET_HALF / Math.max(dist, 0.5));
     // Up close it fires as soon as its (erroneous) aim arrives, like the M7 bots.
-    const slack = 1 + 1.6 * (1 - s.tactics) + (1 - care) * 20;
+    // With pressure it also fires at range before its aim has settled (v3 M31).
+    const slack = 1 + 1.6 * (1 - s.tactics) + (1 - care) * 20 + s.pressure * 2.5 * care;
     const offYaw = Math.atan2(
       Math.sin(aimYaw + me.punchYaw - trueYaw),
       Math.cos(aimYaw + me.punchYaw - trueYaw),
@@ -135,15 +138,24 @@ export class Fighter {
       // Stand still (0) for part of the fight, else side-step left or right.
       this.strafeDir = r >= duty ? 0 : r < duty / 2 ? -1 : 1;
       this.crouchShoot = this.strafeDir === 0 && p.aggression < 0.5 && rng.next() < s.tactics;
+      // v3 M31 playtest (teams shot at each other across the middle, each standing in its
+      // own half): beyond its range a driven bot walks in instead of standing still.
+      this.advance = rng.next() < p.aggression;
     }
-    if (this.strafeDir === 0) {
+    const beyond = dist > s.rangeMax * p.rangeScale;
+    if (this.strafeDir === 0 && !(beyond && this.advance)) {
       wish.x = 0;
       wish.z = 0;
+    } else if (this.strafeDir === 0) {
+      // A driven bot does not stop to shoot beyond its range: it walks on in (keeps the path).
     } else {
-      // Side-step across the line to the target, keep some of the path.
+      // Side-step across the line to the target, keep some of the path. Beyond its range
+      // a driven bot keeps more of it: it closes in while side-stepping (v3 M31 playtest:
+      // the teams shot at each other across the middle, each from its own half).
       const len = dist || 1;
-      wish.x = wish.x * 0.4 + (-dz / len) * this.strafeDir * 3;
-      wish.z = wish.z * 0.4 + (dx / len) * this.strafeDir * 3;
+      const path = beyond ? 0.4 + p.aggression : 0.4;
+      wish.x = wish.x * path + (-dz / len) * this.strafeDir * 3;
+      wish.z = wish.z * path + (dx / len) * this.strafeDir * 3;
     }
     return intent;
   }
