@@ -1,3 +1,4 @@
+import { MAP_THUMBS } from './mapThumbs';
 import { bootDone } from './boot';
 import { defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
@@ -150,8 +151,7 @@ export function startMainMenu(root: HTMLElement): void {
     const fallback = mode === 'tdm' ? maps[maps.length - 1] : maps[0];
     return maps.find((a) => a.level.id === arena) ?? (fallback as ArenaInfo);
   };
-  // Preview pictures arrive as the backdrop renders each arena once (see below).
-  const thumbs = new Map<string, string>();
+  const thumbs = MAP_THUMBS;
 
   const canvas = document.createElement('canvas');
   canvas.className = 'game-canvas menu-canvas';
@@ -223,14 +223,12 @@ export function startMainMenu(root: HTMLElement): void {
 
   const quality = QUALITY[pickQuality(loadSettings().quality, false)];
   const preview = new MenuPreview(canvas, q('.mm-fade'), quality);
-  preview.onThumb = (id, url) => {
-    thumbs.set(id, url);
-    menu.querySelectorAll<HTMLImageElement>(`[data-arena="${id}"] img`).forEach((img) => {
-      img.src = url;
-      img.classList.remove('loading');
-    });
-    if (id === arena) describe();
-  };
+  // `npm run thumbs` asks the backdrop for the map pictures (dev only).
+  if (import.meta.env.DEV) {
+    const hook = window as unknown as { __menuThumb?: (id: string) => Promise<string> };
+    hook.__menuThumb = (id) =>
+      preview.capture((ARENAS.find((a) => a.level.id === id) as ArenaInfo).level);
+  }
 
   let picker: 'mode' | 'map' | null = null;
   const openPicker = (which: 'mode' | 'map' | null): void => {
@@ -267,7 +265,6 @@ export function startMainMenu(root: HTMLElement): void {
       void img.offsetWidth;
       img.classList.add('swap');
     }
-    img.classList.toggle('loading', !thumbs.has(a.level.id));
     swapText(playMain, brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel');
     swapText(
       playSub,

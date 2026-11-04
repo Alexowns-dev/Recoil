@@ -5309,22 +5309,6 @@ body {
   background-size: 200% 100%;
 }
 
-.mm .arena-card img.loading,
-.map-pick img.loading {
-  animation: thumb-wait 1.4s linear infinite;
-}
-
-.mm .arena-card img.loading[src=''],
-.map-pick img.loading[src=''] {
-  content: normal;
-}
-
-@keyframes thumb-wait {
-  to {
-    background-position: -200% 0;
-  }
-}
-
 .map-pick img {
   height: 112px;
 }

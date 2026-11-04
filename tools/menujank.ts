@@ -79,7 +79,7 @@ for (const visit of ['first visit', 'later visit']) {
     worst: number;
   }>(`window.__jank`);
   const thumbs = await page.evaluate<number>(
-    `document.querySelectorAll('.arena-cards img:not(.loading)').length`,
+    `document.querySelectorAll('.arena-cards img').length`,
   );
   // Only what happens after the menu's first frame (the boot itself is the load time).
   const after = (list: [number, number][]): string =>

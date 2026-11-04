@@ -23,6 +23,7 @@
     "tdms": "tsx tools/tdmsweep.ts",
     "loadtime": "tsx tools/loadtime.ts",
     "menujank": "tsx tools/menujank.ts",
+    "thumbs": "tsx tools/thumbs.ts",
     "spawns": "tsx tools/spawncheck.ts",
     "accuracy": "tsx tools/accuracy.ts"
   },

@@ -1,7 +1,6 @@
 import {
   CustomToneMapping,
   PerspectiveCamera,
-  Vector2,
   WebGLRenderer,
   type Material,
   type Mesh,
@@ -15,7 +14,6 @@ import type { QualityPreset } from '../render/quality';
 import { buildWorldScene, type WorldScene } from '../render/scene';
 import { activeStyle, useLevelTheme } from '../render/style';
 import { footprint } from '../levels/arenas';
-import { loadEntry, saveEntry } from '../render/bakeStore';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from '../render/fov';
 
 interface Prepared {
@@ -26,9 +24,9 @@ interface Prepared {
   compiled: boolean;
 }
 
-/** px of a map's preview picture (16:9). */
-const THUMB_W = 384;
-const THUMB_H = 216;
+/** px of a map's preview picture (16:9), taken by `npm run thumbs`. */
+const THUMB_W = 480;
+const THUMB_H = 270;
 
 /** ms of the dim between two arenas (the swap happens in its middle). */
 const SWAP_MS = 180;
@@ -41,19 +39,8 @@ const CALM_SHOWN = 2000;
  * 1 s was too strict, a player moves the mouse in the menu almost all the time).
  */
 const CALM_INPUT = 400;
-/** ms between two arenas of the warm-up, and between two map pictures. */
+/** ms between two arenas of the warm-up. */
 const WARM_GAP = 300;
-const THUMB_GAP = 500;
-
-interface StoredThumb {
-  image: Blob;
-  saved: number;
-}
-
-/** Map pictures kept across page loads, per map and build (they change with the looks). */
-function thumbKey(id: string): string {
-  return `thumb:${id}:${__BUILD_ID__}`;
-}
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -92,7 +79,8 @@ function texturesOf(world: WorldScene): Texture[] {
  * v3 M30 playtest (the turning arena stuttered after the start): the other arenas are
  * built only once the shown one has flown in and the player leaves mouse and keys alone,
  * one per idle moment with a pause between them; their textures go to the GPU one per
- * frame; map pictures are taken at most every 0.5 s and kept for the next visit.
+ * frame. Map pictures are not taken here (v3 M31 playtest: they came late on a first
+ * visit): they ship with the game (mapThumbs.ts, `npm run thumbs`).
  */
 export class MenuPreview {
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 500);
@@ -102,20 +90,12 @@ export class MenuPreview {
   private shownAt = performance.now();
   private readonly start = performance.now();
   private swapTimer = 0;
-  /** Scenes whose preview picture is still to be taken (one per `THUMB_GAP`, once each). */
-  private readonly thumbQueue: Prepared[] = [];
-  /** Maps whose picture came from the browser storage (not taken again). */
-  private readonly thumbKnown = new Set<string>();
-  private nextThumbAt = 0;
   /** Textures to hand to the GPU, one per frame; `done` after an arena's last one. */
   private readonly uploads: { texture: Texture; done: (() => void) | null }[] = [];
   private lastInput = 0;
   /** The arena last asked for (a quick run of hovers swaps in only the last). */
   private wanted = '';
   private readonly thumbCamera = new PerspectiveCamera(48, THUMB_W / THUMB_H, 0.05, 500);
-  private readonly viewSize = new Vector2();
-  /** A map's preview picture is ready (an object URL), v2 M27 playtest. */
-  onThumb: ((levelId: string, url: string) => void) | null = null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -187,7 +167,6 @@ export class MenuPreview {
       )
       .then(() => {
         prepared.compiled = true;
-        if (!this.thumbKnown.has(level.id)) this.thumbQueue.push(prepared);
       });
     this.scenes.set(level.id, prepared);
     return prepared;
@@ -196,20 +175,12 @@ export class MenuPreview {
   /**
    * Prepares the other arenas in the background, in this order: all light bakes go to the
    * worker at once (off the main thread), then each arena is built and compiled in a calm
-   * moment. Map pictures an earlier visit kept show at once.
+   * moment.
    */
   warm(levels: readonly LevelDef[]): void {
     const texel = this.quality.lightTexel;
     for (const level of levels) void prebakeLevel(level, texel);
     void (async () => {
-      await Promise.all(
-        levels.map(async (level) => {
-          const stored = await loadEntry<StoredThumb>(thumbKey(level.id));
-          if (!(stored?.image instanceof Blob)) return;
-          this.thumbKnown.add(level.id);
-          this.onThumb?.(level.id, URL.createObjectURL(stored.image));
-        }),
-      );
       for (const level of levels) {
         if (this.scenes.has(level.id)) continue;
         await prebakeLevel(level, texel);
@@ -235,14 +206,13 @@ export class MenuPreview {
     })();
   }
 
-  /** The shown arena has flown in and no upload waits (map pictures may be taken). */
-  private get restful(): boolean {
-    return performance.now() - this.shownAt >= CALM_SHOWN && this.uploads.length === 0;
-  }
-
-  /** Restful, and the player left mouse and keys alone a moment (the next arena may build). */
+  /** The shown arena has flown in, no upload waits, mouse and keys rest: the next may build. */
   private get settled(): boolean {
-    return this.restful && performance.now() - this.lastInput >= CALM_INPUT;
+    return (
+      performance.now() - this.shownAt >= CALM_SHOWN &&
+      this.uploads.length === 0 &&
+      performance.now() - this.lastInput >= CALM_INPUT
+    );
   }
 
   /** Resolves in an idle moment while the menu is settled. */
@@ -289,12 +259,6 @@ export class MenuPreview {
       this.renderer.initTexture(upload.texture);
       upload.done?.();
     }
-    // A preview picture is drawn into the canvas and copied out before the frame itself
-    // overwrites it, in the same task: nobody ever sees it on screen.
-    if (this.thumbQueue.length > 0 && now >= this.nextThumbAt && this.restful) {
-      this.nextThumbAt = now + THUMB_GAP;
-      this.takeThumb(this.thumbQueue.shift() as Prepared, now);
-    }
     const c = this.current;
     if (!c) return;
     const a = ((now - this.start) / 1000) * 0.05;
@@ -312,55 +276,33 @@ export class MenuPreview {
   }
 
   /**
-   * A map's preview picture: a fixed, high three-quarter view of the whole arena in its
-   * own light, at 16:9 (each arena recognizable by its shape, colors and mood). Kept
-   * in the browser storage: a later visit takes none.
+   * A map's preview picture for `npm run thumbs` (dev only): a fixed, high three-quarter
+   * view of the whole arena in its own light, at 16:9, as a JPEG data URL. Each arena is
+   * recognizable by its shape, colors and mood.
    */
-  private takeThumb(p: Prepared, now: number): void {
-    const started = performance.now();
+  async capture(level: LevelDef): Promise<string> {
+    await prebakeLevel(level, this.quality.lightTexel);
+    const p = this.prepare(level);
+    await p.ready;
     const cam = this.thumbCamera;
     const r = p.radius * 0.95;
     const a = 0.75;
     cam.position.set(Math.sin(a) * r, p.radius * 0.5, Math.cos(a) * r);
     cam.lookAt(0, -1, 0);
-    p.world.scenery?.update(cam, now / 1000);
+    p.world.scenery?.update(cam, 0);
     updateLevelMaterial(p.world.levelMaterial, cam.position);
-    // Drawn into a corner at the picture's own size (v3 M30 playtest: a whole-window
-    // render plus its read-back stalled the turning arena), then copied out.
-    const renderer = this.renderer;
-    const ratio = renderer.getPixelRatio();
-    const size = renderer.getSize(this.viewSize);
-    const w = Math.min(THUMB_W, size.x * ratio);
-    const h = Math.min(THUMB_H, size.y * ratio);
-    renderer.setViewport(0, 0, w / ratio, h / ratio);
-    renderer.setScissor(0, 0, w / ratio, h / ratio);
-    renderer.setScissorTest(true);
-    renderer.render(p.world.scene, cam);
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, size.x, size.y);
-    // The corner is the canvas's bottom left. A bitmap snapshot is a copy on the GPU (a
-    // 2D canvas copy waited for the GPU to finish all queued frames); encoded off the main
-    // thread (a JPEG in `toDataURL` blocked it).
-    const src = renderer.domElement;
-    void createImageBitmap(src, 0, src.height - h, w, h, {
-      resizeWidth: THUMB_W,
-      resizeHeight: THUMB_H,
-      resizeQuality: 'high',
-    })
-      .then((bitmap) => {
-        const out = new OffscreenCanvas(THUMB_W, THUMB_H);
-        out.getContext('2d')?.drawImage(bitmap, 0, 0);
-        bitmap.close();
-        return out.convertToBlob({ type: 'image/jpeg', quality: 0.85 });
-      })
-      .then((image) => {
-        this.onThumb?.(p.id, URL.createObjectURL(image));
-        void saveEntry<StoredThumb>(thumbKey(p.id), { image, saved: Date.now() });
-      })
-      .catch(() => {
-        // No picture: the card keeps its placeholder.
-      });
-    performance.measure(`menu-thumb ${p.id}`, { start: started });
+    this.renderer.render(p.world.scene, cam);
+    // Read in the task that drew it: the canvas is still there. Cut to 16:9 and shrunk.
+    const src = this.renderer.domElement;
+    const out = document.createElement('canvas');
+    out.width = THUMB_W;
+    out.height = THUMB_H;
+    const h = Math.min(src.height, (src.width * THUMB_H) / THUMB_W);
+    const w = (h * THUMB_W) / THUMB_H;
+    const g = out.getContext('2d') as CanvasRenderingContext2D;
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, THUMB_W, THUMB_H);
+    return out.toDataURL('image/jpeg', 0.82);
   }
 
   private resize(): void {
