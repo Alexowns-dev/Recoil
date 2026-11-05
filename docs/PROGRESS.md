@@ -1152,7 +1152,7 @@
   - Light: Hollow Farm's and the hotel's shade darker and warmer, higher sun on the farm;
     hidden crowns and roofs cast the shadows.
 
-- **v3 M31 fourth pass (in progress, user approved 2026-11-05):** HUD/death menu,
+- **v3 M31 fourth pass (complete, user approved 2026-11-05):** HUD/death menu,
   arena pool and populations, sticky threat-aware bot targets, hotel windows, kill sounds.
   - Audio: retained D5/F5/G5/A5/D6 roots, +1 dB stage gain and 3.5 s window. Main-note
     decays 0.24/0.28/0.32/0.36/0.40 -> 0.24/0.30/0.36/0.42/0.46 s. Triangle gain
@@ -1171,6 +1171,7 @@
   - HUD: smaller Brawl/TDM scores, streak at 94 px, banners at 132 px in every combat
     mode. Pause and its submenus suppress the death layer without resetting death/respawn.
     Seven browser checks cover HUD spacing at 1280x720 and 960x540 and menu transitions.
+    Duel clock retains its 62 px offset with smaller text; the score-to-clock gap is tested too.
   - Hotel windows: single double-sided planes 6 cm from walls, frames 3 cm; removed
     coplanar rear faces and overlapping thin solids. Tests now cover the window scenery
     and the actual generated quad. Skyline thumbnail refreshed. Check: 390 tests green.
@@ -1203,6 +1204,22 @@
     not uniformly sooner (Hotel 4.2 -> 8.7 s); these small samples are not a feel verdict.
     Average tick cost after: Brawl 0.020-0.300 ms, TDM 0.095-0.301 ms; not GPU frame times.
     Logs: artifacts/brawls-{before,after}.txt and artifacts/tdms-{before,after}.txt.
+  - Browser validation fixes: menu expectations reflect seven arenas plus Random; room errors
+    are checked by their visible explanation and back link. Initial light baking gets 15 s
+    in the old smoke/pause checks. Preview captures wait for the actual hotel scene and
+    instrument the exact Vite module URL (including HMR timestamps); four orbit views inspected.
+    The two-client network test waits for initial spawn facing and renders at 640x360:
+    at full resolution SwiftShader ran roughly 8-10 FPS, below the 12 FPS needed for the
+    existing five-ticks-per-frame catch-up cap. All movement, hit, score agreement, zero
+    unexplained corrections and respawn checks remain. No network timing or sim tuning changed.
+    Temporary baseline worktree/configurations removed; no added dependencies.
+  - Final validation: `npm run check` passes (TypeScript, ESLint, 404 tests / 63 files),
+    production build passes. All 99 browser cases passed across the full sweep and targeted
+    reruns (not one clean parallel run). Final online/map selection run: 5/5 in 1.3 min,
+    including a real two-client hit/respawn and simulated 80 +/- 20 ms lag. HUD, hotel
+    orbit, combat scoreboards and online screenshots inspected. One parallel run logged
+    transient resource 404s in two movement tests; isolated reruns kept error assertions
+    and passed. Audio checks and 14 Brawl / 8 TDM headless matches completed as above.
 
 ## Decisions
 
@@ -1308,6 +1325,12 @@
 
 ## Known issues
 
+- v3 M31 fourth pass: listening approval and real-GPU playtesting are pending. Two hard
+  TDM matches per map are a small balance sample. The existing online input catch-up limit
+  remains visible below about 12 FPS or after long stalls; smaller software-rendered test
+  windows verify the protocol without changing that limit. Protocol 12 needs matching
+  client/server builds. The build retains the existing large-chunk warning (JS ~1.23 MB).
+
 - v3 M31 third pass: nobody heard the kill stages. Online duels: a ring-out still plays no
   kill sound (the client only sees the score). Scenery has flat facets and no baked
   shadows on itself. Bots use pads only when their route asks for it, stairs never.
@@ -1402,12 +1425,10 @@
 
 ## Next step
 
-- v3 roadmap (agreed with the user): M28 Team Deathmatch and M29 match flow (vote,
-  next match, Quick Play) done. Next: M30 long-term motivation (weapon levels and camos,
-  three daily tasks, first-win bonus, single-player bot rank Bronze..Champion, player card
-  with title and emblem, in-match medals); M31 sixth map and balance.
-  Railings and crates were left out on purpose: decorations without collision would
-  mislead (they look solid).
+- Await the user's next task after the approved M31 fourth-pass report. Suggested short
+  playtest: compare the before/after five-stage audio (identity and the finale), approach
+  two fighting bots, check crowded-map pacing, die then press Escape, and watch the hotel's
+  rotating windows. Further tuning needs an explicit old -> new proposal and user approval.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

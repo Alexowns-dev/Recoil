@@ -6,7 +6,11 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
   const errors: string[] = [];
   const open = async (url: string): Promise<Page> => {
     // Separate contexts: both pages count as visible and keep rendering.
-    const page = await (await browser.newContext()).newPage();
+    // Keep two software-rendered clients above the input catch-up floor (5 ticks/frame).
+    // Full-size rendering is covered separately by the graphics and HUD tests.
+    const page = await (
+      await browser.newContext({ viewport: { width: 640, height: 360 } })
+    ).newPage();
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(url);
     return page;
@@ -25,6 +29,14 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
     await page.waitForFunction(() => window.__kickflip?.getOnline()?.started === true);
     await expect(page.locator('.online-panel')).toBeHidden();
     await expect(page.locator('.online-ping')).toHaveText(/ping \d+ ms/);
+    // 'start' precedes the first snapshot and the input frame that adopts spawn facing.
+    // Moving earlier overwrites that facing with yaw 0 and can repeatedly walk off an edge.
+    await page.waitForFunction(() => {
+      const p = window.__kickflip?.getPlayer();
+      return (
+        p && p.tick > 0 && p.alive && -Math.sin(p.yaw) * -p.pos.x - Math.cos(p.yaw) * -p.pos.z > 0
+      );
+    });
   }
 
   // Both side-step out of their spawn shelters (v2 M22: open to the sides) until they are
@@ -98,7 +110,13 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
     // Where both ended up, for the failure message.
     const me = hook.getPlayer();
     const opp = hook.getEntity(1);
-    return JSON.stringify({ frame: hook.frame, me: me.pos, opp: opp.pos, hp: opp.hp });
+    return JSON.stringify({
+      frame: hook.frame,
+      me: me.pos,
+      opp: opp.pos,
+      hp: opp.hp,
+      online: hook.getOnline(),
+    });
   });
   await approach;
   expect(hit).toBe('hit');
@@ -133,7 +151,9 @@ test('online: two browsers play a duel through the game server @solo', async ({ 
 
 test('online: an unknown room code is explained', async ({ page }) => {
   await page.goto('/?test=1&online=000000');
-  await expect(page.locator('.online-panel')).toContainText('no room with that code');
+  await expect(page.getByText('no room with that code', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Main menu' }).click();
+  await expect(page.locator('[data-click="pick-mode"]')).toBeVisible({ timeout: 15_000 });
 });
 
 test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', async ({

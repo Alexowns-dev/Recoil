@@ -10,7 +10,8 @@ test('loads, renders the test room and logs no errors', async ({ page }) => {
   await page.goto('/?test=1&level=test-room');
 
   const canvas = page.locator('canvas.game-canvas');
-  await expect(canvas).toBeVisible();
+  // First-time light baking runs in a worker, also under software WebGL test load.
+  await expect(canvas).toBeVisible({ timeout: 15_000 });
   const box = await canvas.boundingBox();
   expect(box?.width).toBe(1280);
   expect(box?.height).toBe(720);

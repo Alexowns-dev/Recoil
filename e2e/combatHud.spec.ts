@@ -35,6 +35,10 @@ for (const size of [
       const top = page.locator('.brawl-top, .tdm-top, .duel-clock');
       const score = (await top.boundingBox())!;
       expect(bar.y - (score.y + score.height)).toBeGreaterThanOrEqual(8);
+      if (mode === 'duel') {
+        const points = (await page.locator('.duel-score').boundingBox())!;
+        expect(score.y - (points.y + points.height)).toBeGreaterThanOrEqual(3);
+      }
       if (mode !== 'duel') {
         const banner = page.locator('.brawl-banner');
         await expect(banner).toContainText('Triple kill');

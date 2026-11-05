@@ -5,7 +5,7 @@ const JUMP = 1;
 async function startManual(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text());
+    if (msg.type() === 'error') errors.push(`${msg.text()} (${msg.location().url})`);
   });
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&level=test-room');
@@ -57,7 +57,7 @@ test('walks forward and jumps through the real browser build', async ({ page }) 
 
 test('pause menu shows the tuning panel', async ({ page }) => {
   await page.goto('/?level=test-room');
-  await expect(page.locator('.pause-overlay')).toBeVisible();
+  await expect(page.locator('.pause-overlay')).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.lil-gui.lil-root')).toBeHidden();
   await page.getByRole('button', { name: 'Tuning (developer)' }).click();
   await expect(page.locator('.lil-gui.lil-root')).toBeVisible();
