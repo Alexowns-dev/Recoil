@@ -13,6 +13,7 @@ import { loadSettings } from './game/settings';
 import { bootDone, bootProgress, bootTitle } from './ui/boot';
 import { startSoundTest } from './ui/soundTest';
 import { ARENAS } from './levels/arenas';
+import { roomLevel } from './net/client/roomLevel';
 import type { LevelDef } from './sim/types';
 import { loadClip } from './game/clipStore';
 import type { LoadedClip } from './game/clipViewer';
@@ -65,8 +66,29 @@ if (params.get('sounds')) {
 } else if (online) {
   // Online starts at once, as before: waiting for the workers first made both clients'
   // inputs reach the server too late in the two-browser e2e (cause not found yet).
-  useLevelTheme(levelById('duel-1'));
-  startApp(root, levelById('duel-1'), online);
+  const selected = ARENAS.find((a) => a.level.id === levelParam)?.level ?? levelById('duel-1');
+  if (!/^\d{6}$/.test(online)) {
+    useLevelTheme(selected);
+    startApp(root, selected, online);
+  } else
+    void roomLevel(online)
+      .then((level) => {
+        useLevelTheme(level);
+        startApp(root, level, online);
+      })
+      .catch((error: unknown) => {
+        bootDone();
+        const panel = document.createElement('div');
+        panel.className = 'menu-screen';
+        const message = document.createElement('p');
+        message.textContent = error instanceof Error ? error.message : 'Unable to join the room.';
+        const back = document.createElement('a');
+        back.className = 'menu-button';
+        back.href = window.location.pathname;
+        back.textContent = 'Main menu';
+        panel.append(message, back);
+        root.append(panel);
+      });
 } else if (levelParam === null && !isTestMode()) {
   // The menu paints the same surfaces for its arena backdrop: ready (or kept) first.
   const size = QUALITY[pickQuality(loadSettings().quality, false)].textureSize;

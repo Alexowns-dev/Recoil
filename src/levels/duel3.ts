@@ -130,7 +130,11 @@ export const duel3: LevelDef = {
   killY: -20,
   dummies: [],
   duel: {
-    spawns: sheltered.spawns,
+    spawns: [
+      ...sheltered.spawns,
+      { pos: { x: 5, y: 0, z: 28.5 }, yaw: 0 },
+      { pos: { x: -5, y: 0, z: -28.5 }, yaw: Math.PI },
+    ],
     waypoints: sheltered.waypoints,
   },
 };

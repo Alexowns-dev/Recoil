@@ -227,6 +227,12 @@ export class BrawlMode implements GameMode {
         }
       }
       const seen = viewers > 0;
+      // With larger populations an unseen but occupied spawn must not beat a free one.
+      if (nearest < config.body.width) {
+        WEIGHTS[i] = 0;
+        HIDDEN[i] = 0;
+        continue;
+      }
       const fallback = -viewers * 1000 + Math.min(nearest, 999);
       if (fallback > farScore) {
         far = sp;

@@ -1,3 +1,4 @@
+import { tdmTeamSizeFor } from '../levels/arenas';
 import { loadProfile } from './profile';
 import { MatchTally, recordMatch } from './stats';
 import { mapNameOf } from './clips';
@@ -39,6 +40,8 @@ export function createTdmSetup(
     config,
     botLevel === 'insane' ? brawlInsane : botDifficulties[botLevel],
     (Math.random() * 1e9) >>> 0,
+    undefined,
+    tdmTeamSizeFor(level.id),
   );
   const { session, mode } = match;
   const first = session.firstBot;

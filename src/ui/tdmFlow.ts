@@ -9,6 +9,7 @@ export interface TdmFlowDeps {
   /** Shown over the title, e.g. "Freighter · 4 vs 4 · Hard bots". */
   subtitle: string;
   kills: number;
+  teamSize: number;
   minutes: number;
   names: BrawlNames;
   startRound: () => void;
@@ -67,7 +68,7 @@ export class TdmFlow {
       <div class="flow-panel">
         <div class="flow-kicker">${this.deps.subtitle}</div>
         <h2 class="flow-title">Team Deathmatch</h2>
-        <p class="flow-intro">You and three bots on <b class="team-blue">Blue</b> against four on <b class="team-red">Red</b>. Every kill scores for the team: first to <b>${this.deps.kills}</b>, or the lead after ${this.deps.minutes} minutes. No friendly fire. Teammates show through walls, enemies on the minimap when they fire. Hold <kbd>Tab</kbd> for the scores.</p>
+        <p class="flow-intro">You and ${this.deps.teamSize - 1} bots on <b class="team-blue">Blue</b> against ${this.deps.teamSize} on <b class="team-red">Red</b>. Every kill scores for the team: first to <b>${this.deps.kills}</b>, or the lead after ${this.deps.minutes} minutes. No friendly fire. Teammates show through walls, enemies on the minimap when they fire. Hold <kbd>Tab</kbd> for the scores.</p>
         <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Deploy <kbd>Enter</kbd></button></div>
       </div>`;
   }

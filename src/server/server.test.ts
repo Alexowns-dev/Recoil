@@ -46,6 +46,49 @@ function until(check: () => boolean, timeoutMs = 3000): Promise<void> {
 }
 
 describe('game server (integration over real WebSockets)', () => {
+  it('creates every arena, discovers its map without taking a seat, and rejects practice maps', async () => {
+    server = await startServer({ port: 0, staticDir: null });
+    const request = (ws: WebSocket, msg: object): Promise<ServerMsg> =>
+      new Promise((resolve) => {
+        const read = (data: WebSocket.RawData): void => {
+          const reply = JSON.parse(String(data)) as ServerMsg;
+          if (reply.t !== 'welcome' && reply.t !== 'roomInfo' && reply.t !== 'error') return;
+          ws.off('message', read);
+          resolve(reply);
+        };
+        ws.on('message', read);
+        ws.send(JSON.stringify(msg));
+      });
+    for (const id of [
+      'duel-1',
+      'duel-2',
+      'duel-3',
+      'foundry',
+      'freighter',
+      'hollow-farm',
+      'skyline-hotel',
+    ]) {
+      const host = await connect(server.port);
+      const welcome = await request(host.ws, { t: 'create', v: PROTOCOL_VERSION, levelId: id });
+      expect(welcome).toMatchObject({ t: 'welcome', levelId: id });
+      if (welcome.t !== 'welcome') throw new Error('missing welcome');
+      const guest = await connect(server.port);
+      expect(
+        await request(guest.ws, { t: 'inspect', v: PROTOCOL_VERSION, code: welcome.code }),
+      ).toEqual({ t: 'roomInfo', levelId: id });
+      expect(server.rooms.get(welcome.code)!.playerCount).toBe(1);
+      expect(
+        await request(guest.ws, { t: 'join', v: PROTOCOL_VERSION, code: welcome.code }),
+      ).toMatchObject({ t: 'welcome', levelId: id, you: 1 });
+      host.ws.close();
+      guest.ws.close();
+    }
+    const invalid = await connect(server.port);
+    expect(
+      await request(invalid.ws, { t: 'create', v: PROTOCOL_VERSION, levelId: 'course-1' }),
+    ).toMatchObject({ t: 'error', message: 'unknown arena' });
+    invalid.ws.close();
+  });
   it('runs a duel between two bot-driven clients', async () => {
     server = await startServer({ port: 0, staticDir: null });
     const a = await connect(server.port);

@@ -19,11 +19,11 @@ test('team deathmatch on Freighter: team scores, tags, Tab tables, result (v3 M2
   expect(duel.scores[0]! + duel.scores[1]!).toBeGreaterThan(0);
   await expect(page.locator('.feed-line').first()).toBeVisible();
   // Three teammates carry a name tag; enemies get no tag.
-  await expect(page.locator('.team-tag')).toHaveCount(3);
+  await expect(page.locator('.team-tag')).toHaveCount(5);
   await page.screenshot({ path: 'artifacts/m28-tdm.png' });
   await page.keyboard.down('Tab');
   await expect(page.locator('.tdm-board .tdm-table')).toHaveCount(2);
-  await expect(page.locator('.tdm-board .board-row:not(.head)')).toHaveCount(8);
+  await expect(page.locator('.tdm-board .board-row:not(.head)')).toHaveCount(12);
   await page.screenshot({ path: 'artifacts/m28-tdm-board.png' });
   await page.keyboard.up('Tab');
   expect(errors).toEqual([]);
@@ -59,7 +59,7 @@ test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v
   await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(5);
   await expect(page.locator('button[data-arena="duel-1"]')).toBeHidden();
   await page.locator('button[data-arena="freighter"]').click();
-  await expect(page.locator('.play-sub')).toContainText('Freighter · 4 vs 4');
+  await expect(page.locator('.play-sub')).toContainText('Freighter · 6 vs 6');
   await page.waitForTimeout(1200);
   await page.screenshot({ path: 'artifacts/m28-menu-tdm.png' });
   await page.locator('[data-click="play"]').click();

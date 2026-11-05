@@ -7,7 +7,7 @@ import { gameServerUrl } from '../net/client/serverUrl';
 import type { ClientMsg, ServerMsg } from '../net/protocol';
 import type { BotLevel } from '../sim/config';
 import { EnemyBar } from '../ui/enemyBar';
-import type { EntityState, InputCmd } from '../sim/types';
+import type { EntityState, InputCmd, LevelDef } from '../sim/types';
 import { vec3 } from '../sim/vec';
 import { DuelHud } from '../ui/duelHud';
 import type { Hud } from '../ui/hud';
@@ -34,6 +34,7 @@ export function createOnlineSetup(
   root: HTMLElement,
   hud: Hud,
   _audio: GameAudio,
+  level: LevelDef,
 ): ModeSetup {
   const botLevel = BOT_ROOMS[room] ?? null;
   const now = (): number => performance.now();
@@ -52,7 +53,7 @@ export function createOnlineSetup(
       )
     : null;
   if (pipe) window.setInterval(() => pipe.pump(), 2);
-  const net = new NetClient((msg) => (pipe ? pipe.send(msg) : sendNow(msg)), now);
+  const net = new NetClient((msg) => (pipe ? pipe.send(msg) : sendNow(msg)), now, level);
   const onlineHud = new OnlineHud(root);
   if (lag) onlineHud.pingNote = ` (simulated +${lag.lagMs}±${lag.jitterMs} each way)`;
   const duelHud = new DuelHud(root, botLevel ? `BOT · ${botLevel.toUpperCase()}` : 'OPPONENT');

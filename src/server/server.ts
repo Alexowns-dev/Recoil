@@ -9,6 +9,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { extname, join, normalize, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { arenasFor } from '../levels/arenas';
 import { levels } from '../levels';
 import { botDifficulties, cloneConfig, defaultConfig, TICK_DT, type BotLevel } from '../sim/config';
 import { PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from '../net/protocol';
@@ -103,16 +104,24 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       }
       if (msg.t === 'ping') {
         peer.send({ t: 'pong', id: msg.id, serverTick: room?.tick ?? 0 });
+      } else if (msg.t === 'inspect') {
+        if (msg.v !== PROTOCOL_VERSION) return fail('version mismatch: reload the page');
+        const target = rooms.get(String(msg.code));
+        if (!target) return fail('no room with that code');
+        peer.send({ t: 'roomInfo', levelId: target.level.id });
       } else if (msg.t === 'create' || msg.t === 'join') {
         if (room) return fail('already in a room');
         if (msg.v !== PROTOCOL_VERSION) return fail('version mismatch: reload the page');
         const bot = msg.t === 'create' ? msg.bot : undefined;
         if (bot !== undefined && !Object.hasOwn(botDifficulties, bot)) return fail('unknown bot');
+        const chosen = msg.t === 'create' ? (msg.levelId ?? ROOM_LEVEL) : ROOM_LEVEL;
+        const arena = arenasFor('duel').find((a) => a.level.id === chosen)?.level;
+        if (msg.t === 'create' && !arena) return fail('unknown arena');
         const target =
           msg.t === 'create'
             ? new Room(
                 newCode(),
-                level,
+                arena ?? level,
                 cloneConfig(defaultConfig),
                 (bot as BotLevel | undefined) ?? null,
                 randomInt(1, 2 ** 31),

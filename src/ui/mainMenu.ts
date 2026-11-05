@@ -89,8 +89,9 @@ function swapText(el: HTMLElement, text: string): void {
 }
 
 /** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
-function goOnline(room: string): void {
+function goOnline(room: string, level?: string): void {
   const params = new URLSearchParams({ online: room });
+  if (level) params.set('level', level);
   const current = new URLSearchParams(window.location.search);
   for (const key of ['server', 'lag', 'jitter']) {
     const value = current.get(key);
@@ -273,7 +274,7 @@ export function startMainMenu(root: HTMLElement): void {
       brawl
         ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
         : tdm
-          ? `${where} · 4 vs 4 · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
+          ? `${where} · ${random ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
           : `${where} · 1 vs 1 · ${title(bot)} bot`,
     );
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
@@ -405,7 +406,13 @@ export function startMainMenu(root: HTMLElement): void {
       describe();
     } else if (el.dataset.click === 'play') play();
     else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
-    else if (el.dataset.click === 'create') goOnline('create');
+    else if (el.dataset.click === 'create')
+      goOnline(
+        'create',
+        random
+          ? arenasFor('duel')[Math.floor(Math.random() * arenasFor('duel').length)]?.level.id
+          : info().level.id,
+      );
     else if (el.dataset.click === 'join') {
       const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
       if (/^\d{6}$/.test(code)) goOnline(code);

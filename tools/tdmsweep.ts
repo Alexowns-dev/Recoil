@@ -1,3 +1,4 @@
+import { tdmTeamSizeFor } from '../src/levels/arenas';
 import { TdmMatch } from '../src/game/tdmMatch';
 import { foundry } from '../src/levels/foundry';
 import { levels } from '../src/levels';
@@ -9,7 +10,7 @@ import { ClimbPhase } from '../src/bot/climb';
 import { Mode } from '../src/bot/tactics';
 
 /**
- * Headless Team Deathmatch (v3 M28): bot-only 4 vs 4 matches per TDM map. Prints team
+ * Headless Team Deathmatch (v3 M28): bot-only matches at each map's team size. Prints team
  * wins, score, how many deaths came within 3 s of a respawn (spawn kills), lane use, spawn
  * flips and the tick cost; how the bots play (v3 M29): kills per gun, slides, recoil
  * boosts and lane changes per bot and minute; climbs to the high ground and the share of
@@ -59,6 +60,7 @@ for (const level of maps) {
       skill,
       seed,
       CAMP ? undefined : skill,
+      tdmTeamSizeFor(level.id),
     );
     const near: boolean[] = [];
     const world = m.session.world;

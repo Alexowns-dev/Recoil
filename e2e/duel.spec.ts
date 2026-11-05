@@ -58,7 +58,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Plaza');
   await page.locator('[data-click="pick-map"]').click();
-  await expect(page.locator('.arena-card:visible')).toHaveCount(5);
+  await expect(page.locator('.arena-card:visible')).toHaveCount(8);
   await page.locator('button[data-arena="duel-3"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Sky Crown');
   await page.locator('button[data-bot="insane"]').click();

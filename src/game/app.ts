@@ -152,7 +152,7 @@ export function startApp(
   });
   const botParam = new URLSearchParams(window.location.search).get('bot');
   const modes = online
-    ? createOnlineSetup(online, scene, root, hud, audio)
+    ? createOnlineSetup(online, scene, root, hud, audio, level)
     : createModeSetup(
         level,
         config,
@@ -393,7 +393,8 @@ export function startApp(
   const tdmFlow =
     modes.tdm && modes.brawlNames && flowWanted
       ? new TdmFlow(root, {
-          subtitle: `${levelName(level)} · 4 vs 4 · ${botLabel(parseBotLevel(botParam))} bots`,
+          subtitle: `${levelName(level)} · ${modes.tdm.teamSize} vs ${modes.tdm.teamSize} · ${botLabel(parseBotLevel(botParam))} bots`,
+          teamSize: modes.tdm.teamSize,
           kills: config.rules.tdmKills,
           minutes: Math.round(config.rules.tdmDuration / 60),
           names: modes.brawlNames,

@@ -1182,7 +1182,27 @@
     own HP / max HP; no player-seat preference, no hidden HP, seeded/tick-only behavior.
     Damage triggers immediate reconsideration; respawn clears stale attackers. Eight
     regression cases cover finishing wounded bots, approach, survival, LOS and seat symmetry.
-    Typecheck, lint and all 404 unit/integration tests pass; browser sweep in progress.
+    Typecheck, lint and all 404 unit/integration tests pass.
+  - Arena pool: all seven combat maps in Duel (offline/online) and Brawl; TDM keeps
+    Foundry, Freighter, Hollow Farm and Skyline Hotel. Approved Brawl populations:
+    Plaza 4 -> 4, Twin Spires 5 -> 5, Sky Crown 5 -> 6, Foundry 6 -> 8,
+    Freighter 7 (previously unavailable) -> 10, Hollow Farm 7 -> 9, Skyline 10 -> 10.
+    TDM 4v4 -> 5v5 / 6v6 / 5v5 / 5v5 in that map order, including the player.
+    Menu, intros, actual rosters and headless tools use those same map facts.
+    Sky Crown needed two extra valid spawn points for seven fighters; Brawl now excludes
+    occupied spawn points before considering a hidden fallback. All populations start separately.
+  - Online map selection now reaches the server. Guests inspect the room's map before
+    building the scene, without taking a seat; the host's choice overrides a guest URL.
+    Unknown rooms show an explanation and a main-menu link. Protocol 11 -> 12: restart
+    the server with this build. Server integration tests create/inspect/join all seven arenas.
+  - Headless comparison (same seeds/difficulties, populations and target policy changed
+    together): all 14 Brawls finished. Easy Foundry 13.4 -> 17.4 kills/min, Hollow Farm
+    12.8 -> 18.8; Freighter now 21.4. Two hard TDM matches per map: kills/min before ->
+    after Foundry 19.0 -> 24.7, Freighter 14.0 -> 19.5, Farm 16.4 -> 19.1, Hotel 15.9 -> 20.2.
+    Spawn deaths within 3 s: 1.1 -> 1.7%, 0 -> 0.6%, 0 -> 0%, 0 -> 0%. First kill is
+    not uniformly sooner (Hotel 4.2 -> 8.7 s); these small samples are not a feel verdict.
+    Average tick cost after: Brawl 0.020-0.300 ms, TDM 0.095-0.301 ms; not GPU frame times.
+    Logs: artifacts/brawls-{before,after}.txt and artifacts/tdms-{before,after}.txt.
 
 ## Decisions
 

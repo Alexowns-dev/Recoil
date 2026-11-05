@@ -150,7 +150,9 @@ export class NetClient {
   /** `bot`: practice room against a server bot. */
   create(bot?: BotLevel): void {
     this.send(
-      bot ? { t: 'create', v: PROTOCOL_VERSION, bot } : { t: 'create', v: PROTOCOL_VERSION },
+      bot
+        ? { t: 'create', v: PROTOCOL_VERSION, bot, levelId: this.level.id }
+        : { t: 'create', v: PROTOCOL_VERSION, levelId: this.level.id },
     );
   }
 

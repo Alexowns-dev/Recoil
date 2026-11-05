@@ -19,6 +19,7 @@ export interface ArenaInfo {
   blurb: string;
   /** Bots in a Brawl here (v2 M24 playtest: fewer on the smaller maps). */
   brawlBots: number;
+  tdmTeamSize?: number;
   modes: readonly ArenaMode[];
 }
 
@@ -47,7 +48,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Large',
     mood: 'Dusk',
     blurb: 'Five islands, a floating crown in the middle. Recoil-jump the gaps.',
-    brawlBots: 5,
+    brawlBots: 6,
     modes: ['duel', 'brawl'],
   },
   {
@@ -56,7 +57,8 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Huge',
     mood: 'Haze',
     blurb: 'Two factory halls, a container yard and a bridge between the roofs. Made for Brawl.',
-    brawlBots: 6,
+    brawlBots: 8,
+    tdmTeamSize: 5,
     modes: ['duel', 'brawl', 'tdm'],
   },
   {
@@ -66,8 +68,9 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Dusk',
     blurb:
       'A freighter across the middle of the dock. Through the hold or over the deck, past the dry dock or through the rail yard.',
-    brawlBots: 7,
-    modes: ['tdm'],
+    brawlBots: 10,
+    tdmTeamSize: 6,
+    modes: ['duel', 'brawl', 'tdm'],
   },
   {
     level: hollowFarm,
@@ -76,8 +79,9 @@ export const ARENAS: readonly ArenaInfo[] = [
     mood: 'Morning',
     blurb:
       'A farm in a green valley. Dirt tracks to slide on, the orchard, the barn with its loft, the silo over it all.',
-    brawlBots: 7,
-    modes: ['brawl', 'tdm'],
+    brawlBots: 9,
+    tdmTeamSize: 5,
+    modes: ['duel', 'brawl', 'tdm'],
   },
   {
     level: skylineHotel,
@@ -87,7 +91,8 @@ export const ARENAS: readonly ArenaInfo[] = [
     blurb:
       'Two floors around an atrium above the clouds, jump pads and a bridge between them. Terraces with open edges. Mind the drop.',
     brawlBots: 10,
-    modes: ['brawl', 'tdm'],
+    tdmTeamSize: 5,
+    modes: ['duel', 'brawl', 'tdm'],
   },
 ];
 
@@ -99,6 +104,10 @@ export function arenasFor(mode: ArenaMode): ArenaInfo[] {
 /** Bots in a Brawl on `levelId` (6 on a level without menu facts). */
 export function brawlBotsFor(levelId: string): number {
   return ARENAS.find((a) => a.level.id === levelId)?.brawlBots ?? 6;
+}
+
+export function tdmTeamSizeFor(levelId: string): number {
+  return ARENAS.find((a) => a.level.id === levelId)?.tdmTeamSize ?? 4;
 }
 
 /** Width x depth of a level's floors in meters (for the menu). */
