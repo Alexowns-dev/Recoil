@@ -1170,6 +1170,12 @@
     Listening approval still belongs to the user. No reference audio is shipped.
   - Browser checks can use installed Chrome with `PLAYWRIGHT_CHANNEL=chrome` (this
     machine has no bundled Playwright browser). No new dependencies.
+  - HUD: smaller Brawl/TDM scores, streak at 94 px, banners at 132 px in every combat
+    mode. Pause and its submenus suppress the death layer without resetting death/respawn.
+    Seven browser checks cover HUD spacing at 1280x720 and 960x540 and menu transitions.
+  - Hotel windows: single double-sided planes 6 cm from walls, frames 3 cm; removed
+    coplanar rear faces and overlapping thin solids. Tests now cover the window scenery
+    and the actual generated quad. Skyline thumbnail refreshed. Check: 390 tests green.
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
   SPEC section 4 applies relative to this root). Reason: avoids an extra nesting level.

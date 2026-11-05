@@ -151,6 +151,19 @@ function gable(soup: Soup, s: Extract<SceneryDef, { kind: 'gable' }>): void {
 function slab(soup: Soup, s: Extract<SceneryDef, { kind: 'slab' }>): void {
   const { min: a, max: b } = s;
   const c = soup.tint(s.color, s.glow ?? 1);
+  // Flush details are single double-sided quads, not two coincident box faces.
+  if (a.z === b.z) {
+    soup.quad([a.x, a.y, a.z], [b.x, a.y, a.z], [b.x, b.y, a.z], [a.x, b.y, a.z], c);
+    return;
+  }
+  if (a.x === b.x) {
+    soup.quad([a.x, a.y, a.z], [a.x, a.y, b.z], [a.x, b.y, b.z], [a.x, b.y, a.z], c);
+    return;
+  }
+  if (a.y === b.y) {
+    soup.quad([a.x, a.y, a.z], [b.x, a.y, a.z], [b.x, a.y, b.z], [a.x, a.y, b.z], c);
+    return;
+  }
   soup.quad([a.x, a.y, a.z], [b.x, a.y, a.z], [b.x, b.y, a.z], [a.x, b.y, a.z], c);
   soup.quad([a.x, a.y, b.z], [b.x, a.y, b.z], [b.x, b.y, b.z], [a.x, b.y, b.z], c);
   soup.quad([a.x, a.y, a.z], [a.x, a.y, b.z], [a.x, b.y, b.z], [a.x, b.y, a.z], c);

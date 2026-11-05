@@ -145,14 +145,15 @@ for (const [w0, w1] of [
     [1, 3.2],
     [5.5, 8],
   ] as const) {
-    detail(w0, y0, Z, w1, y1, Z + 0.03, GLASS);
-    detail(w0 - 0.09, y0 - 0.09, Z + 0.005, w1 + 0.09, y1 + 0.09, Z + 0.015, BRASS);
-    detail(w0, y0, Z - T - 0.03, w1, y1, Z - T, LAMP, 1.15);
+    // Separate planes: no rear face coincides with the wall or lies inside the frame.
+    detail(w0, y0, Z + 0.06, w1, y1, Z + 0.06, GLASS);
+    detail(w0 - 0.09, y0 - 0.09, Z + 0.03, w1 + 0.09, y1 + 0.09, Z + 0.03, BRASS);
+    detail(w0, y0, Z - T - 0.06, w1, y1, Z - T - 0.06, LAMP, 1.15);
   }
 }
 for (const s of [-1, 1] as const) {
-  const [o0, o1] = s > 0 ? [X, X + 0.03] : [-X - 0.03, -X];
-  const [i0, i1] = s > 0 ? [X - T - 0.03, X - T] : [-X + T, -X + T + 0.03];
+  const outside = s * (X + 0.06);
+  const inside = s * (X - T - 0.06);
   for (const [y0, y1] of [
     [1, 3],
     [5.5, 8],
@@ -162,8 +163,8 @@ for (const s of [-1, 1] as const) {
       [7.4, 9.4],
       [14.6, 18.6],
     ] as const) {
-      detail(o0, y0, z0, o1, y1, z1, GLASS);
-      detail(i0, y0, z0, i1, y1, z1, LAMP, 1.15);
+      detail(outside, y0, z0, outside, y1, z1, GLASS);
+      detail(inside, y0, z0, inside, y1, z1, LAMP, 1.15);
     }
   }
 }

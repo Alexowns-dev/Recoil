@@ -31,6 +31,29 @@ function flickering(level: LevelDef): string[] {
 }
 
 describe('maps without flicker (v3 M31 playtest)', () => {
+  it('hotel windows are single planes separated from walls and frames by at least 2 cm', () => {
+    const slabs = skylineHotel.scenery!.filter((s) => s.kind === 'slab');
+    const windows = slabs.filter((s) => s.color === 0x8fb4cc || s.glow === 1.15);
+    expect(windows.length).toBeGreaterThan(40);
+    for (const pane of windows) {
+      const axis = AXES.find((a) => pane.min[a] === pane.max[a]);
+      expect(axis, 'a window must not have a coplanar rear face').toBeDefined();
+      const n = axis!;
+      const across = AXES.filter((a) => a !== n);
+      for (const other of [...skylineHotel.boxes.filter((b) => !b.hidden), ...slabs]) {
+        if (other === pane) continue;
+        if (
+          !across.every(
+            (a) => Math.min(pane.max[a], other.max[a]) - Math.max(pane.min[a], other.min[a]) > 0.01,
+          )
+        )
+          continue;
+        for (const side of ['min', 'max'] as const) {
+          expect(Math.abs(pane.min[n] - other[side][n])).toBeGreaterThanOrEqual(0.02);
+        }
+      }
+    }
+  });
   for (const level of [hollowFarm, skylineHotel]) {
     it(`${level.id}: no two faces share a plane and an area`, () => {
       expect(flickering(level)).toEqual([]);

@@ -12,6 +12,7 @@ const base = process.argv[2] ?? 'http://localhost:5173';
 const OUT = 'src/assets/thumbs';
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({
+  ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'],
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
@@ -24,6 +25,7 @@ await page.waitForFunction('typeof window.__menuThumb === "function"', null, { t
 // All first, then the files: a new file makes the dev server reload the page.
 const pictures: [string, Buffer][] = [];
 for (const { level } of ARENAS) {
+  if (process.argv[3] && process.argv[3] !== level.id) continue;
   const url = await page.evaluate<string>(`window.__menuThumb(${JSON.stringify(level.id)})`);
   pictures.push([level.id, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64')]);
 }
