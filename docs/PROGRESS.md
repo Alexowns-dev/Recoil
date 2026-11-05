@@ -977,9 +977,9 @@
     online: later, the user has no server yet.
 - **Per-gun sensitivity and duels with every gun (v3 M30 playtest).**
   - Settings > Controls: pistol, SMG and sniper sensitivity, each a factor (0.2-3, default
-    1) on the mouse sensitivity, applied to the gun in hand. Decision: a factor instead of
-    an own absolute value, so a new mouse or DPI needs one change only; the sniper's works
-    on top of the zoom scaling, so 1 keeps the scoped feel. The knife uses the base.
+    1. on the mouse sensitivity, applied to the gun in hand. Decision: a factor instead of
+       an own absolute value, so a new mouse or DPI needs one change only; the sniper's works
+       on top of the zoom scaling, so 1 keeps the scoped feel. The knife uses the base.
   - Offline duels have no class pick any more (the user's wish): the start screen lists
     the four guns with their bound keys, every gun is in hand, the bot uses what its
     difficulty knows. Online duels keep the class pick until the online test.
@@ -1152,8 +1152,6 @@
   - Light: Hollow Farm's and the hotel's shade darker and warmer, higher sun on the farm;
     hidden crowns and roofs cast the shadows.
 
-## Decisions
-
 - **v3 M31 fourth pass (in progress, user approved 2026-11-05):** HUD/death menu,
   arena pool and populations, sticky threat-aware bot targets, hotel windows, kill sounds.
   - Audio: retained D5/F5/G5/A5/D6 roots, +1 dB stage gain and 3.5 s window. Main-note
@@ -1176,6 +1174,17 @@
   - Hotel windows: single double-sided planes 6 cm from walls, frames 3 cm; removed
     coplanar rear faces and overlapping thin solids. Tests now cover the window scenery
     and the actual generated quad. Skyline thumbnail refreshed. Check: 390 tests green.
+
+  - Bots: shared pure target policy in Brawl/TDM. Commitment 0 -> 0.8 s (48 ticks),
+    interrupted by target death/lost sight or a visible recent attacker able to kill now.
+    After commitment, cost is distance * (1 + visible HP / max HP) / 2, retaining the
+    current-target 0.75 and spawn-protection 3 multipliers. Recent damage weights cost by
+    own HP / max HP; no player-seat preference, no hidden HP, seeded/tick-only behavior.
+    Damage triggers immediate reconsideration; respawn clears stale attackers. Eight
+    regression cases cover finishing wounded bots, approach, survival, LOS and seat symmetry.
+    Typecheck, lint and all 404 unit/integration tests pass; browser sweep in progress.
+
+## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
   SPEC section 4 applies relative to this root). Reason: avoids an extra nesting level.

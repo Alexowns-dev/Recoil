@@ -4,6 +4,7 @@ import { WeaponId } from '../sim/config';
 import { hash01 } from '../sim/gun';
 import { Prng } from '../sim/prng';
 import { visibleHeight } from '../bot/perception';
+import { visibleCombatTarget } from '../bot/targeting';
 import type { BotDifficulty, GameConfig } from '../sim/config';
 import {
   SimEventKind,
@@ -42,8 +43,8 @@ export const TDM_NAMES = ['Kilo', 'Nova', 'Rook', 'Vex', 'Juno', 'Ash', 'Zed', '
 
 /**
  * A Team Deathmatch (v3 M28): the player and `teamSize - 1` bots against `teamSize` bots.
- * Bots pick targets only on the other team: the nearest enemy they see, whoever just hit
- * them, a shot they heard, or an enemy a teammate sees (a callout: the team shares what
+ * Bots commit to visible enemies on the other team, weighing health, distance and threat;
+ * else whoever just hit them, a shot they heard, or an enemy a teammate sees (the team shares what
  * its bots see, like pings on a minimap; still no wallhack). Each life a bot takes a lane
  * and roams toward its front, so a team spreads over the lanes. With `playerBot` set a
  * bot plays the player's seat too (headless runs).
@@ -59,6 +60,7 @@ export class TdmMatch {
   /** Lane of each entity's current life (tools and tests). */
   readonly laneOf: number[] = [];
   private readonly targets: number[] = [];
+  private readonly targetSince: number[] = [];
   private readonly lastAttacker: number[] = [];
   private readonly lastHitTick: number[] = [];
   private readonly lives: number[] = [];
@@ -142,6 +144,11 @@ export class TdmMatch {
     return this.session.firstBot + i;
   }
 
+  /** Current opponent, for deterministic target-choice tests and match metrics. */
+  targetOf(entity: number): number {
+    return this.targets[entity] ?? -1;
+  }
+
   /** The bot controlling `entity` (null: the player). */
   botFor(entity: number): Bot | null {
     if (entity === 0) return this.playerBot;
@@ -186,6 +193,9 @@ export class TdmMatch {
   private respawned(entity: number, yaw: number): void {
     const bot = this.botFor(entity);
     this.targets[entity] = -1;
+    this.targetSince[entity] = -1e9;
+    this.lastAttacker[entity] = -1;
+    this.lastHitTick[entity] = -1e9;
     this.lives[entity] = (this.lives[entity] ?? 0) + 1;
     if (bot) {
       bot.reset(yaw);
@@ -282,6 +292,7 @@ export class TdmMatch {
   private resetBots(): void {
     const { entities } = this.session.world;
     this.targets.length = 0;
+    this.targetSince.length = 0;
     this.lastAttacker.length = 0;
     this.lastHitTick.length = 0;
     this.lives.length = 0;
@@ -360,27 +371,24 @@ export class TdmMatch {
     const world = this.session.world;
     const current = this.targets[self] ?? -1;
     const cur = current >= 0 ? (world.entities[current] as EntityState) : null;
-    if (cur && cur.alive && (world.tick + self) % RETARGET !== 0) return current;
+    if (
+      cur &&
+      cur.alive &&
+      (world.tick + self) % RETARGET !== 0 &&
+      this.lastHitTick[self] !== world.tick
+    )
+      return current;
     const me = world.entities[self] as EntityState;
-    const { level, config } = world;
     const team = this.mode.teamOf(self);
-    // 1. The nearest enemy in sight; the current one wins unless another is much closer.
-    let best = -1;
-    let bestDist = Infinity;
-    for (const s of this.mode.scores) {
-      const o = s.entity;
-      if (s.team === team) continue;
-      const e = world.entities[o] as EntityState;
-      if (!e.alive || visibleHeight(me, e, 1.2, level.boxes, config) < 0) continue;
-      let d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z);
-      if (d > PUSH_IGNORE && this.pushing(self)) continue;
-      if (o === current) d *= 0.75;
-      if (e.invulnerable) d *= 3;
-      if (d < bestDist) {
-        bestDist = d;
-        best = o;
-      }
-    }
+    let best = visibleCombatTarget(
+      world,
+      self,
+      current,
+      this.targetSince[self] ?? -1e9,
+      this.lastAttacker[self] ?? -1,
+      this.lastHitTick[self] ?? -1e9,
+      this.pushing(self) ? PUSH_IGNORE : Infinity,
+    );
     if (best < 0) {
       // 2. Whoever just hit it.
       const by = this.lastAttacker[self] ?? -1;
@@ -432,6 +440,7 @@ export class TdmMatch {
         }
       }
     }
+    if (best !== current) this.targetSince[self] = world.tick;
     this.targets[self] = best;
     return best < 0 ? self : best;
   }

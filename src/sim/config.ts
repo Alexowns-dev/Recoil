@@ -5,6 +5,9 @@
 export const TICK_RATE = 60;
 export const TICK_DT = 1 / TICK_RATE;
 
+/** Multi-opponent fights: seconds committed to a visible target before reconsidering. */
+export const BOT_TARGET_HOLD = 0.8;
+
 export function secondsToTicks(seconds: number): number {
   return Math.round(seconds * TICK_RATE);
 }

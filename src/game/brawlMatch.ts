@@ -1,5 +1,5 @@
 import { Bot } from '../bot/bot';
-import { visibleHeight } from '../bot/perception';
+import { visibleCombatTarget } from '../bot/targeting';
 import type { BotDifficulty, GameConfig } from '../sim/config';
 import {
   SimEventKind,
@@ -21,12 +21,23 @@ const HEAR_SHOT = 45;
 const GRUDGE = 3;
 
 /** Names of the Brawl bots (v2 M24), in entity order. */
-export const BRAWL_NAMES = ['Vex', 'Kilo', 'Nova', 'Rook', 'Juno', 'Ash', 'Zed', 'Mako', 'Echo', 'Flux'];
+export const BRAWL_NAMES = [
+  'Vex',
+  'Kilo',
+  'Nova',
+  'Rook',
+  'Juno',
+  'Ash',
+  'Zed',
+  'Mako',
+  'Echo',
+  'Flux',
+];
 
 /**
  * A Brawl (v2 M24): the player and `botCount` bots, everyone against everyone. Each bot
- * picks its own target like a player would: the nearest opponent it sees (it sticks with
- * the one it fights), else whoever just hit it, else a shot it heard nearby, else it keeps
+ * weighs visible opponents by health, distance and threat, committing to its fight;
+ * else whoever just hit it, else a shot it heard nearby, else it keeps
  * looking for the last one. No bot reads hidden positions. With `playerBot` set a bot
  * plays the player's seat too (headless runs).
  */
@@ -36,6 +47,7 @@ export class BrawlMatch {
   readonly bots: Bot[] = [];
   readonly playerBot: Bot | null;
   private readonly targets: number[] = [];
+  private readonly targetSince: number[] = [];
   private readonly lastAttacker: number[] = [];
   private readonly lastHitTick: number[] = [];
   private restarts = 0;
@@ -60,6 +72,9 @@ export class BrawlMatch {
     this.mode.onRespawn = (entity, yaw) => {
       this.botFor(entity)?.reset(yaw);
       this.targets[entity] = -1;
+      this.targetSince[entity] = -1e9;
+      this.lastAttacker[entity] = -1;
+      this.lastHitTick[entity] = -1e9;
       this.onRespawn?.(entity, yaw);
     };
     this.resetBots();
@@ -68,6 +83,11 @@ export class BrawlMatch {
   /** Entity index of bot `i`. */
   entityOf(i: number): number {
     return this.session.firstBot + i;
+  }
+
+  /** Current opponent, for deterministic target-choice tests and match metrics. */
+  targetOf(entity: number): number {
+    return this.targets[entity] ?? -1;
   }
 
   /** The bot controlling `entity` (null: the player). */
@@ -99,6 +119,7 @@ export class BrawlMatch {
   private resetBots(): void {
     const { entities } = this.session.world;
     this.targets.length = 0;
+    this.targetSince.length = 0;
     this.lastAttacker.length = 0;
     this.lastHitTick.length = 0;
     for (let i = 0; i < this.botCount; i++) {
@@ -124,25 +145,22 @@ export class BrawlMatch {
     const world = this.session.world;
     const current = this.targets[self] ?? -1;
     const cur = current >= 0 ? (world.entities[current] as EntityState) : null;
-    if (cur && cur.alive && (world.tick + self) % RETARGET !== 0) return current;
+    if (
+      cur &&
+      cur.alive &&
+      (world.tick + self) % RETARGET !== 0 &&
+      this.lastHitTick[self] !== world.tick
+    )
+      return current;
     const me = world.entities[self] as EntityState;
-    const { level, config } = world;
-    // 1. The nearest opponent in sight; the current one wins unless another is much closer.
-    let best = -1;
-    let bestDist = Infinity;
-    for (const s of this.mode.scores) {
-      const o = s.entity;
-      if (o === self) continue;
-      const e = world.entities[o] as EntityState;
-      if (!e.alive || visibleHeight(me, e, 1.2, level.boxes, config) < 0) continue;
-      let d = Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z);
-      if (o === current) d *= 0.75;
-      if (e.invulnerable) d *= 3;
-      if (d < bestDist) {
-        bestDist = d;
-        best = o;
-      }
-    }
+    let best = visibleCombatTarget(
+      world,
+      self,
+      current,
+      this.targetSince[self] ?? -1e9,
+      this.lastAttacker[self] ?? -1,
+      this.lastHitTick[self] ?? -1e9,
+    );
     if (best < 0) {
       // 2. Whoever just hit it.
       const by = this.lastAttacker[self] ?? -1;
@@ -174,6 +192,7 @@ export class BrawlMatch {
         }
       }
     }
+    if (best !== current) this.targetSince[self] = world.tick;
     this.targets[self] = best;
     return best < 0 ? self : best;
   }
