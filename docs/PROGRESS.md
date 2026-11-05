@@ -1154,6 +1154,23 @@
 
 ## Decisions
 
+- **v3 M31 fourth pass (in progress, user approved 2026-11-05):** HUD/death menu,
+  arena pool and populations, sticky threat-aware bot targets, hotel windows, kill sounds.
+  - Audio: retained D5/F5/G5/A5/D6 roots, +1 dB stage gain and 3.5 s window. Main-note
+    decays 0.24/0.28/0.32/0.36/0.40 -> 0.24/0.30/0.36/0.42/0.46 s. Triangle gain
+    0.20 -> 0.17, octave 0.05 -> 0.012, new lower sine 0.14: less bright chime, more
+    body. Transient cutoff 2600 -> 2100 Hz, gain 0.20 -> 0.16. Stage 4 octave answer
+    0.35 -> 0.14; stage 5 has an original A-D-C-D cadence at 12/100/190/300 ms.
+    These are the synthesis details of the approved warmer sound direction, not weapon tuning.
+  - `soundcheck` now includes the actual high-pass and room reverb, seeded noise, clipping,
+    stage loudness and finale duration checks, optional stereo WAV exports. Before/after
+    files: `artifacts/audio/{before,after}/stages.wav`. Stage loudness before -> after
+    (first 0.5 s, dBFS): -22.7/-21.7/-21.1/-19.5/-18.8 -> -23.3/-22.0/-21.1/-20.0/-17.9.
+    New final stage rings 0.587 s above -40 dBFS; peak 0.82, with hit/shatter 0.821.
+    Listening approval still belongs to the user. No reference audio is shipped.
+  - Browser checks can use installed Chrome with `PLAYWRIGHT_CHANNEL=chrome` (this
+    machine has no bundled Playwright browser). No new dependencies.
+
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
   SPEC section 4 applies relative to this root). Reason: avoids an extra nesting level.
 - Default branch `main`; `.gitattributes` forces LF (matches Prettier, avoids CRLF churn on Windows).

@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 const browser = {
   ...devices['Desktop Chrome'],
+  ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
   viewport: { width: 1280, height: 720 },
   // Software WebGL so the canvas renders in headless runs.
   launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },

@@ -353,29 +353,40 @@ const STAGE_STEPS = [0, 3, 5, 7, 12];
 const STAGE_ROOT = 587.3;
 /** dB louder per stage: the climb is in the pitch, not in the volume. */
 const STAGE_DB = 1;
+/** Approved main-note decays, seconds; the last stage's cadence finishes within 0.8 s. */
+const STAGE_DECAYS = [0.24, 0.3, 0.36, 0.42, 0.46];
 
-/** One synth pluck: a warm triangle, a little detuned sine and the octave very quietly. */
+/** The familiar triangle/sine voice, with a warmer body and a restrained top octave. */
 function pluck(o: Out, t: number, f: number, peak: number, decay: number): void {
-  tone(o, t, 'triangle', f, f, 0.2 * peak, decay, 0.3);
-  tone(o, t, 'sine', f * 1.004, f * 1.004, 0.12 * peak, decay * 0.9, 0.3);
-  tone(o, t, 'sine', f * 2, f * 2, 0.05 * peak, decay * 0.5);
+  tone(o, t, 'triangle', f, f, 0.17 * peak, decay, 0.2);
+  tone(o, t, 'sine', f * 1.004, f * 1.004, 0.12 * peak, decay * 0.9, 0.24);
+  tone(o, t, 'sine', f / 2, f / 2, 0.14 * peak, decay * 0.85, 0.12);
+  tone(o, t, 'sine', f * 2, f * 2, 0.012 * peak, decay * 0.4);
 }
 
 /**
  * The kill sound, stage 1 to 5 (v3 M31 playtest: climbing like a skin's kill sound in other
- * shooters): always the same small hit and two rising notes, each stage higher and ringing
- * a little longer. From stage 4 the top octave answers, so the last ones open up without
- * getting heavy.
+ * shooters): the same hit, rising motif and D/F/G/A/D roots. The fifth stage extends the
+ * motif with an original four-note cadence (A-D-C-D), rather than another high chime.
  */
 function killStage(o: Out, t: number, stage: number): void {
   const f = STAGE_ROOT * 2 ** ((STAGE_STEPS[stage - 1] as number) / 12);
   const peak = 10 ** (((stage - 1) * STAGE_DB) / 20);
-  const ring = 0.2 + 0.04 * stage;
-  crunch(o, t, 2600, 0.2 * peak, 0.04, 0.1);
+  const ring = STAGE_DECAYS[stage - 1] as number;
+  crunch(o, t, 2100, 0.16 * peak, 0.04, 0.1);
   boom(o, t, 130, 55, 0.34 * peak, 0.13, 0.1);
+  if (stage === 5) {
+    pluck(o, t + 0.012, f * 0.75, 0.65 * peak, 0.1);
+    pluck(o, t + 0.1, f, 0.7 * peak, 0.12);
+    pluck(o, t + 0.19, f * 2 ** (-2 / 12), 0.75 * peak, 0.13);
+    pluck(o, t + 0.3, f, peak, ring);
+    // A soft lower fifth supports the resolution; no additional loud impact or chord.
+    tone(o, t + 0.3, 'sine', f * 0.375, f * 0.375, 0.08 * peak, ring * 0.8, 0.15);
+    return;
+  }
   pluck(o, t + 0.012, f * 0.75, 0.8 * peak, 0.09);
   pluck(o, t + 0.07, f, peak, ring);
-  if (stage >= 4) pluck(o, t + 0.128, f * 2, (stage === 5 ? 0.5 : 0.35) * peak, ring);
+  if (stage === 4) pluck(o, t + 0.128, f * 2, 0.14 * peak, ring * 0.8);
 }
 
 /**

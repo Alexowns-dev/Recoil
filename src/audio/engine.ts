@@ -2,7 +2,7 @@
 const ROOM_SECONDS = 0.7;
 
 /** Decaying stereo noise, darker toward the end: a small stone court as a convolution reverb. */
-function roomImpulse(ctx: AudioContext): AudioBuffer {
+export function roomImpulse(ctx: AudioContext): AudioBuffer {
   const length = Math.floor(ctx.sampleRate * ROOM_SECONDS);
   const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
