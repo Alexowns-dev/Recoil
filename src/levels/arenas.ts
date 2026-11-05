@@ -78,7 +78,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     size: 'Huge',
     mood: 'Morning',
     blurb:
-      'A farm in a green valley. Dirt tracks to slide on, the orchard, the barn with its loft, the silo over it all.',
+      'A terraced farm with three routes: the packing yard, a dry cut and the upper stone terrace.',
     brawlBots: 9,
     tdmTeamSize: 5,
     modes: ['duel', 'brawl', 'tdm'],

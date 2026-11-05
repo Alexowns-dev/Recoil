@@ -94,6 +94,7 @@ describe('jump pads land on something (v2 M25, real sim)', () => {
     });
     // Landed well above the pad, not in the void.
     expect(s.player.onGround).toBe(true);
-    expect(s.player.pos.y).toBeGreaterThan(pad.min.y + 3);
+    if (level.id === 'hollow-farm') expect(s.player.pos.y).toBeCloseTo(pad.min.y + 2.4, 2);
+    else expect(s.player.pos.y).toBeGreaterThan(pad.min.y + 3);
   });
 });

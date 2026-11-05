@@ -1221,6 +1221,29 @@
     transient resource 404s in two movement tests; isolated reruns kept error assertions
     and passed. Audio checks and 14 Brawl / 8 TDM headless matches completed as above.
 
+- **Hollow Farm v3, section 1 (playable layout, awaiting user review).** Rebuilt as a
+  terraced farm with a central packing yard, a sheltered dry cut 2.4 m below it, and a
+  stone terrace 2.4 m above. Ground colors move from bright grass to muted olive,
+  gravel and limestone. The open packing shed and staggered walls break sightlines.
+  Mirrored team bases have screened spawns. Four jump pads (9 m/s east, 12 m/s up)
+  connect the uphill routes, with separate downhill ledges. All 64 bot waypoints connect.
+  level validation, pad landings, and 12 additional pad-edge/drop scenarios pass.
+  - Geometry version 2 -> 3, same arena ID and match populations. Movement and bot rules
+    are shared as before. Client and server must use the same map build in online play.
+    Old clips store only the map ID and will render against the current geometry.
+  - Three Hard bot-only rounds per mode and version, seeds 1-3. Kills per minute
+    (total kills / total time) Brawl 28.8 -> 36.2, TDM 19.5 -> 24.3. Mean first kill
+    Brawl 1.2 -> 2.8 s, TDM 6.0 -> 6.5 s. Deaths within 3 s of spawning Brawl
+    20/372 -> 23/355, TDM 0/284 -> 0/264. All matches finished. Headless tick time
+    averaged about 0.05-0.06 ms on v3. Logs: `artifacts/hollow-farm-{before,after}.jsonl`.
+  - `npm run metrics` measures a 1.05 m normal jump, 4.69 m sprint jump and up to 7.38 m
+    rise with two recoil charges. `npm run check` passes all 408 tests. The production build
+    and targeted map browser tests (3/3) pass. Inspected the overview and three routes in
+    screenshots. The browser budget check measures 28 draw calls. The full Playwright
+    suite passes all 99 cases in one run with installed Chrome and SwiftShader.
+    The menu thumbnail still shows v2. Final vegetation, light, material detail and
+    thumbnail belong to the second section after user feedback.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1425,10 +1448,9 @@
 
 ## Next step
 
-- Await the user's next task after the approved M31 fourth-pass report. Suggested short
-  playtest: compare the before/after five-stage audio (identity and the finale), approach
-  two fighting bots, check crowded-map pacing, die then press Escape, and watch the hotel's
-  rotating windows. Further tuning needs an explicit old -> new proposal and user approval.
+- Stop after Hollow Farm section 1 for the user's review. Test the three routes, the
+  transitions between floors, and whether the muted palette fits RECOIL. Use that feedback
+  to plan the vegetation, lighting, material detail and thumbnail of section 2.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.
