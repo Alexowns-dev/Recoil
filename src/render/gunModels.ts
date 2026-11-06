@@ -459,9 +459,11 @@ function knife(p: Parts, core: Color): GunModel {
     box(p.core, 0.0085, 0.0018, 0.12, 0, 0.004, -0.1),
   );
   mergeStatic(blade, [steel]);
+  // Seat the blade root inside the guard, including in the arm-free locker preview.
+  blade.position.z = 0.016;
   const ready = new Group();
   ready.position.set(...KNIFE_HAND.hand);
-  ready.rotation.set(0.43, 0.58, -0.55);
+  ready.rotation.set(0.3, 0.44, -0.2);
   const wrist = new Group();
   const grip = new Group();
   grip.position.z = -0.046;
@@ -473,7 +475,7 @@ function knife(p: Parts, core: Color): GunModel {
     // Grip with dark wraps, the guard, the pommel and its core ring.
     handle,
     ...ribs(p.dark, 4, 0, -0.012, 0.02, 0.11, 0.038, 0.032),
-    box(p.metal, 0.05, 0.012, 0.014, 0, -0.006, 0.0),
+    box(p.metal, 0.043, 0.03, 0.014, 0, -0.002, 0),
     box(p.metal, 0.034, 0.04, 0.02, 0, -0.012, 0.132),
     tube(p.core, 0.016, 0.004, 0, -0.012, 0.143),
     blade,

@@ -1335,6 +1335,10 @@
   share a wrist pivot at the cuff, with alternating diagonal cuts and a smooth return
   to rest. The render animation still lasts 0.38 s and uses the existing attack event.
 
+- Knife follow-up: seated the blade root inside the guard in the shared model. The
+  blade rests straighter and thrusts toward screen center with a short extension and
+  eased recovery. Render duration remains 0.38 s.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
