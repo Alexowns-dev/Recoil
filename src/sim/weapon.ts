@@ -103,7 +103,12 @@ function leaveGroundIfRising(e: EntityState): void {
  * Hits are evaluated against tick-start positions (nothing has moved yet in this tick);
  * impacts are only collected here and applied next tick, so entity order does not matter.
  */
-export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): void {
+export function tryFire(
+  world: World,
+  index: number,
+  cmd: Readonly<InputCmd>,
+  predictFloorRecoil: boolean,
+): void {
   const e = world.entities[index] as EntityState;
   const config = world.config;
   const w = config.weapon;
@@ -151,20 +156,24 @@ export function tryFire(world: World, index: number, cmd: Readonly<InputCmd>): v
 
   // Charged guns push only with a charge left; the others push a little on every shot.
   const recoil = gun.recoilImpulse > 0 && (!gun.usesCharge || e.charges > 0);
+  const groundBonus = wall.hit && wall.ny === 1 ? (gun.groundRecoilBonus ?? 0) : 0;
+  const groundRecoilBlocked =
+    recoil && groundBonus > 0 && rayHit.entity >= 0 && !predictFloorRecoil;
   if (recoil) {
     if (gun.usesCharge) e.charges--;
-    e.vel.x -= dir.x * gun.recoilImpulse;
-    e.vel.y -= dir.y * gun.recoilImpulse;
-    e.vel.z -= dir.z * gun.recoilImpulse;
-    e.lastImpulse.x = -dir.x * gun.recoilImpulse;
-    e.lastImpulse.y = -dir.y * gun.recoilImpulse;
-    e.lastImpulse.z = -dir.z * gun.recoilImpulse;
+    const impulse = gun.recoilImpulse + (groundRecoilBlocked ? 0 : groundBonus);
+    e.lastImpulse.x = -dir.x * impulse;
+    e.lastImpulse.y = -dir.y * impulse;
+    e.lastImpulse.z = -dir.z * impulse;
+    e.vel.x += e.lastImpulse.x;
+    e.vel.y += e.lastImpulse.y;
+    e.vel.z += e.lastImpulse.z;
     e.lastImpulseKind = ImpulseKind.recoil;
     leaveGroundIfRising(e);
   }
   kickView(e, gun, world.tick, key);
 
-  recordShot(world, index, recoil, headshot, e.weapon);
+  recordShot(world, index, recoil, headshot, e.weapon, groundRecoilBlocked);
   if (rayHit.entity >= 0 && gun.pierce > 0) pierceOn(world, index, gun, e.weapon);
 }
 
@@ -263,6 +272,7 @@ function recordShot(
   recoil: boolean,
   headshot: boolean,
   weapon: number,
+  groundRecoilBlocked = false,
 ): void {
   if (world.shotCount >= world.shots.length) return;
   const s = world.shots[world.shotCount++] as ShotEvent;
@@ -281,6 +291,7 @@ function recordShot(
   s.hitSomething = rayHit.hit;
   s.headshot = headshot;
   s.recoil = recoil;
+  s.groundRecoilBlocked = groundRecoilBlocked;
   s.weapon = weapon;
   s.pierced = false;
 }

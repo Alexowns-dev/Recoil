@@ -326,6 +326,8 @@ export interface ShotEvent {
   /** The hit landed in the target's head zone (top `body.headZone` m of its box). */
   headshot: boolean;
   recoil: boolean;
+  /** A target intercepted the shot before it could give extra recoil from the floor. */
+  groundRecoilBlocked?: boolean;
   /** `WeaponId` that fired (M16). */
   weapon: number;
   /**

@@ -3,6 +3,19 @@ import { hollowFarm } from './hollowFarm';
 import { createScenario, run, runUntil } from '../sim/scenario';
 
 describe('Hollow Farm courtyard routes', () => {
+  it.each([
+    { name: 'barn', x: -6, y: 8.7, z: 0, endX: 6 },
+    { name: 'west house', x: -14, y: 5.7, z: 26, endX: -7.5 },
+    { name: 'east house', x: 9, y: 5.7, z: -26, endX: 15.5 },
+  ])('can run across the $name roof without jumping', ({ x, y, z, endX }) => {
+    const s = createScenario({ ...hollowFarm, spawn: { x, y, z }, spawnYaw: 0 });
+    s.cmd.moveX = 1;
+    runUntil(s, () => s.player.pos.x >= endX, 160);
+    expect(s.player.pos.x).toBeGreaterThanOrEqual(endX);
+    expect(s.player.onGround).toBe(true);
+    expect(s.player.pos.y).toBeCloseTo(y, 2);
+  });
+
   it('every waypoint can reach every other waypoint, including loft entrances and exits', () => {
     const points = hollowFarm.duel!.waypoints;
     for (let start = 0; start < points.length; start++) {

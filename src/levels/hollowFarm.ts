@@ -1,11 +1,12 @@
 import type { BoxLook, LevelDef, PadDef, SceneryDef, SpawnPoint } from '../sim/types';
-import { MirrorBuilder, mirroredGraph, pitchedRoof } from './build';
+import { MirrorBuilder, mirroredGraph } from './build';
 
 const EDGE = 33;
 const STONE = 0xb1aa97;
 const PLASTER = 0xd6cdb6;
 const WOOD = 0x927455;
 const ROOF = 0x535d59;
+const ROOF_TOP = 0x626b66;
 const OLIVE = 0x789456;
 const b = new MirrorBuilder();
 const scenery: SceneryDef[] = [
@@ -61,17 +62,9 @@ for (const x of [-9, 8.5]) {
   both(x, 0, 3, x + 0.5, 7, 9.5, PLASTER, 'plaster');
   box(x, 2.6, -3, x + 0.5, 7, 3, PLASTER, 'plaster');
 }
-box(-9.1, 7, -10.1, 9.1, 7.2, 10.1, WOOD, 'wood');
-// Hidden roof steps use the mirrored builder; the visible roof has no internal end caps.
-pitchedRoof(b, scenery, -9.5, 0, 9.5, 10.5, 7.2, 9.2, 'z', ROOF, PLASTER);
-scenery.splice(1, 2, {
-  kind: 'gable',
-  min: { x: -9.5, y: 7.2, z: -10.5 },
-  max: { x: 9.5, y: 9.2, z: 10.5 },
-  axis: 'z',
-  color: ROOF,
-  end: PLASTER,
-});
+// The thin roof deck is both the visible surface and the collider.
+box(-9.05, 7, -10.05, 9.05, 8.5, 10.05, WOOD, 'wood');
+b.add(-9.5, 8.5, -10.5, 9.5, 8.7, 10.5, 'platform', ROOF, ROOF_TOP, 'stone');
 b.add(-8.5, 2.1, -9.5, 3, 2.4, 9.5, 'platform', WOOD, WOOD, 'wood');
 both(2.4, 2.4, 1.8, 3, 3.45, 4, WOOD, 'wood');
 box(1.5, 0, -2.5, 4.5, 2, 2.5, WOOD, 'wood');
@@ -96,8 +89,8 @@ for (const [x0, x1] of [
     both(mid + 1.4, 0, z, x1 - 0.5, 4, z + 0.5, PLASTER, 'plaster');
     both(mid - 1.4, 2.7, z, mid + 1.4, 4, z + 0.5, PLASTER, 'plaster');
   }
-  both(x0 - 0.1, 4, 21.9, x1 + 0.1, 4.2, 30.1, WOOD, 'wood');
-  pitchedRoof(b, scenery, x0 - 0.4, 21.6, x1 + 0.4, 30.4, 4.2, 6, 'z', ROOF, PLASTER);
+  both(x0 - 0.1, 4, 21.9, x1 + 0.1, 5.5, 30.1, PLASTER, 'plaster');
+  b.both(x0 - 0.4, 5.5, 21.6, x1 + 0.4, 5.7, 30.4, 'platform', ROOF, ROOF_TOP, 'stone');
 }
 // A well and stacked goods screen the base without sealing its exits.
 both(-1.5, 0, 22, 2.5, 2.2, 23, STONE, 'brick');
@@ -237,7 +230,7 @@ const field: SpawnPoint[] = [
 /** A compact farm: central barn and loft, walled garden and service court. */
 export const hollowFarm: LevelDef = {
   id: 'hollow-farm',
-  version: 4,
+  version: 5,
   theme: 'meadow',
   boxes: b.boxes,
   scenery,

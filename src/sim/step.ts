@@ -24,9 +24,14 @@ const extents: BodyExtents = { halfWidth: 0, height: 0 };
 
 /**
  * Advances the whole world by one tick (SPEC 5.1). `cmds[i]` drives entity `i`;
- * missing entries mean no input (dummies).
+ * missing entries mean no input (dummies). The network client predicts floor recoil
+ * from level geometry while the server resolves whether an enemy intercepted the shot.
  */
-export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): void {
+export function stepWorld(
+  world: World,
+  cmds: readonly Readonly<InputCmd>[],
+  predictFloorRecoil = false,
+): void {
   const { entities, config } = world;
   const m = config.movement;
   const boxes = world.dynamic.solids;
@@ -58,7 +63,8 @@ export function stepWorld(world: World, cmds: readonly Readonly<InputCmd>[]): vo
   }
 
   // Step 3: shots against tick-start positions; own recoil now, impacts next tick.
-  for (let i = 0; i < entities.length; i++) tryFire(world, i, cmds[i] ?? EMPTY_CMD);
+  for (let i = 0; i < entities.length; i++)
+    tryFire(world, i, cmds[i] ?? EMPTY_CMD, predictFloorRecoil);
 
   // Step 4: acceleration, friction, gravity, movement, ground state, timers.
   for (let i = 0; i < entities.length; i++) {

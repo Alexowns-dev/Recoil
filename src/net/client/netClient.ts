@@ -321,7 +321,7 @@ export class NetClient {
     this.world.tick = tick;
     this.cmds[ME] = cmd;
     this.cmds[OPP] = EMPTY_CMD; // the opponent is not predicted
-    stepWorld(this.world, this.cmds);
+    stepWorld(this.world, this.cmds, true);
   }
 
   private snapshot(msg: SnapshotMsg, now: number): void {
@@ -341,7 +341,11 @@ export class NetClient {
       this.event.other = this.local(other);
       this.onEvent?.(this.event);
     }
-    for (const w of msg.shots) this.emitServerShot(w);
+    for (const w of msg.shots) {
+      // Prediction sees the floor, but the server can confirm a target intercepted the shot.
+      if (w[0] === this.you && w[15] === 1) this.lastHitTick = msg.tick;
+      this.emitServerShot(w);
+    }
 
     if (this.nextTick < 0) {
       // First snapshot after the start: adopt it and jump ahead to the lead tick. The ticks
@@ -437,6 +441,7 @@ export class NetClient {
     s.recoil = w[12] === 1;
     s.weapon = w[13] ?? 0;
     s.pierced = w[14] === 1;
+    s.groundRecoilBlocked = w[15] === 1;
     s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
     if (s.shooter === ME) {
       if (s.hitEntity >= 0) this.onConfirmedHit?.(s);

@@ -147,6 +147,8 @@ export interface GunConfig {
   falloffMin: number;
   /** m/s; pushes the shooter opposite to the view direction. */
   recoilImpulse: number;
+  /** Extra recoil (m/s) when the shot hits an upward-facing level surface. */
+  groundRecoilBonus?: number;
   /** The push needs and spends a kick charge (else every shot pushes a little, no charge). */
   usesCharge: boolean;
   /**
@@ -294,6 +296,7 @@ export const defaultGuns: GunConfig[] = [
     falloffEnd: 28,
     falloffMin: 0.6,
     recoilImpulse: 1.1,
+    groundRecoilBonus: 0.1,
     usesCharge: false,
     pierce: 0,
     pierceDamage: 1,

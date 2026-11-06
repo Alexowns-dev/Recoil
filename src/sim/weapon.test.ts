@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT } from './config';
+import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from './config';
 import { createInputCmd, dequantizeAngle, quantizePitch, quantizeYaw } from './input';
 import { hashWorld } from './hash';
 import { createScenario, flatLevel, placeInAir, run, runUntil, type Scenario } from './scenario';
@@ -25,6 +25,29 @@ function fireOnce(s: Scenario, extra = 0): void {
 }
 
 describe('recoil', () => {
+  it.each([
+    { hit: 'floor', predict: false, boost: true },
+    { hit: 'wall', predict: false, boost: false },
+    { hit: 'enemy', predict: false, boost: false },
+    { hit: 'enemy', predict: true, boost: true },
+  ] as const)('SMG recoil for a $hit hit (prediction: $predict)', ({ hit, predict, boost }) => {
+    const level = flatLevel(
+      hit === 'wall'
+        ? [{ min: { x: -2, y: 0, z: -2 }, max: { x: 2, y: 4, z: -1 }, material: 'wall' }]
+        : [],
+    );
+    const s = createScenario(level);
+    s.player.weapon = WeaponId.smg;
+    s.world.config.guns[WeaponId.smg]!.hipSpread = 0;
+    if (hit === 'enemy') addEntity(s.world, { x: 0, y: 0, z: -1 });
+    aim(s, 0, quantizePitch(-Math.PI / 4));
+    s.cmd.buttons = Buttons.fire;
+    stepWorld(s.world, [s.cmd], predict);
+    const impulse = s.player.lastImpulse;
+    expect(Math.hypot(impulse.x, impulse.y, impulse.z)).toBeCloseTo(boost ? 1.2 : 1.1, 6);
+    expect(s.world.shots[0]!.groundRecoilBlocked).toBe(hit === 'enemy' && !predict);
+  });
+
   it('jump + shot straight down reaches the computed height', () => {
     const s = createScenario();
     aim(s, 0, DOWN);
