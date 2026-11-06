@@ -478,8 +478,8 @@ export function startApp(
     if (testMode) return;
     paused = !locked;
     look.enabled = locked;
-    // A duel flow screen (weapon pick, result) stands in for the pause menu.
-    if (flow?.ownsScreen) {
+    // Flow screens and the final replay stand in for the pause menu.
+    if (flow && (flow.ownsScreen || killCam?.cam.playing)) {
       pauseMenu.setVisible(false);
       if (locked) {
         loop.reset();
@@ -550,14 +550,17 @@ export function startApp(
   flow?.start();
 
   window.addEventListener('keydown', (e) => {
-    if (paused || e.repeat || viewer) return;
+    if (e.repeat || viewer) return;
+    if ((!paused || killCam?.cam.playing) && settings.bindings.clip.includes(e.code)) {
+      clips?.request();
+    }
+    if (paused) return;
     // In duels the key reloads (the sampler sends it); it restarts only in practice modes.
     const practice = session.world.config.weapon.infiniteAmmo && !online;
     if (settings.bindings.restart.includes(e.code) && practice) {
       restart();
     }
     if (settings.bindings.debug.includes(e.code)) debug.setVisible(!debug.isVisible);
-    if (settings.bindings.clip.includes(e.code)) clips?.request();
   });
   window.addEventListener('resize', () => {
     ctx.resize();
@@ -658,6 +661,10 @@ export function startApp(
 
   let hook: KickflipTestHook | undefined;
   let heldInput: InputCmd | null = null;
+  const stepAndRecord = (cmd: InputCmd): void => {
+    modes.step(cmd);
+    clips?.record();
+  };
   if (testHookEnabled) {
     hook = installTestHook({
       session,
@@ -734,7 +741,7 @@ export function startApp(
       setHeldInput: (cmd) => {
         heldInput = cmd;
       },
-      step: (cmd) => modes.step(cmd),
+      step: stepAndRecord,
     });
   }
 
@@ -784,8 +791,7 @@ export function startApp(
     else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing && !viewer) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) {
-        modes.step(heldInput ?? sampler.sample());
-        clips?.record();
+        stepAndRecord(heldInput ?? sampler.sample());
       }
     }
     const p = session.player;

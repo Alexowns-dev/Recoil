@@ -4254,7 +4254,7 @@ body {
   opacity: 1;
 }
 
-.killcam-on > :not(canvas):not(.killcam):not(.duel-flow) {
+.killcam-on > :not(canvas):not(.killcam):not(.duel-flow):not(.clip-toast) {
   visibility: hidden;
 }
 
