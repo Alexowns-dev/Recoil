@@ -1358,6 +1358,13 @@
 - Weapon HUD: position the reload bar below the ammo readout without shifting the
   weapon name, slots or ammo in any mode. The weapon browser test checks the position.
 
+- Kill stage timbre pass: transient cutoff 2100 -> 2250 Hz and gain 0.16 -> 0.18
+  for a firmer attack. Stages 1-4 shift 0.02 gain from sine to triangle; stage 5
+  favors the lower octave with a short brass-like overtone. Pitches, onsets and
+  decay times stay the same. Browser soundcheck passed: -23.3/-22.1/-21.1/-20.0/
+  -16.9 dBFS, finale still 0.587 s above -40 dBFS, mixed peak 0.771 without clipping.
+  Audition: `artifacts/audio/punch/stages.wav`.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
