@@ -1,6 +1,7 @@
 import { WeaponId } from '../sim/config';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
+import { showModeIntro } from './modeIntro';
 
 /**
  * The classes of an online duel round (v3 M29 playtest): the pistol always, with the sniper
@@ -180,12 +181,15 @@ export class DuelFlow {
   }
 
   private render(scores?: readonly [number, number]): void {
-    const keys = this.deps.gunKeys();
-    const guns = DUEL_GUNS.map(
-      (name, i) => `<span class="flow-arm"><kbd>${keys[i] ?? ''}</kbd>${name}</span>`,
-    ).join('');
-    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Duel</h2>
-      <div class="flow-sub">Every gun in hand: switch with the keys or the mouse wheel</div>`;
+    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Duel</h2>`;
+    if (!scores && showModeIntro('duel')) {
+      const keys = this.deps.gunKeys();
+      const guns = DUEL_GUNS.map(
+        (name, i) => `<span class="flow-arm"><kbd>${keys[i] ?? ''}</kbd>${name}</span>`,
+      ).join('');
+      head += `<div class="flow-sub">Every gun in hand: switch with the keys or the mouse wheel</div>
+        <div class="flow-arms">${guns}</div>`;
+    }
     let actions = `<button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button>`;
     if (scores) {
       const [you, them] = scores;
@@ -212,7 +216,6 @@ export class DuelFlow {
     this.root.innerHTML = `
       <div class="flow-panel${scores ? ' result' : ''}">
         ${head}
-        ${scores ? '' : `<div class="flow-arms">${guns}</div>`}
         <div class="flow-actions">${actions}</div>
       </div>`;
   }

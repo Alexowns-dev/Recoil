@@ -1320,6 +1320,10 @@
   In-game draw calls remain 26. No new known functional issues; whole-game FPS on the
   user's preferred settings remains a manual comparison. Stop here for visual feedback.
 
+- Menu polish: Duel, Brawl and Team Deathmatch show their start instructions once per
+  browser profile. Later starts keep the title and start action. The map picker sorts
+  arenas by the displayed footprint area (smallest first), with Random at the end.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

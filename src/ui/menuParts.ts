@@ -50,8 +50,11 @@ export function title(level: string): string {
 }
 
 export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
-  const cards = ARENAS.map((a) => {
+  const bySize = ARENAS.map((a) => {
     const [w, d] = footprint(a.level);
+    return { a, w, d, area: w * d };
+  }).sort((left, right) => left.area - right.area);
+  const cards = bySize.map(({ a, w, d }) => {
     const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
     return `<button class="arena-card" data-arena="${a.level.id}" data-modes="${a.modes.join(' ')}" style="--mood:${mood}">
         <img alt="" class="loading" src="${thumbs.get(a.level.id) ?? ''}">

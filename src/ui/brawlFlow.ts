@@ -3,6 +3,7 @@ import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
 import { emptyRoundStats, type FlowState, type RoundStats } from './duelFlow';
 import type { BrawlNames } from './brawlHud';
+import { showModeIntro } from './modeIntro';
 
 export interface BrawlFlowDeps {
   /** Shown over the title, e.g. "Foundry · vs 6 Hard bots". */
@@ -65,7 +66,7 @@ export class BrawlFlow {
       <div class="flow-panel">
         <div class="flow-kicker">${this.deps.subtitle}</div>
         <h2 class="flow-title">Brawl</h2>
-        <p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>
+        ${showModeIntro('brawl') ? `<p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>` : ''}
         <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button></div>
       </div>`;
   }
