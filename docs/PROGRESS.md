@@ -1380,6 +1380,16 @@
   74-75% of active energy below 150 Hz (reference: 69%). Soundcheck passed with
   peak 0.857 and a 0.598 s finale above -40 dBFS. Reel: `artifacts/audio/reference-impact/stages.wav`.
 
+- Kill sounds now use the selected **Glutstoss 11** mix in its original key. Four
+  muted guitar chords lead into the finale's riff and drop-D power chord. The
+  five stereo cues are synthesized locally, prepared in a worker on audio unlock
+  and played through the existing SFX mix. The 48 kHz render matches the approved
+  WAV within one 16-bit sample step. No audio files ship with the game.
+  Browser soundcheck measured -19.1/-18.2/-17.1/-16.6/-14.0 dBFS and a maximum
+  peak of 0.886, including layered kill, shatter and hit sounds. The finale's
+  audible tail goes from 0.598 to 1.095 s above -40 dBFS for the approved longer
+  resolution. Try all five cues and the layered streak in `?sounds=1`.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

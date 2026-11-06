@@ -77,8 +77,8 @@ try {
       throw new Error('Kill stages must grow in measured loudness');
     }
   }
-  if ((rows[4]?.ringsSeconds ?? Infinity) >= 0.8) {
-    throw new Error('The finale must stay shorter than 0.8 seconds above -40 dBFS');
+  if ((rows[4]?.ringsSeconds ?? Infinity) >= 1.2) {
+    throw new Error('The Glutstoss finale must stay shorter than 1.2 seconds above -40 dBFS');
   }
   if (folder) {
     mkdirSync(folder, { recursive: true });

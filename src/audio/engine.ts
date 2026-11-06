@@ -1,3 +1,5 @@
+import { warmKillSounds } from './killSound';
+
 /** s of the room tail; the impulse response is generated (no audio files). */
 const ROOM_SECONDS = 0.7;
 
@@ -79,6 +81,7 @@ export class AudioEngine {
       this.limiter.connect(this.master);
       this.master.connect(this.ctx.destination);
       this.applyVolumes();
+      warmKillSounds();
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }

@@ -1,3 +1,5 @@
+import { playKillSound } from './killSound';
+
 /**
  * Sound recipes, all synthesized (no audio files, SPEC 3). Each builds a few short-lived
  * nodes that stop themselves; nothing here runs per frame.
@@ -295,19 +297,19 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       crunch(o, t, 1100, 0.3, 0.09);
       break;
     case 'kill':
-      killStage(o, t, 1);
+      playKillSound(o.ctx, o.destination, 0);
       break;
     case 'kill2':
-      killStage(o, t, 2);
+      playKillSound(o.ctx, o.destination, 1);
       break;
     case 'kill3':
-      killStage(o, t, 3);
+      playKillSound(o.ctx, o.destination, 2);
       break;
     case 'kill4':
-      killStage(o, t, 4);
+      playKillSound(o.ctx, o.destination, 3);
       break;
     case 'kill5':
-      killStage(o, t, 5);
+      playKillSound(o.ctx, o.destination, 4);
       break;
     case 'shatter': // a robot breaks apart, under the kill sound: stone cracks, rattling pieces
       hiss(o, t, 'highpass', 3500, 1200, 0.16, 0.1);
@@ -345,58 +347,6 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);
       break;
   }
-}
-
-/** Semitones over the first stage: a rising line that ends an octave up. */
-const STAGE_STEPS = [0, 3, 5, 7, 12];
-/** Hz of the first stage's main note (D5). */
-const STAGE_ROOT = 587.3;
-/** dB louder per stage: the climb is in the pitch, not in the volume. */
-const STAGE_DB = 1;
-/** Approved main-note decays, seconds; the last stage's cadence finishes within 0.8 s. */
-const STAGE_DECAYS = [0.24, 0.3, 0.36, 0.42, 0.46];
-
-/** A struck body: the bass falls quickly while the upper modes ring at different rates. */
-function rewardNote(o: Out, t: number, f: number, peak: number, decay: number, finale = false): void {
-  const mid = f / 2;
-  const body = o.ctx.createOscillator();
-  body.frequency.setValueAtTime(104, t);
-  body.frequency.exponentialRampToValueAtTime(92, t + 0.012);
-  body.frequency.exponentialRampToValueAtTime(47, t + 0.095);
-  body.connect(envelope(o, t, (finale ? 0.29 : 0.26) * peak, decay * 0.85, 0.003, 0.08));
-  body.start(t);
-  body.stop(t + decay + 0.05);
-
-  tone(o, t, 'sine', mid * 1.014, mid, 0.125 * peak, decay, 0.25);
-  tone(o, t, 'sine', mid * 0.695, mid * 0.69, 0.07 * peak, decay * 0.72, 0.16);
-  tone(o, t, 'sine', mid * 1.8, mid * 1.78, 0.065 * peak, decay * 0.48, 0.28);
-  tone(o, t, 'sine', mid * 2.91, mid * 2.88, 0.066 * peak, decay * 0.34, 0.26);
-  hiss(o, t, 'bandpass', 2700, 620, 0.22 * peak, 0.035, 0.17);
-}
-
-/**
- * The kill sound, stage 1 to 5 (v3 M31 playtest: climbing like a skin's kill sound in other
- * shooters): the same hit, rising motif and D/F/G/A/D roots. The fifth stage extends the
- * motif with an original four-note cadence (A-D-C-D), rather than another high chime.
- */
-function killStage(o: Out, t: number, stage: number): void {
-  const f = STAGE_ROOT * 2 ** ((STAGE_STEPS[stage - 1] as number) / 12);
-  const peak = 10 ** (((stage - 1) * STAGE_DB) / 20);
-  const ring = STAGE_DECAYS[stage - 1] as number;
-  crunch(o, t, 2700, 0.24 * peak, 0.04, 0.1);
-  boom(o, t, 106, 47, 0.43 * peak, 0.13, 0.1);
-  if (stage === 5) {
-    rewardNote(o, t + 0.012, f * 0.75, 0.65 * peak, 0.1, true);
-    rewardNote(o, t + 0.1, f, 0.7 * peak, 0.12, true);
-    rewardNote(o, t + 0.19, f * 2 ** (-2 / 12), 0.75 * peak, 0.13, true);
-    rewardNote(o, t + 0.3, f, peak, ring, true);
-    // A low fifth supports the resolution.
-    tone(o, t + 0.3, 'sine', f * 0.1875, f * 0.1875, 0.08 * peak, ring * 0.8, 0.15);
-    return;
-  }
-  rewardNote(o, t + 0.012, f * 0.75, 0.8 * peak, 0.09);
-  rewardNote(o, t + 0.07, f, peak, ring);
-  if (stage === 4) rewardNote(o, t + 0.128, f * 2, 0.14 * peak, ring * 0.8);
 }
 
 /**
