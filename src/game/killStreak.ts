@@ -1,10 +1,9 @@
 import { secondsToTicks } from '../sim/config';
 
 /**
- * s between kills that still count as one multi-kill (double, triple ...), as in most
- * shooters. v3 M31 playtest (fast kills pay more): 4 -> 3.5 s.
+ * Seconds between kills that still count as one multi-kill (double, triple, etc.).
  */
-export const MULTI_WINDOW = 3.5;
+export const MULTI_WINDOW = 4;
 
 /**
  * The local player's multi-kills (v3 M31): kills within `MULTI_WINDOW` of each other climb

@@ -36,12 +36,11 @@ describe('GameAudio', () => {
     };
     expect(kill(1, 0)).toEqual(['kill']);
     expect(kill(2, 120)).toEqual(['kill2']);
-    expect(kill(3, 300)).toEqual(['kill3']);
-    expect(kill(4, 400)).toEqual(['kill4']);
-    expect(kill(5, 500)).toEqual(['kill5']);
-    expect(kill(5, 600)).toEqual(['kill5']);
-    // More than 3.5 s later: stage 1 again.
-    expect(kill(6, 1000)).toEqual(['kill']);
+    expect(kill(3, 360)).toEqual(['kill3']); // exactly 4 s later
+    expect(kill(4, 460)).toEqual(['kill4']);
+    expect(kill(5, 560)).toEqual(['kill5']);
+    expect(kill(5, 660)).toEqual(['kill5']);
+    expect(kill(6, 901)).toEqual(['kill']); // one tick outside the window
   });
 
   it('starts the stages over on every death, also a fall without a kill event', () => {

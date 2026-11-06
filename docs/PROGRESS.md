@@ -1390,6 +1390,22 @@
   audible tail goes from 0.598 to 1.095 s above -40 dBFS for the approved longer
   resolution. Try all five cues and the layered streak in `?sounds=1`.
 
+- SMG movement: confirmed hits on upward-facing level surfaces get 1.1 -> 1.2 m/s
+  recoil per shot for slightly more height and travel. Wall, enemy and missed shots
+  retain 1.1 m/s. In a fixed 45-degree jump and three-shot burst, rise was 1.67 ->
+  1.74 m and horizontal travel to landing was 1.73 -> 1.97 m. Protocol 12 -> 13
+  keeps clients and servers on matching simulation and map builds. Prediction
+  uses level geometry to keep recoil stable when the interpolated opponent moves.
+  The server flags enemy hits that block the floor boost so corrections are attributed.
+- The bound clip key remains active through the final killcam fade, including
+  after mouse unlock. The existing match tape is saved and the toast stays visible.
+- Hollow Farm v5: the barn and farmhouse roofs use flat, slate-colored decks with
+  matching visible surfaces and collision. The former highest walkable elevations
+  are retained (8.7 and 5.7 m). Existing loft routes and spawns remain. Refreshed
+  the map thumbnail.
+- Kill streak window 3.5 -> 4.0 s (210 -> 240 ticks), shared by audio and HUD.
+  The test covers the exact boundary and the first tick after it.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
