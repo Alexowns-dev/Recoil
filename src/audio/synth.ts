@@ -356,14 +356,22 @@ const STAGE_DB = 1;
 /** Approved main-note decays, seconds; the last stage's cadence finishes within 0.8 s. */
 const STAGE_DECAYS = [0.24, 0.3, 0.36, 0.42, 0.46];
 
-/** A low, struck voice with a short edge and a clear melodic octave above the bass. */
+/** A struck body: the bass falls quickly while the upper modes ring at different rates. */
 function rewardNote(o: Out, t: number, f: number, peak: number, decay: number, finale = false): void {
-  const low = f / 8;
   const mid = f / 2;
-  tone(o, t, 'sine', low, low, (finale ? 0.28 : 0.24) * peak, decay * 0.85, 0.08);
-  tone(o, t, 'triangle', low * 2, low * 2, 0.085 * peak, decay * 0.72, 0.14);
-  tone(o, t, 'triangle', mid, mid, 0.158 * peak, decay, 0.17);
-  tone(o, t, 'triangle', f, f, 0.033 * peak, decay * 0.22, 0.1);
+  const body = o.ctx.createOscillator();
+  body.frequency.setValueAtTime(104, t);
+  body.frequency.exponentialRampToValueAtTime(92, t + 0.012);
+  body.frequency.exponentialRampToValueAtTime(47, t + 0.095);
+  body.connect(envelope(o, t, (finale ? 0.29 : 0.26) * peak, decay * 0.85, 0.003, 0.08));
+  body.start(t);
+  body.stop(t + decay + 0.05);
+
+  tone(o, t, 'sine', mid * 1.014, mid, 0.125 * peak, decay, 0.25);
+  tone(o, t, 'sine', mid * 0.695, mid * 0.69, 0.07 * peak, decay * 0.72, 0.16);
+  tone(o, t, 'sine', mid * 1.8, mid * 1.78, 0.065 * peak, decay * 0.48, 0.28);
+  tone(o, t, 'sine', mid * 2.91, mid * 2.88, 0.066 * peak, decay * 0.34, 0.26);
+  hiss(o, t, 'bandpass', 2700, 620, 0.22 * peak, 0.035, 0.17);
 }
 
 /**
@@ -376,7 +384,7 @@ function killStage(o: Out, t: number, stage: number): void {
   const peak = 10 ** (((stage - 1) * STAGE_DB) / 20);
   const ring = STAGE_DECAYS[stage - 1] as number;
   crunch(o, t, 2700, 0.24 * peak, 0.04, 0.1);
-  boom(o, t, 123, 60, 0.54 * peak, 0.13, 0.1);
+  boom(o, t, 106, 47, 0.43 * peak, 0.13, 0.1);
   if (stage === 5) {
     rewardNote(o, t + 0.012, f * 0.75, 0.65 * peak, 0.1, true);
     rewardNote(o, t + 0.1, f, 0.7 * peak, 0.12, true);

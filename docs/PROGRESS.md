@@ -1373,6 +1373,13 @@
   preserved. Soundcheck passed; stage 5 lasts 0.583 s above -40 dBFS and the
   loudest tested peak is 0.816. WAV reel: `artifacts/audio/reference-voicing/stages.wav`.
 
+- Reference timbre revision: the MP3 repeats a low impact near 94 Hz with a tail
+  around 47 Hz. The synth now uses a 104 -> 92 -> 47 Hz body, independently damped
+  sine resonances and a short filtered attack per note. The four-note finale and
+  stage timings retain their original onsets. The same spectrum analysis measures
+  74-75% of active energy below 150 Hz (reference: 69%). Soundcheck passed with
+  peak 0.857 and a 0.598 s finale above -40 dBFS. Reel: `artifacts/audio/reference-impact/stages.wav`.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
