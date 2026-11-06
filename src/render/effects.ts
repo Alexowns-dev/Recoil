@@ -45,6 +45,7 @@ export class Effects {
   private readonly prevY: number[] = [];
 
   private readonly dustColor: Color;
+  private readonly impactDustColor: Color;
   private readonly dustDark: Color;
   private readonly glow: Color;
   private readonly enemy: Color;
@@ -69,6 +70,8 @@ export class Effects {
     // Dust is unlit: a little darker than the sunlit floor, so it does not glow.
     this.dustColor = new Color(style.world ? (style.topColors?.floor ?? 0xd2b98f) : 0xc8ccd2);
     this.dustColor.multiplyScalar(0.8);
+    this.impactDustColor =
+      level.id === 'hollow-farm' ? new Color(0xafa48c).multiplyScalar(0.8) : this.dustColor;
     this.dustDark = this.dustColor.clone().multiplyScalar(0.75);
     this.glow = new Color(style.weapon.core);
     this.enemy = new Color(style.opponent).lerp(new Color(0xff8a5a), 0.35);
@@ -170,7 +173,7 @@ export class Effects {
         0.6 + Math.random() * 0.4,
         0.15,
         0.65,
-        this.dustColor,
+        this.impactDustColor,
         0.75,
         1.5,
         3,

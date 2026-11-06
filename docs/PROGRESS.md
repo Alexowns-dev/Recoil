@@ -1328,6 +1328,9 @@
   more distinct knife bevel. The weapon view aligns open sights from the model's
   front sight tip and both render scales. The SMG muzzle effect follows its new crown.
 
+- Hollow Farm uses neutral gravel-colored dust for bullet impacts so shots no longer
+  inherit the meadow's green dust tint.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
