@@ -15,7 +15,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
-import { addViewArms, type ArmPose } from './viewArms';
+import { addKnifeArm, addViewArms, type ArmPose } from './viewArms';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -39,8 +39,8 @@ export interface GunModel {
   adsOffset: Vector3;
   /** Model-space height of the front sight tip on guns with open sights. */
   frontSightY?: number;
-  /** Melee: a shot is a slash (swing), not a kick back. */
-  slash?: boolean;
+  /** Wrist pivot for a melee swing. The hand and knife move as one. */
+  knifeWrist?: Group;
   /** Ejection port in model space: spent casings fly out here (v2 M23; none: no casings). */
   port?: Vector3;
   /** Its materials (an animated skin recolors them every frame). */
@@ -444,8 +444,8 @@ function bladeGeometry(): ExtrudeGeometry {
 
 /**
  * The knife (v2 M26 playtest: cooler): a beveled tanto blade with a glowing edge and a
- * fuller line, a slim guard, a wrapped grip and a pommel with a core ring. Held reverse
- * of a gun: low and to the right, edge forward.
+ * fuller line, a slim guard, a wrapped grip and a pommel with a core ring. The blade
+ * projects forward from the thumb side of the fist.
  */
 function knife(p: Parts, core: Color): GunModel {
   const g = new Group();
@@ -459,25 +459,12 @@ function knife(p: Parts, core: Color): GunModel {
     box(p.core, 0.0085, 0.0018, 0.12, 0, 0.004, -0.1),
   );
   mergeStatic(blade, [steel]);
-  // Edge down, tipped up a little: ready to cut.
-  blade.rotation.x = 0.12;
-  // Knife and grip turn around the fist (the wrist bends): the blade angles up and toward
-  // the middle of the view, so it reads as a blade, not a stub pointing away.
-  const held = new Group();
-  // Held like a real knife (v2 M27): the grip runs across the fist, through the curled
-  // fingers, and the blade comes out at the index finger, angled up and forward. The
-  // frame is the arm's (see viewArms.ts): along the forearm, across it, up.
-  const hand = new Vector3(...KNIFE_HAND.hand);
-  const along = new Vector3(...KNIFE_HAND.elbow).sub(hand).normalize();
-  const across = new Vector3().crossVectors(along, new Vector3(0, 1, 0)).normalize();
-  const up = new Vector3().crossVectors(across, along).normalize();
-  held.position.copy(hand).addScaledVector(along, -0.026).addScaledVector(up, -0.012);
-  const bladeDir = across
-    .clone()
-    .addScaledVector(up, 0.55)
-    .addScaledVector(along, -0.35)
-    .normalize();
-  held.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), bladeDir);
+  const ready = new Group();
+  ready.position.set(...KNIFE_HAND.hand);
+  ready.rotation.set(0.43, 0.58, -0.55);
+  const wrist = new Group();
+  const grip = new Group();
+  grip.position.z = -0.046;
   const inHand = new Group();
   inHand.position.set(0, 0.012, -0.065);
   const handle = chamferedBox(p.stone, 0.03, 0.036, 0.12, 0.006);
@@ -491,10 +478,12 @@ function knife(p: Parts, core: Color): GunModel {
     tube(p.core, 0.016, 0.004, 0, -0.012, 0.143),
     blade,
   );
-  held.add(inHand);
-  g.add(held);
+  grip.add(inHand);
+  wrist.add(grip);
+  ready.add(wrist);
+  g.add(ready);
   if (p.arms) {
-    addViewArms(g, KNIFE_HAND, null, core.getHex());
+    addKnifeArm(g, grip, KNIFE_HAND, core.getHex());
   }
   return {
     group: g,
@@ -504,7 +493,7 @@ function knife(p: Parts, core: Color): GunModel {
     muzzle: new Vector3(0, 0, -0.26),
     kick: 0.3,
     adsOffset: new Vector3(0.19, -0.165, -0.55),
-    slash: true,
+    knifeWrist: wrist,
   };
 }
 

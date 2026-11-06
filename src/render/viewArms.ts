@@ -100,10 +100,56 @@ export function addViewArms(
   const parts: ArmParts = { glove: [], sleeve: [], plate: [], glow: [] };
   arm(right, parts, 1);
   if (left) arm(left, parts, -1);
+  addArmMeshes(gun, parts, glowColor);
+}
+
+/** Wraps the right hand around a knife handle along Z, with the blade toward -Z. */
+export function addKnifeArm(armRoot: Group, grip: Group, pose: ArmPose, glowColor: number): void {
+  const point = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
+  const glove = [block(point(0.027, 0.01, -0.04), point(0.027, 0.01, 0.046), 0.04, 0.042, 0.014)];
+  for (const z of [-0.033, -0.012, 0.009, 0.03]) {
+    const knuckle = point(0.034, -0.006, z);
+    const bend = point(0.019, -0.022, z);
+    const curl = point(-0.016, -0.021, z);
+    glove.push(
+      tube(knuckle, bend, 0.0095, 0.0095),
+      tube(bend, curl, 0.0095, 0.0085),
+      tube(curl, point(-0.021, -0.003, z), 0.0085, 0.0075),
+    );
+  }
+  const thumb = point(0.006, 0.026, -0.026);
+  glove.push(
+    tube(point(0.032, 0.02, 0.019), thumb, 0.012, 0.01),
+    tube(thumb, point(-0.016, 0.018, -0.034), 0.01, 0.008),
+    block(point(0, 0, 0.031), point(0, 0, 0.062), 0.046, 0.046, 0.013),
+  );
+  const plate = [
+    block(point(0.046, 0.008, -0.029), point(0.046, 0.008, 0.023), 0.007, 0.028, 0.003),
+  ];
+  addArmMeshes(grip, { glove, plate, sleeve: [], glow: [] }, glowColor);
+
+  const wrist = new Vector3(...pose.hand);
+  const elbow = new Vector3(...pose.elbow);
+  const cuff = wrist.clone().lerp(elbow, 0.12);
+  const seam = wrist.clone().lerp(elbow, 0.133);
+  addArmMeshes(
+    armRoot,
+    {
+      glove: [],
+      plate: [],
+      sleeve: [tube(wrist, cuff, 0.023, 0.034), tube(seam, elbow, 0.034, 0.044)],
+      glow: [tube(cuff, seam, 0.035, 0.035)],
+    },
+    glowColor,
+  );
+}
+
+function addArmMeshes(gun: Group, parts: ArmParts, glowColor: number): void {
   const add = (
     geos: BufferGeometry[],
     material: MeshStandardMaterial | MeshBasicMaterial,
   ): void => {
+    if (geos.length === 0) return;
     const merged = mergeGeometries(geos);
     if (merged) gun.add(new Mesh(merged, material));
   };

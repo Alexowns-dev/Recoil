@@ -1331,6 +1331,10 @@
 - Hollow Farm uses neutral gravel-colored dust for bullet impacts so shots no longer
   inherit the meadow's green dust tint.
 
+- Knife view: four fingers and a thumb wrap the forward grip. The hand and knife
+  share a wrist pivot at the cuff, with alternating diagonal cuts and a smooth return
+  to rest. The render animation still lasts 0.38 s and uses the existing attack event.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

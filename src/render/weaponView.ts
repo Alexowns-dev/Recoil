@@ -116,7 +116,7 @@ export class WeaponView {
   private heat = 0;
   /** s since the last knife slash (M22). */
   private slashAge = Infinity;
-  private slashSide = 1;
+  private slashSide = -1;
   private flashAge = Infinity;
   private readonly popAge = [Infinity, Infinity];
   private lastCharges = -1;
@@ -186,6 +186,7 @@ export class WeaponView {
   private show(model: GunModel): void {
     this.root.remove(this.model.group);
     this.model = model;
+    this.slashAge = Infinity;
     if (model.frontSightY !== undefined) {
       model.adsOffset.y = -model.frontSightY * model.group.scale.y * SCALE;
     }
@@ -200,7 +201,7 @@ export class WeaponView {
   }
 
   onFire(): void {
-    if (this.model.slash) {
+    if (this.model.knifeWrist) {
       this.slashAge = 0;
       this.slashSide = -this.slashSide; // alternate forehand and backhand
       return;
@@ -220,6 +221,7 @@ export class WeaponView {
   /** Draws the gun as on a switch (v3 M29: after a respawn). */
   drawIn(): void {
     this.drawAge = 0;
+    this.slashAge = Infinity;
   }
 
   update(dt: number, m: WeaponMotion): void {
@@ -245,10 +247,6 @@ export class WeaponView {
     }
     this.kick *= Math.exp(-dt / KICK_TAU);
     this.slashAge += dt;
-    // Knife slash (v2 M26 playtest): a short wind-up to the side, a fast cut across the
-    // view with a forward push and a roll, then an eased follow-through back to rest.
-    const st = Math.min(1, this.slashAge / SLASH_TIME);
-    const { sweep, slash } = slashPose(st, this.slashSide);
     this.heat *= Math.exp(-dt / HEAT_TAU);
 
     // Sway: the weapon trails the view a little when turning (less while aiming).
@@ -309,17 +307,20 @@ export class WeaponView {
       a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
     );
     this.root.rotation.set(
-      this.kick * 0.2 * (0.35 + 0.65 * hip) -
-        this.lower * 0.35 +
-        pose.pitch -
-        reload * 0.35 -
-        slash * 0.5,
-      this.lower * 0.25 + HIP_YAW * hip + sweep * 0.75 + pose.yaw,
-      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + sweep * 0.95 + pose.roll,
+      this.kick * 0.2 * (0.35 + 0.65 * hip) - this.lower * 0.35 + pose.pitch - reload * 0.35,
+      this.lower * 0.25 + HIP_YAW * hip + pose.yaw,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + pose.roll,
     );
-    this.root.position.x -= sweep * 0.13;
-    this.root.position.y += slash * 0.02;
-    this.root.position.z -= slash * 0.15;
+    if (model.knifeWrist) {
+      const { sweep, reach } = slashPose(this.slashAge / SLASH_TIME, this.slashSide);
+      this.root.position.x += sweep * 0.235;
+      this.root.position.y += sweep * 0.058 + reach * 0.025;
+      this.root.position.z -= reach * 0.1;
+      this.root.rotation.x -= reach * 0.18;
+      this.root.rotation.y -= sweep * 0.32;
+      this.root.rotation.z -= sweep * 0.3;
+      model.knifeWrist.rotation.set(-reach * 0.32, -sweep * 0.2, sweep * 0.55);
+    }
     // A fully scoped sniper is the scope overlay, not a model.
     this.root.visible = !m.scoped;
 
@@ -399,26 +400,28 @@ export class WeaponView {
   }
 }
 
-const slashOut = { sweep: 0, slash: 0 };
+const slashOut = { sweep: 0, reach: 0 };
+
+function easeSlash(t: number): number {
+  return t * t * (3 - 2 * t);
+}
 
 /**
- * The knife's slash at `t` (0..1) toward `side`: `sweep` across the view (+side at the
- * wind-up, -side at the end of the cut), `slash` the forward push of the cut.
+ * A small wind-up, diagonal cut and eased return. The backhand starts farther inboard
+ * so both cuts pass through the middle of the view from a right-handed resting pose.
  */
-function slashPose(t: number, side: number): { sweep: number; slash: number } {
+function slashPose(t: number, side: number): { sweep: number; reach: number } {
   if (t >= 1) {
     slashOut.sweep = 0;
-    slashOut.slash = 0;
+    slashOut.reach = 0;
     return slashOut;
   }
-  const smooth = (x: number): number => x * x * (3 - 2 * x);
-  let across: number;
-  if (t < 0.18) across = 0.55 * smooth(t / 0.18);
-  else if (t < 0.45) {
-    const q = (t - 0.18) / 0.27;
-    across = 0.55 - 1.55 * (1 - (1 - q) * (1 - q) * (1 - q));
-  } else across = -1 * (1 - smooth((t - 0.45) / 0.55));
-  slashOut.sweep = across * side;
-  slashOut.slash = Math.sin(Math.PI * Math.min(1, Math.max(0, (t - 0.1) / 0.5)));
+  const start = side > 0 ? 0.34 : -0.55;
+  const end = side > 0 ? -1 : 0.66;
+  if (t < 0.18) slashOut.sweep = start * easeSlash(t / 0.18);
+  else if (t < 0.45) slashOut.sweep = start + (end - start) * easeSlash((t - 0.18) / 0.27);
+  else slashOut.sweep = end * (1 - easeSlash((t - 0.45) / 0.55));
+  const reach = Math.min(1, Math.max(0, (t - 0.1) / 0.74));
+  slashOut.reach = Math.sin(Math.PI * reach);
   return slashOut;
 }
