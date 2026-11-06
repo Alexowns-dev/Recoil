@@ -302,7 +302,7 @@ export class MenuPreview {
     const g = out.getContext('2d') as CanvasRenderingContext2D;
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, THUMB_W, THUMB_H);
-    return out.toDataURL('image/jpeg', 0.82);
+    return out.toDataURL('image/jpeg', 0.86);
   }
 
   private resize(): void {

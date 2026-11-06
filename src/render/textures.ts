@@ -145,18 +145,17 @@ function painters(rng: Prng): Painter[] {
   // Grout widths are fractions of a cell (cells are 1 m tiles, 1 m blocks, 2 m panels).
   const tiles: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS, false);
-    const grout = 1 - smooth(0.015, 0.035, edge);
-    const tint = 0.42 + hash(id) * 0.16 + (fine.at(u, v) - 0.5) * 0.18;
-    const wear = coarse.at(u, v);
-    t.albedo = mix(tint + (wear - 0.5) * 0.1, 0.28, grout);
-    t.rough = mix(0.62 + pores.at(u, v) * 0.2, 0.95, grout);
-    t.cavity = 1 - grout * 0.65 - (1 - pores.at(u, v)) * 0.08;
-    // Tiles rounded at their rims, a little uneven.
-    t.height = (1 - grout) * (0.75 + smooth(0, 0.08, edge) * 0.25) + (fine.at(u, v) - 0.5) * 0.05;
+    const grout = 1 - smooth(0.008, 0.022, edge);
+    const grain = pores.at(u, v);
+    const tint = 0.46 + hash(id) * 0.09 + (fine.at(u, v) - 0.5) * 0.11;
+    t.albedo = mix(tint + (grain - 0.5) * 0.045, 0.36, grout);
+    t.rough = mix(0.62 + grain * 0.2, 0.95, grout);
+    t.cavity = 1 - grout * 0.42 - (1 - grain) * 0.06;
+    t.height = 0.62 - grout * 0.3 + (grain - 0.5) * 0.05;
   };
   const concrete: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS / 2, TEXTURE_METERS, false);
-    const seam = 1 - smooth(0.006, 0.016, edge);
+    const seam = 1 - smooth(0.005, 0.013, edge);
     // Tie holes near the panel corners.
     const px = (u * (TEXTURE_METERS / 2)) % 1;
     const py = (v * TEXTURE_METERS) % 1;
@@ -170,30 +169,31 @@ function painters(rng: Prng): Painter[] {
       const d = Math.hypot((px - hx) * 2, py - hy);
       hole = Math.max(hole, 1 - smooth(0.018, 0.03, d));
     }
-    const stain = coarse.at(u * 0.5 + 0.3, v);
-    const tint = 0.5 + (hash(id) - 0.5) * 0.08 + (fine.at(u, v) - 0.5) * 0.1 - (stain - 0.5) * 0.12;
-    t.albedo = mix(mix(tint, 0.32, seam), 0.22, hole);
-    t.rough = 0.78 + pores.at(u, v) * 0.15;
-    t.cavity = 1 - seam * 0.5 - hole * 0.6 - (1 - pores.at(u, v)) * 0.1;
-    t.height = 1 - seam * 0.6 - hole * 0.5 + (pores.at(u, v) - 0.5) * 0.06;
+    const stain = coarse.at(u + 0.3, v);
+    const grain = pores.at(u, v);
+    const tint = 0.5 + (hash(id) - 0.5) * 0.06 + (grain - 0.5) * 0.08 - (stain - 0.5) * 0.08;
+    t.albedo = mix(mix(tint, 0.39, seam), 0.27, hole);
+    t.rough = 0.78 + grain * 0.15;
+    t.cavity = 1 - seam * 0.32 - hole * 0.5 - (1 - grain) * 0.08;
+    t.height = 0.8 - seam * 0.32 - hole * 0.42 + (grain - 0.5) * 0.055;
   };
   const blocks: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS * 2, true);
-    const joint = 1 - smooth(0.02, 0.05, edge);
+    const joint = 1 - smooth(0.012, 0.033, edge);
     const chip = fine.at(u, v);
-    const tint = 0.44 + hash(id) * 0.14 + (chip - 0.5) * 0.2;
-    t.albedo = mix(tint, 0.26, joint);
+    const tint = 0.46 + hash(id) * 0.1 + (chip - 0.5) * 0.17;
+    t.albedo = mix(tint, 0.35, joint);
     t.rough = mix(0.8, 0.95, joint);
-    t.cavity = 1 - joint * 0.6 - (1 - chip) * 0.12;
-    t.height = (1 - joint) * (0.7 + smooth(0, 0.12, edge) * 0.3) + (chip - 0.5) * 0.12;
+    t.cavity = 1 - joint * 0.42 - (1 - chip) * 0.1;
+    t.height = 0.72 - joint * 0.34 + (chip - 0.5) * 0.12;
   };
   const moss: Painter = (u, v, t) => {
     const c = clumps.at(u, v);
     const b = blades.at(u, v);
-    t.albedo = 0.38 + c * 0.22 + (b - 0.5) * 0.14;
+    t.albedo = 0.41 + c * 0.16 + (b - 0.5) * 0.16;
     t.rough = 0.9;
     t.cavity = 0.8 + c * 0.2 - (1 - b) * 0.1;
-    t.height = c * 0.6 + b * 0.4;
+    t.height = c * 0.42 + b * 0.48;
   };
   const plates: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS, false);
@@ -216,11 +216,11 @@ function painters(rng: Prng): Painter[] {
     const scuff = coarse.at(u, v);
     const tint =
       0.48 + (hash(id) - 0.5) * 0.1 + (fine.at(u, v) - 0.5) * 0.12 - (scuff - 0.5) * 0.14;
-    t.albedo = mix(mix(tint + diamond * 0.06, 0.24, seam), 0.62, rivet);
+    t.albedo = mix(mix(tint + diamond * 0.045, 0.34, seam), 0.6, rivet);
     // Worn metal: smoother where it is walked on (the diamonds), rough in between.
     t.rough = mix(0.62 - diamond * 0.22 + (pores.at(u, v) - 0.5) * 0.12, 0.9, seam);
-    t.cavity = 1 - seam * 0.6 - (1 - diamond) * 0.08;
-    t.height = 0.6 + diamond * 0.3 + rivet * 0.35 - seam * 0.5;
+    t.cavity = 1 - seam * 0.42 - (1 - diamond) * 0.07;
+    t.height = 0.6 + diamond * 0.25 + rivet * 0.28 - seam * 0.32;
   };
   const cladding: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS, TEXTURE_METERS / 2, false);
@@ -228,48 +228,50 @@ function painters(rng: Prng): Painter[] {
     // Corrugation: 6 ribs per meter across u.
     const rib = 0.5 + 0.5 * Math.cos(u * TEXTURE_METERS * 6 * Math.PI * 2);
     // Rust streaks running down from the sheet tops.
-    const streak = smooth(0.55, 0.85, coarse.at(u * 3, v * 0.25)) * (0.6 + fine.at(u, v) * 0.4);
-    const tint = 0.5 + (hash(id) - 0.5) * 0.12 + (rib - 0.5) * 0.08 - streak * 0.16;
-    t.albedo = mix(tint, 0.26, seam);
+    const streak = smooth(0.55, 0.85, coarse.at(u * 3, v)) * (0.6 + fine.at(u, v) * 0.4);
+    const tint = 0.5 + (hash(id) - 0.5) * 0.09 + (rib - 0.5) * 0.065 - streak * 0.12;
+    t.albedo = mix(tint, 0.34, seam);
     t.rough = 0.5 + streak * 0.35 + (pores.at(u, v) - 0.5) * 0.1;
-    t.cavity = 1 - seam * 0.55 - (1 - rib) * 0.18;
-    t.height = rib * 0.8 - seam * 0.4;
+    t.cavity = 1 - seam * 0.4 - (1 - rib) * 0.14;
+    t.height = rib * 0.64 - seam * 0.32;
   };
   const dirt: Painter = (u, v, t) => {
     const big = coarse.at(u, v);
     const small = fine.at(u, v);
     const grit = pores.at(u, v);
     const pebble = smooth(0.72, 0.8, blades.at(u, v));
-    t.albedo = 0.4 + (big - 0.5) * 0.3 + (small - 0.5) * 0.28 + pebble * 0.14;
+    t.albedo =
+      0.43 + (big - 0.5) * 0.18 + (small - 0.5) * 0.23 + (grit - 0.5) * 0.06 + pebble * 0.1;
     t.rough = 0.86 + (grit - 0.5) * 0.16;
     t.cavity = 1 - (1 - small) * 0.28;
-    t.height = big * 0.45 + small * 0.4 + pebble * 0.25;
+    t.height = big * 0.32 + small * 0.42 + grit * 0.08 + pebble * 0.18;
   };
   const planks: Painter = (u, v, t) => {
     // Boards 0.25 m wide, staggered butt joints every 2 m.
     const { edge, id } = bricks(u, v, TEXTURE_METERS / 2, TEXTURE_METERS * 4, true);
     const gap = 1 - smooth(0.004, 0.012, edge);
-    const grain = Math.sin((v * 90 + fine.at(u * 0.4, v * 3) * 9) * Math.PI);
-    const tint = 0.46 + (hash(id) - 0.5) * 0.2 + grain * 0.05 + (coarse.at(u, v) - 0.5) * 0.1;
-    t.albedo = mix(tint, 0.18, gap);
+    const grain = Math.sin((v * 104 + fine.at(u, v * 4) * 3) * Math.PI);
+    const tint = 0.48 + (hash(id) - 0.5) * 0.14 + grain * 0.045 + (coarse.at(u, v) - 0.5) * 0.08;
+    t.albedo = mix(tint, 0.29, gap);
     t.rough = 0.6 + (pores.at(u, v) - 0.5) * 0.16;
-    t.cavity = 1 - gap * 0.7;
-    t.height = (1 - gap) * (0.82 + grain * 0.03);
+    t.cavity = 1 - gap * 0.48;
+    t.height = 0.7 - gap * 0.42 + grain * 0.025;
   };
   const brick: Painter = (u, v, t) => {
     const { edge, id } = bricks(u, v, TEXTURE_METERS * 2, TEXTURE_METERS * 4, true);
     const mortar = 1 - smooth(0.006, 0.016, edge);
-    const tint = 0.46 + (hash(id) - 0.5) * 0.22 + (fine.at(u, v) - 0.5) * 0.14;
-    t.albedo = mix(tint, 0.62, mortar);
+    const tint = 0.48 + (hash(id) - 0.5) * 0.16 + (fine.at(u, v) - 0.5) * 0.12;
+    t.albedo = mix(tint, 0.55, mortar);
     t.rough = mix(0.78, 0.92, mortar);
-    t.cavity = 1 - mortar * 0.5;
-    t.height = (1 - mortar) * (0.8 + (fine.at(u, v) - 0.5) * 0.12);
+    t.cavity = 1 - mortar * 0.33;
+    t.height = 0.72 - mortar * 0.38 + (fine.at(u, v) - 0.5) * 0.1;
   };
   const plaster: Painter = (u, v, t) => {
-    t.albedo = 0.5 + (coarse.at(u, v) - 0.5) * 0.05 + (fine.at(u, v) - 0.5) * 0.025;
+    const grain = pores.at(u, v) - 0.5;
+    t.albedo = 0.5 + (coarse.at(u, v) - 0.5) * 0.045 + grain * 0.035;
     t.rough = 0.84;
     t.cavity = 1;
-    t.height = 0.5 + (fine.at(u, v) - 0.5) * 0.015;
+    t.height = 0.5 + grain * 0.025;
   };
   return [tiles, concrete, blocks, moss, plates, cladding, dirt, planks, brick, plaster];
 }
@@ -299,7 +301,7 @@ function arrayTexture(data: Uint8Array, size: number, anisotropy: number): DataA
 
 export const SURFACE_LAYERS = LAYERS;
 /** Bump when a painter changes: browsers keep painted surfaces (surfacePrep.ts). */
-export const SURFACE_VERSION = 3;
+export const SURFACE_VERSION = 4;
 
 /** Painted texels of some layers (RGBA, layer-major), as a worker hands them back. */
 export interface SurfacePixels {
@@ -340,7 +342,7 @@ export function paintLayers(size: number, from: number, to: number): SurfacePixe
   const height = new Float32Array(size * size);
   const t: Texel = { albedo: 0, rough: 0, cavity: 0, height: 0 };
   // Height differences per texel -> normal slope; stronger for coarse surfaces.
-  const bump = [5, 3, 6, 2.5, 4, 3.5, 4.5, 2.5, 4.5];
+  const bump = [5, 3, 6, 2.5, 4, 3.5, 4.5, 2.5, 4.5, 1];
   for (let layer = from; layer < to; layer++) {
     const painter = paint[layer] as Painter;
     const base = (layer - from) * size * size * 4;

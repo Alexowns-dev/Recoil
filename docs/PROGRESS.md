@@ -1339,6 +1339,22 @@
   blade rests straighter and thrusts toward screen center with a short extension and
   eased recovery. Render duration remains 0.38 s.
 
+- Graphics pass across the shared surface textures and main menu. Tile and stone
+  joints are narrower, concrete and wood have finer grain, and metal and gravel
+  have softer relief. Fixed missing plaster normal strength and added a regression
+  check. Surface cache v4 regenerates on first use. Texture dimensions, layers and
+  shader samples keep their existing budgets.
+- Regenerated all seven arena thumbnails at 480 x 270. Total JPEG size 135,716 ->
+  145,730 bytes. Picker cards use a full 16:9 preview and more legible metadata.
+  Mode cards use an opaque fill instead of a backdrop blur. Checked the picker at
+  1280 x 720 and map selection at 960 x 540 in Chrome.
+- Paired static render comparison (Intel/D3D11, 1280 x 720, 120 readback samples per
+  variant). Draw calls and triangles stayed at 6 / 8,204 on Plaza and 4 / 22,754 on
+  Freighter. Median / p95 ms, old -> new: Plaza Low 3.0/4.3 -> 3.0/4.1, High
+  3.2/4.6 -> 3.8/4.5; Freighter Low 2.7/3.1 -> 2.8/3.1, High 3.0/4.2 -> 2.7/4.5.
+  The mixed timings are specific to fixed scenes. Gameplay FPS is still a manual
+  comparison. See `artifacts/graphics-polish/paired.json` and the menu screenshot.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

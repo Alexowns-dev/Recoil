@@ -4734,10 +4734,9 @@ body {
 
 .mm .mode-card {
   padding: 14px 16px 13px 20px;
-  border: 1px solid rgba(255, 236, 200, 0.1);
-  border-radius: 6px;
-  background: rgba(14, 12, 10, 0.5);
-  backdrop-filter: blur(2px);
+  border: 1px solid rgba(255, 236, 200, 0.16);
+  border-radius: 8px;
+  background: rgba(19, 17, 15, 0.88);
 }
 
 .mm .mode-card b {
@@ -4749,8 +4748,8 @@ body {
   border-color: var(--mode);
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--mode) 22%, transparent),
-    rgba(14, 12, 10, 0.55)
+    color-mix(in srgb, var(--mode) 19%, #191613),
+    #151210
   );
   box-shadow:
     0 0 0 1px var(--mode),
@@ -4831,11 +4830,11 @@ body {
 .mm .arena-card {
   flex: 0 0 168px;
   display: grid;
-  gap: 2px;
+  gap: 3px;
   padding: 6px 6px 9px;
   border: 1px solid rgba(255, 236, 200, 0.12);
-  border-radius: 6px;
-  background: rgba(14, 12, 10, 0.62);
+  border-radius: 8px;
+  background: #181512;
   text-align: left;
   transition:
     border-color 0.15s,
@@ -4864,7 +4863,8 @@ body {
 .mm .arena-card .random-mark {
   display: block;
   width: 100%;
-  height: 84px;
+  aspect-ratio: 16 / 9;
+  height: auto;
   margin-bottom: 6px;
   border-radius: 4px;
   background: radial-gradient(
@@ -4872,7 +4872,7 @@ body {
     color-mix(in srgb, var(--mood) 18%, #16130f),
     #0d0b09
   );
-  object-fit: contain;
+  object-fit: cover;
 }
 
 .mm .arena-card .random-mark {
@@ -4894,10 +4894,10 @@ body {
 
 .mm .arena-card small {
   padding: 0 4px;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.8;
 }
 
 .mm-launch {
@@ -5250,17 +5250,12 @@ body {
 
 .mm .picker-grid.maps {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(196px, 100%), 1fr));
   overflow-x: hidden;
 }
 
 .mm .picker-grid.maps .arena-card {
   flex: none;
-}
-
-.mm .picker-grid.maps .arena-card img,
-.mm .picker-grid.maps .arena-card .random-mark {
-  height: 110px;
 }
 
 .mm .arena-info {

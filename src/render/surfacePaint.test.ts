@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { paintLayers, SURFACE_LAYERS } from './textures';
+import { paintLayers, SurfaceLayer, SURFACE_LAYERS } from './textures';
 
 describe('surface painting', () => {
+  it('gives plaster an outward normal for every texel', () => {
+    const { normal } = paintLayers(32, SurfaceLayer.plaster, SurfaceLayer.plaster + 1);
+    expect(normal.every((value, i) => i % 4 !== 2 || value >= 230)).toBe(true);
+  });
+
   it('paints the same texels split into layer ranges (workers) as in one pass', () => {
     const size = 16;
     const whole = paintLayers(size, 0, SURFACE_LAYERS);
