@@ -356,20 +356,14 @@ const STAGE_DB = 1;
 /** Approved main-note decays, seconds; the last stage's cadence finishes within 0.8 s. */
 const STAGE_DECAYS = [0.24, 0.3, 0.36, 0.42, 0.46];
 
-/** The familiar triangle/sine voice, with a warmer body and a restrained top octave. */
-function pluck(o: Out, t: number, f: number, peak: number, decay: number): void {
-  tone(o, t, 'triangle', f, f, 0.19 * peak, decay, 0.2);
-  tone(o, t, 'sine', f * 1.004, f * 1.004, 0.1 * peak, decay * 0.9, 0.24);
-  tone(o, t, 'sine', f / 2, f / 2, 0.14 * peak, decay * 0.85, 0.12);
-  tone(o, t, 'sine', f * 2, f * 2, 0.012 * peak, decay * 0.4);
-}
-
-/** A firm lower octave with a short brass-like overtone, under the same melody. */
-function finaleNote(o: Out, t: number, f: number, peak: number, decay: number): void {
-  tone(o, t, 'triangle', f, f, 0.1 * peak, decay, 0.16);
-  tone(o, t, 'triangle', f / 2, f / 2, 0.23 * peak, decay * 0.9, 0.19);
-  tone(o, t, 'sine', f / 2, f / 2, 0.09 * peak, decay * 0.85, 0.12);
-  tone(o, t, 'sine', f * 1.5, f * 1.5, 0.035 * peak, decay * 0.4);
+/** A low, struck voice with a short edge and a clear melodic octave above the bass. */
+function rewardNote(o: Out, t: number, f: number, peak: number, decay: number, finale = false): void {
+  const low = f / 8;
+  const mid = f / 2;
+  tone(o, t, 'sine', low, low, (finale ? 0.28 : 0.24) * peak, decay * 0.85, 0.08);
+  tone(o, t, 'triangle', low * 2, low * 2, 0.085 * peak, decay * 0.72, 0.14);
+  tone(o, t, 'triangle', mid, mid, 0.158 * peak, decay, 0.17);
+  tone(o, t, 'triangle', f, f, 0.033 * peak, decay * 0.22, 0.1);
 }
 
 /**
@@ -381,20 +375,20 @@ function killStage(o: Out, t: number, stage: number): void {
   const f = STAGE_ROOT * 2 ** ((STAGE_STEPS[stage - 1] as number) / 12);
   const peak = 10 ** (((stage - 1) * STAGE_DB) / 20);
   const ring = STAGE_DECAYS[stage - 1] as number;
-  crunch(o, t, 2250, 0.18 * peak, 0.04, 0.1);
-  boom(o, t, 130, 55, 0.34 * peak, 0.13, 0.1);
+  crunch(o, t, 2700, 0.24 * peak, 0.04, 0.1);
+  boom(o, t, 123, 60, 0.54 * peak, 0.13, 0.1);
   if (stage === 5) {
-    finaleNote(o, t + 0.012, f * 0.75, 0.65 * peak, 0.1);
-    finaleNote(o, t + 0.1, f, 0.7 * peak, 0.12);
-    finaleNote(o, t + 0.19, f * 2 ** (-2 / 12), 0.75 * peak, 0.13);
-    finaleNote(o, t + 0.3, f, peak, ring);
-    // A soft lower fifth supports the resolution; no additional loud impact or chord.
-    tone(o, t + 0.3, 'sine', f * 0.375, f * 0.375, 0.08 * peak, ring * 0.8, 0.15);
+    rewardNote(o, t + 0.012, f * 0.75, 0.65 * peak, 0.1, true);
+    rewardNote(o, t + 0.1, f, 0.7 * peak, 0.12, true);
+    rewardNote(o, t + 0.19, f * 2 ** (-2 / 12), 0.75 * peak, 0.13, true);
+    rewardNote(o, t + 0.3, f, peak, ring, true);
+    // A low fifth supports the resolution.
+    tone(o, t + 0.3, 'sine', f * 0.1875, f * 0.1875, 0.08 * peak, ring * 0.8, 0.15);
     return;
   }
-  pluck(o, t + 0.012, f * 0.75, 0.8 * peak, 0.09);
-  pluck(o, t + 0.07, f, peak, ring);
-  if (stage === 4) pluck(o, t + 0.128, f * 2, 0.14 * peak, ring * 0.8);
+  rewardNote(o, t + 0.012, f * 0.75, 0.8 * peak, 0.09);
+  rewardNote(o, t + 0.07, f, peak, ring);
+  if (stage === 4) rewardNote(o, t + 0.128, f * 2, 0.14 * peak, ring * 0.8);
 }
 
 /**

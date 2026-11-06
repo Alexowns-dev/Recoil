@@ -1365,6 +1365,14 @@
   -16.9 dBFS, finale still 0.587 s above -40 dBFS, mixed peak 0.771 without clipping.
   Audition: `artifacts/audio/punch/stages.wav`.
 
+- Reference-driven kill sound pass: the attached MP3 has 69% of measured active
+  spectral energy below 150 Hz. The previous stages had 3-5%; the new ones have
+  51-77% using the same analysis. The motif is voiced one octave lower over a
+  sub-bass layer. Crunch cutoff/gain 2250 -> 2700 Hz / 0.18 -> 0.24 and impact gain
+  0.34 -> 0.54 give a firmer attack. Note intervals, onsets and main decays are
+  preserved. Soundcheck passed; stage 5 lasts 0.583 s above -40 dBFS and the
+  loudest tested peak is 0.816. WAV reel: `artifacts/audio/reference-voicing/stages.wav`.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
