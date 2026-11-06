@@ -2,14 +2,14 @@ import type { BoxLook, LevelDef, PadDef, SceneryDef, SpawnPoint } from '../sim/t
 import { MirrorBuilder, mirroredGraph, pitchedRoof } from './build';
 
 const EDGE = 33;
-const STONE = 0xa29c8e;
-const PLASTER = 0xc0b9a7;
-const WOOD = 0x756352;
-const ROOF = 0x635d55;
-const OLIVE = 0x81856b;
+const STONE = 0xb1aa97;
+const PLASTER = 0xd6cdb6;
+const WOOD = 0x927455;
+const ROOF = 0x535d59;
+const OLIVE = 0x789456;
 const b = new MirrorBuilder();
 const scenery: SceneryDef[] = [
-  { kind: 'hills', inner: EDGE, color: 0x929080, color2: 0x989785, tree: 0x68715c },
+  { kind: 'hills', inner: EDGE, color: 0x7d9267, color2: 0xa1ac82, tree: 0x57794d },
 ];
 const box = (
   x0: number,
@@ -39,9 +39,9 @@ const both = (
 // Gravel courts and a narrow garden strip. No large meadow beneath the buildings.
 for (const [x0, x1, color, look] of [
   [-33, -26, OLIVE, 'grass'],
-  [-26, -16, 0x9c9482, 'dirt'],
-  [-16, 13, 0xa69c89, 'stone'],
-  [13, 33, 0x9b907b, 'dirt'],
+  [-26, -16, 0xb0a58c, 'dirt'],
+  [-16, 13, 0xb9b09a, 'stone'],
+  [13, 33, 0xafa48c, 'dirt'],
 ] as const)
   b.add(x0, -1, -EDGE, x1, 0, EDGE, 'floor', STONE, color, look);
 
@@ -114,7 +114,7 @@ both(-30.7, 0.55, 18.3, -27.3, 0.7, 22.7, OLIVE, 'grass');
 b.hiddenBoth(24.4, 0, 1, 27.6, 6.8, 3);
 b.hiddenBoth(25, 0, 0.4, 27, 6.8, 3.6);
 for (const z of [-2, 2])
-  scenery.push({ kind: 'cylinder', x: 26, z, y0: 0, y1: 6.8, r: 2, color: 0x9d9e97 });
+  scenery.push({ kind: 'cylinder', x: 26, z, y0: 0, y1: 6.8, r: 2, color: 0xadb5aa });
 both(15, 0, 8, 20, 2.2, 9, PLASTER, 'plaster');
 both(27, 0, 12, 31, 1.4, 14, WOOD, 'wood');
 for (const x of [21, 29.5]) both(x, 0, 18.5, x + 0.3, 3.6, 18.8, WOOD, 'wood');

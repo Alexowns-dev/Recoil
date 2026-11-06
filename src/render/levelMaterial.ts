@@ -98,7 +98,7 @@ const fragmentShader = /* glsl */ `
     vec2 plane = vec2(dot(vLocal, tu), dot(vLocal, tv));
 
     // Surface detail: albedo, roughness, cavity and the normal from the texture layer.
-    vec2 tuv = plane / ${TEXTURE_METERS.toFixed(1)};
+    vec2 tuv = plane / SURFACE_METERS;
     vec4 detail = texture(uDetailTex, vec3(tuv, vLayer));
     vec2 toMin = vFaceUv;
     vec2 toMax = vFaceSize - vFaceUv;
@@ -187,14 +187,19 @@ export function setSurfaceSetup(setup: SurfaceSetup): void {
 export function createLevelMaterial(
   fog?: { near: number; far: number },
   lightMap: DataTexture | null = null,
+  farmSurfaces = false,
 ): ShaderMaterial {
   const style = activeStyle();
   const sun = style.world?.sunDir ?? [0.45, 1.0, 0.3];
   const textures = surfaceTextures(surface.textureSize, surface.anisotropy);
   // The Sky Isles look gets the textures at full strength; the classic look stays flat.
+  // Farm surfaces use the same samples at a finer scale, with softer joints and grain.
   const detail = style.world ? 1 : 0;
   return new ShaderMaterial({
-    defines: surface.lite ? { SURFACE_LITE: '' } : {},
+    defines: {
+      SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
+      ...(surface.lite ? { SURFACE_LITE: '' } : {}),
+    },
     vertexShader,
     fragmentShader,
     uniforms: {
@@ -220,7 +225,7 @@ export function createLevelMaterial(
       uNoise: { value: style.noise * (1 - detail) },
       uFogNear: { value: fog?.near ?? 40 },
       uFogFar: { value: fog?.far ?? 140 },
-      uDetail: { value: detail },
+      uDetail: { value: detail * (farmSurfaces ? 0.72 : 1) },
       uBaked: { value: lightMap ? 1 : 0 },
       uCamera: { value: new Vector3() },
       uDetailTex: { value: textures.detail },

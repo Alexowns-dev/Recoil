@@ -183,5 +183,9 @@ export function createLevelMesh(
     bake = bakeLight(all, shadowBoxes(level), sun, lightTexel);
     rememberBake(key, bake);
   }
-  return createBoxMesh(all, createLevelMaterial(undefined, bake?.texture ?? null), bake);
+  return createBoxMesh(
+    all,
+    createLevelMaterial(undefined, bake?.texture ?? null, level.id === 'hollow-farm'),
+    bake,
+  );
 }

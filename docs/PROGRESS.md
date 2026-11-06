@@ -1290,6 +1290,36 @@
   only a map ID, so they render against the new geometry. Online peers must use the
   same map build. Stop here for user feedback, with no further map or gameplay work.
 
+### Hollow Farm v4: natural palette and surface polish
+
+- User accepted the compact layout and requested a less drab, greener appearance
+  without the original map's saturated green or additional rendering cost. Changed
+  only Hollow Farm's colors: sage/olive hills and garden, warmer timber, light lime
+  plaster, pale gravel and limestone, dark slate-green roofs and cooler silo metal.
+- The level surface material selects a farm-only texture scale (4 -> 3 m per repeat)
+  and detail strength (1 -> 0.72). Finer patterns and softer joints use the existing
+  textures and shader samples. Other maps keep 4 m / full detail. Existing noise,
+  edge treatment, light baking and quality presets are preserved. No new assets,
+  plants, meshes, dependencies or simulation changes; regenerated the map thumbnail.
+- Compared the complete collision boxes, spawns, pads and navigation against the
+  pre-change snapshot: identical. Geometry version remains 4. The accepted map
+  size, floor heights, movement and match populations are unchanged.
+- Before/after static-scene benchmark on Intel Graphics through Chrome/D3D11,
+  1280 x 720, fixed yard camera, 30 warmup frames and 90 measured frames, with a
+  synchronous pixel readback to include submitted rendering work. Median Low
+  1.5 -> 1.4 ms, High 2.7 -> 2.8 ms; High p95 3.6 -> 3.6 ms. This is a controlled
+  scene measurement, not whole-game FPS or a guarantee across hardware.
+  Static scene: 7 draw calls, 31,526 triangles and 2,541,884 geometry-buffer bytes
+  before and after. Surface texture arrays remain 512 px / 10 layers on Low and
+  1024 px / 10 layers on High, with the same lightmap dimensions and texture counts.
+  Logs and comparisons: `artifacts/farm-art-{before,after}-metrics.json` and PNGs;
+  local reproduction helper: `artifacts/farm-art-bench.ts` (ignored instrumentation).
+- `npm run check`: 427/427 tests. Production build passes with the existing large-chunk
+  warning. Full browser suite: 99/99 passed in one run (8.7 min, two workers). Inspected
+  the actual in-game overview, yard, garden and loft screenshots and refreshed thumbnail.
+  In-game draw calls remain 26. No new known functional issues; whole-game FPS on the
+  user's preferred settings remains a manual comparison. Stop here for visual feedback.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1494,8 +1524,9 @@
 
 ## Next step
 
-- Stop after Hollow Farm v4 for the user's review of the compact courts, barn/loft
-  transitions, muted materials, clean surroundings and matching menu thumbnail.
+- Stop after the Hollow Farm visual pass for review of the natural greens, warmer
+  materials and refreshed thumbnail. The compact layout is accepted; no further
+  changes without the user's next task.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.
