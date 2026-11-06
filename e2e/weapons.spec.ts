@@ -41,12 +41,16 @@ test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', a
   await page.screenshot({ path: 'artifacts/m18-smg-ads.png' });
 
   // R reloads a part-empty magazine.
+  const ammo = page.locator('.hud-ammo');
+  const ammoTop = () => ammo.evaluate((el) => el.getBoundingClientRect().top);
+  const beforeReload = await ammoTop();
   const reload = await page.evaluate(
     ({ smg, reload }) => window.__kickflip!.step({ buttons: smg | reload }, 2),
     { smg: SMG, reload: RELOAD },
   );
   expect(reload.reloadTicks).toBeGreaterThan(0);
   await expect(page.locator('.hud-reload')).toBeVisible();
+  expect(await ammoTop()).toBe(beforeReload);
 
   // Sniper: fully scoped after 0.15 s, the scope overlay is up.
   const scoped = await page.evaluate(
@@ -59,6 +63,7 @@ test('three guns: switch, SMG spray, sniper scope and reload in a duel (M16)', a
   );
   expect(scoped.weapon).toBe(1);
   expect(scoped.adsTicks).toBe(9);
+  await expect(page.locator('.hud-reload')).toBeHidden();
   await expect(page.locator('.scope')).toHaveClass(/\bon\b/);
   await page.screenshot({ path: 'artifacts/m16-scope.png' });
 

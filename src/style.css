@@ -1754,6 +1754,9 @@ body {
 }
 
 .hud-reload {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
   width: 120px;
   height: 4px;
   border-radius: 2px;

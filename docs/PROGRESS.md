@@ -1355,6 +1355,9 @@
   The mixed timings are specific to fixed scenes. Gameplay FPS is still a manual
   comparison. See `artifacts/graphics-polish/paired.json` and the menu screenshot.
 
+- Weapon HUD: position the reload bar below the ammo readout without shifting the
+  weapon name, slots or ammo in any mode. The weapon browser test checks the position.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
