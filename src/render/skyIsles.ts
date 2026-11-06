@@ -372,7 +372,9 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
     water !== undefined
       ? farHarbor(cx, cz, radius, water)
       : level.theme === 'meadow'
-        ? farHills(cx, cz, radius)
+        ? level.id === 'hollow-farm'
+          ? []
+          : farHills(cx, cz, radius)
         : level.theme === 'skyline'
           ? farTowers(cx, cz, radius, level.killY)
           : farIslands(level, style, w, farRocks);

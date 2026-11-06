@@ -43,16 +43,16 @@ test('skyline-hotel: a jump pad lands on the upper floor; hollow-farm: the valle
   const edge = await page.evaluate(() => {
     const hook = window.__kickflip!;
     hook.setManual(true);
-    hook.setPlayer({ pos: { x: 43, y: 2.4, z: 0 }, vel: { x: 30, y: 0, z: 0 } });
+    hook.setPlayer({ pos: { x: 31, y: 0, z: 0 }, vel: { x: 30, y: 0, z: 0 } });
     return hook.step({}, 60).pos.x;
   });
-  expect(edge).toBeLessThan(45);
+  expect(edge).toBeLessThan(33);
 
   for (const [name, x, y, z, yaw, pitch] of [
-    ['overview', 48, 54, 63, 0.65, -0.57],
-    ['yard', 3, 0, 24, 0.15, -0.03],
-    ['cut', -23, -2.4, 16, -0.12, 0],
-    ['terrace', 25, 2.4, 18, 0.25, -0.05],
+    ['overview', 40, 44, 51, 0.65, -0.57],
+    ['yard', 3, 0, 20, 0.15, -0.03],
+    ['garden', -21, 0, 16, -0.12, 0],
+    ['loft', -5, 2.4, 7, 0.25, -0.05],
   ] as const) {
     await page.evaluate(
       ({ x, y, z, yaw, pitch }) => {

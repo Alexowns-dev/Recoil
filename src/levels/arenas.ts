@@ -77,8 +77,7 @@ export const ARENAS: readonly ArenaInfo[] = [
     name: 'Hollow Farm',
     size: 'Huge',
     mood: 'Morning',
-    blurb:
-      'A terraced farm with three routes: the packing yard, a dry cut and the upper stone terrace.',
+    blurb: 'A compact farm around a two-level barn, a walled garden and a silo court.',
     brawlBots: 9,
     tdmTeamSize: 5,
     modes: ['duel', 'brawl', 'tdm'],

@@ -1244,6 +1244,52 @@
     The menu thumbnail still shows v2. Final vegetation, light, material detail and
     thumbnail belong to the second section after user feedback.
 
+### Hollow Farm v4: compact courtyard revision (user review checkpoint)
+
+- Replaced the rejected three-band terrace layout with a compact farm based on v2's
+  barn, houses, garden and silo landmarks. Footprint 90 x 90 -> 66 x 66 m (46.2% less
+  area). Shorter rotations and building-defined sightlines replace broad empty lanes.
+  Ground routes connect through the barn's side doors and around the service core.
+- A 2.4 m loft crosses the barn, with two opposing lifts and two side drops. The
+  entrance screens interrupt ground-level shots through the entire barn. The loft
+  grew from an isolated side perch into a central passage during validation. All
+  72 waypoints are mutually reachable, including houses and both loft entrances.
+  Two map lifts replace four terrace lifts: vertical launch remains 12 m/s; horizontal
+  launch is 9 m/s east -> 8 m/s toward the barn. The matched landing distance and
+  generous pad footprint make entry reliable. No shared movement, combat or bot tuning changed.
+- Muted plaster, timber, limestone and gravel, with narrow olive garden beds. Only
+  Hollow Farm's scenery uses lower hills (45% of previous height), 32 distant tree
+  masses instead of 130, no grass-tuft scatter and no distant green block mountains.
+  Other maps retain their render paths. The actual scene is used for the new menu
+  thumbnail, generated with `npm run thumbs -- http://localhost:5173 hollow-farm`.
+- Added 21 map regression cases: complete graph connectivity, 18 pad-center/edge
+  landings in the real simulation and two loft drops. Updated map-specific browser
+  camera positions and boundary check. `npm run check`: 427/427 tests, 64 files.
+  Production build passes, with the existing large-chunk warning. Inspected the final
+  overview, yard, garden and loft screenshots and the regenerated thumbnail. The
+  browser measures 26 draw calls (budget < 100). Movement metrics remain unchanged:
+  1.05 m normal jump, 4.69 m sprint gap, 7.38 m rise with two recoil charges.
+  Full browser regression: 91 passed in the parallel run, three timeouts (Plaza clip
+  startup, Freighter TDM deploy, world screenshot scenario), five dependent solo
+  cases not run. All eight outstanding cases passed serially without product code
+  changes (4.1 min), completing all 99 browser cases. Logs:
+  `artifacts/hollow-farm-v4-e2e{,-rerun}.txt`.
+- Three Hard bot-only matches per mode, seeds 1-3, unchanged populations (9 Brawl
+  bots, TDM 5v5). All six finish. Compared with v3, aggregate kills/min Brawl
+  36.2 -> 32.0, TDM 24.3 -> 21.3; mean first kill Brawl 2.8 -> 3.5 s, TDM
+  6.5 -> 4.4 s. Spawn deaths within 3 s: Brawl 23/355 -> 7/383, TDM 0/264 -> 0/263.
+  These are deterministic bot samples, not evidence of human game feel.
+- Usage samples once per second include living bots airborne above the loft, not
+  only grounded frames. TDM loft visitors after the first two seconds of a life:
+  9, 8, 8 of 10 fighters; 25, 19, 14 entries. Brawl visitors: 7, 4, 3. All three
+  combat routes are used. Loft occupancy remains lower than the larger ground
+  routes and should be checked in the user playtest. Logs are in
+  `artifacts/hollow-farm-v4-usage.jsonl`; reproduction helper is
+  `artifacts/hollow-farm-usage.ts` (ignored local instrumentation).
+- Geometry version 3 -> 4, same arena ID and populations. As before, old clips store
+  only a map ID, so they render against the new geometry. Online peers must use the
+  same map build. Stop here for user feedback, with no further map or gameplay work.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1448,9 +1494,8 @@
 
 ## Next step
 
-- Stop after Hollow Farm section 1 for the user's review. Test the three routes, the
-  transitions between floors, and whether the muted palette fits RECOIL. Use that feedback
-  to plan the vegetation, lighting, material detail and thumbnail of section 2.
+- Stop after Hollow Farm v4 for the user's review of the compact courts, barn/loft
+  transitions, muted materials, clean surroundings and matching menu thumbnail.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

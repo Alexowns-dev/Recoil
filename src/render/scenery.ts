@@ -182,7 +182,7 @@ export function hillHeight(x: number, z: number, d: number): number {
   return Math.max(0, rise + roll * Math.min(1, d / 12));
 }
 
-function hills(soup: Soup, s: Extract<SceneryDef, { kind: 'hills' }>): void {
+function hills(soup: Soup, s: Extract<SceneryDef, { kind: 'hills' }>, compactFarm: boolean): void {
   const { inner } = s;
   const n = Math.ceil(HILL_REACH / HILL_STEP);
   const at = (i: number): number => (i < 0 ? -inner + i * HILL_STEP : inner + i * HILL_STEP);
@@ -194,7 +194,8 @@ function hills(soup: Soup, s: Extract<SceneryDef, { kind: 'hills' }>): void {
   }
   for (let i = 0; i <= n; i++) axis.push(at(i));
   const height = (x: number, z: number): number =>
-    hillHeight(x, z, Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - inner));
+    hillHeight(x, z, Math.max(0, Math.max(Math.abs(x), Math.abs(z)) - inner)) *
+    (compactFarm ? 0.45 : 1);
   const a = new Color(s.color);
   const b = new Color(s.color2);
   const c = new Color();
@@ -222,8 +223,8 @@ function hills(soup: Soup, s: Extract<SceneryDef, { kind: 'hills' }>): void {
   }
   // Woods over the hills, thicker near the valley.
   const rng = new Prng(4711);
-  for (let i = 0; i < HILL_TREES; i++) {
-    const out = inner + 8 + rng.next() * rng.next() * (HILL_REACH - 30);
+  for (let i = 0; i < (compactFarm ? 32 : HILL_TREES); i++) {
+    const out = inner + (compactFarm ? 24 : 8) + rng.next() * rng.next() * (HILL_REACH - 30);
     const along = rng.spread(1) * out;
     const side = Math.floor(rng.next() * 4);
     const x = side < 2 ? (side === 0 ? out : -out) : along;
@@ -231,7 +232,10 @@ function hills(soup: Soup, s: Extract<SceneryDef, { kind: 'hills' }>): void {
     const r = 2.4 + rng.next() * 2.6;
     const y = height(x, z);
     // Standing in the slope, a little different in shade each.
-    const color = c.setHex(s.tree).multiplyScalar(0.85 + rng.next() * 0.45).getHex();
+    const color = c
+      .setHex(s.tree)
+      .multiplyScalar(0.85 + rng.next() * 0.45)
+      .getHex();
     lump(soup, SMALL_SPHERE, x, y + r * 0.95, z, r, r * 1.25, r, color, i);
   }
 }
@@ -314,8 +318,8 @@ export function buildScenery(
     else if (s.kind === 'gable') gable(near, s);
     else if (s.kind === 'slab') slab(near, s);
     else {
-      hills(far, s);
-      tufts(near, level, s.inner);
+      hills(far, s, level.id === 'hollow-farm');
+      if (level.id !== 'hollow-farm') tufts(near, level, s.inner);
     }
   });
   const out: Mesh[] = [];

@@ -1,123 +1,168 @@
-import type { LevelDef, PadDef, SpawnPoint } from '../sim/types';
-import { MirrorBuilder, mirroredGraph } from './build';
+import type { BoxLook, LevelDef, PadDef, SceneryDef, SpawnPoint } from '../sim/types';
+import { MirrorBuilder, mirroredGraph, pitchedRoof } from './build';
 
-const EDGE = 45;
-const WALL = EDGE - 0.6;
-const BANK = 17;
-const CUT = -2.4;
-const TERRACE = 2.4;
-const STONE = 0xa49e89;
-const GRAVEL = 0xa09277;
-const OLIVE = 0x78865c;
-const EARTH = 0x75664e;
-const WOOD = 0x675446;
-const ROOF = 0x474b46;
-
+const EDGE = 33;
+const STONE = 0xa29c8e;
+const PLASTER = 0xc0b9a7;
+const WOOD = 0x756352;
+const ROOF = 0x635d55;
+const OLIVE = 0x81856b;
 const b = new MirrorBuilder();
-const bands = [
-  [-EDGE, -31, CUT, 'grass', OLIVE],
-  [-31, -BANK, CUT, 'dirt', GRAVEL],
-  [-BANK, -7, 0, 'grass', 0x818965],
-  [-7, 7, 0, 'dirt', 0xa4967f],
-  [7, BANK, 0, 'grass', 0x818965],
-  [BANK, 32, TERRACE, 'stone', 0xb2a991],
-  [32, EDGE, TERRACE, 'grass', OLIVE],
-] as const;
-for (const [x0, x1, y, look, top] of bands) {
-  b.add(x0, -4, -EDGE, x1, y, EDGE, 'floor', look === 'stone' ? STONE : EARTH, top, look);
-}
+const scenery: SceneryDef[] = [
+  { kind: 'hills', inner: EDGE, color: 0x929080, color2: 0x989785, tree: 0x68715c },
+];
+const box = (
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  color = STONE,
+  look: BoxLook = 'stone',
+): void => {
+  b.add(x0, y0, z0, x1, y1, z1, 'wall', color, color, look);
+};
+const both = (
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  color = STONE,
+  look: BoxLook = 'stone',
+): void => {
+  b.both(x0, y0, z0, x1, y1, z1, 'wall', color, color, look);
+};
 
-// Visible retaining walls mark the playable edge. Their extensions catch high recoil jumps.
-for (const [x0, x1, y] of [
-  [-EDGE, -BANK, CUT],
-  [-BANK, BANK, 0],
-  [BANK, EDGE, TERRACE],
+// Gravel courts and a narrow garden strip. No large meadow beneath the buildings.
+for (const [x0, x1, color, look] of [
+  [-33, -26, OLIVE, 'grass'],
+  [-26, -16, 0x9c9482, 'dirt'],
+  [-16, 13, 0xa69c89, 'stone'],
+  [13, 33, 0x9b907b, 'dirt'],
+] as const)
+  b.add(x0, -1, -EDGE, x1, 0, EDGE, 'floor', STONE, color, look);
+
+// A continuous masonry boundary meets the surrounding earth without floating scenery.
+both(-33, 0, 32.4, 33, 3, 33);
+box(-33, 0, -32.4, -32.4, 3, 32.4);
+box(32.4, 0, -32.4, 33, 3, 32.4);
+b.hiddenBoth(-33, 3, 32.4, 33, 40, 33, false);
+b.hidden(-33, 3, -32.4, -32.4, 40, 32.4, false);
+b.hidden(32.4, 3, -32.4, 33, 40, 32.4, false);
+
+// The barn has generous end doors, side exits and a loft on the west wall.
+both(-9, 0, 9.5, -7.5, 7, 10, WOOD, 'wood');
+both(5, 0, 9.5, 9, 7, 10, WOOD, 'wood');
+both(-7.5, 6, 9.5, 5, 7, 10, WOOD, 'wood');
+for (const x of [-9, 8.5]) {
+  both(x, 0, 3, x + 0.5, 7, 9.5, PLASTER, 'plaster');
+  box(x, 2.6, -3, x + 0.5, 7, 3, PLASTER, 'plaster');
+}
+box(-9.1, 7, -10.1, 9.1, 7.2, 10.1, WOOD, 'wood');
+// Hidden roof steps use the mirrored builder; the visible roof has no internal end caps.
+pitchedRoof(b, scenery, -9.5, 0, 9.5, 10.5, 7.2, 9.2, 'z', ROOF, PLASTER);
+scenery.splice(1, 2, {
+  kind: 'gable',
+  min: { x: -9.5, y: 7.2, z: -10.5 },
+  max: { x: 9.5, y: 9.2, z: 10.5 },
+  axis: 'z',
+  color: ROOF,
+  end: PLASTER,
+});
+b.add(-8.5, 2.1, -9.5, 3, 2.4, 9.5, 'platform', WOOD, WOOD, 'wood');
+both(2.4, 2.4, 1.8, 3, 3.45, 4, WOOD, 'wood');
+box(1.5, 0, -2.5, 4.5, 2, 2.5, WOOD, 'wood');
+both(-7.5, 0, 9.5, 3, 2.1, 10, WOOD, 'wood');
+// Separate ground and loft exits avoid an isolated high camping platform.
+const pads: PadDef[] = [-1, 1].map((s) => ({
+  min: { x: -2, y: 0, z: s * 14 - 1.5 },
+  max: { x: 2, y: 0.25, z: s * 14 + 1.5 },
+  launch: { x: 0, y: 12, z: -s * 8 },
+}));
+
+// Two small farmhouses at each base frame three exits into the courts.
+for (const [x0, x1] of [
+  [-16, -6],
+  [7, 17],
 ] as const) {
-  b.both(x0, y, WALL, x1, y + 3.2, EDGE, 'wall', STONE, STONE, 'stone');
-  b.hiddenBoth(x0, y + 3.2, WALL, x1, 40, EDGE, false);
-}
-for (const [x0, x1, y] of [
-  [-EDGE, -WALL, CUT],
-  [WALL, EDGE, TERRACE],
-] as const) {
-  b.add(x0, y, -WALL, x1, y + 3.2, WALL, 'wall', STONE, STONE, 'stone');
-  b.hidden(x0, y + 3.2, -WALL, x1, 40, WALL, false);
-}
-
-// An open packing shed anchors the yard. Both aisles stay open around its service core.
-b.add(-7.2, 4.2, -5.5, 7.2, 4.5, 5.5, 'platform', ROOF, ROOF, 'wood');
-b.add(-2.4, 4.5, -4.8, 2.4, 5.1, 4.8, 'platform', ROOF, ROOF, 'stone');
-b.add(-2.5, 0, -2.2, 2.5, 2.5, 2.2, 'wall', WOOD, WOOD, 'wood');
-for (const x of [-6.8, 6.4]) {
-  b.both(x, 0, 4.4, x + 0.4, 4.2, 4.8, 'wall', STONE, STONE, 'stone');
-}
-b.both(-2.4, 0, 12, 2.4, 1.55, 12.65, 'wall', STONE, STONE, 'stone');
-
-// Staggered walls break long shots down the cut and across the upper terrace.
-b.both(-33, CUT, 7.7, -22, CUT + 2, 8.4, 'wall', STONE, STONE, 'stone');
-b.add(-21.5, CUT, -0.8, -17.6, CUT + 1.65, 0.8, 'wall', STONE, STONE, 'stone');
-b.both(21, TERRACE, 9.7, 35, TERRACE + 1.35, 10.4, 'wall', STONE, STONE, 'stone');
-b.add(17.6, TERRACE, -0.7, 22, TERRACE + 1.55, 0.7, 'wall', STONE, STONE, 'stone');
-
-// Spawn screens shelter the team starts and leave a route at either end.
-b.both(-36, CUT, 31.5, -26.5, CUT + 2.8, 32.2, 'wall', STONE, STONE, 'stone');
-b.both(-12, 0, 31.5, -2, 2.8, 32.2, 'wall', STONE, STONE, 'stone');
-b.both(2, 0, 31.5, 12, 2.8, 32.2, 'wall', STONE, STONE, 'stone');
-b.both(26.5, TERRACE, 31.5, 36, TERRACE + 2.8, 32.2, 'wall', STONE, STONE, 'stone');
-
-// Short lifts at the cross routes. Downhill links use separate, unpowered ledges.
-const pads: PadDef[] = [];
-for (const z of [-20, 20]) {
-  for (const [x, y] of [
-    [-22, CUT],
-    [12, 0],
-  ] as const) {
-    pads.push({
-      min: { x: x - 1.5, y, z: z - 1.6 },
-      max: { x: x + 1.5, y: y + 0.25, z: z + 1.6 },
-      launch: { x: 9, y: 12, z: 0 },
-    });
+  both(x0, 0, 22, x0 + 0.5, 4, 30, PLASTER, 'plaster');
+  both(x1 - 0.5, 0, 22, x1, 4, 30, PLASTER, 'plaster');
+  const mid = (x0 + x1) / 2;
+  for (const z of [22, 29.5]) {
+    both(x0 + 0.5, 0, z, mid - 1.4, 4, z + 0.5, PLASTER, 'plaster');
+    both(mid + 1.4, 0, z, x1 - 0.5, 4, z + 0.5, PLASTER, 'plaster');
+    both(mid - 1.4, 2.7, z, mid + 1.4, 4, z + 0.5, PLASTER, 'plaster');
   }
+  both(x0 - 0.1, 4, 21.9, x1 + 0.1, 4.2, 30.1, WOOD, 'wood');
+  pitchedRoof(b, scenery, x0 - 0.4, 21.6, x1 + 0.4, 30.4, 4.2, 6, 'z', ROOF, PLASTER);
 }
+// A well and stacked goods screen the base without sealing its exits.
+both(-1.5, 0, 22, 2.5, 2.2, 23, STONE, 'brick');
+both(6, 0, 15, 10, 1.35, 17, WOOD, 'wood');
+both(-16, 0, 15, -12, 1.3, 17, STONE, 'brick');
+
+// Garden lane: staggered dry-stone walls, a few planted beds, no broad empty lawn.
+both(-32.4, 0, 8, -24, 1.8, 8.6, STONE, 'brick');
+both(-19, 0, 3.8, -13, 2.4, 4.4, STONE, 'brick');
+both(-31, 0, 18, -27, 0.55, 23, STONE, 'brick');
+both(-30.7, 0.55, 18.3, -27.3, 0.7, 22.7, OLIVE, 'grass');
+
+// Service lane: the silo is a landmark, with an open loading shelter and flanking gaps.
+b.hiddenBoth(24.4, 0, 1, 27.6, 6.8, 3);
+b.hiddenBoth(25, 0, 0.4, 27, 6.8, 3.6);
+for (const z of [-2, 2])
+  scenery.push({ kind: 'cylinder', x: 26, z, y0: 0, y1: 6.8, r: 2, color: 0x9d9e97 });
+both(15, 0, 8, 20, 2.2, 9, PLASTER, 'plaster');
+both(27, 0, 12, 31, 1.4, 14, WOOD, 'wood');
+for (const x of [21, 29.5]) both(x, 0, 18.5, x + 0.3, 3.6, 18.8, WOOD, 'wood');
+both(20.6, 3.6, 15.5, 30.2, 3.85, 19.2, ROOF, 'wood');
 
 const waypoints = mirroredGraph(
   [
-    [0, 38], // 0: yard base and exits
-    [0, 30],
-    [-5, 27],
-    [5, 27],
-    [-5, 20],
-    [5, 20],
-    [-5, 9],
-    [5, 9],
-    [-5, 3],
-    [5, 3],
-    [-25, 36, CUT], // 10: cut base and dogleg
-    [-25, 28, CUT],
-    [-25, 20, CUT],
-    [-20, 12, CUT],
-    [-20, 5, CUT],
-    [-25, 3, CUT],
-    [-22, 20, CUT], // 16: lower lift and yard arrival
-    [-13, 20],
-    [-15.5, 28], // 18: cut drop and arrival
-    [-20, 28, CUT],
-    [25, 36, TERRACE], // 20: terrace base and dogleg
-    [25, 28, TERRACE],
-    [25, 20, TERRACE],
-    [19, 14, TERRACE],
-    [19, 6, TERRACE],
-    [25, 3, TERRACE],
-    [12, 20], // 26: yard lift and terrace arrival
-    [21, 20, TERRACE],
-    [18.5, 28, TERRACE], // 28: terrace drop and arrival
-    [14, 28],
+    [0, 28],
+    [0, 25],
+    [-3.5, 25],
+    [4.5, 25], // 0..3 base screen
+    [-3.5, 19],
+    [4.5, 19],
+    [-21, 19],
+    [23, 21], // 4..7 cross routes
+    [-21, 28],
+    [23, 28],
+    [-11, 26],
+    [12, 26], // 8..11 houses and flanks
+    [-11, 31.3],
+    [12, 31.3],
+    [0, 31.3], // 12..14 rear connection
+    [-21, 11],
+    [-21, 6],
+    [-22, 1], // 15..17 garden dogleg
+    [23, 12],
+    [23, 6],
+    [20, 1], // 18..20 service dogleg
+    [0, 17],
+    [0, 6],
+    [0, 14],
+    [0, 7, 2.4], // 21..24 barn and loft lift
+    [0, 3, 2.4],
+    [2, 6, 2.4],
+    [5, 6], // 25..27 loft drop
+    [-13, 1],
+    [12, 1], // 28..29 side doors
+    [-11, 20],
+    [12, 20],
+    [6, 6], // 30..32 house doors and barn aisle
   ],
   [
-    [-25, 0, CUT],
+    [-22, 0],
+    [20, 0],
+    [0, 0],
+    [0, 0, 2.4],
     [-5, 0],
-    [5, 0],
-    [25, 0, TERRACE],
+    [6, 0],
   ],
   [
     [0, 1],
@@ -128,76 +173,76 @@ const waypoints = mirroredGraph(
     [4, 5],
     [4, 6],
     [5, 7],
-    [6, 7],
     [6, 8],
     [7, 9],
-    [10, 11],
-    [11, 12],
-    [12, 13],
+    [6, 30],
+    [30, 10],
+    [7, 31],
+    [31, 11],
+    [10, 12],
+    [11, 13],
+    [12, 14],
     [13, 14],
-    [14, 15],
-    [12, 16],
-    [17, 4],
-    [2, 18],
-    [19, 11],
-    [20, 21],
-    [21, 22],
-    [22, 23],
-    [23, 24],
-    [24, 25],
-    [5, 26],
-    [27, 22],
-    [21, 28],
-    [29, 3],
-  ],
-  [
-    [15, 0],
-    [8, 1],
-    [9, 2],
-    [25, 3],
-  ],
-  [],
-  [
+    [14, 0],
+    [6, 15],
+    [15, 16],
     [16, 17],
+    [7, 18],
     [18, 19],
+    [19, 20],
+    [4, 21],
+    [5, 21],
+    [21, 23],
+    [4, 23],
+    [23, 21],
+    [24, 25],
+    [24, 26],
+    [27, 22],
+    [17, 28],
+    [20, 29],
+    [22, 32],
+  ],
+  [
+    [17, 0],
+    [20, 1],
+    [22, 2],
+    [25, 3],
+    [28, 4],
+    [29, 5],
+    [32, 5],
+  ],
+  [[4, 2]],
+  [
+    [23, 24],
     [26, 27],
-    [28, 29],
   ],
 );
-
-function mirror(spawn: SpawnPoint): SpawnPoint {
-  return { pos: { ...spawn.pos, z: -spawn.pos.z }, yaw: Math.PI - spawn.yaw };
-}
-
-const north: SpawnPoint[] = (
-  [
-    [-33, 36, CUT],
-    [-29, 39, CUT],
-    [-9, 37, 0],
-    [-5, 40, 0],
-    [5, 40, 0],
-    [9, 37, 0],
-    [29, 39, TERRACE],
-    [33, 36, TERRACE],
-  ] as const
-).map(([x, z, y]) => ({ pos: { x, y, z }, yaw: 0 }));
+const north: SpawnPoint[] = [
+  [-21, 28],
+  [23, 28],
+  [-11, 26],
+  [12, 26],
+  [0, 28],
+  [-3, 31],
+  [4, 31],
+].map(([x, z]) => ({ pos: { x: x as number, y: 0, z: z as number }, yaw: 0 }));
+const mirror = (s: SpawnPoint): SpawnPoint => ({ pos: { ...s.pos, z: -s.pos.z }, yaw: Math.PI });
 const south = north.map(mirror);
 const field: SpawnPoint[] = [
-  { pos: { x: -35, y: CUT, z: 12 }, yaw: 0.3 },
-  { pos: { x: 36, y: TERRACE, z: 12 }, yaw: 0.3 },
-  { pos: { x: -11, y: 0, z: 14 }, yaw: -0.5 },
-  { pos: { x: 11, y: 0, z: 14 }, yaw: 0.5 },
+  { pos: { x: -29, y: 0, z: 13 }, yaw: 0 },
+  { pos: { x: 30, y: 0, z: 6 }, yaw: 0 },
+  { pos: { x: -6, y: 2.4, z: 6 }, yaw: 0 },
 ];
 
-/** Hollow Farm: a terraced packing yard between a dry cut and an upper stone terrace. */
+/** A compact farm: central barn and loft, walled garden and service court. */
 export const hollowFarm: LevelDef = {
   id: 'hollow-farm',
-  version: 3,
+  version: 4,
   theme: 'meadow',
   boxes: b.boxes,
-  scenery: [{ kind: 'hills', inner: EDGE, color: 0x70795d, color2: 0x88917a, tree: 0x505f47 }],
+  scenery,
   pads,
-  spawn: { x: 0, y: 0, z: -37 },
+  spawn: { x: 0, y: 0, z: -28 },
   spawnYaw: Math.PI,
   killY: -20,
   dummies: [],
@@ -205,7 +250,7 @@ export const hollowFarm: LevelDef = {
     spawns: [...north, ...south, ...field, ...field.map(mirror)],
     waypoints,
     teamSpawns: [south, north],
-    lanes: [-25, 0, 25],
+    lanes: [-21, 0, 23],
     laneAxis: 'z',
   },
 };
