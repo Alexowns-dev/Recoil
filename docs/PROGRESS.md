@@ -1324,6 +1324,10 @@
   browser profile. Later starts keep the title and start action. The map picker sorts
   arenas by the displayed footprint area (smallest first), with Random at the end.
 
+- Weapon model polish: chamfered pistol and SMG parts, a framed sniper eyepiece and a
+  more distinct knife bevel. The weapon view aligns open sights from the model's
+  front sight tip and both render scales. The SMG muzzle effect follows its new crown.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

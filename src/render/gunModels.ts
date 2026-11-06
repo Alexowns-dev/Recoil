@@ -37,6 +37,8 @@ export interface GunModel {
   kick: number;
   /** Where the sights line up when aiming (model offset from the eye, in view space). */
   adsOffset: Vector3;
+  /** Model-space height of the front sight tip on guns with open sights. */
+  frontSightY?: number;
   /** Melee: a shot is a slash (swing), not a kick back. */
   slash?: boolean;
   /** Ejection port in model space: spent casings fly out here (v2 M23; none: no casings). */
@@ -78,6 +80,25 @@ function box(m: Material, w: number, h: number, d: number, x: number, y: number,
   const mesh = new Mesh(new BoxGeometry(w, h, d), m);
   mesh.position.set(x, y, z);
   return mesh;
+}
+
+/** A cut-corner cross section extruded along the receiver or grip. */
+function chamferedBox(m: Material, w: number, h: number, d: number, edge: number): Mesh {
+  const x = w / 2;
+  const y = h / 2;
+  const shape = new Shape();
+  shape.moveTo(-x + edge, -y);
+  shape.lineTo(x - edge, -y);
+  shape.lineTo(x, -y + edge);
+  shape.lineTo(x, y - edge);
+  shape.lineTo(x - edge, y);
+  shape.lineTo(-x + edge, y);
+  shape.lineTo(-x, y - edge);
+  shape.lineTo(-x, -y + edge);
+  shape.closePath();
+  const geometry = new ExtrudeGeometry(shape, { depth: d, bevelEnabled: false });
+  geometry.translate(0, 0, -d / 2);
+  return new Mesh(geometry, m);
 }
 
 /** A cylinder along the Z axis (barrels, scopes, rings). */
@@ -156,16 +177,20 @@ function mergeStatic(g: Group, keep: readonly Mesh[]): void {
 /** The artifact pistol (pre-M16 weapon): stone body, brass rings, a glowing core. */
 function pistol(p: Parts, core: Color): GunModel {
   const g = new Group();
-  const grip = box(p.dark, 0.06, 0.14, 0.07, 0, -0.11, 0.1);
+  const sightY = 0.113;
+  const slide = chamferedBox(p.dark, 0.1, 0.044, 0.36, 0.007);
+  slide.position.y = 0.065;
+  const grip = chamferedBox(p.dark, 0.06, 0.14, 0.07, 0.006);
+  grip.position.set(0, -0.11, 0.1);
   grip.rotation.x = -0.25;
   g.add(
-    box(p.stone, 0.095, 0.11, 0.34, 0, 0, 0),
-    box(p.dark, 0.1, 0.035, 0.36, 0, 0.07, 0),
+    chamferedBox(p.stone, 0.095, 0.11, 0.34, 0.01),
+    slide,
     grip,
     tube(p.dark, 0.03, 0.28, 0, 0.012, -0.3, 0.038),
   );
-  for (const z of [-0.21, -0.3, -0.39]) g.add(tube(p.metal, 0.046, 0.022, 0, 0.012, z));
-  for (const x of [-0.049, 0.049]) g.add(box(p.core, 0.004, 0.03, 0.22, x, 0, -0.01));
+  for (const z of [-0.22, -0.39]) g.add(tube(p.metal, 0.042, 0.014, 0, 0.012, z));
+  for (const x of [-0.049, 0.049]) g.add(box(p.core, 0.004, 0.014, 0.19, x, 0, -0.035));
   // v2 M23 details: slide serrations, ejection port, trigger guard and trigger, a rail
   // under the barrel, the magazine's base plate, a muzzle crown.
   for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 6, x, 0.07, 0.09, 0.17, 0.028));
@@ -175,20 +200,22 @@ function pistol(p: Parts, core: Color): GunModel {
   const plate = box(p.metal, 0.066, 0.014, 0.078, 0, -0.178, 0.12);
   plate.rotation.x = -0.25;
   g.add(
-    box(p.metal, 0.003, 0.022, 0.07, 0.051, 0.07, 0.0),
+    box(p.stone, 0.003, 0.019, 0.078, 0.051, 0.069, 0),
+    box(p.metal, 0.003, 0.006, 0.062, 0.053, 0.063, 0),
     guard,
     box(p.dark, 0.012, 0.03, 0.012, 0, -0.072, -0.052),
     trigger,
     box(p.dark, 0.05, 0.016, 0.16, 0, -0.064, -0.13),
     ...ribs(p.metal, 4, 0, -0.074, -0.2, -0.06, 0.006, 0.052),
     plate,
-    tube(p.metal, 0.041, 0.012, 0, 0.012, -0.445),
+    tube(p.metal, 0.039, 0.01, 0, 0.012, -0.443),
+    tube(p.dark, 0.031, 0.012, 0, 0.012, -0.45, 0.035),
   );
   // Sights: a notch at the back, a glowing post at the front (what you aim with).
   g.add(
     box(p.metal, 0.018, 0.022, 0.02, -0.022, 0.098, 0.15),
     box(p.metal, 0.018, 0.022, 0.02, 0.022, 0.098, 0.15),
-    box(p.core, 0.008, 0.026, 0.012, 0, 0.1, -0.16),
+    box(p.core, 0.008, 0.026, 0.012, 0, sightY - 0.013, -0.16),
   );
   // v2 M26: a hammer, trim lines along the frame and front cocking cuts.
   g.add(
@@ -221,7 +248,8 @@ function pistol(p: Parts, core: Color): GunModel {
     muzzle: new Vector3(0, 0.012, -0.46),
     port: new Vector3(0.055, 0.07, 0.0),
     kick: 1,
-    adsOffset: new Vector3(0, -0.074, -0.64),
+    adsOffset: new Vector3(0, 0, -0.64),
+    frontSightY: sightY,
   };
 }
 
@@ -250,10 +278,12 @@ function sniper(p: Parts, core: Color): GunModel {
   const bolt = tube(p.metal, 0.007, 0.06, 0.05, 0.02, 0.15);
   bolt.rotation.set(0, 0, Math.PI / 2);
   const guard = box(p.dark, 0.012, 0.012, 0.08, 0, -0.08, 0.06);
+  const turret = tube(p.metal, 0.014, 0.02, 0, 0.14, -0.04);
+  turret.rotation.x = 0;
   g.add(
     bolt,
     knob,
-    box(p.metal, 0.024, 0.02, 0.024, 0, 0.14, -0.04),
+    turret,
     tube(p.metal, 0.012, 0.02, 0.04, 0.1, -0.04),
     tube(p.dark, 0.038, 0.04, 0, 0.1, 0.12),
     box(p.dark, 0.05, 0.05, 0.08, 0, 0.012, -0.85),
@@ -278,7 +308,8 @@ function sniper(p: Parts, core: Color): GunModel {
   g.add(
     box(p.dark, 0.036, 0.012, 0.28, 0, 0.052, -0.04),
     ...ribs(p.metal, 8, 0, 0.06, -0.17, 0.09, 0.006, 0.038),
-    tube(p.core, 0.035, 0.004, 0, 0.1, 0.142),
+    tube(p.core, 0.033, 0.004, 0, 0.1, 0.142),
+    tube(p.dark, 0.027, 0.004, 0, 0.1, 0.146),
     tube(p.dark, 0.046, 0.016, 0, 0.1, -0.235),
     tube(p.metal, 0.008, 0.02, 0, -0.06, 0.24),
   );
@@ -311,20 +342,27 @@ function sniper(p: Parts, core: Color): GunModel {
 /** The SMG: compact, a curved magazine below, a heat core that glows while firing. */
 function smg(p: Parts, core: Color): GunModel {
   const g = new Group();
-  const grip = box(p.dark, 0.055, 0.13, 0.065, 0, -0.11, 0.09);
+  const sightY = 0.115;
+  const grip = chamferedBox(p.dark, 0.055, 0.13, 0.065, 0.005);
+  grip.position.set(0, -0.11, 0.09);
   grip.rotation.x = -0.2;
-  const mag = box(p.metal, 0.05, 0.19, 0.07, 0, -0.14, -0.1);
+  const mag = chamferedBox(p.stone, 0.05, 0.19, 0.07, 0.006);
+  mag.position.set(0, -0.14, -0.1);
   mag.rotation.x = 0.25;
+  const magPlate = box(p.dark, 0.056, 0.012, 0.076, 0, -0.235, -0.124);
+  magPlate.rotation.x = mag.rotation.x;
   g.add(
-    box(p.stone, 0.1, 0.12, 0.36, 0, 0, 0),
+    chamferedBox(p.stone, 0.1, 0.12, 0.36, 0.01),
     box(p.dark, 0.06, 0.03, 0.3, 0, 0.075, -0.02),
     grip,
     mag,
+    magPlate,
+    box(p.dark, 0.062, 0.024, 0.092, 0, -0.057, -0.081),
     tube(p.dark, 0.028, 0.16, 0, 0.015, -0.25, 0.032),
     box(p.dark, 0.04, 0.09, 0.04, 0, -0.09, -0.15),
   );
   g.add(tube(p.metal, 0.04, 0.022, 0, 0.015, -0.21));
-  for (const x of [-0.051, 0.051]) g.add(box(p.core, 0.004, 0.035, 0.24, x, 0, -0.02));
+  for (const x of [-0.051, 0.051]) g.add(box(p.core, 0.004, 0.018, 0.2, x, 0, -0.025));
   // v2 M23 details: vents along the shroud, magazine ribs, charging handle, a compensator
   // with ports, trigger and guard.
   for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 7, x, 0.035, -0.17, 0.06, 0.012));
@@ -337,6 +375,7 @@ function smg(p: Parts, core: Color): GunModel {
     ...magRibs,
     box(p.metal, 0.03, 0.014, 0.02, 0.06, 0.05, 0.08),
     box(p.dark, 0.044, 0.044, 0.07, 0, 0.015, -0.355),
+    tube(p.metal, 0.019, 0.01, 0, 0.015, -0.392),
     ...ribs(p.metal, 2, 0.0225, 0.02, -0.38, -0.34, 0.02),
     ...ribs(p.metal, 2, -0.0225, 0.02, -0.38, -0.34, 0.02),
     box(p.dark, 0.012, 0.012, 0.07, 0, -0.085, 0.03),
@@ -347,7 +386,7 @@ function smg(p: Parts, core: Color): GunModel {
   g.add(
     box(p.metal, 0.012, 0.024, 0.016, -0.022, 0.1, 0.1),
     box(p.metal, 0.012, 0.024, 0.016, 0.022, 0.1, 0.1),
-    box(p.core, 0.007, 0.03, 0.01, 0, 0.1, -0.14),
+    box(p.core, 0.007, 0.03, 0.01, 0, sightY - 0.015, -0.14),
   );
   // v2 M26: a rail along the top and a trim line on each side (no stock: aimed, it
   // would sit right under the sights).
@@ -370,10 +409,11 @@ function smg(p: Parts, core: Color): GunModel {
     coreMaterial: p.core,
     parts: p,
     crystals: [],
-    muzzle: new Vector3(0, 0.015, -0.34),
+    muzzle: new Vector3(0, 0.015, -0.4),
     port: new Vector3(0.055, 0.06, 0.04),
     kick: 0.45,
-    adsOffset: new Vector3(0, -0.076, -0.58),
+    adsOffset: new Vector3(0, 0, -0.58),
+    frontSightY: sightY,
   };
 }
 
@@ -410,14 +450,15 @@ function bladeGeometry(): ExtrudeGeometry {
 function knife(p: Parts, core: Color): GunModel {
   const g = new Group();
   const blade = new Group();
-  const steel = new Mesh(bladeGeometry(), p.dark);
+  const steel = new Mesh(bladeGeometry(), [p.dark, p.metal]);
   steel.position.z = -0.02;
   blade.add(
     steel,
     // The glowing edge along the bottom and a fuller groove on both faces.
-    box(p.core, 0.003, 0.004, 0.16, 0, -0.0185, -0.1),
-    box(p.core, 0.0085, 0.003, 0.12, 0, 0.004, -0.1),
+    box(p.core, 0.003, 0.002, 0.16, 0, -0.019, -0.1),
+    box(p.core, 0.0085, 0.0018, 0.12, 0, 0.004, -0.1),
   );
+  mergeStatic(blade, [steel]);
   // Edge down, tipped up a little: ready to cut.
   blade.rotation.x = 0.12;
   // Knife and grip turn around the fist (the wrist bends): the blade angles up and toward
@@ -439,9 +480,11 @@ function knife(p: Parts, core: Color): GunModel {
   held.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), bladeDir);
   const inHand = new Group();
   inHand.position.set(0, 0.012, -0.065);
+  const handle = chamferedBox(p.stone, 0.03, 0.036, 0.12, 0.006);
+  handle.position.set(0, -0.012, 0.065);
   inHand.add(
     // Grip with dark wraps, the guard, the pommel and its core ring.
-    box(p.stone, 0.03, 0.036, 0.12, 0, -0.012, 0.065),
+    handle,
     ...ribs(p.dark, 4, 0, -0.012, 0.02, 0.11, 0.038, 0.032),
     box(p.metal, 0.05, 0.012, 0.014, 0, -0.006, 0.0),
     box(p.metal, 0.034, 0.04, 0.02, 0, -0.012, 0.132),
@@ -470,7 +513,7 @@ function knife(p: Parts, core: Color): GunModel {
  * SMG in between). The model scales
  * around its origin; the aimed position moves by the sights' height so they still line up.
  */
-function sized(model: GunModel, scale: number, sightY: number): GunModel {
+function sized(model: GunModel, scale: number, sightY = 0): GunModel {
   model.group.scale.setScalar(scale);
   model.adsOffset.y += sightY * (1 - scale);
   return model;
@@ -488,9 +531,9 @@ export function createGunModels(colors: GunColors, arms = true): GunModel[] {
     arms,
   });
   const models: GunModel[] = [];
-  models[WeaponId.pistol] = sized(pistol(make(), core), 0.78, 0.1);
+  models[WeaponId.pistol] = sized(pistol(make(), core), 0.78);
   models[WeaponId.sniper] = sized(sniper(make(), core), 1.12, 0.1);
   models[WeaponId.smg] = smg(make(), core);
-  models[WeaponId.knife] = sized(knife(make(), core), 1.2, 0);
+  models[WeaponId.knife] = sized(knife(make(), core), 1.2);
   return models;
 }

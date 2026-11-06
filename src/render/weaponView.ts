@@ -186,6 +186,9 @@ export class WeaponView {
   private show(model: GunModel): void {
     this.root.remove(this.model.group);
     this.model = model;
+    if (model.frontSightY !== undefined) {
+      model.adsOffset.y = -model.frontSightY * model.group.scale.y * SCALE;
+    }
     model.group.add(this.flash);
     this.flash.position.copy(model.muzzle);
     this.root.add(model.group);
