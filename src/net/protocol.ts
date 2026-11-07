@@ -7,7 +7,7 @@ import type { BotLevel, GameConfig } from '../sim/config';
  * buttons, longer entity state, weapon per shot); v8: M21 weapon pick before a round;
  * v9: M22 knife (three weapon bits).
  */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];

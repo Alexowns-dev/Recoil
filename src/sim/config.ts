@@ -296,7 +296,7 @@ export const defaultGuns: GunConfig[] = [
     falloffEnd: 28,
     falloffMin: 0.6,
     recoilImpulse: 1.1,
-    groundRecoilBonus: 0.1,
+    groundRecoilBonus: 0.5,
     usesCharge: false,
     pierce: 0,
     pierceDamage: 1,

@@ -44,7 +44,7 @@ describe('recoil', () => {
     s.cmd.buttons = Buttons.fire;
     stepWorld(s.world, [s.cmd], predict);
     const impulse = s.player.lastImpulse;
-    expect(Math.hypot(impulse.x, impulse.y, impulse.z)).toBeCloseTo(boost ? 1.2 : 1.1, 6);
+    expect(Math.hypot(impulse.x, impulse.y, impulse.z)).toBeCloseTo(boost ? 1.6 : 1.1, 6);
     expect(s.world.shots[0]!.groundRecoilBlocked).toBe(hit === 'enemy' && !predict);
   });
 
