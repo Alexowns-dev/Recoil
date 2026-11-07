@@ -328,6 +328,8 @@ export interface ShotEvent {
   recoil: boolean;
   /** A target intercepted the shot before it could give extra recoil from the floor. */
   groundRecoilBlocked?: boolean;
+  /** The knife's secondary (aim-button) attack. Older recordings use the primary attack. */
+  secondary?: boolean;
   /** `WeaponId` that fired (M16). */
   weapon: number;
   /**

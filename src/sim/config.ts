@@ -184,6 +184,8 @@ export interface GunConfig {
   recoveryDelay: number;
   /** Melee (the knife, M22): no rounds, no spread, reach `range` m. */
   melee?: boolean;
+  /** Enables the aim-button melee attack. Absent in older replay configurations. */
+  secondaryAttack?: boolean;
   /** m; hitscan reach of this weapon (default `weapon.range`). */
   range?: number;
   /** Ground speed factor while held (the knife runs a little faster). */
@@ -349,6 +351,7 @@ export const defaultGuns: GunConfig[] = [
     punchRecovery: 20,
     recoveryDelay: 0.05,
     melee: true,
+    secondaryAttack: true,
     range: 2.6,
     moveFactor: 1.08,
   },

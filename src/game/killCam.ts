@@ -1,4 +1,4 @@
-import { PIERCED_SHOT } from './clipTape';
+import { PIERCED_SHOT, SECONDARY_SHOT } from './clipTape';
 import type { PerspectiveCamera } from 'three';
 import type { GameConfig } from '../sim/config';
 import { adsFraction, gunOf } from '../sim/gun';
@@ -44,6 +44,7 @@ export interface KillCamShot {
   pierced: boolean;
   headshot: boolean;
   weapon: number;
+  secondary?: boolean;
 }
 
 /** A frame recording (live ring, or the frozen clip of the final kill). */
@@ -238,7 +239,8 @@ export class KillCam implements ViewSession {
     s[o + 7] = shot.end.z;
     s[o + 8] = shot.hitEntity;
     s[o + 9] = shot.headshot ? 1 : 0;
-    s[o + 10] = shot.weapon + (shot.pierced ? PIERCED_SHOT : 0);
+    s[o + 10] =
+      shot.weapon | (shot.pierced ? PIERCED_SHOT : 0) | (shot.secondary ? SECONDARY_SHOT : 0);
     t.shotHead = (t.shotHead + 1) % MAX_SHOTS;
     t.shotCount = Math.min(MAX_SHOTS, t.shotCount + 1);
   }
@@ -420,8 +422,9 @@ export class KillCam implements ViewSession {
       shot.hitEntity = s[o + 8] as number;
       shot.headshot = s[o + 9] === 1;
       const weapon = s[o + 10] as number;
-      shot.pierced = weapon >= PIERCED_SHOT;
-      shot.weapon = shot.pierced ? weapon - PIERCED_SHOT : weapon;
+      shot.pierced = (weapon & PIERCED_SHOT) !== 0;
+      shot.secondary = (weapon & SECONDARY_SHOT) !== 0;
+      shot.weapon = weapon & (PIERCED_SHOT - 1);
       this.onReplayShot?.(shot);
     }
   }

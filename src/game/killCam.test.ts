@@ -9,7 +9,11 @@ import { Session } from './session';
 const FRAME = 1000 / 60;
 
 /** A session with the player and one bot; the bot walks along +X at 1 m per second. */
-function recorded(killAt: number, frames: number): { cam: KillCam; now: number } {
+function recorded(
+  killAt: number,
+  frames: number,
+  secondary?: boolean,
+): { cam: KillCam; now: number } {
   const session = new Session(flatLevel(), cloneConfig(defaultConfig), null, 1);
   const cam = new KillCam(session, session.world.config);
   const bot = session.world.entities[1] as EntityState;
@@ -18,12 +22,29 @@ function recorded(killAt: number, frames: number): { cam: KillCam; now: number }
     now = f * FRAME;
     bot.pos.x = now / 1000;
     cam.record(now, 1, 0, 0);
-    if (f === killAt) cam.noteKill(1, 0, now);
+    if (f === killAt) {
+      cam.noteKill(1, 0, now);
+      if (secondary !== undefined) {
+        cam.noteShot({ ...session.world.shots[0]!, weapon: 3, secondary, pierced: false }, now);
+      }
+    }
   }
   return { cam, now };
 }
 
 describe('final kill cam (v2 M26)', () => {
+  it.each([false, true])('retains the knife attack type (secondary: %s)', (secondary) => {
+    const { cam, now } = recorded(480, 660, secondary);
+    const shots: [number, boolean, boolean][] = [];
+    cam.onReplayShot = (s) => shots.push([s.weapon, !!s.secondary, s.pierced]);
+    cam.playFinal(now, () => undefined);
+    const camera = new PerspectiveCamera();
+    for (let t = now; cam.frame(t, camera); t += FRAME) {
+      /* play to the end */
+    }
+    expect(shots).toEqual([[3, secondary, false]]);
+  });
+
   it('plays the last kill smoothly: never backwards, slow at the kill, about 6.5 s', () => {
     // Kill at 8 s, the round ends 3 s later: the clip is 4 s before to 1 s after the kill.
     const { cam, now } = recorded(480, 660);

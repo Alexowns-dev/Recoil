@@ -8,6 +8,7 @@ import {
   CROUCH,
   GROUND,
   PIERCED_SHOT,
+  SECONDARY_SHOT,
   SHIELD,
   SHOT_FIELDS,
   SLIDE,
@@ -272,8 +273,9 @@ export class ClipPlayer implements ViewSession {
       shot.hitEntity = s[o + 8] as number;
       shot.headshot = s[o + 9] === 1;
       const weapon = s[o + 10] as number;
-      shot.pierced = weapon >= PIERCED_SHOT;
-      shot.weapon = shot.pierced ? weapon - PIERCED_SHOT : weapon;
+      shot.pierced = (weapon & PIERCED_SHOT) !== 0;
+      shot.secondary = (weapon & SECONDARY_SHOT) !== 0;
+      shot.weapon = weapon & (PIERCED_SHOT - 1);
       this.onReplayShot?.(shot);
     }
   }

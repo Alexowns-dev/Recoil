@@ -442,6 +442,7 @@ export class NetClient {
     s.weapon = w[13] ?? 0;
     s.pierced = w[14] === 1;
     s.groundRecoilBlocked = w[15] === 1;
+    s.secondary = w[16] === 1;
     s.hitSomething = s.hitEntity >= 0 || s.normal.x !== 0 || s.normal.y !== 0 || s.normal.z !== 0;
     if (s.shooter === ME) {
       if (s.hitEntity >= 0) this.onConfirmedHit?.(s);

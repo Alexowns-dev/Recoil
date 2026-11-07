@@ -103,6 +103,7 @@ export class Room {
         s.weapon,
         s.pierced ? 1 : 0,
         s.groundRecoilBlocked ? 1 : 0,
+        s.secondary ? 1 : 0,
       ]);
     this.session.onEvent = (e) => this.events.push([e.kind, e.entity, e.value, e.other]);
     this.session.world.hitPosition = (shooter, target) => this.lagCompensated(shooter, target);

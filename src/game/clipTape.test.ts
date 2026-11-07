@@ -22,6 +22,34 @@ function recorded(ticks: number): { session: Session; recorder: ClipRecorder } {
 }
 
 describe('clips', () => {
+  it('replays primary, secondary and old pierced shots without mixing their flags', () => {
+    const { session, recorder } = recorded(120);
+    const shot = session.world.shots[0]!;
+    shot.shooter = 0;
+    shot.weapon = 3;
+    for (const [secondary, pierced] of [
+      [false, false],
+      [true, false],
+      [false, true],
+    ] as const) {
+      shot.secondary = secondary;
+      shot.pierced = pierced;
+      recorder.noteShot(shot);
+    }
+    session.tick(createInputCmd());
+    recorder.record();
+    const player = new ClipPlayer(session, recorder.take()!, session.world.config);
+    const replayed: [number, boolean, boolean][] = [];
+    player.onReplayShot = (s) => replayed.push([s.weapon, !!s.secondary, s.pierced]);
+    player.playing = true;
+    for (let i = 0; i < 150; i++) player.update(16);
+    expect(replayed).toEqual([
+      [3, false, false],
+      [3, true, false],
+      [3, false, true],
+    ]);
+  });
+
   it('keeps one frame per tick, at most the last 30 s', () => {
     const { recorder } = recorded(CLIP_SECONDS * TICK_RATE + 300);
     const track = recorder.take()!;

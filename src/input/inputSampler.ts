@@ -1,5 +1,5 @@
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
-import { WEAPON_COUNT } from '../sim/config';
+import { WEAPON_COUNT, WeaponId } from '../sim/config';
 import { Buttons, selectWeaponBits, type InputCmd } from '../sim/types';
 import { defaultBindings, mouseCode, type Action, type Bindings } from './bindings';
 import type { Keyboard } from './keyboard';
@@ -14,6 +14,7 @@ export class InputSampler {
   private fireHeld = false;
   private fireLatched = false;
   private aimHeld = false;
+  private aimLatched = false;
   /** Selected weapon slot (M16) and the one before, for the quick swap. */
   weapon = 0;
   private previousWeapon = 1;
@@ -34,7 +35,10 @@ export class InputSampler {
       if (!this.look.enabled) return;
       const code = mouseCode(e.button);
       if (code) this.pressed(code, e.timeStamp);
-      if (e.button === 2) this.aimHeld = true;
+      if (e.button === 2) {
+        this.aimHeld = true;
+        this.aimLatched = true;
+      }
       if (e.button !== 0) return;
       this.fireHeld = true;
       this.fireLatched = true;
@@ -131,10 +135,11 @@ export class InputSampler {
     if (!this.held('forward')) this.sprintLatched = false;
     if (this.sprintLatched || this.held('sprint')) buttons |= Buttons.sprint;
     if (this.fireLatched || this.fireHeld) buttons |= Buttons.fire;
-    if (this.aimHeld) buttons |= Buttons.aim;
+    if (this.aimHeld || (this.aimLatched && this.weapon === WeaponId.knife)) buttons |= Buttons.aim;
     // The restart key reloads; it only restarts where magazines never empty (practice).
     if (this.held('restart')) buttons |= Buttons.reload;
     this.fireLatched = false;
+    this.aimLatched = false;
     c.buttons = buttons | selectWeaponBits(this.weapon);
     return c;
   }
@@ -145,5 +150,6 @@ export class InputSampler {
       this.keys.consumePress(code);
     this.fireLatched = false;
     this.aimHeld = false;
+    this.aimLatched = false;
   }
 }

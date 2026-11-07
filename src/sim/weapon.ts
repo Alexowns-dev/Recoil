@@ -115,7 +115,10 @@ export function tryFire(
   const gun = config.guns[e.weapon] as GunConfig;
   if (!e.alive) return;
   if (e.fireCooldownTicks > 0) e.fireCooldownTicks--;
-  if ((cmd.buttons & Buttons.fire) === 0 || e.fireCooldownTicks > 0) return;
+  const primary = (cmd.buttons & Buttons.fire) !== 0;
+  const secondary =
+    !!gun.melee && !!gun.secondaryAttack && !primary && (cmd.buttons & Buttons.aim) !== 0;
+  if ((!primary && !secondary) || e.fireCooldownTicks > 0) return;
   if (e.switchTicks > 0 || e.reloadTicks > 0) return;
   if (!w.infiniteAmmo && !gun.melee) {
     if ((e.ammo[e.weapon] as number) <= 0) return;
@@ -173,7 +176,7 @@ export function tryFire(
   }
   kickView(e, gun, world.tick, key);
 
-  recordShot(world, index, recoil, headshot, e.weapon, groundRecoilBlocked);
+  recordShot(world, index, recoil, headshot, e.weapon, groundRecoilBlocked, secondary);
   if (rayHit.entity >= 0 && gun.pierce > 0) pierceOn(world, index, gun, e.weapon);
 }
 
@@ -273,6 +276,7 @@ function recordShot(
   headshot: boolean,
   weapon: number,
   groundRecoilBlocked = false,
+  secondary = false,
 ): void {
   if (world.shotCount >= world.shots.length) return;
   const s = world.shots[world.shotCount++] as ShotEvent;
@@ -292,6 +296,7 @@ function recordShot(
   s.headshot = headshot;
   s.recoil = recoil;
   s.groundRecoilBlocked = groundRecoilBlocked;
+  s.secondary = secondary;
   s.weapon = weapon;
   s.pierced = false;
 }

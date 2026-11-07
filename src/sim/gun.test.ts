@@ -144,19 +144,37 @@ describe('guns (M16)', () => {
     expect(s.player.weapon).toBe(WeaponId.sniper);
   });
 
-  it('knife: hits within reach, never further, two hits kill (M22)', () => {
+  it.each([
+    [Buttons.fire, false],
+    [Buttons.aim, true],
+    [Buttons.fire | Buttons.aim, false],
+  ])('knife: button %i hits within reach with secondary=%s', (button, secondary) => {
     const knife = defaultConfig.guns[WeaponId.knife]!;
     const s = duelScenario();
     const target = addEntity(s.world, { x: 0, y: 0, z: -2 });
     take(s, WeaponId.knife);
-    s.cmd.buttons = selectWeaponBits(WeaponId.knife) | Buttons.fire;
-    run(s, 2);
+    s.cmd.buttons = selectWeaponBits(WeaponId.knife) | button;
+    run(s, 1);
+    expect(s.world.shots[0]!.secondary).toBe(secondary);
+    run(s, 1);
     expect(target.hp).toBe(defaultConfig.weapon.maxHp - knife.headDamage); // level view = head height
     target.pos.z = -4; // out of reach
     const hp = target.hp;
     run(s, secondsToTicks(knife.fireInterval) + 2);
     expect(target.hp).toBe(hp);
     expect(2 * knife.damage).toBeGreaterThanOrEqual(defaultConfig.weapon.maxHp);
+  });
+
+  it('older replay configurations keep aim-only knife inputs inactive', () => {
+    const s = duelScenario();
+    delete s.world.config.guns[WeaponId.knife]!.secondaryAttack;
+    take(s, WeaponId.knife);
+    s.cmd.buttons = Buttons.aim;
+    run(s, 1);
+    expect(s.world.shotCount).toBe(0);
+    s.cmd.buttons = Buttons.fire;
+    run(s, 1);
+    expect(s.world.shotCount).toBe(1);
   });
 });
 

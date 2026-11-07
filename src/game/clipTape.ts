@@ -21,6 +21,8 @@ const MAX_SOUNDS = 12000;
 
 /** Added to a shot's weapon on tape: the bullet going on through a body (v3 M31). */
 export const PIERCED_SHOT = 16;
+/** Added to a shot's weapon on tape: a secondary knife attack. */
+export const SECONDARY_SHOT = 32;
 
 export const ALIVE = 1;
 export const GROUND = 2;
@@ -124,7 +126,8 @@ export class ClipRecorder {
     s[o + 7] = shot.end.z;
     s[o + 8] = shot.hitEntity;
     s[o + 9] = shot.headshot ? 1 : 0;
-    s[o + 10] = shot.weapon + (shot.pierced ? PIERCED_SHOT : 0);
+    s[o + 10] =
+      shot.weapon | (shot.pierced ? PIERCED_SHOT : 0) | (shot.secondary ? SECONDARY_SHOT : 0);
     this.shotHead = (this.shotHead + 1) % MAX_SHOTS;
     this.shotCount = Math.min(MAX_SHOTS, this.shotCount + 1);
   }
