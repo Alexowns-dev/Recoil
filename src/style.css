@@ -982,11 +982,6 @@ body {
   font-size: 36px;
 }
 
-/* The pause menu shows the online state itself while it is open. */
-#app:has(.pause-overlay:not([hidden])) .online-panel {
-  display: none;
-}
-
 .online-menu .menu-sub {
   margin-top: 4px;
   font-size: 13px;

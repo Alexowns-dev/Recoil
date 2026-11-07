@@ -1564,6 +1564,41 @@
   and 960x540 with DPR 1.25. Native Chrome review reports no page errors and
   verifies hidden start text during the loading veil and no start-panel border.
 
+### Online room menu and connection-state redesign (2026-11-07)
+
+- Replaced the inline Create/Join strip with a dedicated warm-brown Online duel
+  menu. Host/join cards are separate; the selected arena is shown, the code field
+  accepts six digits and Join is disabled until valid. Escape/Back returns to the
+  main lobby without rebuilding its renderer.
+- Online status now owns one responsive modal for connecting, waiting, opponent
+  departure, unavailable server, disconnection and server errors. Buttons use
+  border-box sizing and stay within the card, including at 640x360 / DPR 1.25.
+  Room codes are selectable and can be copied; invite links retain the explicit
+  server override and discard clip, debug and simulated-lag parameters. Clipboard
+  denial has an inline fallback message. No external dependencies were added.
+- Waiting/error states release pointer lock and hide game HUD, pause/submenus,
+  death/killcam layers and ping beneath the online modal. Starting a round removes
+  the modal; the existing Click to play pause entry captures the mouse. Prediction
+  sends idle inputs while a blocking online state is visible and stops driving a
+  closed transport. The authoritative sim, protocol and game tuning are unchanged.
+- A specific server/network error survives the subsequent close event. Connection
+  establishment has a 10 s response timeout. Local unavailable-server help uses
+  `npm.cmd run server`; hosted clients receive a nontechnical retry message. Retry
+  reloads the current room request; a host creates a fresh room rather than resuming
+  a lost match. Invalid room discovery uses the same modal instead of an ad-hoc row.
+- Room sharing works within the existing server's reach. A localhost invite remains
+  local to that computer; public hosting and matchmaking are still separate work.
+  Captures: `artifacts/online-menu/`. Next step is user review of room entry, waiting
+  and error screens; do not start another milestone automatically.
+- Validation: `npm run check` passes 458 tests in 69 files; build passes. Nine
+  targeted browser scenarios pass, including normal online play, simulated latency,
+  cross-map joining, unknown/full rooms, create/join form validation, copy actions,
+  unavailable-server retry, actual opponent departure/replacement and a dropped
+  connection. Copy API calls are captured by a test clipboard to preserve the OS
+  clipboard. Inspected entry/waiting/error/departure captures at DPR 1.25, including
+  640x360 containment. A final real two-client duel was rerun after file updates,
+  with no concurrent edits, and passes. Tests read codes only after loading finishes.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1773,8 +1808,8 @@
 
 ## Next step
 
-- Stop after the warm menu polish for user review of the palette, slimmer header,
-  mode stripe, scrollbar clearance and free-standing combat start screens. No
+- Stop after the online-menu redesign. Review creating/joining rooms, copying a
+  code/link and retrying after an unavailable server or dropped connection. No
   further gameplay, graphics or tuning changes without the user's next task.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user

@@ -66,9 +66,29 @@ export function createOnlineSetup(
   let shownEnd = false;
   hud.showHp(true);
   root.classList.add('duel-mode');
-  onlineHud.setStatus('Connecting…');
+  onlineHud.setStatus({
+    kind: 'connecting',
+    title: 'Connecting…',
+    detail: 'Opening your private duel. This should only take a moment.',
+  });
 
   const socket = new WebSocket(gameServerUrl());
+  let welcomed = false;
+  let transportClosed = false;
+  let specificError = false;
+  const unavailableDetail = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+    ? 'Could not reach the game server. Start it with npm.cmd run server, then try again.'
+    : 'Could not reach the game server. It may be offline. Please try again in a moment.';
+  const connectTimer = window.setTimeout(() => {
+    if (welcomed || specificError) return;
+    specificError = true;
+    onlineHud.setStatus({
+      kind: 'unreachable',
+      title: 'Server not responding',
+      detail: 'The game server did not respond. Try again in a moment.',
+    });
+    socket.close();
+  }, 10000);
   socket.addEventListener('open', () => {
     if (botLevel) net.create(botLevel);
     else if (room === 'create') net.create();
@@ -80,19 +100,52 @@ export function createOnlineSetup(
     if (pipe) pipe.receive(msg);
     else net.receive(msg);
   });
-  socket.addEventListener('close', () => onlineHud.setStatus('Connection lost.'));
-  socket.addEventListener('error', () =>
-    onlineHud.setStatus(`Cannot reach the game server (${gameServerUrl()}).`),
-  );
+  socket.addEventListener('close', () => {
+    clearTimeout(connectTimer);
+    transportClosed = true;
+    net.started = false;
+    if (specificError) return;
+    onlineHud.setStatus({
+      kind: welcomed ? 'disconnected' : 'unreachable',
+      title: welcomed ? 'Connection lost' : 'Server unavailable',
+      detail: welcomed
+        ? 'Your connection to the game server ended. Try again to rejoin or start a new room.'
+        : unavailableDetail,
+    });
+  });
+  socket.addEventListener('error', () => {
+    if (specificError) return;
+    specificError = true;
+    clearTimeout(connectTimer);
+    onlineHud.setStatus({
+      kind: welcomed ? 'disconnected' : 'unreachable',
+      title: welcomed ? 'Connection lost' : 'Server unavailable',
+      detail: welcomed
+        ? 'The connection was interrupted. Try again to reconnect.'
+        : unavailableDetail,
+    });
+  });
   // The class for the next round (v3 M29): 1 / 2 between rounds, sent to the server.
   let weapon = loadPickedWeapon();
   const pickWeapon = (w: number): void => {
     weapon = w;
     savePickedWeapon(w);
     net.setLoadout(w);
+    if (onlineHud.visible && welcomed && !specificError && !transportClosed) showWaiting();
     if (shownEnd) duelHud.showEnd(net.scores, endHint());
   };
   const className = (): string => DUEL_CLASSES.find((c) => c.gun === weapon)?.name ?? '';
+  let opponentLeft = false;
+  const showWaiting = (left = opponentLeft): void =>
+    onlineHud.setStatus({
+      kind: left ? 'opponent-left' : 'waiting',
+      title: left ? 'Your opponent left' : 'Waiting for an opponent…',
+      detail: left
+        ? 'Your room is still open. Invite another player to start a fresh duel.'
+        : 'Your room is ready. Send the code or invite link to a friend.',
+      code: net.code,
+      loadout: `Your class: ${className()} · Press 1 / 2 to change`,
+    });
   const endHint = (): string => `Next round: <b>${className()}</b> (1 / 2 to change) · R: rematch`;
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (net.started && !net.finished)) return;
@@ -102,17 +155,20 @@ export function createOnlineSetup(
     } else if (e.code === 'KeyR' && net.finished) net.rematch();
   });
   net.onWelcome = () => {
+    welcomed = true;
+    clearTimeout(connectTimer);
     net.setLoadout(weapon);
-    if (!botLevel) {
-      onlineHud.setStatus(
-        `Waiting for an opponent… Your class: ${className()} (1 / 2 to change)`,
-        net.code,
-      );
-    }
+    if (!botLevel) showWaiting();
   };
-  net.onError = (message) => onlineHud.setStatus(`Server: ${message}`);
-  net.onOpponentLeft = () =>
-    onlineHud.setStatus('Your opponent left. Waiting for someone new…', net.code);
+  net.onError = (message) => {
+    specificError = true;
+    clearTimeout(connectTimer);
+    onlineHud.setStatus({ kind: 'error', title: 'Unable to join this duel', detail: message });
+  };
+  net.onOpponentLeft = () => {
+    opponentLeft = true;
+    showWaiting();
+  };
 
   const setup: ModeSetup = {
     session: net,
@@ -175,6 +231,7 @@ export function createOnlineSetup(
       }
     },
     drive: (dt, sample, paused) => {
+      if (transportClosed) return;
       const now = performance.now();
       if (now - lastPing > PING_EVERY_MS) {
         lastPing = now;
@@ -182,7 +239,7 @@ export function createOnlineSetup(
       }
       for (let n = net.ticksDue(); n > 0; n--) {
         // The server does not pause: while in the menu, stand still and keep looking.
-        if (paused) net.predict(idle);
+        if (paused || onlineHud.visible) net.predict(idle);
         else {
           const cmd = sample();
           idle.yaw = cmd.yaw;
@@ -194,7 +251,10 @@ export function createOnlineSetup(
       net.update(dt);
     },
   };
-  net.onStart = () => onlineHud.setStatus(null);
+  net.onStart = () => {
+    opponentLeft = false;
+    onlineHud.setStatus(null);
+  };
   net.onSpawn = (yaw) => setup.onPlayerFacing?.(yaw);
   return setup;
 }

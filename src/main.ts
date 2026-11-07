@@ -4,6 +4,7 @@ import { startApp } from './game/app';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
+import { OnlineHud } from './ui/onlineHud';
 import { blockMouseNavigation } from './input/mouseNav';
 import { activeStyle, useLevelTheme } from './render/style';
 import { prebakeLevel, restoreBake } from './render/prebake';
@@ -79,16 +80,11 @@ if (params.get('sounds')) {
       })
       .catch((error: unknown) => {
         bootDone();
-        const panel = document.createElement('div');
-        panel.className = 'menu-screen';
-        const message = document.createElement('p');
-        message.textContent = error instanceof Error ? error.message : 'Unable to join the room.';
-        const back = document.createElement('a');
-        back.className = 'menu-button';
-        back.href = window.location.pathname;
-        back.textContent = 'Main menu';
-        panel.append(message, back);
-        root.append(panel);
+        new OnlineHud(root).setStatus({
+          kind: 'error',
+          title: 'Unable to join this duel',
+          detail: error instanceof Error ? error.message : 'Unable to join the room.',
+        });
       });
 } else if (levelParam === null && !isTestMode()) {
   // The menu paints the same surfaces for its arena backdrop: ready (or kept) first.
