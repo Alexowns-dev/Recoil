@@ -16,6 +16,21 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
   await page.locator('.profile-menu [data-tab="card"]').click();
   await expect(page.locator('canvas.menu-canvas')).toHaveAttribute('data-preview-id', 'shared');
   await page.locator('.profile-menu [data-click="back"]').click();
+  await expect(page.locator('.arena-info .arena-tag')).toHaveCount(0);
+  for (const [mode, color] of [
+    ['brawl', 'rgb(255, 106, 61)'],
+    ['tdm', 'rgb(95, 180, 255)'],
+    ['practice', 'rgb(143, 224, 122)'],
+    ['duel', 'rgb(255, 201, 74)'],
+  ]) {
+    await page.locator('[data-click="pick-mode"]').click();
+    await page.locator(`button[data-mode="${mode}"]`).click();
+    expect(
+      await page
+        .locator('.mode-pick')
+        .evaluate((el) => getComputedStyle(el, '::before').backgroundColor),
+    ).toBe(color);
+  }
   // v2 M27 lobby: mode and map cards open pickers; difficulty and Play stay in view.
   await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
   await page.locator('[data-click="pick-mode"]').click();
@@ -47,6 +62,15 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
 test('settings persist across a reload (tabs, nothing cut off)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await page.goto('/');
+  const gutter = await page.locator('.mm-lobby').evaluate((el) => {
+    const right = el.getBoundingClientRect().right;
+    return Math.min(
+      ...[...el.querySelectorAll('.lobby-card, .play-button')].map(
+        (button) => right - button.getBoundingClientRect().right,
+      ),
+    );
+  });
+  expect(gutter).toBeGreaterThanOrEqual(14);
   await page.getByRole('button', { name: 'Settings' }).click();
   // The panel's top (title and back button) is on screen even in a low window.
   const top = await page.locator('.settings-panel').boundingBox();

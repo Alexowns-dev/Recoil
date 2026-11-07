@@ -8,12 +8,12 @@
 .online-panel {
   --gold: #e6bc78;
   --gold-deep: #cfa064;
-  --ink: #15191e;
-  --text: #eef1f5;
-  --panel: #151a22;
-  --panel-line: rgba(213, 224, 239, 0.13);
-  --ui-muted: #9da9b9;
-  --ui-raised: #1d2530;
+  --ink: #1b1510;
+  --text: #f4e6cf;
+  --panel: #211a15;
+  --panel-line: rgba(236, 214, 182, 0.13);
+  --ui-muted: #b4a491;
+  --ui-raised: #2c241d;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -23,7 +23,7 @@
 :root[data-look] .pause-overlay,
 .duel-flow:has(.flow-panel),
 .duel-flow:has(.match-vote) {
-  background: rgba(8, 12, 18, 0.8);
+  background: rgba(18, 14, 11, 0.8);
   backdrop-filter: none;
 }
 
@@ -35,7 +35,7 @@
   box-sizing: border-box;
   border: 1px solid var(--panel-line);
   border-radius: 16px;
-  background: linear-gradient(145deg, #1b222c, #12171e);
+  background: linear-gradient(145deg, #2b221b, #19130f);
   color: var(--text);
   box-shadow: 0 18px 56px rgba(0, 0, 0, 0.28);
 }
@@ -70,7 +70,7 @@
 .menu-screen :is(.chip, .seg-button, .key-button, .picker-close, .locker-gun-tabs button) {
   border: 1px solid var(--panel-line);
   border-radius: 8px;
-  background: rgba(219, 231, 247, 0.04);
+  background: rgba(245, 226, 199, 0.04);
   color: var(--text);
   box-shadow: none;
   font-family: inherit;
@@ -82,8 +82,8 @@
 
 :root[data-look] .menu-button:hover,
 .menu-screen :is(.chip, .seg-button, .key-button, .picker-close, .locker-gun-tabs button):hover {
-  border-color: rgba(213, 224, 239, 0.3);
-  background: #29323e;
+  border-color: rgba(236, 214, 182, 0.3);
+  background: #382c22;
 }
 
 :root[data-look] .menu-button.primary,
@@ -131,7 +131,7 @@
 .menu-screen :is(.skin-card, .robot-card, .part, .clip-card) {
   border-color: var(--panel-line);
   border-radius: 10px;
-  background-color: rgba(219, 231, 247, 0.035);
+  background-color: rgba(245, 226, 199, 0.035);
   box-shadow: none;
 }
 .menu-screen :is(.skin-card.previewed, .robot-card.active, .part.active) {
@@ -151,7 +151,7 @@
 .locker-menu .locker-preview {
   border: 1px solid var(--panel-line);
   border-radius: 12px;
-  background: radial-gradient(ellipse at 50% 36%, #303844, #171d26 75%);
+  background: radial-gradient(ellipse at 50% 36%, #443425, #211a15 75%);
 }
 .locker-menu .locker-gun-tabs {
   padding: 12px;
@@ -173,14 +173,14 @@
   animation: none;
 }
 .menu-screen .profile-panel {
-  background: #151a22;
+  background: #211a15;
 }
 .profile-menu .profile-tabs {
   gap: 8px;
   padding-block: 16px;
 }
 .profile-menu :is(.robot-stage, .profile-name) {
-  background: #11171f;
+  background: #19130f;
   border-color: var(--panel-line);
 }
 .menu-screen :is(.profile-table, .flow-table) th {
@@ -190,7 +190,7 @@
   border-color: var(--panel-line);
 }
 .menu-screen .online-code-input {
-  background: #11171f;
+  background: #19130f;
   border-color: var(--panel-line);
   border-radius: 7px;
 }
@@ -202,6 +202,28 @@
   padding: 32px;
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
+}
+
+/* Keep start screens light; results retain their structured panel and statistics. */
+.duel-flow:has(.flow-panel:not(.result)) {
+  background: radial-gradient(ellipse at 50% 45%, rgba(18, 14, 11, 0.28), rgba(18, 14, 11, 0.82));
+}
+.duel-flow .flow-panel:not(.result) {
+  width: min(760px, calc(100% - 48px));
+  padding: 32px 24px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 2px 12px rgba(18, 14, 11, 0.65);
+}
+.duel-flow .flow-panel:not(.result) .flow-title {
+  color: var(--gold);
+}
+
+/* The loading veil fades over the world, then reveals the start text once. */
+body:has(> #boot) .duel-flow {
+  visibility: hidden;
 }
 .duel-flow .flow-title {
   background: none;

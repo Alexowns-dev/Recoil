@@ -83,7 +83,7 @@
   line-height: 1.6;
 }
 .settings-panel .set-switch {
-  background: #384352;
+  background: #54483c;
 }
 .settings-panel .set-switch:checked {
   background: var(--gold);
@@ -98,7 +98,7 @@
 .settings-panel .ch-preview {
   border: 1px solid var(--panel-line);
   border-radius: 10px;
-  background: radial-gradient(ellipse, #344251, #18212c);
+  background: radial-gradient(ellipse, #514133, #261d16);
 }
 .settings-panel .key-button {
   font-family: inherit;

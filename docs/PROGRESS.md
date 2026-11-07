@@ -1538,6 +1538,32 @@
   match results and the generated arena captures. In-game draw-call budget checks
   pass at both Low and High. No real-hardware gameplay FPS claim is made.
 
+### Warm menu palette and lobby polish (2026-11-07)
+
+- User-approved follow-up to the menu refresh: retain the layout and return all menu
+  surfaces, input fields, preview stages and overlays to warm dark browns/cream text,
+  matching the existing loading screen and page transition. No gameplay, rendering
+  quality, round limits or dependencies changed.
+- The lobby mode stripe now uses the selected mode's existing color: Duel gold,
+  Brawl orange, Team Deathmatch blue, Practice green. The duplicated size/dimensions/
+  mood line above the background arena title is removed; the map tile keeps its facts.
+- Top-bar vertical padding 18 -> 14 px (8 CSS px less total height). Lobby padding
+  reserves 14 px beside the scrollbar, including the narrower desktop layout, so
+  cards and buttons no longer meet the scroll thumb.
+- Start screens for all three combat modes use free-standing titles/actions over
+  a warm vignette instead of a wide panel. Results retain their structured panels.
+  Start/countdown overlays stay hidden until the loading veil is fully removed,
+  preventing two overlapping sets of text during the fade.
+- Extended existing browser checks for all four mode stripe colors, removal of the
+  duplicated map line and the lobby's scroll gutter. Screenshots and review captures:
+  `artifacts/menu-polish/`. User review of the warm palette and free-standing start
+  screens is the next step.
+- Validation: `npm run check` passes 457 tests, production build passes and 11
+  targeted browser tests pass (menus, all mode stripe colors, gutter, profile,
+  guide, settings and duel/TDM start/result flows). Inspected captures at 1280x720
+  and 960x540 with DPR 1.25. Native Chrome review reports no page errors and
+  verifies hidden start text during the loading veil and no start-panel border.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1747,9 +1773,9 @@
 
 ## Next step
 
-- Stop after the arena timing, menu and loading pass for user review. Check the
-  longer clocks, first Locker/profile opens and Freighter re-entry. No further
-  gameplay, graphics or tuning changes without the user's next task.
+- Stop after the warm menu polish for user review of the palette, slimmer header,
+  mode stripe, scrollbar clearance and free-standing combat start screens. No
+  further gameplay, graphics or tuning changes without the user's next task.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

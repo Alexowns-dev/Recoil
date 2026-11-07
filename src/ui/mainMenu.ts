@@ -303,9 +303,7 @@ export function startMainMenu(root: HTMLElement): void {
   const showArena = (): void => {
     const a = info();
     preview.show(a.level);
-    const [w, d] = footprint(a.level);
     infoEl.innerHTML = `
-      <div class="arena-tag">${a.size} · ${w} × ${d} m · ${a.mood}</div>
       <div class="arena-name">${a.name}</div>
       <p>${a.blurb}</p>`;
     infoEl.classList.remove('enter');

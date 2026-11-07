@@ -1,18 +1,18 @@
-/* Lobby and pickers keep the arena visible, with one consistent graphite UI. */
+/* Lobby and pickers keep the arena visible, with one consistent warm-brown UI. */
 :root[data-look] .main-menu.mm {
-  color: #eef1f5;
+  color: #f4e6cf;
   background: none;
   grid-template-columns: minmax(300px, 390px) 1fr;
 }
 .mm .mm-shade {
   background:
-    linear-gradient(90deg, rgba(8, 12, 18, 0.88), rgba(8, 12, 18, 0.34) 38%, transparent 68%),
-    linear-gradient(0deg, rgba(8, 12, 18, 0.86), transparent 34%);
+    linear-gradient(90deg, rgba(18, 14, 11, 0.88), rgba(18, 14, 11, 0.34) 38%, transparent 68%),
+    linear-gradient(0deg, rgba(18, 14, 11, 0.86), transparent 34%);
 }
 .mm .mm-top {
   gap: 28px;
-  padding: 18px 30px;
-  background: rgba(13, 18, 25, 0.87);
+  padding: 14px 30px;
+  background: rgba(25, 19, 15, 0.87);
   border-color: var(--panel-line);
 }
 .mm .mm-brand b {
@@ -40,7 +40,7 @@
   color: var(--ui-muted);
 }
 .mm .mm-tab:hover {
-  background: rgba(219, 231, 247, 0.06);
+  background: rgba(245, 226, 199, 0.06);
   color: var(--text);
 }
 .mm .mm-tab.active {
@@ -52,7 +52,7 @@
 }
 .mm .mm-profile {
   border: 1px solid var(--panel-line);
-  background: #1c232d;
+  background: #2b221b;
   border-radius: 10px;
   padding: 7px 10px;
 }
@@ -63,23 +63,25 @@
   letter-spacing: 0;
 }
 .mm .mm-lobby {
-  padding: 28px 0 24px 30px;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 28px 14px 24px 30px;
   gap: 14px;
 }
 .mm .lobby-fight {
   gap: 14px;
 }
 .mm .lobby-card {
-  background: rgba(20, 26, 35, 0.95);
+  background: rgba(33, 26, 21, 0.95);
   border-color: var(--panel-line);
   border-radius: 12px;
   padding: 16px 18px;
 }
 .mm .lobby-card:hover {
   transform: translateY(-1px);
-  background: #202936;
+  background: #34291f;
   box-shadow: none;
-  border-color: rgba(213, 224, 239, 0.3);
+  border-color: rgba(236, 214, 182, 0.3);
 }
 .mm .lobby-card small {
   color: var(--ui-muted);
@@ -95,7 +97,7 @@
   text-transform: none;
 }
 .mm .lobby-card span {
-  color: #b3becc;
+  color: #c9b9a4;
   opacity: 1;
   font-size: 12px;
 }
@@ -112,7 +114,7 @@
   top: 16px;
   bottom: 16px;
   border-radius: 3px;
-  background: var(--gold);
+  background: var(--mode, var(--gold));
 }
 .mm .map-pick {
   padding: 0 0 16px;
@@ -155,7 +157,7 @@
   padding: 14px;
   border-radius: 10px;
   border-color: var(--panel-line);
-  background: rgba(20, 26, 35, 0.9);
+  background: rgba(33, 26, 21, 0.9);
 }
 .mm .online-row b {
   font-size: 13px;
@@ -177,17 +179,13 @@
   letter-spacing: -0.045em;
   text-transform: none;
 }
-.mm .arena-tag {
-  font-size: 10px;
-  letter-spacing: 0.13em;
-}
 .mm .arena-info p {
   font-size: 13px;
-  color: #c0cad8;
+  color: #cfbea7;
 }
 .mm .mm-picker {
   padding: 92px 30px 30px;
-  background: rgba(8, 12, 18, 0.86);
+  background: rgba(18, 14, 11, 0.86);
 }
 .mm .picker-panel {
   padding: 24px;
@@ -197,7 +195,7 @@
   gap: 12px;
 }
 .mm .arena-card {
-  background: #1c242f;
+  background: #2a211b;
   border: 1px solid var(--panel-line);
   border-radius: 10px;
   padding-bottom: 13px;
@@ -224,13 +222,13 @@
 }
 .mm .arena-card.active {
   border-color: var(--gold);
-  background: #2a2b29;
+  background: #3a2c1c;
   box-shadow: none;
 }
 .mm .mode-card {
   border-color: var(--panel-line);
   border-radius: 10px;
-  background: #1c242f;
+  background: #2a211b;
   box-shadow: none;
 }
 .mm .mode-card b {
@@ -243,7 +241,7 @@
   color: var(--ui-muted);
 }
 .mm .lobby-practice .menu-row {
-  background: rgba(20, 26, 35, 0.95);
+  background: rgba(33, 26, 21, 0.95);
   border-radius: 10px;
   padding: 14px;
 }
@@ -270,7 +268,7 @@
     padding-inline: 9px;
   }
   .mm .mm-lobby {
-    padding: 20px 0 20px 20px;
+    padding: 20px 14px 20px 20px;
   }
 }
 @media (max-width: 760px) {
