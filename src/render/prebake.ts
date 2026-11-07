@@ -77,6 +77,7 @@ export async function restoreBake(level: LevelDef, texel: number): Promise<boole
 
 let worker: Worker | null = null;
 const pending = new Map<string, Promise<void>>();
+const preparing = new Map<string, Promise<void>>();
 const resolvers = new Map<string, () => void>();
 
 interface BakeReply {
@@ -94,6 +95,19 @@ interface BakeReply {
  * support it resolves at once and the bake happens when the level is built.
  */
 export function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
+  const key = levelKey(level, texel);
+  if (key === null || bakeCache.has(key)) return Promise.resolve();
+  const known = preparing.get(key);
+  if (known) return known;
+  // The menu used to bypass persistent storage and bake every map again on every visit.
+  const task = restoreBake(level, texel)
+    .then((restored) => (restored ? undefined : bakeInWorker(level, texel)))
+    .finally(() => preparing.delete(key));
+  preparing.set(key, task);
+  return task;
+}
+
+function bakeInWorker(level: LevelDef, texel: number): Promise<void> {
   const key = levelKey(level, texel);
   if (key === null || typeof Worker === 'undefined') return Promise.resolve();
   const style = themedStyle(level);

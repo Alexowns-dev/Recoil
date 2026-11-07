@@ -1,12 +1,4 @@
-import {
-  DirectionalLight,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  NeutralToneMapping,
-  WebGLRenderer,
-  type Group,
-} from 'three';
+import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, type Group } from 'three';
 import { loadProfile, saveProfile } from '../game/profile';
 import {
   activeSkin,
@@ -16,8 +8,10 @@ import {
   type Progress,
   type Skin,
 } from '../game/skins';
-import { createEnvironment } from '../render/environment';
-import { animateSkin, createGunModels, type GunColors, type GunModel } from '../render/gunModels';
+import { animateSkin, createGunModel, type GunColors, type GunModel } from '../render/gunModels';
+import { WeaponId } from '../sim/config';
+import { previewWork } from './previewWork';
+import { MenuStage } from './menuStage';
 import { activeStyle } from '../render/style';
 import { LOCK_ICON } from './icons';
 import { GUN_NAMES } from './weaponHud';
@@ -43,7 +37,7 @@ const PREVIEW_ZOOM = [1.75, 0.94, 1.55, 1.9];
 export class Locker {
   private readonly root: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
-  private renderer: WebGLRenderer | null = null;
+  private readonly stage: MenuStage;
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1.6, 0.05, 20);
   private model: Group | null = null;
@@ -53,8 +47,14 @@ export class Locker {
   private previewSkin: Skin;
   private gun = 0;
   private running = false;
+  private readonly models = new Map<number, GunModel>();
+  private preparation: Promise<void> | null = null;
 
-  constructor(parent: HTMLElement, onBack: () => void) {
+  constructor(
+    parent: HTMLElement,
+    onBack: () => void,
+    makeStage: (canvas: HTMLCanvasElement) => MenuStage,
+  ) {
     this.previewSkin = activeSkin(this.progress);
     this.root = document.createElement('div');
     this.root.className = 'menu-screen locker-menu';
@@ -62,7 +62,7 @@ export class Locker {
     this.root.innerHTML = `
       <div class="menu-panel wide locker-panel">
         <div class="set-header">
-          <h2>Locker <small class="locker-count"></small></h2>
+          <div class="menu-heading"><span class="menu-eyebrow">Your arsenal</span><h2>Locker <small class="locker-count"></small></h2></div>
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <div class="locker-body">
@@ -78,6 +78,7 @@ export class Locker {
       </div>`;
     parent.appendChild(this.root);
     this.canvas = this.root.querySelector('canvas') as HTMLCanvasElement;
+    this.stage = makeStage(this.canvas);
     this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 1.2));
     const key = new DirectionalLight(0xffffff, 1.6);
     key.position.set(-1, 1.5, 1.2);
@@ -116,60 +117,75 @@ export class Locker {
 
   setVisible(on: boolean): void {
     this.root.hidden = !on;
+    if (!on) {
+      this.stage.release();
+      return;
+    }
     if (on) {
+      this.stage.mount();
       this.progress = loadProgress();
       this.previewSkin = activeSkin(this.progress);
       this.render();
-      this.showModel();
-      if (!this.running) {
+      void this.prepare().then(() => {
+        if (!this.visible) return;
+        this.showModel();
+        if (this.running) return;
         this.running = true;
         requestAnimationFrame(this.frame);
-      }
+      });
     }
+  }
+
+  /** Prepare the same full-quality preview before a click, in separate idle steps. */
+  warm(): void {
+    void this.prepare();
+  }
+
+  private prepare(): Promise<void> {
+    return (this.preparation ??= (async () => {
+      await previewWork();
+      try {
+        this.showModel();
+        await this.stage.compile(this.scene, this.camera);
+      } catch {
+        // The menu remains usable if a browser cannot compile its preview.
+      }
+    })());
   }
 
   private showModel(): void {
-    if (!this.renderer) {
-      try {
-        this.renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-        this.renderer.toneMapping = NeutralToneMapping;
-        // The guns' metal reflects the sky (standard materials since v2 M23).
-        this.scene.environment = createEnvironment(this.renderer);
-      } catch {
-        return; // no preview without WebGL
-      }
-    }
     if (this.model) this.scene.remove(this.model);
-    this.gunModel = createGunModels(colorsOf(this.previewSkin), false)[this.gun] as GunModel;
-    const model = this.gunModel.group;
-    // Shown at the size each gun has in the hand (v2 M27 playtest: the pistol, SMG and
-    // knife looked far too big): the gun's own size times a common preview zoom.
-    const zoom = PREVIEW_ZOOM[this.gun] ?? 1.5;
-    model.scale.setScalar(zoom * model.scale.x);
-    model.position.z = this.gun === 1 ? 0.14 : 0.12;
-    this.model = model;
-    this.scene.add(model);
+    let gun = this.models.get(this.gun);
+    if (!gun) {
+      gun = createGunModel(this.gun as WeaponId, colorsOf(this.previewSkin), false);
+      const zoom = PREVIEW_ZOOM[this.gun] ?? 1.5;
+      gun.group.scale.multiplyScalar(zoom);
+      gun.group.position.z = this.gun === 1 ? 0.14 : 0.12;
+      this.models.set(this.gun, gun);
+    }
+    const c = colorsOf(this.previewSkin);
+    gun.parts.stone.color.setHex(c.light);
+    gun.parts.dark.color.setHex(c.dark);
+    gun.parts.metal.color.setHex(c.metal);
+    gun.parts.stone.emissive.setHex(0);
+    gun.parts.metal.emissive.setHex(0);
+    gun.coreMaterial.color.setHex(c.core);
+    this.gunModel = gun;
+    this.model = gun.group;
+    this.scene.add(gun.group);
   }
 
   private readonly frame = (now: number): void => {
-    if (this.root.hidden || !this.renderer) {
+    if (this.root.hidden) {
       this.running = false;
       return;
-    }
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
-    if (this.canvas.width !== w * devicePixelRatio || this.canvas.height !== h * devicePixelRatio) {
-      this.renderer.setPixelRatio(devicePixelRatio);
-      this.renderer.setSize(w, h, false);
-      this.camera.aspect = w / Math.max(1, h);
-      this.camera.updateProjectionMatrix();
     }
     if (this.gunModel && this.previewSkin.animated) animateSkin(this.gunModel, now / 1000);
     if (this.model) {
       this.model.rotation.y = Math.PI / 2 + Math.sin(now / 1400) * 0.9;
       this.model.rotation.x = Math.sin(now / 2100) * 0.12;
     }
-    this.renderer.render(this.scene, this.camera);
+    this.stage.draw(this.scene, this.camera);
     requestAnimationFrame(this.frame);
   };
 

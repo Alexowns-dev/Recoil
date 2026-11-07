@@ -528,21 +528,32 @@ function sized(model: GunModel, scale: number, sightY = 0): GunModel {
   return model;
 }
 
-/** Builds the three first-person guns (indexed by `WeaponId`) in the given colors. */
-export function createGunModels(colors: GunColors, arms = true): GunModel[] {
+/** Build just the requested weapon (previews do not need the other three). */
+export function createGunModel(id: WeaponId, colors: GunColors, arms = true): GunModel {
   const core = new Color(colors.core);
-  const make = (): Parts => ({
+  const parts: Parts = {
     // v2 M26: a smoother painted body and crisper trim (clean, not stony).
     stone: new MeshStandardMaterial({ color: colors.light, roughness: 0.55, metalness: 0.08 }),
     dark: new MeshStandardMaterial({ color: colors.dark, roughness: 0.4, metalness: 0.45 }),
     metal: new MeshStandardMaterial({ color: colors.metal, roughness: 0.26, metalness: 0.95 }),
     core: new MeshBasicMaterial({ color: core.clone() }),
     arms,
-  });
-  const models: GunModel[] = [];
-  models[WeaponId.pistol] = sized(pistol(make(), core), 0.78);
-  models[WeaponId.sniper] = sized(sniper(make(), core), 1.12, 0.1);
-  models[WeaponId.smg] = smg(make(), core);
-  models[WeaponId.knife] = sized(knife(make(), core), 1.2);
-  return models;
+  };
+  switch (id) {
+    case WeaponId.pistol:
+      return sized(pistol(parts, core), 0.78);
+    case WeaponId.sniper:
+      return sized(sniper(parts, core), 1.12, 0.1);
+    case WeaponId.smg:
+      return smg(parts, core);
+    case WeaponId.knife:
+      return sized(knife(parts, core), 1.2);
+  }
+}
+
+/** Builds every first-person weapon, indexed by `WeaponId`. */
+export function createGunModels(colors: GunColors, arms = true): GunModel[] {
+  return [WeaponId.pistol, WeaponId.sniper, WeaponId.smg, WeaponId.knife].map((id) =>
+    createGunModel(id, colors, arms),
+  );
 }

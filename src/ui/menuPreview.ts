@@ -83,8 +83,9 @@ function texturesOf(world: WorldScene): Texture[] {
  * visit): they ship with the game (mapThumbs.ts, `npm run thumbs`).
  */
 export class MenuPreview {
+  active = true;
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 500);
-  private readonly renderer: WebGLRenderer;
+  readonly renderer: WebGLRenderer;
   private readonly scenes = new Map<string, Prepared>();
   private current: Prepared | null = null;
   private shownAt = performance.now();
@@ -173,16 +174,15 @@ export class MenuPreview {
   }
 
   /**
-   * Prepares the other arenas in the background, in this order: all light bakes go to the
-   * worker at once (off the main thread), then each arena is built and compiled in a calm
-   * moment.
+   * Prepares one arena at a time after the selected one. Never queue every light bake
+   * ahead of a map the player is about to choose.
    */
   warm(levels: readonly LevelDef[]): void {
     const texel = this.quality.lightTexel;
-    for (const level of levels) void prebakeLevel(level, texel);
     void (async () => {
       for (const level of levels) {
         if (this.scenes.has(level.id)) continue;
+        await this.calm();
         await prebakeLevel(level, texel);
         await this.calm();
         if (!this.scenes.has(level.id)) await this.prepare(level).ready;
@@ -209,6 +209,7 @@ export class MenuPreview {
   /** The shown arena has flown in, no upload waits, mouse and keys rest: the next may build. */
   private get settled(): boolean {
     return (
+      this.active &&
       performance.now() - this.shownAt >= CALM_SHOWN &&
       this.uploads.length === 0 &&
       performance.now() - this.lastInput >= CALM_INPUT
@@ -231,11 +232,6 @@ export class MenuPreview {
    */
   show(level: LevelDef): void {
     this.wanted = level.id;
-    if (!this.current) {
-      this.current = this.prepare(level);
-      this.shownAt = performance.now();
-      return;
-    }
     if (this.scenes.get(level.id) === this.current) return;
     this.fade.classList.add('dim');
     clearTimeout(this.swapTimer);
@@ -254,13 +250,19 @@ export class MenuPreview {
 
   /** Per frame: a slow cinematic orbit; a new arena flies in from further out and higher. */
   render(now: number): void {
+    const ratio = this.renderer.getPixelRatio();
+    if (
+      this.canvas.width !== Math.floor(this.canvas.clientWidth * ratio) ||
+      this.canvas.height !== Math.floor(this.canvas.clientHeight * ratio)
+    )
+      this.resize();
     const upload = this.uploads.shift();
     if (upload) {
       this.renderer.initTexture(upload.texture);
       upload.done?.();
     }
     const c = this.current;
-    if (!c) return;
+    if (!c?.compiled) return;
     const a = ((now - this.start) / 1000) * 0.05;
     const fly = Math.max(0, 1 - (now - this.shownAt) / FLY_MS);
     const ease = fly * fly * (3 - 2 * fly);
@@ -273,6 +275,14 @@ export class MenuPreview {
     c.world.scenery?.update(this.camera, now / 1000);
     updateLevelMaterial(c.world.levelMaterial, this.camera.position);
     this.renderer.render(c.world.scene, this.camera);
+  }
+
+  get environment(): Texture | null {
+    return this.current?.world.scene.environment ?? null;
+  }
+
+  get ready(): boolean {
+    return this.current?.compiled ?? false;
   }
 
   /**

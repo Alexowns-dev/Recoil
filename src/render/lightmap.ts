@@ -69,6 +69,42 @@ function hemisphere(): [number, number, number][] {
   return out;
 }
 
+let ambientCache: Float64Array | null = null;
+
+/** The same six face normals and 97 rotations recur on every box of every map. */
+function ambientDirections(): Float64Array {
+  if (ambientCache) return ambientCache;
+  const samples = new Float64Array(6 * 97 * AO_RAYS * 3);
+  const dirs = hemisphere();
+  const n = new Vector3();
+  const t1 = new Vector3();
+  const t2 = new Vector3();
+  const d = new Vector3();
+  let offset = 0;
+  for (const face of FACE_AXES) {
+    n.set(...face.n);
+    t1.set(face.n[1] !== 0 ? 1 : 0, face.n[1] !== 0 ? 0 : 1, 0);
+    t2.crossVectors(n, t1);
+    t1.crossVectors(t2, n);
+    for (let rotation = 0; rotation < 97; rotation++) {
+      const angle = (rotation / 97) * Math.PI * 2;
+      const c = Math.cos(angle);
+      const sn = Math.sin(angle);
+      for (const [hx, hy, hz] of dirs) {
+        d.set(0, 0, 0)
+          .addScaledVector(t1, hx * c - hy * sn)
+          .addScaledVector(t2, hx * sn + hy * c)
+          .addScaledVector(n, hz);
+        samples[offset++] = d.x;
+        samples[offset++] = d.y;
+        samples[offset++] = d.z;
+      }
+    }
+  }
+  ambientCache = samples;
+  return samples;
+}
+
 function intersects(a: BoxLike, b: BoxLike, grow: number): boolean {
   return (
     a.min.x - grow < b.max.x &&
@@ -136,13 +172,10 @@ export function bakeLight(
   const height = Math.max(1, 2 ** Math.ceil(Math.log2(y + shelf)));
   const data = new Uint8Array(width * height * 4);
 
-  const dirs = hemisphere();
   const p = new Vector3();
   const o = new Vector3();
   const d = new Vector3();
   const n = new Vector3();
-  const t1 = new Vector3();
-  const t2 = new Vector3();
   const sunT1 = new Vector3();
   const sunT2 = new Vector3();
   const sun = sunDir.clone().normalize();
@@ -150,6 +183,22 @@ export function bakeLight(
   if (sunT1.lengthSq() < 1e-6) sunT1.set(1, 0, 0);
   sunT1.normalize();
   sunT2.crossVectors(sun, sunT1);
+  // These sixteen directions repeat for every texel. Keep the exact double precision
+  // calculations, but do each once rather than millions of times on the larger maps.
+  const sunSamples: Vector3[] = [];
+  for (let spin = 0; spin < 4; spin++) {
+    for (let s = 0; s < SUN_RAYS; s++) {
+      const a = ((s + spin * 0.25) / SUN_RAYS) * Math.PI * 2;
+      sunSamples.push(
+        sun
+          .clone()
+          .addScaledVector(sunT1, Math.cos(a) * SUN_SPREAD)
+          .addScaledVector(sunT2, Math.sin(a) * SUN_SPREAD)
+          .normalize(),
+      );
+    }
+  }
+  const ambientSamples = ambientDirections();
   const all: Box[] = [...occluders];
   const near: Box[] = [];
   const shadowing: Box[] = [];
@@ -165,10 +214,6 @@ export function bakeLight(
     const na = face.n.findIndex((c) => c !== 0);
     const fixed = axis(face.n[na] === 1 ? b.max : b.min, na);
     n.set(...face.n);
-    // Tangent frame for the hemisphere rays.
-    t1.set(face.n[1] !== 0 ? 1 : 0, face.n[1] !== 0 ? 0 : 1, 0);
-    t2.crossVectors(n, t1);
-    t1.crossVectors(t2, n);
     const x0 = rects[f * 4] as number;
     const y0 = rects[f * 4 + 1] as number;
     const nw = rects[f * 4 + 2] as number;
@@ -222,23 +267,19 @@ export function bakeLight(
           if (facing > 0) {
             const spin = (i * 7 + j * 13) % 4;
             for (let s = 0; s < SUN_RAYS; s++) {
-              const a = ((s + spin * 0.25) / SUN_RAYS) * Math.PI * 2;
-              d.copy(sun)
-                .addScaledVector(sunT1, Math.cos(a) * SUN_SPREAD)
-                .addScaledVector(sunT2, Math.sin(a) * SUN_SPREAD)
-                .normalize();
-              if (!raycastLevel(o, d, shadowing, 400)) lit++;
+              if (!raycastLevel(o, sunSamples[spin * SUN_RAYS + s] as Vector3, shadowing, 400))
+                lit++;
             }
           }
           // Ambient occlusion: nearer hits darken more.
           let open = 0;
-          const rot = ((i * 37 + j * 61) % 97) / 97;
-          const c = Math.cos(rot * Math.PI * 2);
-          const sn = Math.sin(rot * Math.PI * 2);
-          for (const [hx, hy, hz] of dirs) {
-            const rx = hx * c - hy * sn;
-            const ry = hx * sn + hy * c;
-            d.set(0, 0, 0).addScaledVector(t1, rx).addScaledVector(t2, ry).addScaledVector(n, hz);
+          let offset = ((f % 6) * 97 + ((i * 37 + j * 61) % 97)) * AO_RAYS * 3;
+          for (let sample = 0; sample < AO_RAYS; sample++) {
+            d.set(
+              ambientSamples[offset++] as number,
+              ambientSamples[offset++] as number,
+              ambientSamples[offset++] as number,
+            );
             open += raycastLevel(o, d, near, AO_REACH) ? Math.pow(rayHit.t / AO_REACH, 0.7) : 1;
           }
           data[out] = Math.round((lit / SUN_RAYS) * 255);

@@ -12,6 +12,7 @@ import { downloadBlob } from './download';
 import { LOCK_ICON as LOCK } from './icons';
 import { formatTicks } from './raceHud';
 import { RobotPreview } from './robotPreview';
+import type { MenuStage } from './menuStage';
 
 type Tab = 'robot' | 'card' | 'records' | 'stats' | 'backup';
 const TABS: [Tab, string][] = [
@@ -52,6 +53,7 @@ export class ProfileMenu {
   constructor(
     parent: HTMLElement,
     private readonly onBack: () => void,
+    makeStage: (canvas: HTMLCanvasElement) => MenuStage,
   ) {
     this.root = document.createElement('div');
     this.root.className = 'menu-screen profile-menu';
@@ -72,7 +74,10 @@ export class ProfileMenu {
     this.head = this.root.querySelector('.profile-head') as HTMLDivElement;
     this.body = this.root.querySelector('.profile-body') as HTMLDivElement;
     this.canvas = this.root.querySelector('.robot-canvas') as HTMLCanvasElement;
-    this.preview = new RobotPreview(this.canvas, () => !this.root.hidden && this.tab === 'robot');
+    this.preview = new RobotPreview(
+      makeStage(this.canvas),
+      () => !this.root.hidden && this.tab === 'robot',
+    );
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
@@ -86,9 +91,16 @@ export class ProfileMenu {
     return !this.root.hidden;
   }
 
+  warm(): void {
+    this.preview.warm(ROBOTS.find((r) => r.id === this.profile.robot)?.id ?? 'standard');
+  }
+
   setVisible(on: boolean): void {
     this.root.hidden = !on;
-    if (!on) return;
+    if (!on) {
+      this.preview.hide();
+      return;
+    }
     this.profile = loadProfile();
     this.render();
   }
@@ -137,6 +149,7 @@ export class ProfileMenu {
   }
 
   private render(): void {
+    this.preview.hide();
     const p = this.profile;
     const facts = unlockFacts(p);
     const info = levelFor(p.xp);

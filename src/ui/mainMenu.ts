@@ -1,6 +1,6 @@
 import { MAP_THUMBS } from './mapThumbs';
 import { bootDone } from './boot';
-import { defaultConfig } from '../sim/config';
+import { ARENA_ROUND_SECONDS, defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { pickQuality } from '../game/graphics';
 import { QUALITY } from '../render/quality';
@@ -14,6 +14,7 @@ import { ProfileMenu } from './profileMenu';
 import { findCardPart, cardParts } from '../game/cards';
 import { loadProfile } from '../game/profile';
 import { Locker } from './locker';
+import { MenuStage } from './menuStage';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
 import {
@@ -250,8 +251,13 @@ export function startMainMenu(root: HTMLElement): void {
     const tdm = mode === 'tdm';
     const card = MODE_CARDS.find((m) => m.mode === mode);
     const where = random ? 'Random arena' : a.name;
+    const times = ARENA_ROUND_SECONDS[a.level.id];
+    const duration = random ? 'time by arena' : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
     swapText(q('.lobby-mode'), card?.name ?? mode);
-    swapText(q('.lobby-mode-text'), card?.text ?? '');
+    swapText(
+      q('.lobby-mode-text'),
+      `${card?.text ?? ''}${mode === 'practice' ? '' : ` · ${duration}`}`,
+    );
     q('.mode-pick').style.setProperty('--mode', card?.color ?? '#ffc94a');
     swapText(q('.lobby-map'), where);
     const [w, d] = footprint(a.level);
@@ -330,17 +336,27 @@ export function startMainMenu(root: HTMLElement): void {
     guide.setVisible(false);
     menu.hidden = false;
   });
-  const locker = new Locker(root, () => {
-    locker.setVisible(false);
-    menu.hidden = false;
-  });
-  const profileMenu = new ProfileMenu(root, () => {
-    profileMenu.setVisible(false);
-    // Name or card may have changed: the chip in the top bar follows.
-    const chip = menu.querySelector('.mm-profile');
-    if (chip) chip.innerHTML = profileChipHtml() + xpBadgeHtml();
-    menu.hidden = false;
-  });
+  const makeStage = (canvas: HTMLCanvasElement): MenuStage =>
+    new MenuStage(canvas, preview.renderer, () => preview.environment);
+  const locker = new Locker(
+    root,
+    () => {
+      locker.setVisible(false);
+      menu.hidden = false;
+    },
+    makeStage,
+  );
+  const profileMenu = new ProfileMenu(
+    root,
+    () => {
+      profileMenu.setVisible(false);
+      // Name or card may have changed: the chip in the top bar follows.
+      const chip = menu.querySelector('.mm-profile');
+      if (chip) chip.innerHTML = profileChipHtml() + xpBadgeHtml();
+      menu.hidden = false;
+    },
+    makeStage,
+  );
   const clipsMenu = new ClipsMenu(
     root,
     () => {
@@ -436,11 +452,22 @@ export function startMainMenu(root: HTMLElement): void {
     }
   });
 
+  let booted = false;
+  let previewsWarmed = false;
   const frame = (now: number): void => {
     // Behind the guide, the locker or the settings the backdrop rests (they have their own).
+    preview.active = !menu.hidden;
     if (!menu.hidden) preview.render(now);
+    if (!booted && (preview.ready || menu.hidden)) {
+      booted = true;
+      bootDone();
+    }
+    if (!previewsWarmed && preview.ready) {
+      previewsWarmed = true;
+      locker.warm();
+      window.setTimeout(() => profileMenu.warm(), 1500);
+    }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  requestAnimationFrame(() => requestAnimationFrame(bootDone));
 }
