@@ -28,6 +28,7 @@ import { Session } from './session';
 import type { OnlineSnapshot } from './testHook';
 import type { ViewSession } from './viewSession';
 import { TimeTrialController } from './timeTrialController';
+import { applyArenaRoundTimes } from './arenaRules';
 
 export function parseBotLevel(value: string | null): BotLevel {
   return value === 'easy' || value === 'hard' || value === 'insane' ? value : 'medium';
@@ -94,6 +95,7 @@ export function createModeSetup(
   aimMode: AimMode = 'flick',
   fight: 'duel' | 'brawl' | 'tdm' = 'duel',
 ): ModeSetup {
+  applyArenaRoundTimes(config, level.id);
   if (fight === 'brawl' && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
   if (fight === 'tdm' && level.duel) return createTdmSetup(level, config, root, hud, botLevel);
   const duel = level.duel

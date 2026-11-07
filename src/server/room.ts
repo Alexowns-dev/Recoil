@@ -21,6 +21,7 @@ import {
   type WireShot,
 } from '../net/protocol';
 import { isValidCmd, RateLimiter, TickOrder } from '../net/validate';
+import { applyArenaRoundTimes } from '../game/arenaRules';
 
 /** A connected client as the room sees it (a WebSocket in production, a fake in tests). */
 export interface Peer {
@@ -75,6 +76,7 @@ export class Room {
     readonly botLevel: BotLevel | null = null,
     private readonly botSeed = 1,
   ) {
+    applyArenaRoundTimes(config, level.id);
     const duel = level.duel as NonNullable<LevelDef['duel']>;
     this.mode = new DuelMode(duel, this.botSeed);
     config.weapon.infiniteAmmo = false; // duels count rounds and reload (M16)

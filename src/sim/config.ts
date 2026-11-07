@@ -8,6 +8,19 @@ export const TICK_DT = 1 / TICK_RATE;
 /** Multi-opponent fights: seconds committed to a visible target before reconsidering. */
 export const BOT_TARGET_HOLD = 0.8;
 
+/** Match limits in seconds, shared by the lobby and offline/online match setup. */
+export const ARENA_ROUND_SECONDS: Readonly<
+  Record<string, Readonly<{ duel: number; brawl: number; tdm: number }>>
+> = {
+  'duel-1': { duel: 120, brawl: 300, tdm: 600 },
+  'duel-2': { duel: 120, brawl: 300, tdm: 600 },
+  'duel-3': { duel: 180, brawl: 360, tdm: 600 },
+  foundry: { duel: 240, brawl: 480, tdm: 600 },
+  freighter: { duel: 240, brawl: 480, tdm: 600 },
+  'hollow-farm': { duel: 240, brawl: 480, tdm: 600 },
+  'skyline-hotel': { duel: 240, brawl: 480, tdm: 600 },
+};
+
 export function secondsToTicks(seconds: number): number {
   return Math.round(seconds * TICK_RATE);
 }

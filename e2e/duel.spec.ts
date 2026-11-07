@@ -75,7 +75,7 @@ test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
 test('duel round flow: start, countdown, every gun, result, rematch (M21, v3 M30)', async ({
   page,
 }) => {
-  test.setTimeout(90_000); // plays a whole 60 s round under software WebGL
+  test.setTimeout(90_000); // steps a complete map-sized round under software WebGL
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.goto('/?test=1&flow=1&level=duel-2&bot=easy');
@@ -96,8 +96,11 @@ test('duel round flow: start, countdown, every gun, result, rematch (M21, v3 M30
     );
     expect(p.weapon).toBe(gun);
   }
-  // Play out the round (60 s) and get the result screen.
-  await page.evaluate(() => window.__kickflip!.step({}, 3700));
+  // Step the actual remaining time so this also covers map-specific round limits.
+  await page.evaluate(() => {
+    const h = window.__kickflip!;
+    h.step({}, h.getDuel()!.ticksLeft + 1);
+  });
   // The final kill cam (v2 M26) plays first, about 7 s (longer at a low test frame rate).
   await expect(page.locator('.flow-title')).toHaveText(/Victory|Defeat|Draw/, { timeout: 30_000 });
   await expect(page.locator('.flow-stats')).toBeVisible();
