@@ -1,0 +1,280 @@
+@import './menuLobby.css';
+@import './menuSettings.css';
+
+/* Shared menu surfaces. No blur passes, external fonts or continuous glow animation. */
+.menu-screen,
+.pause-overlay,
+.duel-flow,
+.online-panel {
+  --gold: #e6bc78;
+  --gold-deep: #cfa064;
+  --ink: #15191e;
+  --text: #eef1f5;
+  --panel: #151a22;
+  --panel-line: rgba(213, 224, 239, 0.13);
+  --ui-muted: #9da9b9;
+  --ui-raised: #1d2530;
+  color: var(--text);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-look] .menu-screen:not(.main-menu):not(.pause-overlay),
+:root[data-look] .pause-overlay,
+.duel-flow:has(.flow-panel),
+.duel-flow:has(.match-vote) {
+  background: rgba(8, 12, 18, 0.8);
+  backdrop-filter: none;
+}
+
+:root[data-look] .menu-panel,
+.mm .picker-panel,
+.duel-flow .flow-panel,
+.duel-flow .match-vote,
+.online-panel {
+  box-sizing: border-box;
+  border: 1px solid var(--panel-line);
+  border-radius: 16px;
+  background: linear-gradient(145deg, #1b222c, #12171e);
+  color: var(--text);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.28);
+}
+
+.menu-panel h2,
+.mm .picker-panel h2 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+
+.menu-heading {
+  display: grid;
+  gap: 3px;
+}
+.menu-eyebrow {
+  color: var(--gold);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+
+:root[data-look] .menu-panel h1 {
+  background: none;
+  color: var(--text);
+  filter: none;
+}
+
+:root[data-look] .menu-button,
+.menu-screen :is(.chip, .seg-button, .key-button, .picker-close, .locker-gun-tabs button) {
+  border: 1px solid var(--panel-line);
+  border-radius: 8px;
+  background: rgba(219, 231, 247, 0.04);
+  color: var(--text);
+  box-shadow: none;
+  font-family: inherit;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
+:root[data-look] .menu-button:hover,
+.menu-screen :is(.chip, .seg-button, .key-button, .picker-close, .locker-gun-tabs button):hover {
+  border-color: rgba(213, 224, 239, 0.3);
+  background: #29323e;
+}
+
+:root[data-look] .menu-button.primary,
+.mm .play-button {
+  border-color: transparent;
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: none;
+  animation: none;
+}
+
+:root[data-look] .menu-button.primary:hover,
+.mm .play-button:hover {
+  background: #f0ca91;
+}
+
+.menu-screen :is(.chip.active, .seg-button.active, .locker-gun-tabs button.active) {
+  border-color: rgba(230, 188, 120, 0.55);
+  background: rgba(230, 188, 120, 0.12);
+  color: #f1d7ae;
+  box-shadow: none;
+}
+
+.menu-screen button:focus-visible,
+.duel-flow button:focus-visible,
+.menu-screen input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.menu-screen button:disabled {
+  opacity: 0.45;
+}
+.menu-screen :is(.set-back, .picker-close) {
+  min-height: 36px;
+}
+.menu-screen .set-header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--panel-line);
+}
+.menu-screen .set-back {
+  font-size: 13px;
+  font-weight: 600;
+}
+.menu-screen :is(.skin-card, .robot-card, .part, .clip-card) {
+  border-color: var(--panel-line);
+  border-radius: 10px;
+  background-color: rgba(219, 231, 247, 0.035);
+  box-shadow: none;
+}
+.menu-screen :is(.skin-card.previewed, .robot-card.active, .part.active) {
+  border-color: var(--gold);
+  background-color: rgba(230, 188, 120, 0.09);
+  box-shadow: inset 0 0 0 1px rgba(230, 188, 120, 0.15);
+}
+
+.menu-screen .locker-panel {
+  width: min(1080px, 100%);
+  padding: 26px;
+}
+.locker-menu .locker-body {
+  gap: 24px;
+  margin-top: 22px;
+}
+.locker-menu .locker-preview {
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 36%, #303844, #171d26 75%);
+}
+.locker-menu .locker-gun-tabs {
+  padding: 12px;
+  gap: 6px;
+}
+.locker-menu .locker-detail {
+  padding: 18px;
+  border-top: 1px solid var(--panel-line);
+}
+.locker-menu .locker-grid {
+  gap: 10px;
+}
+.locker-menu .locker-count {
+  color: var(--ui-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+.locker-menu .skin-card.animated {
+  animation: none;
+}
+.menu-screen .profile-panel {
+  background: #151a22;
+}
+.profile-menu .profile-tabs {
+  gap: 8px;
+  padding-block: 16px;
+}
+.profile-menu :is(.robot-stage, .profile-name) {
+  background: #11171f;
+  border-color: var(--panel-line);
+}
+.menu-screen :is(.profile-table, .flow-table) th {
+  color: var(--ui-muted);
+}
+.menu-screen :is(.profile-table, .flow-table) td {
+  border-color: var(--panel-line);
+}
+.menu-screen .online-code-input {
+  background: #11171f;
+  border-color: var(--panel-line);
+  border-radius: 7px;
+}
+.menu-screen .menu-row {
+  border-color: var(--panel-line);
+}
+
+.duel-flow .flow-panel {
+  padding: 32px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+.duel-flow .flow-title {
+  background: none;
+  color: var(--text);
+  filter: none;
+  font-size: clamp(32px, 4vw, 48px);
+  letter-spacing: -0.025em;
+  text-transform: none;
+}
+.duel-flow .flow-title.flow-win {
+  color: var(--gold);
+}
+.duel-flow .flow-title.flow-loss {
+  color: #f28c85;
+}
+.duel-flow .flow-kicker {
+  color: var(--ui-muted);
+  letter-spacing: 0.12em;
+}
+.duel-flow .flow-score {
+  letter-spacing: -0.04em;
+}
+.duel-flow .flow-stats {
+  border-color: var(--panel-line);
+}
+.duel-flow .flow-actions {
+  gap: 10px;
+}
+.duel-flow .menu-button {
+  font-family: inherit;
+  border-radius: 9px;
+}
+.duel-flow .menu-button.primary {
+  background: var(--gold);
+  color: var(--ink);
+  border-color: transparent;
+  box-shadow: none;
+}
+.menu-screen .pause-level {
+  color: var(--ui-muted);
+}
+.menu-screen .menu-link {
+  color: var(--ui-muted);
+}
+.menu-screen .menu-link:hover {
+  color: var(--text);
+}
+
+.duel-flow .vote-card {
+  border-color: var(--panel-line);
+  border-radius: 10px;
+  background: var(--ui-raised);
+  font-family: inherit;
+  box-shadow: none;
+}
+.duel-flow .vote-card.chosen {
+  border-color: var(--gold);
+  background: rgba(230, 188, 120, 0.1);
+}
+.menu-screen .clips-hint {
+  margin-top: 18px;
+  color: var(--ui-muted);
+  opacity: 1;
+}
+.menu-screen .guide-nav {
+  padding-top: 18px;
+  border-top: 1px solid var(--panel-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-screen *,
+  .duel-flow .flow-panel {
+    animation: none !important;
+    transition: none !important;
+  }
+}

@@ -1483,6 +1483,61 @@
   mouse-input checks for single/held attacks and interrupting the draw. Inspected
   draw, slash, stab and recovery captures; visual approval remains with the user.
 
+### Arena round limits, menu refresh and loading performance (2026-11-07)
+
+- User-approved match limits are resolved once at live match setup, from
+  `ARENA_ROUND_SECONDS` in `src/sim/config.ts`, shared by offline games, online
+  rooms and lobby descriptions. Plaza/Twin Spires duel 60 -> 120 s; Sky Crown
+  60 -> 180 s; Foundry/Freighter/Hollow Farm/Skyline Hotel 60 -> 240 s.
+  Brawl stays 300 s on Plaza/Twin Spires, becomes 360 s on Sky Crown and 480 s
+  on the four larger maps (previously 300 s). TDM 480 -> 600 s. Intended effect:
+  more encounters and comeback time, especially across larger arenas. Kill goals,
+  bots, weapons and movement tuning are unchanged. Raw/custom sessions and recorded
+  config formats keep their existing behavior; no protocol change is required.
+- Menus share graphite panels, restrained warm accents, consistent typography,
+  buttons, focus outlines and low-window scrolling. Includes lobby/map/mode pickers,
+  locker, profile, settings, guide, clips, pause, match start/results and voting.
+  Settings have a persistent category sidebar, scrollable content and visible Back.
+  No external fonts, dependencies or extra blur passes were added.
+- Locker/profile borrow the existing menu WebGL canvas and renderer. Switching
+  screens returns that canvas and restores the renderer's tone mapping, pixel ratio
+  and clear alpha. Only the active screen renders; background map warm-up pauses
+  during modal screens. A gun is built individually and cached across weapon/skin
+  changes; skin colors and animated emissive values are reset on selection. Replaced
+  profile meshes/materials are disposed. Canvas dimensions are compared at rounded
+  device-pixel sizes, including fractional Windows scaling.
+- Follow-up request: improve Freighter and all-map loading/re-entry. The menu now
+  restores IndexedDB light bakes, deduplicates simultaneous preparations, prepares
+  the selected map before drawing, uploads textures before its first render and
+  warms additional maps one at a time. Previously it baked the initial preview
+  synchronously and queued every other map again on each menu visit.
+- Light baking reuses the exact repeated sun/ambient ray directions in double
+  precision. Compared against the previous implementation on all seven arenas at
+  High light detail: atlas pixels, face rects and texel sizes are byte-identical.
+  Recorded CPU bake times fell on all seven maps in that comparison, e.g.
+  Freighter 1649 -> 1452 ms, Foundry 306 -> 213 ms; runtime quality presets unchanged.
+- Chrome headless, native GPU, 1280x720, High, fresh per-map browser context:
+  Freighter first load 3845 -> 3282 ms, reload 644 -> 622 ms, menu return 2706 ->
+  680 ms. Other menu returns: Plaza 523 -> 552 ms, Twin Spires 582 -> 644 ms,
+  Sky Crown 736 -> 634 ms, Foundry 1014 -> 642 ms, Hollow Farm 1109 -> 635 ms,
+  Skyline Hotel 1483 -> 655 ms. Warm game reloads measured 485-680 ms. There
+  were zero new light-bake worker jobs on every warm reload/menu return, instead
+  of six redundant menu jobs. These are local single-run comparisons, not FPS
+  or cross-device guarantees. Artifacts: `artifacts/menu-refresh/`.
+- Locker A/B against the unchanged HEAD in a separate local server, Chrome native
+  GPU, 1440x900 and DPR 1.25, after the loading overlay disappears: first open
+  441 -> 42 ms until the next painted frame (click handler 353 -> 1 ms); after
+  four idle seconds, 127 -> 31 ms. Reopening measured 20 ms. Repeated locker /
+  profile / profile-tab switches preserve the same canvas. Verified Settings at
+  960x540 with DPR 1.25 and direct `?menu=clips` entry/back without a stuck loader.
+- Validation: `npm run check` passes 457 tests in 68 files; production build passes.
+  Full `npm run test:e2e` passes 99 tests using installed Chrome, native GPU and one
+  worker (three concurrent software renderers overloaded this notebook). Two
+  focused menu regressions also pass after adding canvas hand-back assertions.
+  Inspected lobby, map picker, locker, profile, settings at normal/low height,
+  match results and the generated arena captures. In-game draw-call budget checks
+  pass at both Low and High. No real-hardware gameplay FPS claim is made.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1587,6 +1642,11 @@
 
 ## Known issues
 
+- Menu refresh and map-specific round lengths need user playtesting. Fresh High
+  builds still need procedural texture/light preparation (Freighter about 3.3 s
+  in the local sample); blocked browser storage means fewer persistent-cache gains.
+  Browser checks use Chrome; real-device frame pacing and Firefox need user review.
+
 - v3 M31 fourth pass: listening approval and real-GPU playtesting are pending. Two hard
   TDM matches per map are a small balance sample. The existing online input catch-up limit
   remains visible below about 12 FPS or after long stalls; smaller software-rendered test
@@ -1687,9 +1747,9 @@
 
 ## Next step
 
-- Stop after the Hollow Farm visual pass for review of the natural greens, warmer
-  materials and refreshed thumbnail. The compact layout is accepted; no further
-  changes without the user's next task.
+- Stop after the arena timing, menu and loading pass for user review. Check the
+  longer clocks, first Locker/profile opens and Freighter re-entry. No further
+  gameplay, graphics or tuning changes without the user's next task.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.

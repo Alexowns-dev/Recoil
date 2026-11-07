@@ -3,6 +3,19 @@ import { levels } from '../src/levels';
 
 test('main menu lists the modes and starts the playground', async ({ page }) => {
   await page.goto('/');
+  // Every modal borrows and returns the existing GPU canvas instead of creating one.
+  await page
+    .locator('canvas.menu-canvas')
+    .evaluate((canvas) => canvas.setAttribute('data-preview-id', 'shared'));
+  await page.locator('[data-click="locker"]').click();
+  await expect(page.locator('.locker-preview canvas')).toHaveAttribute('data-preview-id', 'shared');
+  for (const gun of [1, 2, 3, 0]) await page.locator(`.locker-menu [data-gun="${gun}"]`).click();
+  await page.locator('.locker-menu [data-click="back"]').click();
+  await page.locator('[data-click="profile"]').click();
+  await expect(page.locator('.robot-stage canvas')).toHaveAttribute('data-preview-id', 'shared');
+  await page.locator('.profile-menu [data-tab="card"]').click();
+  await expect(page.locator('canvas.menu-canvas')).toHaveAttribute('data-preview-id', 'shared');
+  await page.locator('.profile-menu [data-click="back"]').click();
   // v2 M27 lobby: mode and map cards open pickers; difficulty and Play stay in view.
   await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
   await page.locator('[data-click="pick-mode"]').click();

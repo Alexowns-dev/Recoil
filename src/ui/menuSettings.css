@@ -1,0 +1,139 @@
+/* A fixed shell with a scrollable content area keeps Back and categories in view. */
+:root[data-look] .settings-panel {
+  display: grid;
+  grid-template-columns: 144px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 20px 26px;
+  width: min(940px, 100%);
+  height: min(760px, calc(100dvh - 48px));
+  padding: 26px;
+  overflow: hidden;
+}
+.settings-panel .set-header {
+  grid-column: 1 / -1;
+}
+.settings-panel .set-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  border: 0;
+  align-self: start;
+}
+.settings-panel .set-tab {
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ui-muted);
+  opacity: 1;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+.settings-panel .set-tab:hover {
+  background: var(--ui-raised);
+  color: var(--text);
+}
+.settings-panel .set-tab.active {
+  color: var(--gold);
+  background: rgba(230, 188, 120, 0.09);
+  border-color: rgba(230, 188, 120, 0.22);
+}
+.settings-panel .set-body {
+  min-height: 0;
+  max-height: none;
+  padding: 0 12px 0 0;
+  overflow-y: auto;
+}
+.settings-panel .set-row {
+  box-sizing: border-box;
+  min-height: 52px;
+  padding: 12px 2px;
+  border-color: var(--panel-line);
+  gap: 12px;
+}
+.settings-panel .set-label {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.settings-panel .set-label small {
+  color: var(--ui-muted);
+  opacity: 1;
+  font-size: 11px;
+}
+.settings-panel .set-value {
+  color: var(--gold);
+  font-size: 12px;
+}
+.settings-panel .set-heading {
+  margin-block: 24px 6px;
+  color: var(--ui-muted);
+  letter-spacing: 0.12em;
+  font-size: 10px;
+}
+.settings-panel .set-footer {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--panel-line);
+}
+.settings-panel .set-note {
+  color: var(--ui-muted);
+  line-height: 1.6;
+}
+.settings-panel .set-switch {
+  background: #384352;
+}
+.settings-panel .set-switch:checked {
+  background: var(--gold);
+}
+.settings-panel .set-range {
+  accent-color: var(--gold);
+}
+.settings-panel .set-credits {
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.settings-panel .ch-preview {
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: radial-gradient(ellipse, #344251, #18212c);
+}
+.settings-panel .key-button {
+  font-family: inherit;
+  font-size: 12px;
+}
+.settings-panel .set-body .set-section-title {
+  text-transform: none;
+  color: var(--text);
+  opacity: 1;
+  margin: 2px 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.settings-panel .set-section-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  color: var(--ui-muted);
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  :root[data-look] .settings-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    gap: 14px;
+    padding: 18px;
+  }
+  .settings-panel .set-tabs {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .settings-panel .set-tab {
+    padding: 9px 12px;
+  }
+  .settings-panel .set-body {
+    padding-right: 6px;
+  }
+}

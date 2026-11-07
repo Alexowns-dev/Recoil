@@ -67,6 +67,12 @@ const TABS: [Tab, string][] = [
   ['video', 'Video'],
   ['audio', 'Audio'],
 ];
+const TAB_DETAILS: Record<Tab, [string, string]> = {
+  controls: ['Mouse & movement', 'Fine-tune your aim and choose your key bindings.'],
+  crosshair: ['Your sight, your style', 'Preview your crosshair as you adjust it.'],
+  video: ['Display & performance', 'Choose your graphics quality and on-screen feedback.'],
+  audio: ['Sound mix', 'Balance the game audio to suit your setup.'],
+};
 
 const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
   [
@@ -307,11 +313,11 @@ export class SettingsMenu {
     this.root.innerHTML = `
       <div class="menu-panel settings-panel">
         <div class="set-header">
-          <h2>Settings</h2>
+          <div class="menu-heading"><span class="menu-eyebrow">Your setup</span><h2>Settings</h2></div>
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <nav class="set-tabs">${tabs}</nav>
-        <div class="set-body">${tab === 'crosshair' ? this.crosshairPicker() : ''}${tab === 'video' ? this.qualityPicker() : ''}${sliders}${toggles}${keys}</div>
+        <div class="set-body"><h3 class="set-section-title">${TAB_DETAILS[tab][0]}</h3><p class="set-section-hint">${TAB_DETAILS[tab][1]}</p>${tab === 'crosshair' ? this.crosshairPicker() : ''}${tab === 'video' ? this.qualityPicker() : ''}${sliders}${toggles}${keys}</div>
         <div class="set-footer">
           <button class="menu-link" data-click="reset">Reset all to defaults</button>
           <span class="set-credits">${CREDITS}</span>

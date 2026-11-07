@@ -1,0 +1,295 @@
+/* Lobby and pickers keep the arena visible, with one consistent graphite UI. */
+:root[data-look] .main-menu.mm {
+  color: #eef1f5;
+  background: none;
+  grid-template-columns: minmax(300px, 390px) 1fr;
+}
+.mm .mm-shade {
+  background:
+    linear-gradient(90deg, rgba(8, 12, 18, 0.88), rgba(8, 12, 18, 0.34) 38%, transparent 68%),
+    linear-gradient(0deg, rgba(8, 12, 18, 0.86), transparent 34%);
+}
+.mm .mm-top {
+  gap: 28px;
+  padding: 18px 30px;
+  background: rgba(13, 18, 25, 0.87);
+  border-color: var(--panel-line);
+}
+.mm .mm-brand b {
+  background: none;
+  color: var(--text);
+  font-size: 25px;
+  letter-spacing: 0.18em;
+}
+.mm .mm-brand small {
+  color: var(--ui-muted);
+  opacity: 1;
+  font-size: 11px;
+}
+.mm .mm-nav {
+  gap: 4px;
+}
+.mm .mm-tab {
+  border-radius: 7px;
+  padding: 10px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 1;
+  color: var(--ui-muted);
+}
+.mm .mm-tab:hover {
+  background: rgba(219, 231, 247, 0.06);
+  color: var(--text);
+}
+.mm .mm-tab.active {
+  background: rgba(230, 188, 120, 0.1);
+  color: var(--gold);
+}
+.mm .mm-tab.active::after {
+  display: none;
+}
+.mm .mm-profile {
+  border: 1px solid var(--panel-line);
+  background: #1c232d;
+  border-radius: 10px;
+  padding: 7px 10px;
+}
+.mm .mm-name {
+  font-family: inherit;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.mm .mm-lobby {
+  padding: 28px 0 24px 30px;
+  gap: 14px;
+}
+.mm .lobby-fight {
+  gap: 14px;
+}
+.mm .lobby-card {
+  background: rgba(20, 26, 35, 0.95);
+  border-color: var(--panel-line);
+  border-radius: 12px;
+  padding: 16px 18px;
+}
+.mm .lobby-card:hover {
+  transform: translateY(-1px);
+  background: #202936;
+  box-shadow: none;
+  border-color: rgba(213, 224, 239, 0.3);
+}
+.mm .lobby-card small {
+  color: var(--ui-muted);
+  opacity: 1;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+.mm .lobby-card b {
+  margin-block: 3px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.mm .lobby-card span {
+  color: #b3becc;
+  opacity: 1;
+  font-size: 12px;
+}
+.mm .lobby-card i {
+  border-color: var(--panel-line);
+  color: var(--ui-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  border-radius: 6px;
+  padding: 6px 8px;
+}
+.mm .mode-pick::before {
+  width: 3px;
+  top: 16px;
+  bottom: 16px;
+  border-radius: 3px;
+  background: var(--gold);
+}
+.mm .map-pick {
+  padding: 0 0 16px;
+}
+.mm .map-pick img {
+  height: 132px;
+  margin-bottom: 13px;
+  border-radius: 11px 11px 0 0;
+  object-fit: cover;
+}
+.mm .mm-lobby h3 {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  opacity: 1;
+  color: var(--ui-muted);
+}
+.mm .bot-levels {
+  gap: 6px;
+}
+.mm .seg-button {
+  font-size: 12px;
+  padding: 10px 8px;
+}
+.mm .play-button {
+  padding: 17px 18px;
+  border-radius: 10px;
+  min-height: 78px;
+}
+.mm .play-main {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.mm .play-sub {
+  font-family: inherit;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.mm .online-row {
+  padding: 14px;
+  border-radius: 10px;
+  border-color: var(--panel-line);
+  background: rgba(20, 26, 35, 0.9);
+}
+.mm .online-row b {
+  font-size: 13px;
+  font-weight: 600;
+}
+.mm .online-row small {
+  color: var(--ui-muted);
+}
+.mm .arena-info {
+  max-width: 430px;
+  margin-bottom: 0;
+  bottom: 34px;
+  right: 34px;
+}
+.mm .arena-name {
+  font-family: inherit;
+  font-size: clamp(36px, 4.5vw, 64px);
+  font-weight: 650;
+  letter-spacing: -0.045em;
+  text-transform: none;
+}
+.mm .arena-tag {
+  font-size: 10px;
+  letter-spacing: 0.13em;
+}
+.mm .arena-info p {
+  font-size: 13px;
+  color: #c0cad8;
+}
+.mm .mm-picker {
+  padding: 92px 30px 30px;
+  background: rgba(8, 12, 18, 0.86);
+}
+.mm .picker-panel {
+  padding: 24px;
+  border-radius: 14px;
+}
+.mm .picker-grid {
+  gap: 12px;
+}
+.mm .arena-card {
+  background: #1c242f;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  padding-bottom: 13px;
+}
+.mm .arena-card img {
+  border-radius: 9px 9px 0 0;
+}
+.mm .arena-card b {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mm .arena-card small {
+  font-family: inherit;
+  font-size: 10px;
+  letter-spacing: 0.035em;
+  text-transform: none;
+  color: var(--ui-muted);
+  opacity: 1;
+}
+.mm .arena-card:hover {
+  box-shadow: none;
+  transform: translateY(-2px);
+}
+.mm .arena-card.active {
+  border-color: var(--gold);
+  background: #2a2b29;
+  box-shadow: none;
+}
+.mm .mode-card {
+  border-color: var(--panel-line);
+  border-radius: 10px;
+  background: #1c242f;
+  box-shadow: none;
+}
+.mm .mode-card b {
+  font-family: inherit;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.mm .mode-card small {
+  color: var(--ui-muted);
+}
+.mm .lobby-practice .menu-row {
+  background: rgba(20, 26, 35, 0.95);
+  border-radius: 10px;
+  padding: 14px;
+}
+.mm .new-badge {
+  background: rgba(230, 188, 120, 0.16);
+  color: var(--gold);
+  box-shadow: none;
+}
+.mm .mode-pick,
+.mm .lobby-fight > *,
+.mm .lobby-practice > * {
+  animation-duration: 220ms;
+  animation-delay: 0ms;
+}
+@media (max-width: 1100px) {
+  .mm .mm-top {
+    gap: 14px;
+    padding-inline: 20px;
+  }
+  .mm .mm-brand small {
+    display: none;
+  }
+  .mm .mm-tab {
+    padding-inline: 9px;
+  }
+  .mm .mm-lobby {
+    padding: 20px 0 20px 20px;
+  }
+}
+@media (max-width: 760px) {
+  .mm .mm-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .mm .mm-nav {
+    order: 3;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+  }
+  .mm .mm-player {
+    margin-left: auto;
+  }
+  :root[data-look] .main-menu.mm {
+    grid-template-columns: minmax(0, 390px) 1fr;
+  }
+  .mm .mm-lobby {
+    padding-right: 16px;
+  }
+}

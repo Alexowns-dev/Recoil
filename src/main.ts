@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/menuTheme.css';
 import { startApp } from './game/app';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
