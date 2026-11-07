@@ -14,6 +14,7 @@ import { ProfileMenu } from './profileMenu';
 import { findCardPart, cardParts } from '../game/cards';
 import { loadProfile } from '../game/profile';
 import { Locker } from './locker';
+import { OnlineMenu } from './onlineMenu';
 import { MenuStage } from './menuStage';
 import { SettingsMenu } from './settingsMenu';
 import { VERSION } from './version';
@@ -364,6 +365,21 @@ export function startMainMenu(root: HTMLElement): void {
     (clip, download) =>
       leaveTo(`?${clip.query}&clip=${encodeURIComponent(clip.id)}${download ? '&export=1' : ''}`),
   );
+  const onlineMenu = new OnlineMenu(
+    root,
+    () => {
+      onlineMenu.setVisible(false);
+      menu.hidden = false;
+    },
+    () =>
+      goOnline(
+        'create',
+        random
+          ? arenasFor('duel')[Math.floor(Math.random() * arenasFor('duel').length)]?.level.id
+          : info().level.id,
+      ),
+    (code) => goOnline(code),
+  );
   // Back from watching a clip: the clips screen again.
   if (new URLSearchParams(window.location.search).get('menu') === 'clips') {
     menu.hidden = true;
@@ -420,16 +436,9 @@ export function startMainMenu(root: HTMLElement): void {
       describe();
     } else if (el.dataset.click === 'play') play();
     else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
-    else if (el.dataset.click === 'create')
-      goOnline(
-        'create',
-        random
-          ? arenasFor('duel')[Math.floor(Math.random() * arenasFor('duel').length)]?.level.id
-          : info().level.id,
-      );
-    else if (el.dataset.click === 'join') {
-      const code = (menu.querySelector('.online-code-input') as HTMLInputElement).value.trim();
-      if (/^\d{6}$/.test(code)) goOnline(code);
+    else if (el.dataset.click === 'online') {
+      menu.hidden = true;
+      onlineMenu.setVisible(true, random ? 'Random arena' : info().name);
     } else if (el.dataset.click === 'settings') {
       menu.hidden = true;
       settingsMenu.setVisible(true);

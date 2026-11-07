@@ -1,0 +1,232 @@
+/* One modal owns online status, so pause/HUD never overlap a disconnected session. */
+:root[data-look] .online-panel.online-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 24px;
+  overflow-y: auto;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  background: rgba(18, 14, 11, 0.78);
+  box-shadow: none;
+  text-align: left;
+}
+:root[data-look] .online-panel.online-screen[hidden] {
+  display: none;
+}
+#app.online-blocked > :not(canvas):not(.online-panel):not(.vignette) {
+  visibility: hidden;
+  pointer-events: none;
+}
+body:has(> #boot) .online-screen {
+  visibility: hidden;
+}
+.online-screen *,
+.online-lobby-menu * {
+  box-sizing: border-box;
+}
+.online-screen .online-card {
+  width: min(520px, 100%);
+  padding: 30px;
+  margin-block: auto;
+}
+.online-screen .online-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  color: var(--gold);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.online-eyebrow i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.online-eyebrow span {
+  margin-left: auto;
+  color: var(--ui-muted);
+  letter-spacing: 0.04em;
+}
+.online-screen[data-state='disconnected'] .online-eyebrow i,
+.online-screen[data-state='error'] .online-eyebrow i,
+.online-screen[data-state='unreachable'] .online-eyebrow i {
+  background: #ef9982;
+}
+.online-screen .online-title {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.online-screen .online-status {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ui-muted);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.online-screen .online-room {
+  margin-top: 24px;
+  padding: 20px;
+  background: rgba(18, 14, 11, 0.46);
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  text-align: center;
+}
+.online-screen .online-code-label {
+  display: block;
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.online-screen .online-code {
+  margin: 10px 0 18px;
+  color: var(--gold);
+  font-size: clamp(30px, 6vw, 44px);
+  user-select: text;
+  letter-spacing: 0.12em;
+}
+.online-copy-actions,
+.online-actions {
+  display: flex;
+  gap: 10px;
+}
+.online-copy-actions .menu-button {
+  flex: 1;
+  font-size: 12px;
+  padding: 10px;
+}
+.online-screen .menu-button {
+  min-width: 0;
+  width: 100%;
+  justify-content: center;
+  text-decoration: none;
+  text-align: center;
+  font-family: inherit;
+  border-radius: 8px;
+}
+.online-screen .online-back {
+  margin: 0;
+}
+.online-screen .online-copy-note {
+  display: block;
+  margin-top: 12px;
+  color: var(--ui-muted);
+  font-size: 11px;
+  min-height: 1.5em;
+}
+.online-screen .online-loadout {
+  margin-top: 16px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.online-screen .online-actions {
+  margin-top: 26px;
+}
+.online-screen .online-actions .menu-button {
+  flex: 1;
+  font-size: 14px;
+  padding: 12px;
+}
+.online-screen .menu-button.primary {
+  background: var(--gold);
+  border-color: transparent;
+  color: var(--ink);
+}
+.online-lobby-menu .online-lobby-panel {
+  width: min(840px, 100%);
+  padding: 28px;
+}
+.online-lobby-intro {
+  margin: 20px 0;
+  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.online-lobby-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.online-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  background: rgba(18, 14, 11, 0.42);
+}
+.online-lobby-menu .online-choice h3 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  opacity: 1;
+  text-transform: none;
+}
+.online-choice p {
+  margin: 0 0 6px;
+  color: var(--ui-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.online-choice .menu-button {
+  justify-content: center;
+  font-size: 14px;
+  margin-top: auto;
+}
+.online-selected-map {
+  padding: 12px 0;
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 15px;
+}
+.online-choice .online-code-input {
+  width: 100%;
+  padding: 12px;
+  font-size: 24px;
+  letter-spacing: 0.2em;
+  user-select: text;
+}
+.online-choice .online-code-label,
+.online-choice small {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.mm .online-entry {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mm .online-entry .menu-row-text {
+  display: grid;
+  gap: 5px;
+}
+@media (max-width: 700px) {
+  .online-lobby-grid {
+    grid-template-columns: 1fr;
+  }
+  .online-lobby-menu .online-lobby-panel {
+    padding: 20px;
+  }
+  .online-screen .online-card {
+    padding: 22px;
+  }
+}

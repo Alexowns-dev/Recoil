@@ -25,14 +25,10 @@ export const MOOD_COLORS: Record<string, string> = {
 };
 
 export const ONLINE_ROW = `
-  <div class="menu-row online-row">
-    <div class="menu-row-text"><b>Versus a friend</b><small>Private room with a six-digit code</small></div>
-    <div class="menu-online">
-      <button class="seg-button" data-click="create">Create</button>
-      <input class="online-code-input" inputmode="numeric" maxlength="6" placeholder="Code" aria-label="Room code">
-      <button class="seg-button" data-click="join">Join</button>
-    </div>
-  </div>`;
+  <button class="menu-row online-row online-entry" data-click="online">
+    <span class="menu-row-text"><b>Play with a friend</b><small>Private online duel · create or join</small></span>
+    <span class="menu-chevron" aria-hidden="true">↗</span>
+  </button>`;
 
 function courseMeta(level: LevelDef, records: RecordStore): string {
   const course = level.course;
