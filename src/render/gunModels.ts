@@ -15,7 +15,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
-import { addKnifeArm, addViewArms, type ArmPose } from './viewArms';
+import { addKnifeArms, addViewArms } from './viewArms';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -417,9 +417,6 @@ function smg(p: Parts, core: Color): GunModel {
   };
 }
 
-/** Where the right hand holds the knife (model space). */
-const KNIFE_HAND: ArmPose = { hand: [0.02, -0.03, 0.05], elbow: [0.22, -0.47, 0.43] };
-
 /** A tanto blade profile (x along the blade, y up), extruded thin with a small bevel. */
 function bladeGeometry(): ExtrudeGeometry {
   const shape = new Shape();
@@ -462,8 +459,13 @@ function knife(p: Parts, core: Color): GunModel {
   // Seat the blade root inside the guard, including in the arm-free locker preview.
   blade.position.z = 0.016;
   const ready = new Group();
-  ready.position.set(...KNIFE_HAND.hand);
-  ready.rotation.set(0.3, 0.44, -0.2);
+  if (p.arms) {
+    ready.position.set(0.09, -0.055, 0.09);
+    ready.rotation.set(0.24, 1.02, -0.25);
+  } else {
+    ready.position.set(0.02, -0.03, 0.05);
+    ready.rotation.set(0.3, 0.44, -0.2);
+  }
   const wrist = new Group();
   const grip = new Group();
   grip.position.z = -0.046;
@@ -485,7 +487,7 @@ function knife(p: Parts, core: Color): GunModel {
   ready.add(wrist);
   g.add(ready);
   if (p.arms) {
-    addKnifeArm(g, grip, KNIFE_HAND, core.getHex());
+    addKnifeArms(g, wrist, grip, core.getHex());
   }
   return {
     group: g,

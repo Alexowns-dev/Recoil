@@ -44,7 +44,7 @@ const SWAY_TAU = 0.09;
 const LOWER_TAU = 0.12;
 /** s for the SMG's heat core to cool down. */
 const HEAT_TAU = 0.5;
-/** s of a knife thrust and recovery. */
+/** s of a knife wind-up, cut and recovery. */
 const KNIFE_STRIKE_TIME = 0.38;
 
 const flashVertex = /* glsl */ `
@@ -310,12 +310,9 @@ export class WeaponView {
       -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + pose.roll,
     );
     if (model.knifeWrist) {
-      const reach = knifeExtension(this.strikeAge / KNIFE_STRIKE_TIME);
-      this.root.position.x -= reach * 0.153;
-      this.root.position.y += reach * 0.065;
-      this.root.position.z -= reach * 0.14;
-      this.root.rotation.y -= HIP_YAW * hip * reach;
-      model.knifeWrist.rotation.set(reach * 0.05, -reach * 0.29, reach * 0.18);
+      const swing = knifeSwing(this.strikeAge / KNIFE_STRIKE_TIME);
+      model.knifeWrist.position.set(-swing * 0.2, swing * 0.11, -Math.abs(swing) * 0.08);
+      model.knifeWrist.rotation.set(-swing * 0.08, swing * 0.45, swing * 0.3);
     }
     // A fully scoped sniper is the scope overlay, not a model.
     this.root.visible = !m.scoped;
@@ -396,10 +393,14 @@ export class WeaponView {
   }
 }
 
-/** Quick extension through the center, then a slower return to the ready pose. */
-function knifeExtension(t: number): number {
+/** Pull back briefly, cut diagonally across, then settle into the ready pose. */
+function knifeSwing(t: number): number {
   if (t >= 1) return 0;
-  const peak = 0.28;
-  const reach = t < peak ? t / peak : (1 - t) / (1 - peak);
-  return reach * reach * (3 - 2 * reach);
+  if (t < 0.2) return -0.18 * smooth(t / 0.2);
+  if (t < 0.52) return -0.18 + 1.18 * smooth((t - 0.2) / 0.32);
+  return 1 - smooth((t - 0.52) / 0.48);
+}
+
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
 }

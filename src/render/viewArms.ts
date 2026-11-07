@@ -103,45 +103,44 @@ export function addViewArms(
   addArmMeshes(gun, parts, glowColor);
 }
 
-/** Wraps the right hand around a knife handle along Z, with the blade toward -Z. */
-export function addKnifeArm(armRoot: Group, grip: Group, pose: ArmPose, glowColor: number): void {
-  const point = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z);
-  const glove = [block(point(0.027, 0.01, -0.04), point(0.027, 0.01, 0.046), 0.04, 0.042, 0.014)];
-  for (const z of [-0.033, -0.012, 0.009, 0.03]) {
-    const knuckle = point(0.034, -0.006, z);
-    const bend = point(0.019, -0.022, z);
-    const curl = point(-0.016, -0.021, z);
-    glove.push(
-      tube(knuckle, bend, 0.0095, 0.0095),
-      tube(bend, curl, 0.0095, 0.0085),
-      tube(curl, point(-0.021, -0.003, z), 0.0085, 0.0075),
-    );
-  }
-  const thumb = point(0.006, 0.026, -0.026);
-  glove.push(
-    tube(point(0.032, 0.02, 0.019), thumb, 0.012, 0.01),
-    tube(thumb, point(-0.016, 0.018, -0.034), 0.01, 0.008),
-    block(point(0, 0, 0.031), point(0, 0, 0.062), 0.046, 0.046, 0.013),
-  );
-  const plate = [
-    block(point(0.046, 0.008, -0.029), point(0.046, 0.008, 0.023), 0.007, 0.028, 0.003),
+/** A closed hammer grip, moving forearm and a relaxed left hand below the blade. */
+export function addKnifeArms(armRoot: Group, wrist: Group, grip: Group, glowColor: number): void {
+  const point = (x: number, y: number, z: number): Vector3 => new Vector3(-x, y, z);
+  const glove = [
+    block(point(0.026, 0.005, -0.038), point(0.026, 0.005, 0.043), 0.049, 0.054, 0.016),
+    block(point(0, -0.018, -0.035), point(0, -0.018, 0.036), 0.055, 0.03, 0.012),
   ];
+  for (const z of [-0.032, -0.011, 0.01, 0.031]) {
+    // Joined finger pads make a continuous glove silhouette around the handle.
+    glove.push(block(point(-0.014, -0.014, z), point(0.029, -0.014, z), 0.02, 0.031, 0.009));
+  }
+  glove.push(
+    block(point(0.032, 0.024, 0.017), point(0.003, 0.028, -0.024), 0.025, 0.024, 0.01),
+    block(point(0.003, 0.028, -0.024), point(-0.014, 0.016, -0.034), 0.02, 0.02, 0.009),
+    block(point(0.009, 0, 0.032), point(0.009, 0, 0.071), 0.048, 0.047, 0.014),
+  );
+  const plate = [block(point(0.05, 0.009, -0.026), point(0.05, 0.009, 0.025), 0.005, 0.028, 0.003)];
   addArmMeshes(grip, { glove, plate, sleeve: [], glow: [] }, glowColor);
 
-  const wrist = new Vector3(...pose.hand);
-  const elbow = new Vector3(...pose.elbow);
-  const cuff = wrist.clone().lerp(elbow, 0.12);
-  const seam = wrist.clone().lerp(elbow, 0.133);
+  const cuff = point(0.01, -0.002, 0.025);
+  const seam = point(0.018, -0.023, 0.057);
+  const sleeve = point(0.021, -0.029, 0.066);
   addArmMeshes(
-    armRoot,
+    wrist,
     {
       glove: [],
       plate: [],
-      sleeve: [tube(wrist, cuff, 0.023, 0.034), tube(seam, elbow, 0.034, 0.044)],
-      glow: [tube(cuff, seam, 0.035, 0.035)],
+      sleeve: [
+        tube(cuff, seam, 0.025, 0.034),
+        tube(sleeve, point(0.08, -0.32, 0.43), 0.034, 0.046),
+      ],
+      glow: [tube(seam, sleeve, 0.035, 0.035)],
     },
     glowColor,
   );
+  const support: ArmParts = { glove: [], plate: [], sleeve: [], glow: [] };
+  arm({ hand: [-0.52, -0.045, 0.08], elbow: [-0.69, -0.43, 0.47] }, support, -1);
+  addArmMeshes(armRoot, support, glowColor);
 }
 
 function addArmMeshes(gun: Group, parts: ArmParts, glowColor: number): void {

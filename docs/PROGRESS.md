@@ -1406,6 +1406,20 @@
 - Kill streak window 3.5 -> 4.0 s (210 -> 240 ticks), shared by audio and HUD.
   The test covers the exact boundary and the first tick after it.
 
+- Approved follow-up: SMG floor recoil 1.2 -> 1.6 m/s per shot (base 1.1 plus
+  0.5 floor bonus). A jump with three shots straight down reaches 2.16 -> 2.66 m;
+  the pistol reaches 5.67 m in the same firing interval. At 45 degrees the SMG
+  rises 1.74 -> 2.03 m and travels 1.97 -> 2.87 m before landing. Protocol 13 -> 14.
+- Knife view now has a lower, outward right-hand stance, a closed glove with joined
+  finger pads and a relaxed left fist. The right forearm shares the wrist pivot
+  with the hand and blade. A 0.38 s wind-up, diagonal cut and recovery replaces
+  the forward thrust. The arm-free locker preview keeps its presentation.
+  `check` passes all 435 tests and the production build passes. The focused
+  weapons E2E passes; real Chrome input also checks single and held clicks,
+  recovery and the locker. Inspected before/after screenshots in
+  `artifacts/knife-reference/`. The sampled Hollow Farm scene with the knife uses
+  39 draw calls (budget 100). Hardware FPS and perceived boost strength need playtesting.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
