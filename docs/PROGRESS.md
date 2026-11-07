@@ -1440,6 +1440,39 @@
   catch, ready, slash and stab. The finger catch and sleeve silhouette still need
   user review at normal speed.
 
+- Knife reference correction: rebuilt the draw around the index/thumb contact point,
+  with jointed finger skinning and a changing roll plane beside the sleeve. Hand
+  rotations use quaternion interpolation; hand travel has continuous velocity
+  between authored poses. The visible draw lasts 0.72 -> 0.90 s; slash and stab
+  recovery last 0.38 -> 0.55 / 0.66 s to follow the supplied video phases.
+- The right wrist and sleeve now share one curved, uncapped surface whose opening
+  stays outside the view. The knife-specific cuff seam was removed. Finger joints
+  retain their pinch while the other fingers release and close. Vertex buffers,
+  vectors and quaternions are reused during animation. The two new render modules
+  handle the fingers and sleeve independently from motion sampling.
+- Added geometry regressions for a stable grip pivot, blade/sleeve clearance and
+  keeping the sleeve opening offscreen in every phase. Detailed reference crops
+  are in `artifacts/knife-detail-reference/`; the new capture and sampled poses
+  are in `artifacts/knife-correction/`. Visual similarity still needs user review.
+
+- Knife reference correction after visual rejection of the first roll: rebuilt the
+  grip around the index/thumb contact, with jointed fingers sharing one skinned
+  mesh. The draw uses a varying roll plane beside the forearm and a 0.90 s
+  raise/roll/catch/settle sequence (previously 0.72 s). Authored attack paths follow
+  the supplied videos' forward strike, leftward follow-through and low recovery.
+  Visible recovery is 0.55 s for a slash and 0.66 s for a stab (previously 0.38 s).
+- The right sleeve is now a single curved surface extending into the glove, with
+  its open base outside the view. Position curves have continuous velocity;
+  hand orientation uses quaternion interpolation. Animation storage is reused.
+  Geometry regressions check blade/sleeve clearance, the fixed grip contact,
+  continuous cuff position and the offscreen sleeve opening throughout all actions.
+- Validation: `check` passes 448 tests, build and the focused weapons E2E pass.
+  Native Chrome mouse checks cover single/held clicks, both attacks, quick switching
+  and interrupting the draw. Inspected the sampled phases; at most 39 draw calls
+  in the sampled scene. Reference crops: `artifacts/knife-detail-reference/`.
+  Updated still-camera preview: `artifacts/knife-correction/preview.webm`.
+  Visual approval of the new roll, finger contact and right attack is pending.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

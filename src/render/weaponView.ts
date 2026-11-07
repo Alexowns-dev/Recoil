@@ -312,8 +312,7 @@ export class WeaponView {
         model.knifeWrist,
         model.knifeFlip,
         model.knifeFingers,
-        model.knifeCuff,
-        model.knifeForearm,
+        model.knifeSleeve,
       );
     }
     // A fully scoped sniper is the scope overlay, not a model.

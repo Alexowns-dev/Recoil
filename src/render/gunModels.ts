@@ -16,6 +16,8 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
 import { addKnifeArms, addViewArms } from './viewArms';
+import type { KnifeFingers } from './knifeFingers';
+import type { KnifeSleeve } from './knifeSleeve';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -43,10 +45,9 @@ export interface GunModel {
   knifeWrist?: Group;
   /** Knife-only flip pivot and finger pads, independent of the forearm. */
   knifeFlip?: Group;
-  knifeFingers?: Group;
-  /** Moving cuff and an independently anchored sleeve. */
-  knifeCuff?: Group;
-  knifeForearm?: Group;
+  knifeFingers?: KnifeFingers;
+  /** A continuous sleeve surface following the cuff. */
+  knifeSleeve?: KnifeSleeve;
   /** Ejection port in model space: spent casings fly out here (v2 M23; none: no casings). */
   port?: Vector3;
   /** Its materials (an animated skin recolors them every frame). */
@@ -489,6 +490,9 @@ function knife(p: Parts, core: Color): GunModel {
     blade,
   );
   const flip = new Group();
+  // The knife rolls at the index/thumb pinch. Its resting geometry stays in place.
+  flip.position.set(0.012, 0.007, -0.032);
+  inHand.position.sub(flip.position);
   flip.add(inHand);
   grip.add(flip);
   ready.add(grip);
@@ -498,7 +502,7 @@ function knife(p: Parts, core: Color): GunModel {
   wrist.add(ready);
   anchor.add(wrist);
   g.add(anchor);
-  const arm = p.arms ? addKnifeArms(g, ready, grip, core.getHex()) : null;
+  const arm = p.arms ? addKnifeArms(g, grip, core.getHex()) : null;
   return {
     group: g,
     coreMaterial: p.core,
@@ -509,8 +513,7 @@ function knife(p: Parts, core: Color): GunModel {
     adsOffset: new Vector3(0.19, -0.165, -0.55),
     knifeWrist: wrist,
     knifeFlip: flip,
-    knifeFingers: arm?.fingers ?? new Group(),
-    ...(arm ? { knifeCuff: arm.cuff, knifeForearm: arm.forearm } : {}),
+    ...(arm ? { knifeFingers: arm.fingers, knifeSleeve: arm.sleeve } : {}),
   };
 }
 
