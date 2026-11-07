@@ -107,6 +107,8 @@ describe('knife motion', () => {
     motion.update(0.17, wrist, flip, fingers, sleeve);
     expect(wrist.position.z).toBeLessThan(-0.15);
     expect(wrist.quaternion.length()).toBeCloseTo(1, 8);
+    expect(wrist.quaternion.angleTo(new Group().quaternion)).toBeLessThan(Math.PI / 2);
+    expect(Math.abs(wrist.position.x)).toBeLessThan(0.25);
     const vertices = sleeve.mesh.geometry.getAttribute('position');
     const top = new Vector3();
     for (let i = vertices.count - 17; i < vertices.count - 1; i++) {

@@ -1473,6 +1473,16 @@
   Updated still-camera preview: `artifacts/knife-correction/preview.webm`.
   Visual approval of the new roll, finger contact and right attack is pending.
 
+- Knife motion refinement: reduced the draw's raised-hand arc and final settle
+  overshoot. Both attacks now use compact forward paths and a direct recovery.
+  The slash's farthest sideways offset is 0.38 -> 0.17 m; the stab's is 0.43 ->
+  0.17 m in model space. Large hand inversions were removed; the stab's authored
+  yaw peaks at 0.95 rad. Added regression bounds against a half-turn wrist pose
+  and excessive sideways travel. Updated preview: `artifacts/knife-natural/preview.webm`.
+  Validation passes: 448 tests, production build, focused weapons E2E and native
+  mouse-input checks for single/held attacks and interrupting the draw. Inspected
+  draw, slash, stab and recovery captures; visual approval remains with the user.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
