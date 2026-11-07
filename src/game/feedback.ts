@@ -111,7 +111,7 @@ export class FeedbackController {
       d.entities.flash(shot.hitEntity, shot.headshot);
     }
     if (own) {
-      d.weapon.onFire();
+      d.weapon.onFire(shot.secondary);
       this.onOwnShot?.(shot.hitEntity >= 0, shot.headshot);
       if (shot.hitEntity >= 0) d.hud.flashHit(shot.headshot);
       this.countHeadshot(shot);

@@ -21,6 +21,7 @@ import { WeaponId } from '../sim/config';
 import { Casings } from './casings';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
+import { KnifeMotion } from './knifeMotion';
 
 /** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
 /** s the gun takes to come up after a respawn. */
@@ -44,8 +45,6 @@ const SWAY_TAU = 0.09;
 const LOWER_TAU = 0.12;
 /** s for the SMG's heat core to cool down. */
 const HEAT_TAU = 0.5;
-/** s of a knife wind-up, cut and recovery. */
-const KNIFE_STRIKE_TIME = 0.38;
 
 const flashVertex = /* glsl */ `
   varying vec2 vUv;
@@ -114,8 +113,7 @@ export class WeaponView {
   private readonly flash: Mesh<PlaneGeometry, ShaderMaterial>;
   private kick = 0;
   private heat = 0;
-  /** s since the last knife strike. */
-  private strikeAge = Infinity;
+  private readonly knifeMotion = new KnifeMotion();
   private flashAge = Infinity;
   private readonly popAge = [Infinity, Infinity];
   private lastCharges = -1;
@@ -185,7 +183,7 @@ export class WeaponView {
   private show(model: GunModel): void {
     this.root.remove(this.model.group);
     this.model = model;
-    this.strikeAge = Infinity;
+    if (model.knifeWrist) this.knifeMotion.draw();
     if (model.frontSightY !== undefined) {
       model.adsOffset.y = -model.frontSightY * model.group.scale.y * SCALE;
     }
@@ -199,9 +197,9 @@ export class WeaponView {
     this.camera.updateProjectionMatrix();
   }
 
-  onFire(): void {
+  onFire(secondary = false): void {
     if (this.model.knifeWrist) {
-      this.strikeAge = 0;
+      this.knifeMotion.strike(secondary);
       return;
     }
     this.kick = Math.min(2, this.kick + this.model.kick);
@@ -219,7 +217,7 @@ export class WeaponView {
   /** Draws the gun as on a switch (v3 M29: after a respawn). */
   drawIn(): void {
     this.drawAge = 0;
-    this.strikeAge = Infinity;
+    if (this.model.knifeWrist) this.knifeMotion.draw();
   }
 
   update(dt: number, m: WeaponMotion): void {
@@ -244,7 +242,6 @@ export class WeaponView {
       if (uColor) (uColor.value as Color).copy(this.coreFull);
     }
     this.kick *= Math.exp(-dt / KICK_TAU);
-    this.strikeAge += dt;
     this.heat *= Math.exp(-dt / HEAT_TAU);
 
     // Sway: the weapon trails the view a little when turning (less while aiming).
@@ -309,10 +306,15 @@ export class WeaponView {
       this.lower * 0.25 + HIP_YAW * hip + pose.yaw,
       -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + pose.roll,
     );
-    if (model.knifeWrist) {
-      const swing = knifeSwing(this.strikeAge / KNIFE_STRIKE_TIME);
-      model.knifeWrist.position.set(-swing * 0.2, swing * 0.11, -Math.abs(swing) * 0.08);
-      model.knifeWrist.rotation.set(-swing * 0.08, swing * 0.45, swing * 0.3);
+    if (model.knifeWrist && model.knifeFlip && model.knifeFingers) {
+      this.knifeMotion.update(
+        dt,
+        model.knifeWrist,
+        model.knifeFlip,
+        model.knifeFingers,
+        model.knifeCuff,
+        model.knifeForearm,
+      );
     }
     // A fully scoped sniper is the scope overlay, not a model.
     this.root.visible = !m.scoped;
@@ -391,16 +393,4 @@ export class WeaponView {
     this.ray.subVectors(out, eye).normalize();
     return out.copy(eye).addScaledVector(this.ray, MUZZLE_DISTANCE);
   }
-}
-
-/** Pull back briefly, cut diagonally across, then settle into the ready pose. */
-function knifeSwing(t: number): number {
-  if (t >= 1) return 0;
-  if (t < 0.2) return -0.18 * smooth(t / 0.2);
-  if (t < 0.52) return -0.18 + 1.18 * smooth((t - 0.2) / 0.32);
-  return 1 - smooth((t - 0.52) / 0.48);
-}
-
-function smooth(t: number): number {
-  return t * t * (3 - 2 * t);
 }

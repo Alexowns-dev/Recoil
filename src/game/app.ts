@@ -252,7 +252,7 @@ export function startApp(
   soundTape = clips;
   // A replayed shot of the one whose eyes we see: out of the gun in view, with its kick.
   const ownReplayShot = (shot: Readonly<KillCamShot>, weight: number, silent = false): void => {
-    weaponView.onFire();
+    weaponView.onFire(shot.secondary);
     if (!silent) {
       audio.onShot({ ...shot, recoil: false, hitSomething: false, normal: shot.end, shooter: 0 });
     }

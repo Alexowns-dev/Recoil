@@ -41,6 +41,12 @@ export interface GunModel {
   frontSightY?: number;
   /** Wrist pivot for a melee swing. The hand and knife move as one. */
   knifeWrist?: Group;
+  /** Knife-only flip pivot and finger pads, independent of the forearm. */
+  knifeFlip?: Group;
+  knifeFingers?: Group;
+  /** Moving cuff and an independently anchored sleeve. */
+  knifeCuff?: Group;
+  knifeForearm?: Group;
   /** Ejection port in model space: spent casings fly out here (v2 M23; none: no casings). */
   port?: Vector3;
   /** Its materials (an animated skin recolors them every frame). */
@@ -482,13 +488,17 @@ function knife(p: Parts, core: Color): GunModel {
     tube(p.core, 0.016, 0.004, 0, -0.012, 0.143),
     blade,
   );
-  grip.add(inHand);
-  wrist.add(grip);
-  ready.add(wrist);
-  g.add(ready);
-  if (p.arms) {
-    addKnifeArms(g, wrist, grip, core.getHex());
-  }
+  const flip = new Group();
+  flip.add(inHand);
+  grip.add(flip);
+  ready.add(grip);
+  const anchor = new Group();
+  anchor.position.copy(ready.position);
+  ready.position.set(0, 0, 0);
+  wrist.add(ready);
+  anchor.add(wrist);
+  g.add(anchor);
+  const arm = p.arms ? addKnifeArms(g, ready, grip, core.getHex()) : null;
   return {
     group: g,
     coreMaterial: p.core,
@@ -498,6 +508,9 @@ function knife(p: Parts, core: Color): GunModel {
     kick: 0.3,
     adsOffset: new Vector3(0.19, -0.165, -0.55),
     knifeWrist: wrist,
+    knifeFlip: flip,
+    knifeFingers: arm?.fingers ?? new Group(),
+    ...(arm ? { knifeCuff: arm.cuff, knifeForearm: arm.forearm } : {}),
   };
 }
 

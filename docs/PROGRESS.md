@@ -1420,6 +1420,26 @@
   `artifacts/knife-reference/`. The sampled Hollow Farm scene with the knife uses
   39 draw calls (budget 100). Hardware FPS and perceived boost strength need playtesting.
 
+- Knife animation follow-up from the two user videos: the accepted ready stance
+  feeds a 0.72 s draw/flip/catch, a forward slash on primary fire and a forward
+  stab on secondary fire. Attacks can interrupt the flip with a short blend.
+  The right sleeve follows the moving cuff from a fixed elbow on the right.
+  Knife motion lives in its own render module and reuses its pose/vector storage.
+- Right mouse now attacks with the knife. Quick taps are latched to the next tick;
+  holding repeats at the existing 0.45 s interval. Both attacks use 55/80 body/head
+  damage and 2.6 m reach. Older replay configs omit the new capability flag and
+  retain their previous aim-button behavior.
+- Secondary attacks travel through shot events and the network, and are stored
+  independently of piercing in clips and the final killcam. Old shot tapes still
+  decode as primary attacks. Protocol 14 -> 15 requires matching client/server builds.
+  `check` passes 446 tests in 66 files; build and the weapons browser test pass.
+  Chrome input checks cover short/held clicks, rapid switching and interrupting
+  the flip. Forward travel at the attack pose is about 0.20 m for the slash and
+  0.31 m for the stab in model space. The sampled scene uses 38 draw calls.
+  Frames and a short preview are in `artifacts/knife-actions/`; inspected flip,
+  catch, ready, slash and stab. The finger catch and sleeve silhouette still need
+  user review at normal speed.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
