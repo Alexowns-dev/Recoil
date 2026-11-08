@@ -71,7 +71,7 @@ describe('head zone', () => {
     return s.world.shots[0]!;
   }
 
-  it('counts hits in the top 0.35 m as head hits', () => {
+  it('counts hits in the top of the box as head hits', () => {
     expect(shootAt(body.height - 0.1).headshot).toBe(true);
     expect(shootAt(body.height - body.headZone - 0.05).headshot).toBe(false);
     expect(shootAt(0.9).headshot).toBe(false);

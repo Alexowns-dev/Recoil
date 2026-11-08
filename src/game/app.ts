@@ -253,8 +253,8 @@ export function startApp(
         : null;
     };
   }
-  // Clips (v3 M29): offline the last 30 s are always on tape; K keeps them.
-  const clips = online || clip ? null : createClips(session, session.world.config, root);
+  // Clips (v3 M29): the last 30 s are always on tape, also online; K keeps them.
+  const clips = clip ? null : createClips(session, session.world.config, root);
   soundTape = clips;
   // A replayed shot of the one whose eyes we see: out of the gun in view, with its kick.
   const ownReplayShot = (shot: Readonly<KillCamShot>, weight: number, silent = false): void => {
@@ -283,6 +283,7 @@ export function startApp(
                 : `${botLabel(parseBotLevel(botParam))} bot`,
         },
         ownReplayShot,
+        (stage) => audio.killStage(stage),
       )
     : null;
   // Watching a saved clip: the sim stands still, the clip drives the view.
@@ -816,8 +817,14 @@ export function startApp(
     monitor.frame(now - last);
     last = now;
     flow?.update(now);
-    if (modes.drive) modes.drive(dt, () => heldInput ?? sampler.sample(), paused);
-    else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing && !viewer) {
+    if (modes.drive) {
+      modes.drive(
+        dt,
+        () => heldInput ?? sampler.sample(),
+        paused,
+        () => clips?.record(),
+      );
+    } else if (!paused && !manual && !flow?.holding && !killCam?.cam.playing && !viewer) {
       const ticks = loop.advance(dt);
       for (let i = 0; i < ticks; i++) {
         stepAndRecord(heldInput ?? sampler.sample());

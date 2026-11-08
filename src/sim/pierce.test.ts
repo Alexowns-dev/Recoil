@@ -59,7 +59,7 @@ describe('sniper pierce (v3 M31 playtest)', () => {
   it('loses damage per body and stops after its limit', () => {
     const { s, bodies } = line(WeaponId.sniper, [-6, -8, -10, -12], 0.6);
     const shots = fire(s, 0.6, bodies);
-    expect(bodies.map((b) => b.hp)).toEqual([20, 36, 49, 100]); // 80, 64, 51, then none
+    expect(bodies.map((b) => b.hp)).toEqual([30, 44, 55, 100]); // 70, 56, 45, then none
     expect(shots.map((x) => x.hitEntity)).toEqual([1, 2, 3]);
   });
 

@@ -220,7 +220,7 @@ export function createOnlineSetup(
         setup.onRematch?.();
       }
     },
-    drive: (dt, sample, paused) => {
+    drive: (dt, sample, paused, afterTick) => {
       if (transportClosed) return;
       const now = performance.now();
       if (now - lastPing > PING_EVERY_MS) {
@@ -236,6 +236,7 @@ export function createOnlineSetup(
           idle.pitch = cmd.pitch;
           net.predict(cmd);
         }
+        afterTick();
       }
       net.flush();
       net.update(dt);

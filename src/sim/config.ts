@@ -37,8 +37,14 @@ export interface BodyConfig {
   crouchHitHeight: number;
   eyeHeight: number;
   crouchEyeHeight: number;
-  /** m at the top of the hit box that count as the head (feedback only, damage from M7). */
+  /** m at the top of the hit box that count as the head. */
   headZone: number;
+  /** m: the head is a column this wide around the body's axis (the box itself is wider). */
+  headRadius?: number;
+  /** m below the head that count as the shoulders. */
+  shoulderZone?: number;
+  /** m above the feet that count as the legs (standing; a crouch scales it). */
+  legHeight?: number;
 }
 
 export interface MovementConfig {
@@ -151,9 +157,11 @@ export const WEAPON_COUNT = 4;
 export interface GunConfig {
   /** s between shots (holding the trigger fires again when ready). */
   fireInterval: number;
-  /** Hit points per body / head hit. */
+  /** Hit points per hit on the body / head / shoulders / legs (`hitZones.ts`). */
   damage: number;
   headDamage: number;
+  shoulderDamage?: number;
+  legDamage?: number;
   /** m: damage falls off linearly from `falloffStart` to `falloffEnd`, down to `falloffMin`. */
   falloffStart: number;
   falloffEnd: number;
@@ -248,6 +256,8 @@ export const defaultGuns: GunConfig[] = [
     fireInterval: 0.42,
     damage: 34,
     headDamage: 50,
+    shoulderDamage: 40,
+    legDamage: 26,
     falloffStart: 1000,
     falloffEnd: 1001,
     falloffMin: 1,
@@ -275,8 +285,10 @@ export const defaultGuns: GunConfig[] = [
   },
   {
     fireInterval: 1.15,
-    damage: 80,
+    damage: 70,
     headDamage: 150,
+    shoulderDamage: 90,
+    legDamage: 50,
     falloffStart: 1000,
     falloffEnd: 1001,
     falloffMin: 1,
@@ -307,6 +319,8 @@ export const defaultGuns: GunConfig[] = [
     fireInterval: 0.083,
     damage: 15,
     headDamage: 22,
+    shoulderDamage: 18,
+    legDamage: 11,
     falloffStart: 12,
     falloffEnd: 28,
     falloffMin: 0.6,
@@ -339,6 +353,8 @@ export const defaultGuns: GunConfig[] = [
     fireInterval: 0.45,
     damage: 55,
     headDamage: 80,
+    shoulderDamage: 65,
+    legDamage: 50,
     falloffStart: 1000,
     falloffEnd: 1001,
     falloffMin: 1,
@@ -378,7 +394,10 @@ export const defaultConfig: GameConfig = {
     crouchHitHeight: 1.35,
     eyeHeight: 1.6,
     crouchEyeHeight: 0.8,
-    headZone: 0.35,
+    headZone: 0.25,
+    headRadius: 0.22,
+    shoulderZone: 0.15,
+    legHeight: 0.85,
   },
   movement: {
     // M15, "grounded" pass after the M14 playtest (CoD/Valorant feel, less glide, less pace):
@@ -614,7 +633,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     aimError: 2.6,
     turnRate: 520,
     fireCone: 2,
-    aimHeight: 1.5,
+    aimHeight: 1.66,
     strafe: true,
     strafeDuty: 0.85,
     hopChance: 0.05,

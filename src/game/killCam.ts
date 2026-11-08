@@ -1,6 +1,7 @@
 import { PIERCED_SHOT, SECONDARY_SHOT } from './clipTape';
+import { KillStreak } from './killStreak';
 import type { PerspectiveCamera } from 'three';
-import type { GameConfig } from '../sim/config';
+import { TICK_RATE, type GameConfig } from '../sim/config';
 import { adsFraction, gunOf } from '../sim/gun';
 import type { EntityState, ShotEvent, Vec3 } from '../sim/types';
 import { createEntity, type World } from '../sim/world';
@@ -29,6 +30,9 @@ const FIELDS = 11;
 const MAX_SHOTS = 96;
 /** Per shot: time, shooter, origin 3, end 3, hit entity, headshot, weapon. */
 const SHOT_FIELDS = 11;
+const MAX_KILLS = 32;
+/** Per kill: time, killer, its stage of the kill sound (1 and up). */
+const KILL_FIELDS = 3;
 
 const ALIVE = 1;
 const GROUND = 2;
@@ -56,6 +60,9 @@ class Tape {
   head = 0;
   shotCount = 0;
   shotHead = 0;
+  readonly kills = new Float64Array(MAX_KILLS * KILL_FIELDS);
+  killCount = 0;
+  killHead = 0;
 
   constructor(readonly n: number) {
     this.time = new Float64Array(CAP);
@@ -71,6 +78,10 @@ class Tape {
     return (this.shotHead - this.shotCount + i + MAX_SHOTS * 2) % MAX_SHOTS;
   }
 
+  killSlot(i: number): number {
+    return (this.killHead - this.killCount + i + MAX_KILLS * 2) % MAX_KILLS;
+  }
+
   copyFrom(t: Tape): void {
     this.time.set(t.time);
     this.states.set(t.states);
@@ -79,6 +90,9 @@ class Tape {
     this.head = t.head;
     this.shotCount = t.shotCount;
     this.shotHead = t.shotHead;
+    this.kills.set(t.kills);
+    this.killCount = t.killCount;
+    this.killHead = t.killHead;
   }
 }
 
@@ -99,6 +113,8 @@ export class KillCam implements ViewSession {
   onEvent: null = null;
   /** Each shot of the clip as playback passes it (tracers, sparks, the killer's recoil). */
   onReplayShot: ((shot: Readonly<KillCamShot>) => void) | null = null;
+  /** A kill of the clip's killer as playback passes it, with its stage of the kill sound. */
+  onReplayKill: ((stage: number) => void) | null = null;
 
   /** The killer of the clip while it plays, else -1. */
   killer = -1;
@@ -135,6 +151,9 @@ export class KillCam implements ViewSession {
   private clipEnd = 0;
   private cursor = 0;
   private shotCursor = 0;
+  private killCursor = 0;
+  /** Everyone's multi-kills, counted as live: the sound climbs as the killer heard it. */
+  private readonly streaks: KillStreak[];
   private done: (() => void) | null = null;
   /** The round ended right on a kill: play once the second after it is on tape. */
   private waiting: (() => void) | null = null;
@@ -166,6 +185,7 @@ export class KillCam implements ViewSession {
     this.player = entities[0] as EntityState;
     this.level = session.level;
     this.firstBot = session.firstBot;
+    this.streaks = entities.map(() => new KillStreak());
   }
 
   get playing(): boolean {
@@ -180,6 +200,8 @@ export class KillCam implements ViewSession {
     this.hasClip = false;
     this.live.frames = 0;
     this.live.shotCount = 0;
+    this.live.killCount = 0;
+    for (const streak of this.streaks) streak.death();
   }
 
   /**
@@ -248,6 +270,16 @@ export class KillCam implements ViewSession {
   /** A kill or ring-out that scored (`killer` got the point for `victim`). */
   noteKill(killer: number, victim: number, now: number): void {
     if (killer < 0 || killer === victim) return;
+    const tick = Math.round((now * TICK_RATE) / 1000);
+    const stage = this.streaks[killer]?.kill(tick) ?? 1;
+    this.streaks[victim]?.death();
+    const t = this.live;
+    const k = t.killHead * KILL_FIELDS;
+    t.kills[k] = now;
+    t.kills[k + 1] = killer;
+    t.kills[k + 2] = stage;
+    t.killHead = (t.killHead + 1) % MAX_KILLS;
+    t.killCount = Math.min(MAX_KILLS, t.killCount + 1);
     this.markAt = now;
     this.markKiller = killer;
     this.markVictim = victim;
@@ -290,6 +322,7 @@ export class KillCam implements ViewSession {
     this.fresh = true;
     this.cursor = 0;
     this.shotCursor = 0;
+    this.killCursor = 0;
     // Shots before the clip's start are not replayed.
     while (
       this.shotCursor < this.clip.shotCount &&
@@ -332,6 +365,7 @@ export class KillCam implements ViewSession {
     this.k = tb > ta ? Math.min(1, Math.max(0, (at - ta) / (tb - ta))) : 1;
     for (let i = 0; i < this.n; i++) this.unpack(i);
     this.emitShots(at);
+    this.emitKills(at);
 
     const killer = this.world.entities[this.killer] as EntityState;
     const body = this.config.body;
@@ -402,6 +436,20 @@ export class KillCam implements ViewSession {
     e.slideTicks = (flags & SLIDE) !== 0 ? 1 : 0;
     e.invulnerable = (flags & SHIELD) !== 0;
     e.weapon = s[o + 9] as number;
+  }
+
+  /** The killer's kills in the clip; one from before its start stays silent. */
+  private emitKills(upTo: number): void {
+    const clip = this.clip;
+    while (this.killCursor < clip.killCount) {
+      const o = clip.killSlot(this.killCursor) * KILL_FIELDS;
+      const at = clip.kills[o] as number;
+      if (at > upTo) return;
+      this.killCursor++;
+      if (at >= this.clipStart && clip.kills[o + 1] === this.killer) {
+        this.onReplayKill?.(clip.kills[o + 2] as number);
+      }
+    }
   }
 
   private emitShots(upTo: number): void {

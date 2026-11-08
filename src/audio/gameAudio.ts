@@ -70,6 +70,11 @@ export class GameAudio {
     this.player.play(KILL_STAGES[Math.min(multi, KILL_STAGES.length) - 1] as SoundName);
   }
 
+  /** The kill sound of a stage (1-5, more stays 5) without counting a kill: the kill cam. */
+  killStage(stage: number): void {
+    this.player.play(KILL_STAGES[Math.min(stage, KILL_STAGES.length) - 1] as SoundName);
+  }
+
   /** We are dead, by whatever (a fall leaves no kill event): the stages start over. */
   ownDeath(): void {
     this.streak.death();

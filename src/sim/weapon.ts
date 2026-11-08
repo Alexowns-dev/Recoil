@@ -2,6 +2,7 @@ import type { BodyExtents } from './collision';
 import { secondsToTicks, type GunConfig } from './config';
 import { hitExtents } from './crouch';
 import { gunSpread, hash01, kickView } from './gun';
+import { hitZone, Zone } from './hitZones';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
 import { hitSolid } from './dynamic';
 import {
@@ -214,11 +215,19 @@ function nearestTarget(world: World, index: number, count: number): void {
 function strike(world: World, index: number, gun: GunConfig, share: number): boolean {
   const { config } = world;
   const target = world.entities[rayHit.entity] as EntityState;
-  // Head zone: the top `headZone` m of the target's (crouch-aware) box.
-  const top = target.pos.y + hitExtents(target, config, targetExtents).height;
-  const head = origin.y + dir.y * rayHit.t >= top - config.body.headZone;
+  // Where the shooter saw it (lag compensation), as the ray that hit it did.
+  const seen = world.hitPosition?.(index, rayHit.entity) ?? target.pos;
+  const height = hitExtents(target, config, targetExtents).height;
+  const zone = hitZone(origin, dir, rayHit.t, seen, height, config.body);
+  const head = zone === Zone.head;
   if (!target.invulnerable) {
-    const base = head ? gun.headDamage : gun.damage;
+    const base = head
+      ? gun.headDamage
+      : zone === Zone.shoulders
+        ? (gun.shoulderDamage ?? gun.damage)
+        : zone === Zone.legs
+          ? (gun.legDamage ?? gun.damage)
+          : gun.damage;
     target.pendingDamage += Math.round(falloffDamage(gun, base, rayHit.t) * share);
     target.pendingDamageFrom = index;
   }

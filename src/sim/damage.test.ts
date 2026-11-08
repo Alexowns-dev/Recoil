@@ -35,7 +35,7 @@ function fireAndCollect(s: Scenario): SimEvent[] {
 
 describe('damage', () => {
   it('kills with 3 body hits (34 each), the killer is reported', () => {
-    const { s, target } = duelSetup(0.9);
+    const { s, target } = duelSetup(1.2);
     const hp: number[] = [];
     let kill: SimEvent | undefined;
     for (let shot = 0; shot < 3; shot++) {
@@ -66,7 +66,7 @@ describe('damage', () => {
   });
 
   it('passes through a teammate (no damage, no push) and hits the enemy behind it', () => {
-    const { s, target } = duelSetup(0.9);
+    const { s, target } = duelSetup(1.3);
     const enemy = addEntity(s.world, { x: 0, y: 0, z: -16 });
     s.world.entities[0]!.team = 0;
     target.team = 0;

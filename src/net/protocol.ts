@@ -7,8 +7,9 @@ import type { BotLevel, GameConfig } from '../sim/config';
  * buttons, longer entity state, weapon per shot); v8: M21 weapon pick before a round;
  * v9: M22 knife (three weapon bits).
  * v16: no classes online, everyone has every gun.
+ * v17: hit zones (head, shoulders, body, legs).
  */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /** [tick, moveX, moveZ, yaw, pitch, buttons, viewTick]: an InputCmd plus lag-comp info. */
 export type WireCmd = [number, number, number, number, number, number, number];

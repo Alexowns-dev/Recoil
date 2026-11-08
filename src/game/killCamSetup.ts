@@ -44,6 +44,7 @@ export function createKillCam(
   sparks: HitBurst,
   names: KillCamNames,
   ownShot: (shot: Readonly<KillCamShot>, weight: number) => void,
+  killSound: (stage: number) => void,
 ): KillCamControl {
   const cam = new KillCam(session, config);
   const hud = new KillCamHud(root);
@@ -54,6 +55,7 @@ export function createKillCam(
     previous?.(shot);
     if (!cam.playing) cam.noteShot(shot, performance.now());
   };
+  cam.onReplayKill = killSound;
   cam.onReplayShot = (shot) => {
     const weight = TRACER_WEIGHT[shot.weapon] ?? 1;
     // The killer's own shots come out of the gun in view, with its kick.

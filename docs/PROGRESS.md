@@ -1708,6 +1708,29 @@
   sends the browser's back command produces no mouse event at all and cannot be bound.
 - Settings: rebuilding the markup reset `.set-body`'s scroll on every chip or key; now kept.
 
+### Hit zones, online clips, kill sounds in the kill cam (2026-11-08)
+
+- User: the sniper killed with a shoulder shot, only the head should; shoulders almost dead,
+  less further down. Cause: the head zone was the top 0.35 m of the 0.8 m wide box (from 1.45 m),
+  while the robot's head plate sits at 1.56-1.80 m and 0.36 m wide. New `src/sim/hitZones.ts`:
+  head = the ray crosses a column of radius 0.22 m in the top 0.25 m (a shot past the ear is
+  none); shoulders = the next 0.15 m and beside the head; legs = up to 0.85 m (scaled when
+  crouched); else body. Zones use the lag-compensated position the ray hit (the old check
+  read the current one). Old configs without the new fields keep the old rule (replays).
+- Tuning (user asked for the split; values are my proposal, old -> new, hit points of 100):
+  sniper head 150 -> 150, shoulders 150 -> 90, body 80 -> 70, legs 80 -> 50; pistol head 50,
+  shoulders 50 -> 40, body 34, legs 34 -> 26; SMG head 22, shoulders 22 -> 18, body 15, legs
+  15 -> 11; knife head 80, shoulders 80 -> 65, body 55, legs 55 -> 50. Expected: sniper one-shot
+  only on the head, two body hits still kill, the pistol's 3 body hits unchanged.
+  Insane aim height 1.5 -> 1.66 m (1.5 is shoulders now; it keeps aiming at the head). Protocol 17.
+- `npm run duels` (not the same seeds as earlier entries): exchange mean 7.38 s, 52 % within
+  5-15 s; hard vs medium 7.06 s, insane vs hard 5.39 s, 7.2 points per duel. Bot-vs-bot only.
+- Online clips: K works online too. Own predicted positions and the interpolated opponent go
+  on the tape as drawn; `?online=` is stripped, so watching never connects; label "Online duel".
+- Final kill cam plays the kill sound's stages 1-5 at the kills of the killer in view
+  (`KillCam.noteKill` counts each fighter's multi-kills like live, a death starts over; the
+  stage of a chain begun before the clip is kept). Not audible in tests: needs a listen.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

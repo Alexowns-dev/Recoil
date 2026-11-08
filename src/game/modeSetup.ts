@@ -77,7 +77,12 @@ export interface ModeSetup {
   /** Called when the player respawns somewhere and should face `yaw`. */
   onPlayerFacing: ((yaw: number) => void) | null;
   /** Online: ticks follow the server clock, not the local loop (render alpha is then 1). */
-  drive?: (dtSeconds: number, sample: () => InputCmd, paused: boolean) => void;
+  drive?: (
+    dtSeconds: number,
+    sample: () => InputCmd,
+    paused: boolean,
+    afterTick: () => void,
+  ) => void;
   /** Online: mirrors the connection state into the pause menu, which covers the screen. */
   attachPauseNote?: (el: HTMLElement) => void;
   /** Online state for the test hook. */
