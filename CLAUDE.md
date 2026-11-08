@@ -30,6 +30,7 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
 - `npm run roomcost`: CPU and bandwidth per online room, per arena
 - `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it
+- Friends list: no accounts, `DATA_DIR` keeps `friends.json` (`src/server/friends/`)
 - Deployment: `docs/VPS-ANLEITUNG.md` (German, step by step), `docs/DEPLOY.md`, `compose.yaml`
 
 ## Architecture rules

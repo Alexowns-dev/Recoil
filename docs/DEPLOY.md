@@ -95,6 +95,7 @@ deciding):
 | `PORT`            | Port (default 8787).                                                            |
 | `ALLOWED_ORIGINS` | Comma-separated pages that may connect, e.g. `https://example.com`. Unset: any. |
 | `TRUST_PROXY=1`   | Read the visitor's address from X-Forwarded-For. Only behind your own proxy.    |
+| `DATA_DIR`        | Folder for friendships (`friends.json`). Unset: kept in memory only.            |
 | `--static <dir>`  | Also serve the built client from `<dir>`.                                       |
 | `GET /health`     | `{"ok":true,"rooms":n}` for uptime checks.                                      |
 

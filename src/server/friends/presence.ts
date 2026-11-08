@@ -154,6 +154,7 @@ export class Presence {
     this.lingering.delete(me.id);
     this.pushAround(me);
     this.resendInvites(session, me);
+    this.setStatus(session, session.status);
   }
 
   private resendInvites(session: FriendSession, me: PlayerRecord): void {

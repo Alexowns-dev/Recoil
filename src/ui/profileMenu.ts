@@ -248,6 +248,7 @@ export class ProfileMenu {
         <h3>Last matches</h3><ul class="history">${history}</ul>`;
     } else {
       this.body.innerHTML = `<p>Your progress is kept in this browser on this device. Clearing the browser's data or a private window loses it.</p>
+        <p>The file also holds your friend code's secret, so keep it private.</p>
         <p>Save it as a file to keep a copy or to take it to another PC: level, XP, unlocks, card, stats, best times with ghosts and settings (clips stay out: download them as videos).</p>
         <div class="backup-actions"><button class="menu-button primary" data-click="export">Save progress file</button>
         <button class="menu-button" data-click="import">Load progress file</button></div>

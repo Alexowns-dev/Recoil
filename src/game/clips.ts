@@ -108,7 +108,7 @@ export function createClips(
       for (const key of ['test', 'flow', 'vote', 'quality']) query.delete(key);
       const modeName = modeNameOf(session.level, query);
       // Watching a clip never connects anywhere: it is played on the map alone.
-      for (const key of ['online', 'server', 'lag', 'jitter']) query.delete(key);
+      for (const key of ['online', 'invite', 'server', 'lag', 'jitter']) query.delete(key);
       const seconds = Math.round((track.time[track.frames - 1] as number) / 1000);
       const meta: ClipMeta = {
         id: `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,

@@ -1731,6 +1731,34 @@
   (`KillCam.noteKill` counts each fighter's multi-kills like live, a death starts over; the
   stage of a chain begun before the clip is kept). Not audible in tests: needs a listen.
 
+### Friends list without accounts (2026-11-08)
+
+- User: add each other, see who is online, ask for a duel; the room-code menu stays. Decision
+  (user): a friend code, no sign-in. SPEC 8 still has no accounts: a browser holds a random
+  secret (`kickflip.identity.v1`), the server its SHA-256 hash, plus a code like `7K2M-9PQX`.
+  Clearing the browser without a progress file means a new identity.
+- Server: `src/server/friends/identityStore.ts` (one JSON file in `DATA_DIR`, written after 2 s
+  and on stop, new file then rename; a broken file is kept aside, not overwritten; friendless
+  players forgotten after a year; no addresses stored) and `presence.ts` (status, requests).
+  Decision: a JSON file over `node:sqlite` (still experimental) or a database: one process,
+  small data, no dependency. Not for several servers.
+- A friends connection is a second WebSocket on the same port with its own version
+  (`src/net/friendsProtocol.ts`), so changes here throw nobody out of a duel. It is on every
+  page outside test mode (`src/game/friendsPresence.ts`), absent without a server. The menu counts
+  as online, anything else as busy; 3 s grace so a page change is not "offline".
+- Duel request: invite (30 s) -> yes -> the inviter opens `?online=create&level=..&invite=..` ->
+  `onlineSetup` reports the room code -> the friend opens `?online=<code>`. The request survives
+  the inviter's page change for 30 s; a code for a room that does not exist goes nowhere. Rooms
+  themselves did not change. Limits: 100 friends, 50 requests, 6 duel requests a minute, one
+  open per player, adds share the 30-a-minute budget per address.
+- UI: tab Friends in the main menu with a badge (`src/ui/friendsMenu.ts`, names only through
+  `textContent`), a request card in the corner (`inviteCard.ts`), delete with a second click.
+  Requests reach the main menu only, by design. The progress file now holds the identity too.
+- Deployment: volume `recoil_data` at `/data` (`compose.yaml`), guide has a backup section.
+  **The privacy page must name this before it goes live** (player name, friend code, friends,
+  last activity), which only the user can do.
+- Validation: see the milestone report; compose with the volume is untested without Docker.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1834,6 +1862,9 @@
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- Friends: `presence.ts` (~380 lines) and `server.ts` (~320) are over the 300-line guideline. Below
+  about 12 FPS an online client cannot keep up (old issue): the friends e2e shrinks its windows.
 
 - Public server: `compose.yaml`, `deploy/Caddyfile` and `docs/VPS-ANLEITUNG.md` have not run on a
   real server yet. The game links to no imprint or privacy page (user to check before going

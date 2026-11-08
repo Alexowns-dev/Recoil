@@ -1,6 +1,7 @@
 import './style.css';
 import './ui/menuTheme.css';
 import { startApp } from './game/app';
+import { startFriends } from './game/friendsPresence';
 import { isTestMode } from './game/testHook';
 import { levelById } from './levels';
 import { startMainMenu } from './ui/mainMenu';
@@ -59,6 +60,9 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
   });
   startApp(root as HTMLElement, level, null, clip);
 }
+
+// Friends see you as busy during any match (the menu starts its own connection).
+if (online || levelParam !== null || params.get('clip')) startFriends('busy');
 
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).

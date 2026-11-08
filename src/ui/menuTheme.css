@@ -1,6 +1,7 @@
 @import './menuLobby.css';
 @import './menuSettings.css';
 @import './onlineMenu.css';
+@import './friendsMenu.css';
 
 /* Shared menu surfaces. No blur passes, external fonts or continuous glow animation. */
 .menu-screen,

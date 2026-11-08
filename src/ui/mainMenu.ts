@@ -14,7 +14,10 @@ import { ProfileMenu } from './profileMenu';
 import { findCardPart, cardParts } from '../game/cards';
 import { loadProfile } from '../game/profile';
 import { Locker } from './locker';
+import { FriendsMenu } from './friendsMenu';
+import { InviteCard } from './inviteCard';
 import { OnlineMenu } from './onlineMenu';
+import { startFriends } from '../game/friendsPresence';
 import { MenuStage } from './menuStage';
 import { SettingsMenu } from './settingsMenu';
 import { legalLinksHtml } from './legalLinks';
@@ -92,9 +95,10 @@ function swapText(el: HTMLElement, text: string): void {
 }
 
 /** Opens an online game; keeps `server`, `lag` and `jitter` from the menu's URL. */
-function goOnline(room: string, level?: string): void {
+function goOnline(room: string, level?: string, invite?: string): void {
   const params = new URLSearchParams({ online: room });
   if (level) params.set('level', level);
+  if (invite) params.set('invite', invite);
   const current = new URLSearchParams(window.location.search);
   for (const key of ['server', 'lag', 'jitter']) {
     const value = current.get(key);
@@ -173,6 +177,7 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="mm-tab active" data-click="play-tab">Play</button>
         <button class="mm-tab" data-click="locker">Locker</button>
         <button class="mm-tab" data-click="clips">Clips</button>
+        ${onlineEnabled() ? '<button class="mm-tab" data-click="friends">Friends<span class="new-badge friends-count" hidden></span></button>' : ''}
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>
@@ -367,21 +372,48 @@ export function startMainMenu(root: HTMLElement): void {
     (clip, download) =>
       leaveTo(`?${clip.query}&clip=${encodeURIComponent(clip.id)}${download ? '&export=1' : ''}`),
   );
+  /** The map a duel with someone starts on: the chosen one, a random one is rolled here. */
+  const duelLevelId = (): string | undefined =>
+    random
+      ? arenasFor('duel')[Math.floor(Math.random() * arenasFor('duel').length)]?.level.id
+      : info().level.id;
   const onlineMenu = new OnlineMenu(
     root,
     () => {
       onlineMenu.setVisible(false);
       menu.hidden = false;
     },
-    () =>
-      goOnline(
-        'create',
-        random
-          ? arenasFor('duel')[Math.floor(Math.random() * arenasFor('duel').length)]?.level.id
-          : info().level.id,
-      ),
+    () => goOnline('create', duelLevelId()),
     (code) => goOnline(code),
   );
+  const friends = startFriends('menu');
+  const friendsMenu = friends
+    ? new FriendsMenu(
+        root,
+        friends,
+        () => {
+          friendsMenu?.setVisible(false);
+          menu.hidden = false;
+        },
+        () => ({
+          id: duelLevelId() ?? info().level.id,
+          name: random ? 'a random arena' : info().name,
+        }),
+      )
+    : null;
+  if (friends) {
+    const card = new InviteCard(root, friends);
+    const badge = menu.querySelector<HTMLElement>('.friends-count');
+    friends.onChange = () => {
+      friendsMenu?.render();
+      card.render();
+      if (!badge) return;
+      badge.hidden = friends.incoming.length === 0;
+      badge.textContent = String(friends.incoming.length);
+    };
+    friends.onOpenRoom = (inviteId, levelId) => goOnline('create', levelId, inviteId);
+    friends.onJoinRoom = (code) => goOnline(code);
+  }
   // Back from watching a clip: the clips screen again.
   if (new URLSearchParams(window.location.search).get('menu') === 'clips') {
     menu.hidden = true;
@@ -455,6 +487,9 @@ export function startMainMenu(root: HTMLElement): void {
     } else if (el.dataset.click === 'clips') {
       menu.hidden = true;
       clipsMenu.setVisible(true);
+    } else if (el.dataset.click === 'friends') {
+      menu.hidden = true;
+      friendsMenu?.setVisible(true);
     } else if (el.dataset.click === 'locker') {
       menu.hidden = true;
       locker.setVisible(true);

@@ -1,4 +1,5 @@
 import type { Scene } from 'three';
+import { friendsClient } from './friendsPresence';
 import type { GameAudio } from '../audio/gameAudio';
 import { LaggedPipe, lagFromUrl } from '../net/client/laggedPipe';
 import { NetClient, OPP } from '../net/client/netClient';
@@ -151,6 +152,9 @@ export function createOnlineSetup(
     welcomed = true;
     clearTimeout(connectTimer);
     if (!botLevel) showWaiting();
+    // A duel a friend accepted: this room's code goes to them, they join on their own.
+    const invite = new URLSearchParams(window.location.search).get('invite');
+    if (invite) friendsClient()?.roomReady(invite, net.code);
   };
   net.onError = (message) => {
     specificError = true;

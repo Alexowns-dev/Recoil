@@ -408,6 +408,22 @@ Zeilenanfang:
 npm.cmd run deploy -- recoil abc1234
 ```
 
+## Freundeslisten sichern
+
+Das Spiel speichert auf dem Server nur die Freundeslisten: Spielernamen, Freundescodes und wer mit wem befreundet ist. Sie liegen in einem eigenen Docker-Volume und überstehen jedes Deployment. Ein Backup lohnt sich trotzdem, zum Beispiel vor einem Serverumzug.
+
+**Server, Sicherung erstellen:**
+
+```bash
+docker run --rm -v recoil_recoil_data:/data -v ~/recoil:/backup alpine cp /data/friends.json /backup/friends-backup.json
+```
+
+**PC, Sicherung auf den PC holen:**
+
+```powershell
+scp recoil:recoil/friends-backup.json .
+```
+
 ## Hilfe bei Problemen
 
 **Logs ansehen (PC):**
