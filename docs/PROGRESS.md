@@ -1673,9 +1673,12 @@
   aim training their clicks reached the backdrop and resumed the game. Now in every mode.
 - Pause overlay scrolls in a low window (it was centered and cut off top and bottom), and
   is more compact up to 720 px height.
-- Not verified: Playwright's key presses never reach the browser's own Esc handling, so
-  Esc and hold-to-exit need a real test by hand. Firefox and Safari have no Keyboard Lock
-  (Esc there leaves fullscreen too) and were not tested.
+- Real-browser result (user, 2026-11-08, live site): one Esc press leaves fullscreen and opens
+  the pause menu, the next click on play enters fullscreen again; the user is happy with that.
+  So the Keyboard Lock hold-Esc behavior described above did not take effect in the user's
+  browser (cause not investigated; Playwright's key presses never reach the browser's own
+  Esc handling, so the test could not show it). The code stays, it does no harm. Firefox and
+  Safari have no Keyboard Lock and were not tested.
 
 ## Decisions
 
