@@ -19,7 +19,7 @@ import { Footsteps } from './footsteps';
 import { Minimap } from '../ui/minimap';
 import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
-import { boundCodes, keyLabel } from '../input/bindings';
+import { boundCodes, keyLabel, mouseCode } from '../input/bindings';
 import { InputSampler } from '../input/inputSampler';
 import { Keyboard } from '../input/keyboard';
 import { MouseLook } from '../input/mouseLook';
@@ -570,18 +570,26 @@ export function startApp(
   pauseMenu.setVisible(paused && !flow);
   flow?.start();
 
-  window.addEventListener('keydown', (e) => {
-    if (e.repeat || viewer) return;
-    if ((!paused || killCam?.cam.playing) && settings.bindings.clip.includes(e.code)) {
+  // One-shot actions: a key or a bound middle or side mouse button.
+  const pressedAction = (code: string): void => {
+    if (viewer) return;
+    if ((!paused || killCam?.cam.playing) && settings.bindings.clip.includes(code)) {
       clips?.request();
     }
     if (paused) return;
     // In duels the key reloads (the sampler sends it); it restarts only in practice modes.
     const practice = session.world.config.weapon.infiniteAmmo && !online;
-    if (settings.bindings.restart.includes(e.code) && practice) {
+    if (settings.bindings.restart.includes(code) && practice) {
       restart();
     }
-    if (settings.bindings.debug.includes(e.code)) debug.setVisible(!debug.isVisible);
+    if (settings.bindings.debug.includes(code)) debug.setVisible(!debug.isVisible);
+  };
+  window.addEventListener('keydown', (e) => {
+    if (!e.repeat) pressedAction(e.code);
+  });
+  window.addEventListener('mousedown', (e) => {
+    const code = mouseCode(e.button);
+    if (code) pressedAction(code);
   });
   window.addEventListener('resize', () => {
     ctx.resize();

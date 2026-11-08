@@ -121,5 +121,4 @@ function handleOnServer(room: Room, peer: Peer, index: number, msg: ClientMsg, n
   else if (msg.t === 'input') room.onInput(index, msg.cmds, now);
   else if (msg.t === 'ping') peer.send({ t: 'pong', id: msg.id, serverTick: room.tick });
   else if (msg.t === 'rematch') room.rematch(index);
-  else if (msg.t === 'loadout') room.setLoadout(index, msg.weapon);
 }

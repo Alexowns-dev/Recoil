@@ -1680,6 +1680,34 @@
   Esc handling, so the test could not show it). The code stays, it does no harm. Firefox and
   Safari have no Keyboard Lock and were not tested.
 
+### First real online tests: stuck rounds, classes, input fixes (2026-11-08)
+
+- User, playing online: after a rematch and sometimes at a duel start nobody could move, and
+  the rematch hung; sometimes one player had no SMG while the other did; the wheel went the
+  wrong way; side buttons no longer worked as controls; settings jumped to the top.
+- Stuck rounds had two causes, both reproduced first in `src/net/roundStart.test.ts`
+  (virtual time; each cause alone makes it fail). Client: `ServerClock` kept extrapolating
+  while a host waited, and a rematch restarts the server at tick 0 while the estimate stayed
+  on the old round; with 10 % blending the client predicted thousands of ticks ahead, the server
+  refused its inputs as "future" and every snapshot replayed thousands of ticks (the hang). So
+  it depended on how long the host had waited. Now `start` resyncs the clock, and a measured
+  gap above 1 s snaps instead of blending. Server: `TickOrder` and `ack` survived `Room.start`,
+  so after a tick reset every input counted as a duplicate; now reset per round.
+- Decision: no classes online, everyone has every gun, like offline duels (the user's choice
+  for those in v3 M30; PROGRESS said online keeps them "until the online test"). Cause of the
+  missing SMG: a guest's seat started the round before its pick arrived (free choice), while
+  the host stayed limited to its class. `loadout` message gone, protocol 15 -> 16. The server
+  bot still takes one gun per round. Easy to bring back if classes are wanted later.
+- Rematch shows "Waiting for your opponent…" after the key press (it needs both players).
+- Wheel: with a limited gun set it always stepped forward. Now up = lower number, down =
+  higher, wrapping, for every set (`wheelSlot`).
+- Side buttons: real browser events (CDP, mouse captured) already worked for held actions, so
+  that part was not reproduced. Fixed: one-shot actions (clip, restart, debug) only listened to
+  the keyboard, and a quick click on reload could fall between two ticks. Settings are stored per
+  address, so bindings made on localhost are not on the live site. A mouse driver that
+  sends the browser's back command produces no mouse event at all and cannot be bound.
+- Settings: rebuilding the markup reset `.set-body`'s scroll on every chip or key; now kept.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

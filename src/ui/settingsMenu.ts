@@ -159,6 +159,7 @@ export class SettingsMenu {
         this.tab = el.dataset.tab as Tab;
         this.capture = null;
         this.render();
+        this.body().scrollTop = 0; // a new tab starts at its top
       } else if (what === 'reset') this.update({ ...defaultSettings }, true);
       else if (what === 'chstyle' && isCrosshairStyle(el.dataset.value)) {
         this.update({ crosshairStyle: el.dataset.value }, true);
@@ -275,6 +276,8 @@ export class SettingsMenu {
   }
 
   private render(): void {
+    // The markup is rebuilt below: without this every chosen chip or key jumps to the top.
+    const scrollTop = this.root.querySelector('.set-body')?.scrollTop ?? 0;
     const s = this.settings;
     const tab = this.tab;
     const sliders = SLIDERS.filter((x) => x[5] === tab)
@@ -331,6 +334,12 @@ export class SettingsMenu {
           <span class="set-credits">${CREDITS}</span>
         </div>
       </div>`;
+    this.body().scrollTop = scrollTop;
     this.refreshValues();
+  }
+
+  /** The part that scrolls: tabs and Back stay in view. */
+  private body(): HTMLElement {
+    return this.root.querySelector('.set-body') as HTMLElement;
   }
 }

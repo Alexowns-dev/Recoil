@@ -5,7 +5,6 @@ export interface OnlineStatus {
   title: string;
   detail: string;
   code?: string;
-  loadout?: string;
 }
 
 /** One blocking online screen, with shared room tools and explicit connection states. */
@@ -79,7 +78,6 @@ export class OnlineHud {
         </div>`
             : ''
         }
-        ${status.loadout ? '<div class="online-loadout"></div>' : ''}
         <div class="online-actions">${retry ? '<a class="menu-button primary online-retry">Try again</a>' : ''}
           <a class="menu-button online-back">Main menu</a></div>
       </section>`;
@@ -87,8 +85,6 @@ export class OnlineHud {
     (this.panel.querySelector('.online-status') as HTMLElement).textContent = status.detail;
     const code = this.panel.querySelector('.online-code');
     if (code) code.textContent = status.code ?? '';
-    const loadout = this.panel.querySelector('.online-loadout');
-    if (loadout) loadout.textContent = status.loadout ?? '';
     (this.panel.querySelector('.online-back') as HTMLAnchorElement).href = onlineMenuHref(
       window.location.href,
     );

@@ -1,62 +1,6 @@
-import { WeaponId } from '../sim/config';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
 import { showModeIntro } from './modeIntro';
-
-/**
- * The classes of an online duel round (v3 M29 playtest): the pistol always, with the sniper
- * or the SMG, the knife comes along. Offline duels have every gun (v3 M30 playtest). Stat bars of the class gun (0..1) and a one-line role.
- */
-export const DUEL_CLASSES: {
-  gun: number;
-  name: string;
-  role: string;
-  stats: [string, number][];
-}[] = [
-  {
-    gun: WeaponId.sniper,
-    name: 'Marksman',
-    role: 'Pistol + Sniper. One head shot kills: quickscope it',
-    stats: [
-      ['Damage', 1],
-      ['Fire rate', 0.12],
-      ['Range', 1],
-      ['Mobility', 0.6],
-    ],
-  },
-  {
-    gun: WeaponId.smg,
-    name: 'Rusher',
-    role: 'Pistol + SMG. Shreds up close, pull against the climb',
-    stats: [
-      ['Damage', 0.3],
-      ['Fire rate', 1],
-      ['Range', 0.35],
-      ['Mobility', 1],
-    ],
-  },
-];
-
-const PICK_KEY = 'kickflip.duelClass';
-
-/** The class picked last time (its gun, `WeaponId`; the Marksman if none). */
-export function loadPickedWeapon(): number {
-  try {
-    const saved = Number(localStorage.getItem(PICK_KEY));
-    if (DUEL_CLASSES.some((c) => c.gun === saved)) return saved;
-  } catch {
-    // Storage blocked.
-  }
-  return WeaponId.sniper;
-}
-
-export function savePickedWeapon(weapon: number): void {
-  try {
-    localStorage.setItem(PICK_KEY, String(weapon));
-  } catch {
-    // Not remembered.
-  }
-}
 
 export type FlowState = 'pick' | 'countdown' | 'playing' | 'over';
 

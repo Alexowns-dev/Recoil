@@ -2,6 +2,8 @@ import { TICK_RATE } from '../../sim/config';
 
 /** How strongly a new measurement moves the estimate (smooths jitter). */
 const BLEND = 0.1;
+/** One second off: not jitter any more. */
+const RESYNC_TICKS = TICK_RATE;
 
 /**
  * Estimates the server's current tick from pings and snapshots: a measurement says
@@ -36,8 +38,17 @@ export class ServerClock {
       return;
     }
     const current = this.tickAt(nowMs);
-    this.baseTick = current + (measured - current) * BLEND;
+    // Jitter is a few ticks. A big gap means the estimate is simply wrong: blending toward
+    // it would leave the client predicting far away from the server for minutes.
+    const off = Math.abs(measured - current) > RESYNC_TICKS;
+    this.baseTick = off ? measured : current + (measured - current) * BLEND;
     this.baseMs = nowMs;
+  }
+
+  /** The server's ticks start over or start running (a new round): trust this one. */
+  resync(serverTick: number, nowMs: number): void {
+    this.synced = false;
+    this.observe(serverTick, nowMs);
   }
 
   /** Estimated server tick (fractional) at `nowMs`. */

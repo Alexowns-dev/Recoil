@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { InputSampler } from './inputSampler';
+import { InputSampler, wheelSlot } from './inputSampler';
 import type { Keyboard } from './keyboard';
 import type { MouseLook } from './mouseLook';
 import { WeaponId } from '../sim/config';
 import { Buttons } from '../sim/types';
+
+describe('mouse wheel', () => {
+  const UP = -100;
+  const DOWN = 100;
+
+  it('goes up to the lower slot and down to the higher one, and wraps', () => {
+    expect(wheelSlot(1, UP, null)).toBe(0);
+    expect(wheelSlot(1, DOWN, null)).toBe(2);
+    expect(wheelSlot(0, UP, null)).toBe(3);
+    expect(wheelSlot(3, DOWN, null)).toBe(0);
+  });
+
+  it('keeps the direction when only some slots can be chosen', () => {
+    const slots = [WeaponId.knife, WeaponId.pistol, WeaponId.smg];
+    const sorted = [...slots].sort((a, b) => a - b);
+    expect(wheelSlot(sorted[1]!, UP, slots)).toBe(sorted[0]);
+    expect(wheelSlot(sorted[1]!, DOWN, slots)).toBe(sorted[2]);
+    expect(wheelSlot(sorted[0]!, UP, slots)).toBe(sorted[2]);
+    expect(wheelSlot(sorted[2]!, DOWN, slots)).toBe(sorted[0]);
+  });
+});
 
 describe('right mouse input', () => {
   it.each([WeaponId.knife, WeaponId.pistol])(

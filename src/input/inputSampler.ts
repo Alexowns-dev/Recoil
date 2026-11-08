@@ -8,6 +8,22 @@ import type { MouseLook } from './mouseLook';
 /** Two forward presses within this time start a sprint. */
 const DOUBLE_TAP_MS = 300;
 
+/**
+ * The slot the wheel selects: up goes to the lower number, down to the higher one, and past
+ * the end it wraps. `allowed`: only these slots can be chosen (null = all).
+ */
+export function wheelSlot(
+  current: number,
+  deltaY: number,
+  allowed: readonly number[] | null,
+): number {
+  const slots = allowed ? [...allowed].sort((a, b) => a - b) : null;
+  const count = slots ? slots.length : WEAPON_COUNT;
+  const step = deltaY > 0 ? 1 : count - 1;
+  if (!slots) return (current + step) % count;
+  return slots[(slots.indexOf(current) + step) % count] as number;
+}
+
 /** Turns the current keyboard/mouse state into one InputCmd per tick (reused object). */
 export class InputSampler {
   private readonly cmd = createInputCmd();
@@ -52,15 +68,7 @@ export class InputSampler {
       'wheel',
       (e) => {
         if (!this.look.enabled || e.deltaY === 0) return;
-        const slots = this.allowed;
-        if (slots) {
-          // Two weapons in a round: the wheel flips between them.
-          const i = slots.indexOf(this.weapon);
-          this.select(slots[(i + 1) % slots.length] as number);
-          return;
-        }
-        const step = e.deltaY > 0 ? 1 : WEAPON_COUNT - 1;
-        this.select((this.weapon + step) % WEAPON_COUNT);
+        this.select(wheelSlot(this.weapon, e.deltaY, this.allowed));
       },
       { passive: true },
     );
@@ -137,7 +145,7 @@ export class InputSampler {
     if (this.fireLatched || this.fireHeld) buttons |= Buttons.fire;
     if (this.aimHeld || (this.aimLatched && this.weapon === WeaponId.knife)) buttons |= Buttons.aim;
     // The restart key reloads; it only restarts where magazines never empty (practice).
-    if (this.held('restart')) buttons |= Buttons.reload;
+    if (this.heldOrTapped('restart')) buttons |= Buttons.reload;
     this.fireLatched = false;
     this.aimLatched = false;
     c.buttons = buttons | selectWeaponBits(this.weapon);
@@ -146,7 +154,7 @@ export class InputSampler {
 
   /** Forgets presses that happened while paused. */
   clearLatched(): void {
-    for (const code of [...this.bindings.jump, ...this.bindings.crouch])
+    for (const code of [...this.bindings.jump, ...this.bindings.crouch, ...this.bindings.restart])
       this.keys.consumePress(code);
     this.fireLatched = false;
     this.aimHeld = false;

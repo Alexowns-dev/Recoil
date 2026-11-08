@@ -170,11 +170,6 @@ export class NetClient {
     this.send({ t: 'rematch' });
   }
 
-  /** Picks the weapon for the next round (M21); the server takes it between rounds. */
-  setLoadout(weapon: number): void {
-    this.send({ t: 'loadout', weapon });
-  }
-
   receive(msg: ServerMsg): void {
     const now = this.now();
     switch (msg.t) {
@@ -188,7 +183,14 @@ export class NetClient {
         this.finished = false;
         this.nextTick = -1; // re-align with the server on the next snapshot
         this.pending.clear();
+        this.outbox = [];
         this.opponentBuffer.clear();
+        // The server's ticks count from here: a rematch starts over at 0, and while a host
+        // waited for an opponent they stood still. Old tick marks mean nothing any more.
+        this.clock.resync(msg.serverTick, now);
+        this.lastHitTick = -Infinity;
+        this.lastLifeTick = -Infinity;
+        this.lastLateTick = -Infinity;
         this.onStart?.();
         break;
       case 'pong': {

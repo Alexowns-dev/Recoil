@@ -46,8 +46,6 @@ interface Slot {
   rejected: number;
   late: number;
   wantsRematch: boolean;
-  /** Weapon for the next round (`WeaponId`, -1 = free choice), M21. */
-  loadout: number;
 }
 
 /**
@@ -144,7 +142,6 @@ export class Room {
       rejected: 0,
       late: 0,
       wantsRematch: false,
-      loadout: -1,
     };
     peer.send({
       t: 'welcome',
@@ -195,20 +192,6 @@ export class Room {
     }
   }
 
-  /** A player picks the weapon for the next round; only between rounds. */
-  setLoadout(index: number, weapon: number): void {
-    const slot = this.slots[index];
-    // A class (v3 M29): the sniper or the SMG next to the pistol.
-    if (
-      !slot ||
-      !Number.isInteger(weapon) ||
-      (weapon !== WeaponId.sniper && weapon !== WeaponId.smg)
-    )
-      return;
-    if (this.started && !this.mode.finished) return;
-    slot.loadout = weapon;
-  }
-
   rematch(index: number): void {
     const slot = this.slots[index];
     if (!slot || !this.mode.finished) return;
@@ -255,6 +238,9 @@ export class Room {
     for (const slot of people as Slot[]) {
       slot.wantsRematch = false;
       slot.queue.clear();
+      // The ticks start over: the marks of the last round would refuse every new input.
+      slot.order = new TickOrder();
+      slot.ack = -1;
       // Clients step the first ticks of a round idle; the server must match that.
       Object.assign(slot.cmd, createInputCmd());
       slot.viewTick = -1;
@@ -263,7 +249,7 @@ export class Room {
     this.mode.reseed(this.botSeed + (this.rounds + 1) * 7919);
     if (this.rounds > 0) this.bot?.newRound();
     this.session.restart();
-    // Each side plays the round with its picked weapon; the server bot takes one of its own.
+    // People have every gun, like offline duels; the server bot takes one of its own per round.
     const { entities } = this.session.world;
     for (let i = 0; i < 2; i++) {
       const e = entities[i] as EntityState;
@@ -271,7 +257,7 @@ export class Room {
       const skill = this.botLevel ? botDifficulties[this.botLevel] : null;
       const botClasses = skill ? skill.weapons.filter((w) => w !== WeaponId.pistol) : [];
       e.loadout = slot
-        ? slot.loadout
+        ? -1
         : skill
           ? (botClasses[this.rounds % Math.max(1, botClasses.length)] ?? WeaponId.pistol)
           : -1;

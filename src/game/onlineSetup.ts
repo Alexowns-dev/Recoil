@@ -1,4 +1,3 @@
-import { DUEL_CLASSES, loadPickedWeapon, savePickedWeapon } from '../ui/duelFlow';
 import type { Scene } from 'three';
 import type { GameAudio } from '../audio/gameAudio';
 import { LaggedPipe, lagFromUrl } from '../net/client/laggedPipe';
@@ -125,17 +124,8 @@ export function createOnlineSetup(
         : unavailableDetail,
     });
   });
-  // The class for the next round (v3 M29): 1 / 2 between rounds, sent to the server.
-  let weapon = loadPickedWeapon();
-  const pickWeapon = (w: number): void => {
-    weapon = w;
-    savePickedWeapon(w);
-    net.setLoadout(w);
-    if (onlineHud.visible && welcomed && !specificError && !transportClosed) showWaiting();
-    if (shownEnd) duelHud.showEnd(net.scores, endHint());
-  };
-  const className = (): string => DUEL_CLASSES.find((c) => c.gun === weapon)?.name ?? '';
   let opponentLeft = false;
+  let rematchAsked = false;
   const showWaiting = (left = opponentLeft): void =>
     onlineHud.setStatus({
       kind: left ? 'opponent-left' : 'waiting',
@@ -144,20 +134,22 @@ export function createOnlineSetup(
         ? 'Your room is still open. Invite another player to start a fresh duel.'
         : 'Your room is ready. Send the code or invite link to a friend.',
       code: net.code,
-      loadout: `Your class: ${className()} · Press 1 / 2 to change`,
     });
-  const endHint = (): string => `Next round: <b>${className()}</b> (1 / 2 to change) · R: rematch`;
+  // A rematch needs both players: say so instead of looking stuck after the key press.
+  const endHint = (): string =>
+    rematchAsked && !botLevel ? 'Waiting for your opponent…' : 'R: rematch';
+  const askRematch = (): void => {
+    if (!net.finished) return;
+    rematchAsked = true;
+    net.rematch();
+    if (shownEnd) duelHud.showEnd(net.scores, endHint());
+  };
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || (net.started && !net.finished)) return;
-    if (e.code === 'Digit1' || e.code === 'Digit2') {
-      const pick = DUEL_CLASSES[Number(e.code.slice(5)) - 1];
-      if (pick) pickWeapon(pick.gun);
-    } else if (e.code === 'KeyR' && net.finished) net.rematch();
+    if (!e.repeat && e.code === 'KeyR') askRematch();
   });
   net.onWelcome = () => {
     welcomed = true;
     clearTimeout(connectTimer);
-    net.setLoadout(weapon);
     if (!botLevel) showWaiting();
   };
   net.onError = (message) => {
@@ -179,9 +171,7 @@ export function createOnlineSetup(
     aim: null,
     onPlayerFacing: null,
     step: (cmd) => net.predict(cmd),
-    restart: () => {
-      if (net.finished) net.rematch();
-    },
+    restart: askRematch,
     attachPauseNote: (el) => onlineHud.mirrorTo(el),
     getOnline: () => ({
       code: net.code,
@@ -253,6 +243,7 @@ export function createOnlineSetup(
   };
   net.onStart = () => {
     opponentLeft = false;
+    rematchAsked = false;
     onlineHud.setStatus(null);
   };
   net.onSpawn = (yaw) => setup.onPlayerFacing?.(yaw);

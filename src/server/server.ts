@@ -172,8 +172,6 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
         room.onInput(seat, msg.cmds, nowMs);
       } else if (msg.t === 'rematch' && room) {
         room.rematch(seat);
-      } else if (msg.t === 'loadout' && room) {
-        room.setLoadout(seat, msg.weapon);
       }
     };
 
