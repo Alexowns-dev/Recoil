@@ -1757,7 +1757,8 @@
 - Deployment: volume `recoil_data` at `/data` (`compose.yaml`), guide has a backup section.
   **The privacy page must name this before it goes live** (player name, friend code, friends,
   last activity), which only the user can do.
-- Validation: see the milestone report; compose with the volume is untested without Docker.
+- Validation: `check` 534 tests, `build`, full `test:e2e` 113 of 113 in one run (installed Chrome, one
+  worker). Compose with the volume, Caddy and real players are untested: no Docker here.
 
 ## Decisions
 
