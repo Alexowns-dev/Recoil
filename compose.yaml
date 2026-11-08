@@ -19,9 +19,13 @@ services:
     environment:
       ALLOWED_ORIGINS: https://${RECOIL_DOMAIN:?RECOIL_DOMAIN missing, see ~/recoil/.env}
       TRUST_PROXY: '1'
+      DATA_DIR: /data
     read_only: true
     tmpfs:
       - /tmp
+    volumes:
+      # Friendships: the one thing here that outlives a deployment.
+      - recoil_data:/data
     cap_drop:
       - ALL
     security_opt:
@@ -54,5 +58,6 @@ services:
     logging: *logging
 
 volumes:
+  recoil_data:
   caddy_data:
   caddy_config:

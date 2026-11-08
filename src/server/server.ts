@@ -16,6 +16,8 @@ import { levels } from '../levels';
 import { botDifficulties, cloneConfig, defaultConfig, TICK_DT, type BotLevel } from '../sim/config';
 import { PROTOCOL_VERSION, type ClientMsg, type ServerMsg } from '../net/protocol';
 import { RateLimiter } from '../net/validate';
+import { IdentityStore } from './friends/identityStore';
+import { Presence, type FriendSession } from './friends/presence';
 import { ClientLedger, clientIp, DEFAULT_LIMITS, type ServerLimits } from './limits';
 import { Room, type Peer } from './room';
 import { serveStatic } from './staticFiles';
@@ -38,6 +40,8 @@ export interface ServerOptions {
   /** Behind our reverse proxy: take the visitor's address from X-Forwarded-For. */
   trustProxy?: boolean;
   limits?: Partial<ServerLimits>;
+  /** Where friendships are kept (survives restarts); null: in memory only. */
+  dataDir?: string | null;
 }
 
 export interface RunningServer {
@@ -51,6 +55,8 @@ interface Connection {
   alive: boolean;
   openedAtMs: number;
   room: Room | null;
+  /** A friends list connection stays without a room. */
+  friend: FriendSession | null;
 }
 
 function isClientMsg(value: unknown): value is ClientMsg {
@@ -65,6 +71,8 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
   const limits: Readonly<ServerLimits> = { ...DEFAULT_LIMITS, ...options.limits };
   const trustProxy = options.trustProxy ?? false;
   const rooms = new Map<string, Room>();
+  const identities = new IdentityStore(options.dataDir ?? null);
+  const presence = new Presence(identities, (code) => rooms.has(code));
   const roomIdleSince = new Map<Room, number>();
   const connections = new Set<Connection>();
   const ledger = new ClientLedger(limits, trustProxy);
@@ -111,7 +119,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
       ws.close(1013, 'server busy');
       return;
     }
-    const conn: Connection = { ws, alive: true, openedAtMs: now, room: null };
+    const conn: Connection = { ws, alive: true, openedAtMs: now, room: null, friend: null };
     connections.add(conn);
     ws.on('pong', () => {
       conn.alive = true;
@@ -193,7 +201,19 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
         return;
       }
       try {
-        handle(msg, nowMs);
+        if (msg.t.startsWith('f.')) {
+          conn.friend ??= {
+            send: (m) => {
+              if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(m));
+            },
+            close: (reason) => ws.close(1008, reason),
+            player: null,
+            status: 'menu',
+          };
+          presence.handle(conn.friend, msg as unknown as Record<string, unknown>, () =>
+            ledger.allowRoomRequest(ip, nowMs),
+          );
+        } else handle(msg, nowMs);
       } catch (error) {
         // A bug must cost this client its connection, not everybody their match.
         console.error('message handling failed', error);
@@ -204,6 +224,7 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     ws.on('close', () => {
       connections.delete(conn);
       ledger.release(ip, performance.now());
+      if (conn.friend) presence.detach(conn.friend);
       const { room } = conn;
       if (!room) return;
       room.leave(seat, peer);
@@ -244,7 +265,11 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
           conn.ws.terminate();
           continue;
         }
-        if (conn.room === null && now - conn.openedAtMs > limits.unseatedTimeoutMs) {
+        if (
+          conn.room === null &&
+          !conn.friend &&
+          now - conn.openedAtMs > limits.unseatedTimeoutMs
+        ) {
           conn.ws.close(1000, 'no room joined');
           continue;
         }
@@ -268,6 +293,8 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
     Math.min(limits.heartbeatMs, limits.unseatedTimeoutMs, limits.idleRoomTimeoutMs),
   );
 
+  const presenceTimer = setInterval(() => presence.tick(), 1000);
+
   return new Promise((resolveStart) => {
     http.listen(options.port, () => {
       const address = http.address();
@@ -279,6 +306,8 @@ export function startServer(options: ServerOptions): Promise<RunningServer> {
           new Promise((done) => {
             clearInterval(timer);
             clearInterval(housekeeping);
+            clearInterval(presenceTimer);
+            identities.flush();
             for (const client of wss.clients) client.terminate();
             wss.close();
             http.close(() => done());

@@ -10,6 +10,8 @@ ENV VITE_KICKFLIP_SERVER=same-host
 RUN npm run build
 ENV PORT=8787
 EXPOSE 8787
+# Friendships live on a volume mounted here; it takes over this folder's owner.
+RUN mkdir -p /data && chown node /data
 USER node
 # Directly with node, not npx: it needs no writable home and receives stop signals itself.
 CMD ["node", "--import", "tsx", "src/server/main.ts", "--static", "dist"]

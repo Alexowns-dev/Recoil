@@ -11,8 +11,10 @@ const allowedOrigins =
     .filter((o) => o !== '') ?? null;
 // TRUST_PROXY=1 only behind our reverse proxy, with the port closed to everyone else.
 const trustProxy = process.env.TRUST_PROXY === '1';
+// DATA_DIR=/data: friendships survive a restart. Unset: they last as long as the process.
+const dataDir = process.env.DATA_DIR ?? null;
 
-void startServer({ port, staticDir, allowedOrigins, trustProxy }).then((s) => {
+void startServer({ port, staticDir, allowedOrigins, trustProxy, dataDir }).then((s) => {
   console.log(`RECOIL server on :${s.port}${staticDir ? `, serving ${staticDir}` : ''}`);
   if (allowedOrigins) console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
   if (trustProxy) console.log('Behind a reverse proxy (TRUST_PROXY=1)');
