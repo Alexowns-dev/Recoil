@@ -28,7 +28,9 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - `npm run netsim`: online duels over simulated links, correction statistics (M8)
 - Brawl: `?level=foundry&mode=brawl&bot=hard` (v2 M24; any duel arena works)
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
-- Deployment: `docs/DEPLOY.md`, `Dockerfile`
+- `npm run roomcost`: CPU and bandwidth per online room, per arena
+- `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it
+- Deployment: `docs/VPS-ANLEITUNG.md` (German, step by step), `docs/DEPLOY.md`, `compose.yaml`
 
 ## Architecture rules
 

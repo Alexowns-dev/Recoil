@@ -70,7 +70,7 @@ try {
     const file = openSync(archive, 'r');
     const upload = spawnSync(
       'ssh',
-      [host, 'mkdir -p "$HOME/recoil" && cat > "$HOME/recoil/incoming.tar.gz"'],
+      [host, 'mkdir -p ~/recoil && cat > ~/recoil/incoming.tar.gz'],
       { stdio: [file, 'inherit', 'inherit'] },
     );
     closeSync(file);

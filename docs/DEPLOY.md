@@ -1,5 +1,9 @@
 # Deploying RECOIL
 
+**Setting up the VPS step by step (German, no prior knowledge needed): `docs/VPS-ANLEITUNG.md`.**
+That is the recommended way: `compose.yaml` (game + Caddy with HTTPS) and `npm run deploy`.
+This page is the general reference.
+
 Two parts:
 
 - **Client**: static files from `npm run build` (folder `dist/`). They work in any subfolder,
@@ -90,8 +94,12 @@ deciding):
 | ----------------- | ------------------------------------------------------------------------------- |
 | `PORT`            | Port (default 8787).                                                            |
 | `ALLOWED_ORIGINS` | Comma-separated pages that may connect, e.g. `https://example.com`. Unset: any. |
+| `TRUST_PROXY=1`   | Read the visitor's address from X-Forwarded-For. Only behind your own proxy.    |
 | `--static <dir>`  | Also serve the built client from `<dir>`.                                       |
 | `GET /health`     | `{"ok":true,"rooms":n}` for uptime checks.                                      |
+
+Limits (connections, rooms, messages, idle times) are in `src/server/limits.ts`. `npm run roomcost`
+shows what a room costs on the machine it runs on.
 
 ## Checking it
 

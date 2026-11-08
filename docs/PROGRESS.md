@@ -1599,6 +1599,43 @@
   640x360 containment. A final real two-client duel was rerun after file updates,
   with no concurrent edits, and passes. Tests read codes only after loading finishes.
 
+### Public server preparation (2026-11-08)
+
+- User bought a netcup VPS (Nuernberg, 2 vCores, 4 GB, Ubuntu 24.04) and wants the game online
+  on a subdomain; the website stays with its provider and links to it later (another session).
+  Domain name and first deployment are still open.
+- Server hardening. Measured before the fix: one `GET /%E0%A4` or one WebSocket message `null`
+  ended the whole process. Now: bad requests get a status code, bad messages an error;
+  socket errors (oversized message, invalid frame) stay with that client; a throwing handler
+  costs its connection, a throwing room only that room. Static files moved to
+  `staticFiles.ts` (GET/HEAD only, safe folder check).
+- Limits (`src/server/limits.ts`, values are decisions, not tuning): 400 connections, 12 per
+  address (IPv6 by /64), 100 rooms, 30 bot rooms, 30 create/join/inspect per minute and
+  address (also slows code guessing), 200 messages/s per connection (empty input batches
+  skipped the old input limit), 60 s without a seat, 15 min idle room, 15 s heartbeat,
+  1 MB send queue. `TRUST_PROXY=1` reads the last X-Forwarded-For entry; without a proxy
+  localhost is exempt, so dev and e2e behave as before. No gameplay or protocol change.
+- `Room.leave(index, peer)`: a late close of a kicked client cannot remove whoever took the seat.
+- `npm run roomcost` (no WebSocket/TLS overhead, dev machine; 2 fake clients firing): 0.17-0.80 ms
+  CPU per room-second with two people, 0.47-3.07 ms with a Hard bot (Skyline Hotel worst),
+  17-19 kB/s per player. So the 100 / 30 room caps stay far below one core. Rerun on the VPS.
+- Deployment: `compose.yaml` (game on 127.0.0.1:8787, read-only, no capabilities, 1 GB; Caddy
+  with automatic HTTPS, compression, cache headers), `deploy/Caddyfile`, `npm run deploy --
+  <ssh-host> [commit]` (git archive over SSH, no GitHub needed). German guide for a beginner:
+  `docs/VPS-ANLEITUNG.md`.
+  - Decision: Caddy in compose with host networking instead of installed on the host (one
+    command for everything) and instead of a published port (Docker's IPv6 proxy would show
+    all IPv6 visitors with one internal address and break the per-address limits).
+  - Decision: Ubuntu's docker.io packages, so automatic security updates cover Docker too.
+  - Decision: no access logs, no visitor addresses in logs.
+- Validation: `check` 485 tests in 70 files. Full `test:e2e` 99/99 in one run (installed
+  Chrome, one worker). Rehearsal without Docker: clean `git archive`, `npm ci`, `same-host`
+  build, the Dockerfile's command with `TRUST_PROXY` and `ALLOWED_ORIGINS`: page, assets and
+  health answer, bad URL 400, traversal 404, foreign origin 401, an online room with a server
+  bot loads in the browser without console errors.
+- Not verified, no Docker or server here: the image build on Linux, read-only container, Caddy
+  and its certificate, DNS, the guide's commands on a real VPS, real internet latency.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1702,6 +1739,10 @@
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- Public server: `compose.yaml`, `deploy/Caddyfile` and `docs/VPS-ANLEITUNG.md` have not run on a
+  real server yet. The game links to no imprint or privacy page (user to check before going
+  public). Client errors such as "server is full" were tested at protocol level only.
 
 - Menu refresh and map-specific round lengths need user playtesting. Fresh High
   builds still need procedural texture/light preparation (Freighter about 3.3 s
@@ -1808,9 +1849,11 @@
 
 ## Next step
 
-- Stop after the online-menu redesign. Review creating/joining rooms, copying a
-  code/link and retrying after an unavailable server or dropped connection. No
-  further gameplay, graphics or tuning changes without the user's next task.
+- User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
+  Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
+- Still open from before: review of creating/joining rooms, copying a code/link and retrying
+  after an unavailable server or dropped connection. No further gameplay, graphics or tuning
+  changes without the user's next task.
 - Tuning proposals from v2 M22 (not applied): see the milestone report.
 - Still open from v1: website upload (`docs/DEPLOY.md`), the game server when the user
   decides, weapon tuning after real duels, course-1 medal times from real runs.
