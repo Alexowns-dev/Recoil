@@ -9,8 +9,16 @@ const allowedOrigins =
   process.env.ALLOWED_ORIGINS?.split(',')
     .map((o) => o.trim())
     .filter((o) => o !== '') ?? null;
+// TRUST_PROXY=1 only behind our reverse proxy, with the port closed to everyone else.
+const trustProxy = process.env.TRUST_PROXY === '1';
 
-void startServer({ port, staticDir, allowedOrigins }).then((s) => {
+void startServer({ port, staticDir, allowedOrigins, trustProxy }).then((s) => {
   console.log(`RECOIL server on :${s.port}${staticDir ? `, serving ${staticDir}` : ''}`);
   if (allowedOrigins) console.log(`Allowed origins: ${allowedOrigins.join(', ')}`);
+  if (trustProxy) console.log('Behind a reverse proxy (TRUST_PROXY=1)');
+  const stop = (): void => {
+    void s.close().then(() => process.exit(0));
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 });

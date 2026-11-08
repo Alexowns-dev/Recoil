@@ -159,10 +159,21 @@ export class Room {
     return index;
   }
 
-  leave(index: number): void {
+  /** With `peer`, a late close of a kicked client cannot remove who took its seat since. */
+  leave(index: number, peer?: Peer): void {
+    const slot = this.slots[index];
+    if (peer && slot?.peer !== peer) return;
     this.slots[index] = null;
     this.started = false;
     this.slots[index === 0 ? 1 : 0]?.peer.send({ t: 'opponentLeft' });
+  }
+
+  /** Ends the room for everybody in it, with a message they can read. */
+  closeAll(message: string): void {
+    for (const slot of this.slots) {
+      slot?.peer.send({ t: 'error', message });
+      slot?.peer.close('room closed');
+    }
   }
 
   /** Never trusts the client: bad, duplicate, too-far-ahead or flooding inputs are dropped. */
