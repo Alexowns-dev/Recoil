@@ -1,0 +1,58 @@
+# The public server: the game on localhost only, Caddy in front with HTTPS.
+# Step by step: docs/VPS-ANLEITUNG.md. RECOIL_DOMAIN comes from ~/recoil/.env on the server.
+name: recoil
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: '3'
+
+services:
+  game:
+    build: .
+    restart: unless-stopped
+    init: true
+    # Reachable only through Caddy: TRUST_PROXY believes the header Caddy sets.
+    ports:
+      - '127.0.0.1:8787:8787'
+    environment:
+      ALLOWED_ORIGINS: https://${RECOIL_DOMAIN:?RECOIL_DOMAIN missing, see ~/recoil/.env}
+      TRUST_PROXY: '1'
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    # Host network: otherwise visitors over IPv6 would all appear with one internal address,
+    # and the per-visitor limits in the game server would count them as one person.
+    network_mode: host
+    environment:
+      RECOIL_DOMAIN: ${RECOIL_DOMAIN:?RECOIL_DOMAIN missing, see ~/recoil/.env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
