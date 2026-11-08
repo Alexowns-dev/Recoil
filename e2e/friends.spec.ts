@@ -1,7 +1,14 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
+
+// Each player has a browser of its own: left open, they would keep rendering and slow the next tests.
+const opened: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(opened.splice(0).map((c) => c.close()));
+});
 
 async function player(browser: Browser, name: string): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  opened.push(ctx);
   await ctx.addInitScript((n) => {
     const key = 'kickflip.profile.v1';
     if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({ name: n }));

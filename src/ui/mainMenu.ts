@@ -177,7 +177,7 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="mm-tab active" data-click="play-tab">Play</button>
         <button class="mm-tab" data-click="locker">Locker</button>
         <button class="mm-tab" data-click="clips">Clips</button>
-        ${onlineEnabled() ? '<button class="mm-tab" data-click="friends">Friends<span class="new-badge friends-count" hidden></span></button>' : ''}
+        ${onlineEnabled() ? '<button class="mm-tab" data-click="friends">Friends<span class="friends-count" hidden></span></button>' : ''}
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>

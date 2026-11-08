@@ -25,9 +25,7 @@ const savedClips = (page: import('@playwright/test').Page): Promise<number> =>
       }),
   );
 
-test('K keeps a clip of an online duel, and it plays without a connection @solo', async ({
-  page,
-}) => {
+test('K keeps a clip of an online duel, and it plays without a room @solo', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.setViewportSize({ width: 640, height: 360 });
@@ -41,13 +39,18 @@ test('K keeps a clip of an online duel, and it plays without a connection @solo'
   expect(await savedClips(page)).toBe(1);
 
   await page.goto('/?menu=clips');
+  // Earlier tests may still hold rooms: watching must not add one.
+  const rooms = async (): Promise<number> => {
+    const health = await page.request.get('http://localhost:8787/health');
+    return ((await health.json()) as { rooms: number }).rooms;
+  };
+  const before = await rooms();
   await expect(page.locator('.clips-grid')).toContainText('Online duel', { timeout: 15_000 });
-  const sockets: string[] = [];
-  page.on('websocket', (ws) => sockets.push(ws.url()));
   await page.getByRole('button', { name: /watch/i }).first().click();
   await expect(page).toHaveURL(/clip=/);
   await page.waitForFunction(() => document.querySelector('canvas') !== null);
   await page.waitForTimeout(1500);
-  expect(sockets.filter((u) => !u.includes('5173'))).toEqual([]);
+  // Watching opens no room on the server (the friends connection stays, that is no match).
+  expect(await rooms()).toBeLessThanOrEqual(before);
   expect(errors).toEqual([]);
 });

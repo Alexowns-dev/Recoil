@@ -198,6 +198,15 @@
 
 .mm .mm-tab .friends-count {
   margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 8px;
+  background: var(--gold, #e6bc78);
+  color: #1b1712;
+  font-size: 10px;
+  font-weight: 800;
+}
+.mm .mm-tab .friends-count[hidden] {
+  display: none;
 }
 
 .invite-card {
