@@ -68,11 +68,9 @@ try {
     console.log(serverScript);
   } else {
     const file = openSync(archive, 'r');
-    const upload = spawnSync(
-      'ssh',
-      [host, 'mkdir -p ~/recoil && cat > ~/recoil/incoming.tar.gz'],
-      { stdio: [file, 'inherit', 'inherit'] },
-    );
+    const upload = spawnSync('ssh', [host, 'mkdir -p ~/recoil && cat > ~/recoil/incoming.tar.gz'], {
+      stdio: [file, 'inherit', 'inherit'],
+    });
     closeSync(file);
     if (upload.status !== 0) throw new Error('Upload over SSH failed (see the message above).');
     const run = spawnSync('ssh', [host, 'bash -s'], {
