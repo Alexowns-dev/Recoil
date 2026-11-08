@@ -17,6 +17,7 @@ import { Locker } from './locker';
 import { OnlineMenu } from './onlineMenu';
 import { MenuStage } from './menuStage';
 import { SettingsMenu } from './settingsMenu';
+import { legalLinksHtml } from './legalLinks';
 import { VERSION } from './version';
 import {
   arenaCards,
@@ -199,6 +200,7 @@ export function startMainMenu(root: HTMLElement): void {
       <div class="lobby-practice" data-view="practice">${practicePane(records)}</div>
     </aside>
     <aside class="arena-info" data-view="fight"></aside>
+    ${legalLinksHtml('mm-legal')}
     <div class="mm-picker" data-picker="mode" hidden>
       <div class="picker-panel">
         <header><h2>Game mode</h2><button class="picker-close" data-click="close-picker" aria-label="Close">×</button></header>

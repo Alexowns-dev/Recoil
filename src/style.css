@@ -4744,11 +4744,7 @@ body {
 
 .mm .mode-card.active {
   border-color: var(--mode);
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--mode) 19%, #191613),
-    #151210
-  );
+  background: linear-gradient(90deg, color-mix(in srgb, var(--mode) 19%, #191613), #151210);
   box-shadow:
     0 0 0 1px var(--mode),
     0 8px 24px rgba(0, 0, 0, 0.35);
@@ -5034,6 +5030,40 @@ body {
   position: static;
   font-size: 11px;
   opacity: 0.4;
+}
+
+/* Imprint and privacy: a footer row under the lobby, so it never covers a button. */
+.mm-legal,
+.pause-legal {
+  display: flex;
+  gap: 18px;
+  font-size: 11.5px;
+}
+
+.mm-legal {
+  grid-column: 1 / -1;
+  grid-row: 3;
+  padding: 4px 36px 12px;
+}
+
+.pause-legal {
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.mm-legal a,
+.pause-legal a {
+  color: inherit;
+  opacity: 0.55;
+  text-decoration: none;
+}
+
+.mm-legal a:hover,
+.pause-legal a:hover,
+.mm-legal a:focus-visible,
+.pause-legal a:focus-visible {
+  opacity: 0.95;
+  text-decoration: underline;
 }
 
 .mm-lobby {

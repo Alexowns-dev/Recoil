@@ -1,3 +1,5 @@
+import { legalLinksHtml } from './legalLinks';
+
 export interface PauseMenuActions {
   resume(): void;
   restart(): void;
@@ -50,6 +52,7 @@ export class PauseMenu {
         </div>
         ${hint ? `<p class="pause-tip">${hint}</p>` : ''}
         <p class="pause-error" hidden></p>
+        ${legalLinksHtml('pause-legal')}
       </div>`;
     this.error = this.root.querySelector('.pause-error') as HTMLParagraphElement;
     this.panel = this.root.querySelector('.pause-panel') as HTMLDivElement;

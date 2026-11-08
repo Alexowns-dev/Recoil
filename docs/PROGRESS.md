@@ -1621,7 +1621,7 @@
   17-19 kB/s per player. So the 100 / 30 room caps stay far below one core. Rerun on the VPS.
 - Deployment: `compose.yaml` (game on 127.0.0.1:8787, read-only, no capabilities, 1 GB; Caddy
   with automatic HTTPS, compression, cache headers), `deploy/Caddyfile`, `npm run deploy --
-  <ssh-host> [commit]` (git archive over SSH, no GitHub needed). German guide for a beginner:
+<ssh-host> [commit]` (git archive over SSH, no GitHub needed). German guide for a beginner:
   `docs/VPS-ANLEITUNG.md`.
   - Decision: Caddy in compose with host networking instead of installed on the host (one
     command for everything) and instead of a published port (Docker's IPv6 proxy would show
@@ -1635,6 +1635,26 @@
   bot loads in the browser without console errors.
 - Not verified, no Docker or server here: the image build on Linux, read-only container, Caddy
   and its certificate, DNS, the guide's commands on a real VPS, real internet latency.
+
+### Imprint and privacy links, live-site check (2026-11-08)
+
+- The game is live at https://recoil.alexgaitanidis.de (VPS, Caddy, compose) and the portfolio
+  links to it (no iframe). User request: permanent "Impressum" and "Datenschutz" links
+  (https://alexgaitanidis.de/impressum.html, .../datenschutz.html#recoil), new tab with
+  `rel="noopener"`, also in the pause menu. Done in `src/ui/legalLinks.ts`: a footer row
+  under the lobby in the main menu (grid row 3, so it never covers a button; the column
+  scrolls above it, also at 960 x 540) and a line under the pause panel. Storage keys and
+  saved data untouched. Tests: unit test, `e2e/legal.spec.ts` (hrefs, new tab, visible without
+  scrolling at 1280 x 720 and 960 x 540, pause menu). Needs a deploy to go live.
+- User feels the game runs "less clean" since the server. Measured (installed Chrome,
+  RTX 3060, headless, 1600 x 900, same build): live site vs local production build show no
+  difference. First frame: menu first visit ~1.9-2.0 s (empty cache), later 0.43-0.46 s; game
+  0.3-0.6 s; 2-3 frame gaps above 34 ms (worst 0.1-0.4 s) in the first seconds, the same
+  locally; then ~200 FPS with the uncapped headless loop. Served: zstd/gzip (JS 477 kB instead
+  of 1.27 MB), assets cached for a year, response ~0.1 s. So the server path adds nothing
+  measurable. Not measured: frame pacing inside a running match, other browsers and GPUs.
+  Likely causes still open: an empty IndexedDB cache on the new address (first visit), the
+  load-time hitches above, or changes in the latest commits.
 
 ## Decisions
 
