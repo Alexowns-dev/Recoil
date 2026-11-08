@@ -547,8 +547,28 @@ body {
 }
 
 .pause-overlay .pause-panel {
+  flex: none;
+  /* Centered while it fits; in a low window the overlay scrolls from the top. */
+  margin: auto;
   text-align: left;
   cursor: default;
+}
+
+.pause-overlay {
+  overflow-y: auto;
+}
+
+@media (max-height: 720px) {
+  .pause-overlay .pause-panel {
+    padding-block: 18px;
+  }
+  .pause-overlay .pause-panel h1 {
+    margin-bottom: 4px;
+    font-size: 36px;
+  }
+  .pause-overlay .pause-panel .menu-button {
+    padding-block: 8px;
+  }
 }
 
 .settings-grid {
@@ -5840,7 +5860,8 @@ body {
   visibility: hidden;
 }
 
-.duel-mode > :is(.settings-menu, .guide-menu) {
+/* Opened from the pause menu in every mode: above its overlay, whose backdrop click resumes. */
+:is(.settings-menu, .guide-menu) {
   z-index: 11;
 }
 

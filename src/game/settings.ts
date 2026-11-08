@@ -53,6 +53,8 @@ export interface Settings {
   /** Lower the resolution a little when the frame rate drops. */
   dynamicRes: boolean;
   showFps: boolean;
+  /** Capturing the mouse also fills the screen. */
+  fullscreen: boolean;
   /** Own hits show their damage over the target (v2 M26). */
   damageNumbers: boolean;
   /** Radar top left in duels, Brawl and TDM (v2 M27). */
@@ -96,6 +98,7 @@ export const defaultSettings: Settings = {
   quality: 'auto',
   dynamicRes: false,
   showFps: false,
+  fullscreen: true,
   damageNumbers: true,
   minimap: true,
   bindings: defaultBindings,
@@ -150,6 +153,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     quality: isQualitySetting(r.quality) ? r.quality : d.quality,
     dynamicRes: v3 ? bool(r.dynamicRes, d.dynamicRes) : d.dynamicRes,
     showFps: bool(r.showFps, d.showFps),
+    fullscreen: bool(r.fullscreen, d.fullscreen),
     damageNumbers: bool(r.damageNumbers, d.damageNumbers),
     minimap: bool(r.minimap, d.minimap),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),

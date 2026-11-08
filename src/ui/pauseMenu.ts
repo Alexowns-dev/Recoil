@@ -5,6 +5,7 @@ export interface PauseMenuActions {
   restart(): void;
   settings(): void;
   guide(): void;
+  fullscreen(): void;
   tuning(): void;
   mainMenu(): void;
 }
@@ -47,6 +48,7 @@ export class PauseMenu {
           <button class="menu-button" data-click="restart">${restartLabel}</button>
           <button class="menu-button" data-click="settings">Settings</button>
           <button class="menu-button" data-click="guide">How to play</button>
+          <button class="menu-button subtle pause-fullscreen" data-click="fullscreen">Fullscreen</button>
           ${showTuning ? '<button class="menu-button subtle" data-click="tuning">Tuning (developer)</button>' : ''}
           <button class="menu-button subtle" data-click="mainMenu">Main menu</button>
         </div>
@@ -62,6 +64,12 @@ export class PauseMenu {
       if (what && what in actions) actions[what as keyof PauseMenuActions]();
       else if (e.target === this.root) actions.resume(); // backdrop
     });
+    const fullscreen = this.root.querySelector('.pause-fullscreen') as HTMLButtonElement;
+    const showFullscreenState = (): void => {
+      fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+    };
+    document.addEventListener('fullscreenchange', showFullscreenState);
+    showFullscreenState();
     parent.appendChild(this.root);
   }
 

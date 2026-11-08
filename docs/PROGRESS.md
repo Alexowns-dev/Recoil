@@ -1656,6 +1656,27 @@
   Likely causes still open: an empty IndexedDB cache on the new address (first visit), the
   load-time hitches above, or changes in the latest commits.
 
+### Fullscreen and pause-menu fixes (2026-11-08)
+
+- User: pressing Play on the portfolio no longer gives fullscreen (the game now opens as a
+  plain tab on its own address). The game had no fullscreen of its own. New
+  `src/input/fullscreen.ts`, setting `fullscreen` (Video tab, default on, also for saved
+  settings), a pause-menu button that also changes the setting. Capturing the mouse asks for
+  both in one click. Decisions: default on and no `?fullscreen=1` link parameter, because
+  every page load ends fullscreen anyway (main menu -> level, next map), so the game has
+  to ask at each start; the pointer lock is requested first because fullscreen uses up
+  the click. Keyboard Lock on Escape (Chrome, Edge): Esc only pauses and stays in fullscreen,
+  holding it leaves; the page releases the mouse itself, which also avoids Chrome's second of
+  refused re-lock after Esc.
+- Bug found by the new test, live since 39d77f4 (2026-11-05): the rule lifting settings and
+  guide over the pause overlay only applied to `.duel-mode`, so in playground, time trials and
+  aim training their clicks reached the backdrop and resumed the game. Now in every mode.
+- Pause overlay scrolls in a low window (it was centered and cut off top and bottom), and
+  is more compact up to 720 px height.
+- Not verified: Playwright's key presses never reach the browser's own Esc handling, so
+  Esc and hold-to-exit need a real test by hand. Firefox and Safari have no Keyboard Lock
+  (Esc there leaves fullscreen too) and were not tested.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in

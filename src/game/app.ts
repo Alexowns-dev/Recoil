@@ -60,6 +60,12 @@ import { parseAimMode } from './modes/aimTraining';
 import { createOnlineSetup } from './onlineSetup';
 import { activeSkin, loadProgress } from './skins';
 import { gunSensitivity, loadSettings, saveSettings, type Settings } from './settings';
+import {
+  enterFullscreen,
+  exitFullscreen,
+  installEscapeRelease,
+  isFullscreen,
+} from '../input/fullscreen';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 import { activeStyle } from '../render/style';
 
@@ -319,6 +325,7 @@ export function startApp(
     monitor.configure(s.dynamicRes, s.showFps);
     damageNumbers.enabled = s.damageNumbers;
     if (minimap) minimap.enabled = s.minimap;
+    if (!s.fullscreen) exitFullscreen();
     saveSettings(s);
   };
   const monitor = new FrameMonitor(ctx, hudEl, settings.quality, isTestMode());
@@ -363,7 +370,7 @@ export function startApp(
           startRound: () => restart(),
           requestLock: () => {
             audioEngine.unlock();
-            if (!testMode) void lock.request();
+            if (!testMode) void captureMouse();
           },
           releaseLock: () => document.exitPointerLock?.(),
           mainMenu: () => {
@@ -382,7 +389,7 @@ export function startApp(
           startRound: () => restart(),
           requestLock: () => {
             audioEngine.unlock();
-            if (!testMode) void lock.request();
+            if (!testMode) void captureMouse();
           },
           releaseLock: () => document.exitPointerLock?.(),
           mainMenu: () => {
@@ -401,7 +408,7 @@ export function startApp(
           startRound: () => restart(),
           requestLock: () => {
             audioEngine.unlock();
-            if (!testMode) void lock.request();
+            if (!testMode) void captureMouse();
           },
           releaseLock: () => document.exitPointerLock?.(),
           mainMenu: () => {
@@ -497,6 +504,13 @@ export function startApp(
       sampler.clearLatched();
     }
   });
+  installEscapeRelease();
+  // Both need the click that started this; the lock first, as fullscreen uses the click up.
+  const captureMouse = async (): Promise<string | null> => {
+    const locking = lock.request();
+    if (settings.fullscreen) void enterFullscreen();
+    return locking;
+  };
   const pauseMenu = new PauseMenu(
     root,
     online
@@ -509,7 +523,14 @@ export function startApp(
     {
       resume: () => {
         audioEngine.unlock(); // browsers only allow audio after a user gesture
-        void lock.request().then((error) => pauseMenu.setError(error));
+        void captureMouse().then((error) => pauseMenu.setError(error));
+      },
+      fullscreen: () => {
+        // The button says what happens now, and the next start keeps to it.
+        const on = !isFullscreen();
+        applySettings({ ...settings, fullscreen: on });
+        settingsMenu.sync(settings);
+        if (on) void enterFullscreen();
       },
       restart: () => {
         // Duels go back to the weapon pick.

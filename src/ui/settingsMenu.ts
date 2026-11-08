@@ -57,6 +57,7 @@ type ToggleKey =
   | 'crosshairDynamic'
   | 'dynamicRes'
   | 'showFps'
+  | 'fullscreen'
   | 'damageNumbers'
   | 'minimap';
 
@@ -95,6 +96,7 @@ const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
   ['crosshairOpacity', 'Opacity', ...CROSSHAIR_OPACITY_RANGE, 0.05, 'crosshair'],
 ];
 const TOGGLES: [ToggleKey, string, string, Tab][] = [
+  ['fullscreen', 'Fullscreen', 'Starting to play fills the screen', 'video'],
   ['doubleTapSprint', 'Double-tap to sprint', 'Tap forward twice to sprint', 'controls'],
   ['autoHop', 'Auto-hop', 'Hold jump to hop again on landing', 'controls'],
   ['speedLines', 'Speed lines', 'Streaks at the edges at high speed', 'video'],
@@ -218,6 +220,12 @@ export class SettingsMenu {
   setVisible(on: boolean): void {
     this.root.hidden = !on;
     if (!on) this.capture = null;
+  }
+
+  /** Takes over a change made elsewhere (the pause menu's fullscreen button). */
+  sync(settings: Settings): void {
+    this.settings = settings;
+    this.render();
   }
 
   private update(patch: Partial<Settings>, rerender = false): void {
