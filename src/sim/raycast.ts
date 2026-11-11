@@ -1,9 +1,13 @@
 import type { BodyExtents } from './collision';
+import { cellX, cellZ, gridOf, type BoxGrid } from './grid';
 import type { Box, Vec3 } from './types';
 import { vec3 } from './vec';
 
 /** Result of the last `raycast*` call, reused (no allocations). Normal points out of the hit surface. */
 export const rayHit = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, entity: -1, box: -1 };
+
+/** m of slack when deciding that the rest of the ray's cells are behind the nearest hit. */
+const WALK_SLACK = 0.02;
 
 // Scratch for one slab test.
 const slab = { t: 0, axis: -1, sign: 0 };
@@ -83,11 +87,93 @@ export function raycastLevel(
   rayHit.t = maxT;
   rayHit.entity = -1;
   rayHit.box = -1;
-  for (let i = 0; i < boxes.length; i++) {
+  const grid = gridOf(boxes);
+  if (grid) walkGrid(grid, o, d, boxes, maxT);
+  for (let i = grid ? grid.count : 0; i < boxes.length; i++) {
     const b = boxes[i] as Box;
     if (rayVsBox(o, d, b.min, b.max, rayHit.t)) take(-1, d, i);
   }
   return rayHit.hit;
+}
+
+// Scratch of the walk (object fields: no boxed doubles).
+const walk = { tx: 0, tz: 0, x: 0, z: 0 };
+
+/**
+ * The ray through the grid, cell by cell from its origin, testing each cell's boxes once.
+ * The loop over all boxes kept the last of several boxes hit at the same distance; here the
+ * order differs, so that rule is spelled out: nearer wins, and at equal distance the higher
+ * index. It stops once the next cell starts beyond the nearest hit.
+ */
+function walkGrid(
+  g: BoxGrid,
+  o: Readonly<Vec3>,
+  d: Readonly<Vec3>,
+  boxes: readonly Box[],
+  maxT: number,
+): void {
+  const { cell, nx, nz, start, items, stamp } = g;
+  const maxX = g.minX + nx * cell;
+  const maxZ = g.minZ + nz * cell;
+  // Where the ray is inside the grid's rectangle: t0 .. t1.
+  let t0 = 0;
+  let t1 = maxT;
+  for (let axis = 0; axis < 2; axis++) {
+    const oa = axis === 0 ? o.x : o.z;
+    const da = axis === 0 ? d.x : d.z;
+    const lo = axis === 0 ? g.minX : g.minZ;
+    const hi = axis === 0 ? maxX : maxZ;
+    if (da === 0) {
+      if (oa < lo || oa > hi) return;
+      continue;
+    }
+    const a = (lo - oa) / da;
+    const b = (hi - oa) / da;
+    const near = a < b ? a : b;
+    const far = a < b ? b : a;
+    if (near > t0) t0 = near;
+    if (far < t1) t1 = far;
+  }
+  if (t0 > t1) return;
+  walk.x = o.x + d.x * t0;
+  walk.z = o.z + d.z * t0;
+  let cx = cellX(g, walk.x);
+  let cz = cellZ(g, walk.z);
+  const stepX = d.x > 0 ? 1 : -1;
+  const stepZ = d.z > 0 ? 1 : -1;
+  // Distance along the ray to the next cell border on each axis, and between borders.
+  const dtx = d.x === 0 ? Infinity : cell / Math.abs(d.x);
+  const dtz = d.z === 0 ? Infinity : cell / Math.abs(d.z);
+  walk.tx = d.x === 0 ? Infinity : (g.minX + (cx + (d.x > 0 ? 1 : 0)) * cell - o.x) / d.x;
+  walk.tz = d.z === 0 ? Infinity : (g.minZ + (cz + (d.z > 0 ? 1 : 0)) * cell - o.z) / d.z;
+  const id = ++g.query;
+  let enter: number;
+  for (;;) {
+    const c = cz * nx + cx;
+    const end = start[c + 1] as number;
+    for (let k = start[c] as number; k < end; k++) {
+      const i = items[k] as number;
+      if (stamp[i] === id) continue;
+      stamp[i] = id;
+      const b = boxes[i] as Box;
+      if (!rayVsBox(o, d, b.min, b.max, rayHit.t)) continue;
+      if (!rayHit.hit || slab.t < rayHit.t || i > rayHit.box) take(-1, d, i);
+    }
+    // On to the neighbor the ray enters next.
+    if (walk.tx < walk.tz) {
+      enter = walk.tx;
+      walk.tx += dtx;
+      cx += stepX;
+      if (cx < 0 || cx >= nx) return;
+    } else {
+      enter = walk.tz;
+      walk.tz += dtz;
+      cz += stepZ;
+      if (cz < 0 || cz >= nz) return;
+    }
+    // A cell border is only known to float precision: a little slack before giving up.
+    if (enter > rayHit.t + WALK_SLACK || enter > t1 + WALK_SLACK) return;
+  }
 }
 
 /**

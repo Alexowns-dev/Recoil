@@ -1,5 +1,6 @@
 import { defaultConfig, TICK_RATE, WEAPON_COUNT, type GameConfig, type GunConfig } from './config';
 import { createDynamicState, type DynamicState } from './dynamicState';
+import { indexBoxes } from './grid';
 import type { EntityState, LevelDef, ShotEvent, SimEvent, Vec3 } from './types';
 import { vec3 } from './vec';
 
@@ -66,7 +67,7 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
     value: 0,
     other: -1,
   }));
-  return {
+  const world: World = {
     tick: 0,
     level,
     config,
@@ -78,6 +79,10 @@ export function createWorld(level: LevelDef, config: GameConfig): World {
     hitPosition: null,
     dynamic: createDynamicState(level, TICK_RATE),
   };
+  // Static boxes go into a grid once: collisions and shots then only look nearby.
+  indexBoxes(level.boxes);
+  indexBoxes(world.dynamic.solids, level.boxes.length);
+  return world;
 }
 
 export function createEntity(

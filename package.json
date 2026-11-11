@@ -20,6 +20,7 @@
     "dev:server": "tsx watch src/server/main.ts",
     "netsim": "tsx tools/netsim.ts",
     "roomcost": "tsx tools/roomcost.ts",
+    "perf": "tsx tools/perf.ts",
     "deploy": "tsx tools/deploy.ts",
     "brawls": "tsx tools/brawlsweep.ts",
     "tdms": "tsx tools/tdmsweep.ts",
