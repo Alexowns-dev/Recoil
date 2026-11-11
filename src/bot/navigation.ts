@@ -23,6 +23,12 @@ function flatDist(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
 const from = { x: 0, y: 0, z: 0 };
 const dir = { x: 0, y: 0, z: 0 };
 
+/** Which waypoints see each other, per waypoint list (with the boxes and eye height it was made for). */
+const seesCache = new WeakMap<
+  readonly Waypoint[],
+  { boxes: readonly Box[]; eye: number; sees: Uint8Array }
+>();
+
 /**
  * Follows a path over the waypoint graph (Dijkstra). M22: each life rolls its own cost
  * per waypoint, so a bot does not always take the same (shortest) way; a threat makes
@@ -49,12 +55,22 @@ export class Navigator {
   ) {
     const n = waypoints.length;
     this.n = n;
+    const eye = config?.body.eyeHeight ?? 1.6;
+    // Every bot of a match asks for the same table: computed once, never written again.
+    const known = seesCache.get(waypoints);
+    if (known && known.boxes === boxes && known.eye === eye) {
+      this.sees = known.sees;
+      this.mul = new Float64Array(n).fill(1);
+      this.dist = new Float64Array(n);
+      this.prev = new Int32Array(n);
+      this.done = new Uint8Array(n);
+      return;
+    }
     this.sees = new Uint8Array(n * n).fill(1);
     this.mul = new Float64Array(n).fill(1);
     this.dist = new Float64Array(n);
     this.prev = new Int32Array(n);
     this.done = new Uint8Array(n);
-    const eye = config?.body.eyeHeight ?? 1.6;
     for (let i = 0; i < n; i++) {
       for (let j = i + 1; j < n; j++) {
         const a = (waypoints[i] as Waypoint).pos;
@@ -75,6 +91,7 @@ export class Navigator {
         this.sees[j * n + i] = v;
       }
     }
+    seesCache.set(waypoints, { boxes, eye, sees: this.sees });
   }
 
   get count(): number {
