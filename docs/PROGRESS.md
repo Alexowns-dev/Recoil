@@ -1860,9 +1860,11 @@
 - Measured (RTX 3060, 1600 x 900, built game): first visit 4.0 s to the first frame on High
   (2.6 s Low), again 1.05 s (0.88 s); draw calls 29-70 over 23 views of the island alone,
   110-121 with 30 robots in a Brawl; frames at the 5.0 ms cap, in a live 30-bot Brawl p99
-  8.6 ms, worst 14.6 ms, none above 20 ms in 10 s. Sim + 30 hard bots: 0.69 ms per tick mean
-  before the graph grew to 2439 waypoints (see `npm run perf` for the current number). JS heap
+  8.6 ms, worst 14.6 ms, none above 20 ms in 10 s. Sim + 30 hard bots (`npm run perf`): 0.72 ms per tick
+  mean, p99 5.3 ms, worst 121 ms (the first tick). JS heap
   204 MB after a GC (Freighter TDM: 110 MB): 48 MB vertex data until uploaded, 55 MB light.
+- Validation: `npm run check` 714 tests, build, e2e 118 of 118 (108 + 10 solo; a background run
+  loses its dev server when the assistant's turn ends: run it in the foreground).
 - Not done, on purpose: no loot, zone, landing or BR mode (M34), no BR bot behavior (M35), no
   menu entry. From high above the haze hides the island (fog is by distance): the jump from
   the sky island in M34 needs its own fog rule.
