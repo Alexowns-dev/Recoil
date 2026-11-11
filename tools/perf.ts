@@ -7,6 +7,7 @@ import { performance } from 'node:perf_hooks';
 import { BrawlMatch } from '../src/game/brawlMatch';
 import { TdmMatch } from '../src/game/tdmMatch';
 import { arenasFor } from '../src/levels/arenas';
+import { royale } from '../src/levels/royale';
 import { botDifficulties, cloneConfig, defaultConfig } from '../src/sim/config';
 import { hashWorld } from '../src/sim/hash';
 import { createInputCmd } from '../src/sim/input';
@@ -86,6 +87,24 @@ for (const a of arenasFor('tdm')) {
   );
 }
 
+// The Battle Royale island (v4 M33) with a full lobby of bots, as a Brawl until its own mode
+// exists: what 30 bots cost on 7000 boxes and 2000 waypoints. Not part of the sum.
+const isle = royale();
+const before = performance.now();
+const waypoints = isle.duel?.waypoints.length ?? 0;
+const graphMs = performance.now() - before;
+const big = new BrawlMatch(isle, cloneConfig(defaultConfig), skill, 30, 7, skill);
+const island = run(
+  'brawl royale (30 bots)',
+  isle.boxes.length,
+  31,
+  () => big.tick(idle),
+  () => {
+    const kills = big.mode.scores.reduce((n, s) => n + s.kills, 0);
+    return `${hashWorld(big.session.world).toString(16)} k${kills}`;
+  },
+);
+
 console.log(`${TICKS} ticks per arena, hard bots, seed 7 (ms per tick)`);
 console.log('scenario                 boxes fighters    mean     p99   worst  fingerprint');
 for (const r of rows) {
@@ -103,3 +122,7 @@ for (const r of rows) {
 }
 const total = rows.reduce((n, r) => n + r.mean, 0);
 console.log(`sum of means ${total.toFixed(4)} ms`);
+console.log(
+  `island: ${island.boxes} boxes, ${waypoints} waypoints (graph built in ${graphMs.toFixed(0)} ms), ` +
+    `31 fighters: mean ${island.mean.toFixed(4)} p99 ${island.p99.toFixed(3)} worst ${island.worst.toFixed(2)} ms  ${island.print}`,
+);

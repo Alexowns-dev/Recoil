@@ -282,7 +282,9 @@ export class Bot {
       this.tactics.reset();
       // Its own route planner: the tactics replan theirs every half second.
       this.climber = new Climber(
-        findPerches(level, this.duel.waypoints, config.body.eyeHeight),
+        // No perches on a big map yet (v4 M33): finding them among thousands of boxes
+        // stalls the first tick; the island's bots get their own high ground in M35.
+        level.chunk ? [] : findPerches(level, this.duel.waypoints, config.body.eyeHeight),
         new Navigator(this.duel.waypoints, level.boxes, config),
         this.center,
       );

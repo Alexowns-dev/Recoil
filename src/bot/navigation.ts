@@ -16,6 +16,17 @@ const UNDER_TICKS = 45;
 /** Nearest waypoints tried for one in plain sight, when a walk starts. */
 const START_TRIES = 6;
 
+/**
+ * Waypoints above which a graph is "big" (v4 M33, the island has about 2000): sight between
+ * two waypoints is cast when first asked instead of all pairs up front, and paths are
+ * planned with a heap. Arenas stay below it and work exactly as before.
+ */
+const BIG_GRAPH = 512;
+/** m per bucket of a big graph's waypoints (for the nearest one to a point). */
+const NEAR_BUCKET = 24;
+/** m around a waypoint that count for its overlook on a big graph. */
+const OVERLOOK_REACH = 60;
+
 function flatDist(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
 }
@@ -47,6 +58,13 @@ export class Navigator {
   private readonly dist: Float64Array;
   private readonly prev: Int32Array;
   private readonly done: Uint8Array;
+  /** Big graph: `sees` holds 0 unknown, 1 hidden, 2 visible, filled on demand. */
+  private readonly lazy: boolean;
+  private readonly eye: number;
+  /** Big graph: waypoint indices by bucket. */
+  private readonly near: Map<number, number[]> | null = null;
+  private heapKey = new Float64Array(0);
+  private heapNode = new Int32Array(0);
 
   constructor(
     private readonly waypoints: readonly Waypoint[],
@@ -56,6 +74,18 @@ export class Navigator {
     const n = waypoints.length;
     this.n = n;
     const eye = config?.body.eyeHeight ?? 1.6;
+    this.eye = eye;
+    this.lazy = n > BIG_GRAPH;
+    if (this.lazy) {
+      this.near = new Map();
+      for (let i = 0; i < n; i++) {
+        const q = (waypoints[i] as Waypoint).pos;
+        const k = Math.floor(q.z / NEAR_BUCKET) * 4096 + Math.floor(q.x / NEAR_BUCKET);
+        const list = this.near.get(k);
+        if (list) list.push(i);
+        else this.near.set(k, [i]);
+      }
+    }
     // Every bot of a match asks for the same table: computed once, never written again.
     const known = seesCache.get(waypoints);
     if (known && known.boxes === boxes && known.eye === eye) {
@@ -66,32 +96,37 @@ export class Navigator {
       this.done = new Uint8Array(n);
       return;
     }
-    this.sees = new Uint8Array(n * n).fill(1);
+    this.sees = new Uint8Array(n * n).fill(this.lazy ? 0 : 1);
     this.mul = new Float64Array(n).fill(1);
     this.dist = new Float64Array(n);
     this.prev = new Int32Array(n);
     this.done = new Uint8Array(n);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < (this.lazy ? 0 : n); i++) {
       for (let j = i + 1; j < n; j++) {
-        const a = (waypoints[i] as Waypoint).pos;
-        const b = (waypoints[j] as Waypoint).pos;
-        from.x = a.x;
-        from.y = a.y + eye;
-        from.z = a.z;
-        dir.x = b.x - a.x;
-        dir.y = b.y - a.y;
-        dir.z = b.z - a.z;
-        const len = Math.hypot(dir.x, dir.y, dir.z);
-        if (len < 1e-6) continue;
-        dir.x /= len;
-        dir.y /= len;
-        dir.z /= len;
-        const v = raycastLevel(from, dir, boxes, len) ? 0 : 1;
+        const v = this.sight(i, j) ? 1 : 0;
         this.sees[i * n + j] = v;
         this.sees[j * n + i] = v;
       }
     }
     seesCache.set(waypoints, { boxes, eye, sees: this.sees });
+  }
+
+  /** Nothing stands between the eyes of a body at waypoint `i` and the foot of waypoint `j`. */
+  private sight(i: number, j: number): boolean {
+    const a = (this.waypoints[i] as Waypoint).pos;
+    const b = (this.waypoints[j] as Waypoint).pos;
+    from.x = a.x;
+    from.y = a.y + this.eye;
+    from.z = a.z;
+    dir.x = b.x - a.x;
+    dir.y = b.y - a.y;
+    dir.z = b.z - a.z;
+    const len = Math.hypot(dir.x, dir.y, dir.z);
+    if (len < 1e-6) return true;
+    dir.x /= len;
+    dir.y /= len;
+    dir.z /= len;
+    return !raycastLevel(from, dir, this.boxes, len);
   }
 
   get count(): number {
@@ -109,13 +144,32 @@ export class Navigator {
   /** Share of all waypoints that waypoint `i` sees (0..1): how much of the arena it overlooks. */
   overlook(i: number): number {
     let n = 0;
+    if (this.lazy) {
+      // On a big map: of the waypoints around it (nobody overlooks an island).
+      let near = 0;
+      for (let j = 0; j < this.n; j++) {
+        if (flatDist(this.pos(i), this.pos(j)) > OVERLOOK_REACH) continue;
+        near++;
+        if (this.canSee(i, j)) n++;
+      }
+      return near > 0 ? n / near : 0;
+    }
     for (let j = 0; j < this.n; j++) n += this.sees[i * this.n + j] as number;
     return n / this.n;
   }
 
   /** Do waypoints `a` and `b` see each other (eye height)? */
   canSee(a: number, b: number): boolean {
-    return this.sees[a * this.n + b] === 1;
+    const k = a * this.n + b;
+    if (!this.lazy) return this.sees[k] === 1;
+    let v = this.sees[k] as number;
+    if (v === 0) {
+      // The pair is cast in the same order whoever asks: every bot gets the same answer.
+      v = a === b || (a < b ? this.sight(a, b) : this.sight(b, a)) ? 2 : 1;
+      this.sees[k] = v;
+      this.sees[b * this.n + a] = v;
+    }
+    return v === 2;
   }
 
   /** New route preferences for a new life: every waypoint costs 1x to 1+`variety`x. */
@@ -128,6 +182,29 @@ export class Navigator {
   nearest(p: Readonly<Vec3>): number {
     let best = 0;
     let bestDist = Infinity;
+    if (this.near) {
+      // Big graph: the waypoints of the 3 x 3 buckets around the point. One of them within
+      // a bucket's width is the nearest of all (the others are further away on the flat).
+      const bx = Math.floor(p.x / NEAR_BUCKET);
+      const bz = Math.floor(p.z / NEAR_BUCKET);
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const list = this.near.get((bz + dz) * 4096 + bx + dx);
+          if (!list) continue;
+          for (let k = 0; k < list.length; k++) {
+            const i = list[k] as number;
+            const wp = (this.waypoints[i] as Waypoint).pos;
+            const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
+            if (d < bestDist) {
+              bestDist = d;
+              best = i;
+            }
+          }
+        }
+      }
+      if (bestDist <= NEAR_BUCKET) return best;
+      bestDist = Infinity;
+    }
     for (let i = 0; i < this.n; i++) {
       const wp = (this.waypoints[i] as Waypoint).pos;
       // Another floor is far away, even straight overhead.
@@ -209,12 +286,12 @@ export class Navigator {
     let best = -1;
     let bestDist = maxDist;
     for (let i = 0; i < this.n; i++) {
-      if (i === threat || this.canSee(threat, i)) continue;
+      if (i === threat) continue;
+      // Distance first (cheap), sight second: the same pick, far fewer sight checks.
       const d = flatDist(this.pos(i), near);
-      if (d < bestDist) {
-        bestDist = d;
-        best = i;
-      }
+      if (d >= bestDist || this.canSee(threat, i)) continue;
+      bestDist = d;
+      best = i;
     }
     return best;
   }
@@ -233,14 +310,14 @@ export class Navigator {
   ): number {
     let count = 0;
     for (let i = 0; i < this.n; i++) {
-      if (skip[i] || i === viewer || this.canSee(viewer, i)) continue;
-      if (flatDist(this.pos(i), around) <= radius) count++;
+      if (skip[i] || i === viewer || flatDist(this.pos(i), around) > radius) continue;
+      if (!this.canSee(viewer, i)) count++;
     }
     if (count === 0) return -1;
     let pick = Math.floor(roll * count);
     for (let i = 0; i < this.n; i++) {
-      if (skip[i] || i === viewer || this.canSee(viewer, i)) continue;
-      if (flatDist(this.pos(i), around) > radius) continue;
+      if (skip[i] || i === viewer || flatDist(this.pos(i), around) > radius) continue;
+      if (this.canSee(viewer, i)) continue;
       if (pick-- === 0) return i;
     }
     return -1;
@@ -259,7 +336,8 @@ export class Navigator {
     prev.fill(-1);
     done.fill(0);
     dist[s] = 0;
-    for (;;) {
+    if (this.lazy) this.planBig(s, goal, threat);
+    for (; !this.lazy;) {
       let u = -1;
       let best = Infinity;
       for (let i = 0; i < n; i++) {
@@ -281,6 +359,77 @@ export class Navigator {
       at = prev[at] as number;
     }
     this.path.reverse();
+  }
+
+  /** Dijkstra with a binary heap (stale entries skipped), for big graphs. */
+  private planBig(s: number, goal: number, threat: number): void {
+    const { dist, done } = this;
+    let size = 0;
+    const push = (key: number, node: number): void => {
+      if (size === this.heapKey.length) {
+        const cap = Math.max(1024, size * 2);
+        const keys = new Float64Array(cap);
+        const nodes = new Int32Array(cap);
+        keys.set(this.heapKey);
+        nodes.set(this.heapNode);
+        this.heapKey = keys;
+        this.heapNode = nodes;
+      }
+      const hk = this.heapKey;
+      const hn = this.heapNode;
+      let i = size++;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if ((hk[parent] as number) <= key) break;
+        hk[i] = hk[parent] as number;
+        hn[i] = hn[parent] as number;
+        i = parent;
+      }
+      hk[i] = key;
+      hn[i] = node;
+    };
+    const pop = (): number => {
+      const hk = this.heapKey;
+      const hn = this.heapNode;
+      const top = hn[0] as number;
+      const key = hk[--size] as number;
+      const node = hn[size] as number;
+      let i = 0;
+      for (;;) {
+        let child = 2 * i + 1;
+        if (child >= size) break;
+        if (child + 1 < size && (hk[child + 1] as number) < (hk[child] as number)) child++;
+        if ((hk[child] as number) >= key) break;
+        hk[i] = hk[child] as number;
+        hn[i] = hn[child] as number;
+        i = child;
+      }
+      hk[i] = key;
+      hn[i] = node;
+      return top;
+    };
+    push(0, s);
+    while (size > 0) {
+      const u = pop();
+      if (done[u]) continue;
+      if (u === goal) break;
+      done[u] = 1;
+      const best = dist[u] as number;
+      const wu = this.waypoints[u] as Waypoint;
+      for (const list of [wu.links, wu.jumps]) {
+        if (!list) continue;
+        for (const v of list) {
+          if (done[v]) continue;
+          let c = flatDist(wu.pos, this.pos(v)) * (this.mul[v] as number);
+          if (threat >= 0 && v !== goal && this.canSee(threat, v)) c += EXPOSED_COST;
+          if (best + c < (dist[v] as number)) {
+            dist[v] = best + c;
+            this.prev[v] = u;
+            push(best + c, v);
+          }
+        }
+      }
+    }
   }
 
   private relax(
