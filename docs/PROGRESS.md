@@ -1808,6 +1808,65 @@
 - Not measured: GPU time per frame (headless Chrome runs capped at 200 FPS, all frames at
   5.0 ms), weak or integrated GPUs, other browsers. Whether it feels smoother is the user's call.
 
+### M33 (Battle Royale tech and map) done, awaiting the user's test
+
+- User (2026-11-11): go on with M33; the map varied, with cool places and easter eggs, 500 to
+  1000 m a side, never boring.
+- Halcyon Isle (`src/levels/royale/`, level id `royale`): an island about 650 m across on a
+  768 m square, built by code on first use (33 ms) and kept. 7365 boxes (1505 hidden colliders
+  of trees and roofs), 2455 scenery shapes, 77 lift pads, 315 loot spots (for M34), 21 named
+  places. Biomes by position with wavy borders: meadow, snow in the north, dunes in the
+  south-west, autumn woods in the south-east, beach around. Ground in 8 m cells (roads are one
+  cell), merged into strips per chunk.
+- Places: Brightwater (town, plaza with the robot statue and a chess board), Port Halcyon
+  (containers, cranes, freighter), Cinder Depot (train), The Old Plaza (the first duel arena
+  rebuilt in a stadium), Hollow Fields (farm, windmill), Echo Mesa (terraces, two gorges,
+  temple, RECOIL in house-high letters), Frostkeep (castle), Northwatch (observatory, mast),
+  Stone Ring, Azure Resort, Dune Bazaar, Oasis, Sandspire (pyramid), Ironworks, Rustyard,
+  Skyfield (runway, plane), Timber Roost (tree houses), Ember Chapel, Last Light (lighthouse,
+  floating Sky Throne above it), Mirror Lake (stepping stones, giant duck), Crash Site
+  (saucer); plus watchtowers, sheds and camps on free ground, a wreck off the quay, a crop
+  circle, a sword in a stone, snowmen, a golden skateboard on the pyramid, a door to nowhere.
+- Building kit (`kit.ts`, `prefabs.ts`): a frame (origin + quarter turns) maps local boxes,
+  scenery, pads, bot nodes and loot onto the map; `building` makes walls with doors and
+  windows, floors, roofs; `tower`, trees, rocks, containers, fences. Decision: no step-up in
+  the movement, so the way up is a lift pad outside (onto a balcony, a roof, a wall), never
+  under a ceiling. `liftSpec` places the pad so far from the rim that from anywhere on the pad
+  the body clears the rim and lands behind it; a sim test launches from the middle and the four
+  far corners of every pad (77 x 5) and checks the height it lands on.
+- Bot graph (`nav.ts`): the places' own nodes plus a 16 m lattice on open ground, linked where
+  a body can walk the straight line (checked both ways in the validation's 0.25 m steps), pads
+  and drops as one-way jumps; nodes that cannot reach the town and come back are dropped.
+  2439 waypoints, 7195 links, built on first use by bots (133 ms).
+- Bug found by the pad test: a tower's "below the hole" node sat at 3 x 3.4 - 3.4 =
+  6.799999999999999, a hair inside the floor; the chain up the tower broke and no pad of any
+  tower had a target. Heights are now built from the same products.
+- Decision: a waypoint must be 0.5 m inside a surface, and that surface may be several boxes
+  (the four corners of the margin rest on tops). The island's ground is strips; a seam is no
+  edge. Arenas pass as before. The validation's ground test goes through 8 m buckets (30 s ->
+  0.4 s on the island).
+- Rendering (`src/render/chunks.ts`, `LevelDef.chunk`): a chunked level is drawn in 128 m
+  chunks, each with its mesh, trims, scenery and baked light (texel x 2: 0.4 m on High), baked
+  in up to 4 workers before the game starts and kept as one browser-storage entry per map
+  (the store keeps 40 entries; 36 chunks would push out every arena). Haze 150-470 m, chunks
+  beyond it hidden, the rest frustum-culled. Vertex arrays leave the JS heap once uploaded.
+  Pads of a big map are two meshes, not two each (77 pads were 154 draw calls).
+- Bots on big graphs (`navigation.ts`, above 512 waypoints): sight between waypoints cast on
+  demand, paths with a binary heap, nearest waypoint from 24 m buckets. Arenas are below the
+  limit: all 11 match fingerprints of `npm run perf` unchanged. No perches on a chunked map
+  yet (finding them stalled the first tick for 0.3 s); the island's bots are M35.
+- Without a fight picked a chunked level is walked alone (`?level=royale`), `&at=<place id>`
+  starts at a place, `&mode=brawl&bots=30` fills it with bots. Not in the menu yet (M34).
+- Measured (RTX 3060, 1600 x 900, built game): first visit 4.0 s to the first frame on High
+  (2.6 s Low), again 1.05 s (0.88 s); draw calls 29-70 over 23 views of the island alone,
+  110-121 with 30 robots in a Brawl; frames at the 5.0 ms cap, in a live 30-bot Brawl p99
+  8.6 ms, worst 14.6 ms, none above 20 ms in 10 s. Sim + 30 hard bots: 0.69 ms per tick mean
+  before the graph grew to 2439 waypoints (see `npm run perf` for the current number). JS heap
+  204 MB after a GC (Freighter TDM: 110 MB): 48 MB vertex data until uploaded, 55 MB light.
+- Not done, on purpose: no loot, zone, landing or BR mode (M34), no BR bot behavior (M35), no
+  menu entry. From high above the haze hides the island (fog is by distance): the jump from
+  the sky island in M34 needs its own fog rule.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -2024,8 +2083,8 @@
 
 ## Next step
 
-- M32 is done: user tests (match start, long sessions, FPS display), then M33 (BR tech and map)
-  after the user's OK. Not started.
+- M33 is done: the user walks the island (`?level=royale`, `&at=<place>`) and judges size,
+  places and performance. Then M34 (landing, loot, zone, the mode itself) after the user's OK.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
 - Still open from before: review of creating/joining rooms, copying a code/link and retrying

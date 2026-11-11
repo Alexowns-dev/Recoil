@@ -29,6 +29,9 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Brawl: `?level=foundry&mode=brawl&bot=hard` (v2 M24; any duel arena works)
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
 - `npm run perf`: sim + bot cost per tick on every arena, with match fingerprints that must stay equal
+- `npm run royalemap`: builds the Battle Royale island, prints its numbers, draws it from above
+  (`artifacts/royale-map.png`; `-- --nav` adds the bot graph)
+- Island: `?level=royale`, `&at=<place id>` starts at a place, `&mode=brawl&bots=30` adds bots
 - `npm run roomcost`: CPU and bandwidth per online room, per arena
 - `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it
 - Friends list: no accounts, `DATA_DIR` keeps `friends.json` (`src/server/friends/`)
