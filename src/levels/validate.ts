@@ -1,4 +1,5 @@
 import { fitsAt } from '../sim/collision';
+import { indexBoxes } from '../sim/grid';
 import type { BodyConfig } from '../sim/config';
 import type { Box, LevelDef, Vec3 } from '../sim/types';
 
@@ -17,16 +18,65 @@ function overlaps(a: Box, minA: Vec3, maxA: Vec3): boolean {
 /** m a bot waypoint must be inside the surface it stands on (v2 M22). */
 const WAYPOINT_MARGIN = 0.5;
 
+/** m per bucket of the box index below. */
+const BUCKET = 8;
+const tops = new WeakMap<readonly Box[], Map<number, Box[]>>();
+
+/** The level's boxes by 8 m bucket (a big map has thousands: no scan of all per point). */
+function bucketsOf(boxes: readonly Box[]): Map<number, Box[]> {
+  let map = tops.get(boxes);
+  if (map) return map;
+  map = new Map();
+  for (const b of boxes) {
+    for (let z = Math.floor(b.min.z / BUCKET); z <= Math.floor(b.max.z / BUCKET); z++) {
+      for (let x = Math.floor(b.min.x / BUCKET); x <= Math.floor(b.max.x / BUCKET); x++) {
+        const k = z * 65536 + x;
+        const list = map.get(k);
+        if (list) list.push(b);
+        else map.set(k, [b]);
+      }
+    }
+  }
+  tops.set(boxes, map);
+  return map;
+}
+
 function standsOnGround(level: LevelDef, p: Vec3, half: number): boolean {
-  return level.boxes.some(
-    (b) =>
-      p.y - b.max.y >= -1e-6 &&
-      p.y - b.max.y <= 0.01 &&
-      p.x + half > b.min.x &&
-      p.x - half < b.max.x &&
-      p.z + half > b.min.z &&
-      p.z - half < b.max.z,
-  );
+  const map = bucketsOf(level.boxes);
+  const reach = Math.abs(half);
+  for (let z = Math.floor((p.z - reach) / BUCKET); z <= Math.floor((p.z + reach) / BUCKET); z++) {
+    for (let x = Math.floor((p.x - reach) / BUCKET); x <= Math.floor((p.x + reach) / BUCKET); x++) {
+      const list = map.get(z * 65536 + x);
+      if (!list) continue;
+      for (const b of list) {
+        if (
+          p.y - b.max.y >= -1e-6 &&
+          p.y - b.max.y <= 0.01 &&
+          p.x + half > b.min.x &&
+          p.x - half < b.max.x &&
+          p.z + half > b.min.z &&
+          p.z - half < b.max.z
+        ) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The ground reaches `WAYPOINT_MARGIN` m around `p` on its height: the four corners of that
+ * square rest on box tops. The tops may belong to different boxes (v4 M33: the island's
+ * ground is laid in strips, and a seam between two strips is no edge).
+ */
+function insideSurface(level: LevelDef, p: Vec3): boolean {
+  for (const dx of [-WAYPOINT_MARGIN, WAYPOINT_MARGIN]) {
+    for (const dz of [-WAYPOINT_MARGIN, WAYPOINT_MARGIN]) {
+      if (!standsOnGround(level, { x: p.x + dx, y: p.y, z: p.z + dz }, 1e-3)) return false;
+    }
+  }
+  return true;
 }
 
 /** Returns a list of problems; an empty list means the level is valid. */
@@ -90,6 +140,7 @@ function validateDuel(level: LevelDef, body: BodyConfig): string[] {
   if (!duel) return errors;
   const half = body.width / 2;
   const extents = { halfWidth: half, height: body.height };
+  indexBoxes(level.boxes);
   if (duel.spawns.length < 2) errors.push('duel needs at least 2 spawns');
   duel.spawns.forEach((sp, i) => {
     if (!standsOnGround(level, sp.pos, half))
@@ -98,7 +149,7 @@ function validateDuel(level: LevelDef, body: BodyConfig): string[] {
   });
   duel.waypoints.forEach((wp, i) => {
     // Bots refuse to step toward an edge: a waypoint must be well inside a surface.
-    if (!standsOnGround(level, wp.pos, -WAYPOINT_MARGIN)) {
+    if (!insideSurface(level, wp.pos)) {
       errors.push(`waypoint ${i} is not ${WAYPOINT_MARGIN} m inside a surface`);
     }
     for (const j of wp.jumps ?? []) {

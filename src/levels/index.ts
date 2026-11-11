@@ -10,6 +10,7 @@ import { hollowFarm } from './hollowFarm';
 import { skylineHotel } from './skylineHotel';
 import { playground } from './playground';
 import { rooftops } from './rooftops';
+import { royale } from './royale';
 import { spireRun } from './spireRun';
 import { testRoom } from './testRoom';
 
@@ -29,6 +30,8 @@ export const levels: Readonly<Record<string, LevelDef>> = {
   [testRoom.id]: testRoom,
   [aimRange.id]: aimRange,
 };
+// The island is big: it builds itself the first time somebody asks for it.
+Object.defineProperty(levels, 'royale', { enumerable: true, get: royale });
 
 export const DEFAULT_LEVEL_ID = playground.id;
 

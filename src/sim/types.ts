@@ -143,6 +143,15 @@ export interface DuelDef {
   laneAxis?: 'x' | 'z';
 }
 
+/** A named spot of a big map (Battle Royale, v4 M33): for the map, landings and bots. */
+export interface PlaceDef {
+  id: string;
+  name: string;
+  pos: Vec3;
+  /** m around `pos` that belong to it. */
+  radius: number;
+}
+
 /** Time of day / palette of a level's look (render only, M21). */
 export type LevelTheme =
   'noon' | 'sunset' | 'dusk' | 'industrial' | 'evening' | 'meadow' | 'skyline';
@@ -174,6 +183,15 @@ export interface LevelDef {
   movers?: readonly MoverDef[];
   pads?: readonly PadDef[];
   gates?: readonly GateDef[];
+  /**
+   * Render only (v4 M33): m per square chunk of a big map. Its boxes are drawn, lit and
+   * culled chunk by chunk instead of as one mesh.
+   */
+  chunk?: number;
+  /** Named spots of a big map (v4 M33). */
+  places?: readonly PlaceDef[];
+  /** Feet positions where loot may lie (v4 M33; used from M34). */
+  loot?: readonly Vec3[];
   /** Name in the menu and HUD (courses). */
   name?: string;
 }
