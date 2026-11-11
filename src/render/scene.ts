@@ -91,6 +91,9 @@ export function createRenderContext(
     antialias: true,
     powerPreference: 'high-performance',
   });
+  // Reading a shader's log makes the browser finish compiling it right there: only worth it
+  // while developing. Without it programs build in parallel, and a broken one draws nothing.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV;
   const basePixelRatio = Math.min(window.devicePixelRatio, quality.maxPixelRatio);
   let renderScale = 1;
   renderer.setPixelRatio(basePixelRatio);

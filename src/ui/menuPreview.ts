@@ -108,6 +108,7 @@ export class MenuPreview {
       antialias: true,
       powerPreference: 'high-performance',
     });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.maxPixelRatio));
     this.renderer.toneMapping = CustomToneMapping;
     setSurfaceSetup({
