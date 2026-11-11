@@ -1,0 +1,263 @@
+import { Group, ShaderMaterial, type Mesh, type Vector3 } from 'three';
+import type { Box, LevelDef, SceneryDef, Vec3 } from '../sim/types';
+import type { BakeRequest } from './bakeWorker';
+import { loadEntry, saveEntry } from './bakeStore';
+import { levelTrims } from './decor';
+import { createLevelMaterial } from './levelMaterial';
+import { createBoxMesh, toColored, type ColoredBox } from './levelMesh';
+import { lightTexture } from './lightmap';
+import { bakeCache, bakeKey } from './prebake';
+import { buildScenery } from './scenery';
+import { activeStyle, themedStyle, type StyleDef } from './style';
+
+/**
+ * Big maps (v4 M33, the Battle Royale island) are drawn in square chunks: each has its own
+ * mesh, scenery and baked light, so the renderer skips what is behind the camera or lost in
+ * the haze, and a changed corner of the map bakes again alone.
+ */
+
+/** Distance haze of a chunked level: wide views, the far side of the island fades out. */
+export const CHUNK_FOG = { near: 150, far: 470 };
+/** m around a chunk whose boxes shade it (the tallest thing's shadow at this sun height). */
+const SHADE_REACH = 40;
+/** Baked light of a big map is coarser than an arena's: there is 100 times the ground. */
+const TEXEL_SCALE = 2;
+const DEFAULT_SUN: [number, number, number] = [0.45, 1.0, 0.3];
+
+interface Chunk {
+  /** Middle of the chunk on the map. */
+  x: number;
+  z: number;
+  drawn: Box[];
+  /** Everything within reach: what shades the chunk and decides its trims. */
+  near: Box[];
+  scenery: SceneryDef[];
+}
+
+const layouts = new WeakMap<LevelDef, Chunk[]>();
+
+/** The level's boxes and scenery by chunk (chunks without anything drawn are left out). */
+function chunksOf(level: LevelDef): Chunk[] {
+  const known = layouts.get(level);
+  if (known) return known;
+  const size = level.chunk ?? 96;
+  const map = new Map<number, Chunk>();
+  const at = (cx: number, cz: number): Chunk => {
+    const k = cz * 4096 + cx;
+    let c = map.get(k);
+    if (!c) {
+      c = { x: (cx + 0.5) * size, z: (cz + 0.5) * size, drawn: [], near: [], scenery: [] };
+      map.set(k, c);
+    }
+    return c;
+  };
+  const cell = (v: number): number => Math.floor(v / size);
+  for (const b of level.boxes) {
+    if (!b.hidden) at(cell((b.min.x + b.max.x) / 2), cell((b.min.z + b.max.z) / 2)).drawn.push(b);
+  }
+  for (const s of level.scenery ?? []) {
+    if (s.kind === 'hills') continue;
+    const x = s.kind === 'cylinder' ? s.x : (s.min.x + s.max.x) / 2;
+    const z = s.kind === 'cylinder' ? s.z : (s.min.z + s.max.z) / 2;
+    at(cell(x), cell(z)).scenery.push(s);
+  }
+  for (const b of level.boxes) {
+    for (let cz = cell(b.min.z - SHADE_REACH); cz <= cell(b.max.z + SHADE_REACH); cz++) {
+      for (let cx = cell(b.min.x - SHADE_REACH); cx <= cell(b.max.x + SHADE_REACH); cx++) {
+        map.get(cz * 4096 + cx)?.near.push(b);
+      }
+    }
+  }
+  const list = [...map.values()];
+  layouts.set(level, list);
+  return list;
+}
+
+interface ChunkParts {
+  chunk: Chunk;
+  boxes: ColoredBox[];
+  key: string;
+}
+
+/** A level of only these boxes (never touches the big level's lazy bot graph). */
+function part(
+  level: LevelDef,
+  id: string,
+  boxes: readonly Box[],
+  scenery: readonly SceneryDef[] = [],
+): LevelDef {
+  return {
+    id,
+    version: level.version,
+    ...(level.theme ? { theme: level.theme } : {}),
+    boxes,
+    scenery,
+    spawn: level.spawn,
+    spawnYaw: level.spawnYaw,
+    killY: level.killY,
+    dummies: [],
+  };
+}
+
+/** What each chunk draws (boxes and their trims) and the name of its bake. */
+function partsOf(level: LevelDef, style: StyleDef, texel: number): ChunkParts[] {
+  return chunksOf(level).map((chunk, i) => {
+    const sub = part(level, `${level.id}#${i}`, chunk.near);
+    const trims = style.world ? levelTrims(sub, style, new Set(chunk.drawn)) : [];
+    const boxes = [...toColored(chunk.drawn, style), ...trims];
+    const key = bakeKey(sub, texel, style, boxes.length);
+    return { chunk, boxes, key };
+  });
+}
+
+/** The baked light's texel size on a chunked level for a quality preset's `lightTexel`. */
+function chunkTexel(texel: number): number {
+  return texel * TEXEL_SCALE;
+}
+
+interface StoredChunks {
+  saved: number;
+  bakes: {
+    key: string;
+    data: Uint8Array;
+    rects: Int32Array;
+    texelSize: Float32Array;
+    width: number;
+    height: number;
+  }[];
+}
+
+type Reply = StoredChunks['bakes'][number];
+
+function keep(r: Reply): void {
+  bakeCache.set(r.key, {
+    texture: lightTexture(r.data, r.width, r.height),
+    rects: r.rects,
+    texelSize: r.texelSize,
+    width: r.width,
+    height: r.height,
+  });
+}
+
+/**
+ * Makes sure every chunk of `level` has its baked light before the scene is built: from
+ * the browser's storage if an earlier visit kept it (one entry for the whole map), else
+ * baked in a few workers at once. `progress` gets the share done (0..1).
+ */
+export async function prebakeChunks(
+  level: LevelDef,
+  lightTexel: number,
+  progress: (share: number) => void = () => {},
+): Promise<void> {
+  const style = themedStyle(level);
+  const texel = chunkTexel(lightTexel);
+  if (texel <= 0 || !style.world || typeof Worker === 'undefined') return;
+  const parts = partsOf(level, style, texel);
+  if (parts.every((p) => bakeCache.has(p.key))) return;
+  let hash = 2166136261;
+  for (const p of parts)
+    for (let i = 0; i < p.key.length; i++) hash = Math.imul(hash ^ p.key.charCodeAt(i), 16777619);
+  const storeKey = `chunks:${level.id}:${texel}:${(hash >>> 0).toString(36)}`;
+  const stored = await loadEntry<StoredChunks>(storeKey);
+  if (stored) {
+    stored.bakes.forEach(keep);
+    if (parts.every((p) => bakeCache.has(p.key))) return;
+  }
+
+  const plain = (b: { min: Vec3; max: Vec3 }): { min: Vec3; max: Vec3 } => ({
+    min: { ...b.min },
+    max: { ...b.max },
+  });
+  const sun = style.world.sunDir ?? DEFAULT_SUN;
+  const queue = parts.filter((p) => !bakeCache.has(p.key));
+  // Nearest to the spawn first does not matter here: all are done before the game starts.
+  const total = queue.length;
+  const replies: Reply[] = [];
+  const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, total));
+  await new Promise<void>((resolve) => {
+    let left = total;
+    for (let w = 0; w < workers; w++) {
+      const worker = new Worker(new URL('./bakeWorker.ts', import.meta.url), { type: 'module' });
+      const next = (): void => {
+        const p = queue.pop();
+        if (!p) {
+          worker.terminate();
+          return;
+        }
+        const request: BakeRequest = {
+          key: p.key,
+          boxes: p.boxes.map(plain),
+          occluders: p.chunk.near
+            .filter((b) => !b.noShadow)
+            .map((b) => ({ ...b, min: { ...b.min }, max: { ...b.max } })),
+          sun,
+          texel,
+        };
+        worker.postMessage(request);
+      };
+      worker.onmessage = (e: MessageEvent<Reply>) => {
+        replies.push(e.data);
+        keep(e.data);
+        progress(1 - --left / total);
+        if (left === 0) resolve();
+        next();
+      };
+      worker.onerror = () => {
+        // A chunk without baked light is drawn fully lit: better than no map.
+        if (--left === 0) resolve();
+        next();
+      };
+      next();
+    }
+  });
+  if (replies.length === total)
+    void saveEntry<StoredChunks>(storeKey, { saved: Date.now(), bakes: replies });
+}
+
+/** A chunked level in a scene. */
+export interface ChunkedLevel {
+  group: Group;
+  /** Shares its fog and camera uniforms with every chunk's material. */
+  material: ShaderMaterial;
+  /** Per frame: hides the chunks beyond the haze. */
+  update(camera: Vector3): void;
+}
+
+/** Builds the chunk meshes of `level` in the active style, with the bakes that are ready. */
+export function createChunkedLevel(level: LevelDef, lightTexel: number): ChunkedLevel {
+  const style = activeStyle();
+  const texel = style.world ? chunkTexel(lightTexel) : 0;
+  const base = createLevelMaterial(CHUNK_FOG, null);
+  const group = new Group();
+  group.matrixAutoUpdate = false;
+  const size = level.chunk ?? 96;
+  const reach = CHUNK_FOG.far + size * 0.75;
+  const items: { x: number; z: number; meshes: Mesh[] }[] = [];
+  for (const p of partsOf(level, style, texel)) {
+    const bake = texel > 0 ? (bakeCache.get(p.key) ?? null) : null;
+    const material = bake
+      ? new ShaderMaterial({
+          defines: base.defines,
+          vertexShader: base.vertexShader,
+          fragmentShader: base.fragmentShader,
+          uniforms: { ...base.uniforms, uBaked: { value: 1 }, uLightMap: { value: bake.texture } },
+        })
+      : base;
+    const meshes = [createBoxMesh(p.boxes, material, bake)];
+    if (style.world && p.chunk.scenery.length > 0) {
+      meshes.push(...buildScenery(part(level, level.id, [], p.chunk.scenery), style, CHUNK_FOG));
+    }
+    group.add(...meshes);
+    items.push({ x: p.chunk.x, z: p.chunk.z, meshes });
+  }
+  return {
+    group,
+    material: base,
+    update(camera) {
+      for (const it of items) {
+        const show = Math.hypot(it.x - camera.x, it.z - camera.z) < reach;
+        for (const m of it.meshes) m.visible = show;
+      }
+    },
+  };
+}

@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -16,6 +18,7 @@ import { moverOffset } from '../sim/dynamicState';
 import type { GateDef, LevelDef, MoverDef, PadDef, Vec3 } from '../sim/types';
 import type { World } from '../sim/world';
 import { bullseyeTexture, chevronTexture, fieldTexture } from './dynamicArt';
+import { CHUNK_FOG } from './chunks';
 import { createLevelMaterial } from './levelMaterial';
 import { buildBoxGeometry, type ColoredBox } from './levelMesh';
 import { activeStyle } from './style';
@@ -71,7 +74,7 @@ export class DynamicView {
     const accent = new Color(activeStyle().accent);
     const glow = new MeshBasicMaterial({ color: accent });
     const needsSteel = Boolean(level.movers?.length || level.gates?.length || level.pads?.length);
-    const steel = needsSteel ? createLevelMaterial() : null;
+    const steel = needsSteel ? createLevelMaterial(level.chunk ? CHUNK_FOG : undefined) : null;
 
     for (const m of level.movers ?? []) {
       const s = { x: m.max.x - m.min.x, y: m.max.y - m.min.y, z: m.max.z - m.min.z };
@@ -115,9 +118,15 @@ export class DynamicView {
       // A dark plate with a hint of the accent under the chevrons: a device, not a decal.
       const under = new MeshBasicMaterial({ color: new Color(0x16191e).lerp(accent, 0.1) });
       const rims: ColoredBox[] = [];
+      // A big map has dozens of pads (v4 M33): all their plates in two meshes, not two each.
+      const merged = level.pads.length > MERGE_PADS;
       for (const p of level.pads) {
         rims.push(...padRim(p));
-        this.padFace(scene, p, face, under);
+        if (!merged) this.padFace(scene, p, face, under);
+      }
+      if (merged) {
+        scene.add(new Mesh(padQuads(level.pads, 0.105, false), under));
+        scene.add(new Mesh(padQuads(level.pads, 0.11, true), face));
       }
       if (steel) scene.add(new Mesh(buildBoxGeometry(rims), steel));
     }
@@ -252,6 +261,55 @@ function gateFrame(g: GateDef): ColoredBox[] {
     steelBox({ x: x0, y: g.min.y, z: g.max.z }, { x: x1, y: top, z: g.max.z + t }),
     steelBox({ x: x0, y: g.max.y, z: g.min.z }, { x: x1, y: top, z: g.max.z }),
   ];
+}
+
+/** Pads above which their plates are merged into one mesh each. */
+const MERGE_PADS = 12;
+
+/**
+ * Every pad's plate as one geometry, `lift` m above the pad's floor: the dark plates, or
+ * (`arrows`) the squares with the chevrons turned along each pad's launch.
+ */
+function padQuads(pads: readonly PadDef[], lift: number, arrows: boolean): BufferGeometry {
+  const position = new Float32Array(pads.length * 12);
+  const uv = new Float32Array(pads.length * 8);
+  const index = new Uint32Array(pads.length * 6);
+  pads.forEach((p, i) => {
+    const w = p.max.x - p.min.x - 0.3;
+    const d = p.max.z - p.min.z - 0.3;
+    const size = Math.min(w, d);
+    const hw = (arrows ? size : w) / 2;
+    const hd = (arrows ? size : d) / 2;
+    const cx = (p.min.x + p.max.x) / 2;
+    const cz = (p.min.z + p.max.z) / 2;
+    const turn = arrows ? Math.atan2(-p.launch.x, -p.launch.z) : 0;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    // Plane corners (x, y) with their uv, turned about the plane's normal, then laid flat.
+    [
+      [-hw, hd, 0, 1],
+      [hw, hd, 1, 1],
+      [-hw, -hd, 0, 0],
+      [hw, -hd, 1, 0],
+    ].forEach(([x, y, u, v], k) => {
+      position.set(
+        [
+          cx + (x as number) * cos - (y as number) * sin,
+          p.min.y + lift,
+          cz - ((x as number) * sin + (y as number) * cos),
+        ],
+        i * 12 + k * 3,
+      );
+      uv.set([u as number, v as number], i * 8 + k * 2);
+    });
+    index.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4 + 2, i * 4 + 3, i * 4 + 1], i * 6);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new BufferAttribute(position, 3));
+  geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+  geometry.setIndex(new BufferAttribute(index, 1));
+  geometry.computeBoundingSphere();
+  return geometry;
 }
 
 /** A low steel frame around a pad, flush with the floor. */

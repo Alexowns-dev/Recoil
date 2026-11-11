@@ -368,8 +368,10 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
   const farFog = { near: 120, far: 650 };
   const farRocks = new RockBuilder(new Prng(78), w.rockLight, w.rockDark);
   const { cx, cz, radius } = levelBounds(level);
-  const farBoxes =
-    water !== undefined
+  // A chunked map (the island) is its own horizon: open sea around it.
+  const farBoxes = level.chunk
+    ? []
+    : water !== undefined
       ? farHarbor(cx, cz, radius, water)
       : level.theme === 'meadow'
         ? level.id === 'hollow-farm'
@@ -379,7 +381,9 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
           ? farTowers(cx, cz, radius, level.killY)
           : farIslands(level, style, w, farRocks);
   const far = createBoxMesh(farBoxes, createLevelMaterial(farFog));
-  const meshes: Object3D[] = [sky, clouds, far, ...buildScenery(level, style, farFog)];
+  const meshes: Object3D[] = [sky, clouds, far];
+  // A chunked map builds its scenery chunk by chunk (chunks.ts).
+  if (!level.chunk) meshes.push(...buildScenery(level, style, farFog));
   const rocks =
     water !== undefined ? [] : [levelRocks(level, style, w), farRocks.build(style, farFog)];
   for (const m of rocks) if (m) meshes.push(m);

@@ -3,7 +3,7 @@ import type { Box, LevelDef, Material, BoxLook } from '../sim/types';
 import { createLevelMaterial } from './levelMaterial';
 import { bakeLight, FACE_AXES, type LightBake } from './lightmap';
 import { bakeCache, bakeKey, drawnBoxes, rememberBake, shadowBoxes } from './prebake';
-import { activeStyle } from './style';
+import { activeStyle, type StyleDef } from './style';
 import { SurfaceLayer } from './textures';
 
 // Per face: outward normal, then the two in-plane axes (u, v) as axis indices.
@@ -156,25 +156,8 @@ export function createLevelMesh(
   lightTexel = 0,
   decoration: readonly ColoredBox[] = [],
 ): Mesh {
-  // Floors, walls and platforms differ in brightness, not only in hue (docs/DESIGN.md).
   const style = activeStyle();
-  const colorOf = (m: Material, top: boolean): Color =>
-    new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
-  const layersOf = (m: Material): { top: number; side: number } => style.layers?.[m] ?? LAYERS[m];
-  // Painted boxes (v3 M28 containers) keep their color on top, a little darker.
-  const boxes: ColoredBox[] = drawnBoxes(level).map((b) => ({
-    min: b.min,
-    max: b.max,
-    side: b.color !== undefined ? new Color(b.color) : colorOf(b.material, false),
-    top:
-      b.topColor !== undefined
-        ? new Color(b.topColor)
-        : b.color !== undefined
-          ? new Color(b.color).multiplyScalar(0.86)
-          : colorOf(b.material, true),
-    layerTop: (b.look ? LOOKS[b.look] : layersOf(b.material)).top,
-    layerSide: (b.look ? LOOKS[b.look] : layersOf(b.material)).side,
-  }));
+  const boxes = toColored(drawnBoxes(level), style);
   const all = [...boxes, ...decoration];
   const sun = new Vector3(...(style.world?.sunDir ?? [0.45, 1.0, 0.3]));
   const key = bakeKey(level, lightTexel, style, decoration.length);
@@ -188,4 +171,26 @@ export function createLevelMesh(
     createLevelMaterial(undefined, bake?.texture ?? null, level.id === 'hollow-farm'),
     bake,
   );
+}
+
+/** Level boxes with their colors and texture layers in `style`. */
+export function toColored(list: readonly Box[], style: StyleDef): ColoredBox[] {
+  // Floors, walls and platforms differ in brightness, not only in hue (docs/DESIGN.md).
+  const colorOf = (m: Material, top: boolean): Color =>
+    new Color((top ? style.topColors?.[m] : undefined) ?? style.materials[m]);
+  const layersOf = (m: Material): { top: number; side: number } => style.layers?.[m] ?? LAYERS[m];
+  // Painted boxes (v3 M28 containers) keep their color on top, a little darker.
+  return list.map((b) => ({
+    min: b.min,
+    max: b.max,
+    side: b.color !== undefined ? new Color(b.color) : colorOf(b.material, false),
+    top:
+      b.topColor !== undefined
+        ? new Color(b.topColor)
+        : b.color !== undefined
+          ? new Color(b.color).multiplyScalar(0.86)
+          : colorOf(b.material, true),
+    layerTop: (b.look ? LOOKS[b.look] : layersOf(b.material)).top,
+    layerSide: (b.look ? LOOKS[b.look] : layersOf(b.material)).side,
+  }));
 }

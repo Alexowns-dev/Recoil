@@ -83,11 +83,16 @@ function standsOnSomething(boxes: readonly Box[], b: Box): boolean {
  * and platforms that stand on something. Thin enough (5-6 cm) that shots and feet do not
  * notice the missing collision.
  */
-export function levelTrims(level: LevelDef, style: StyleDef): ColoredBox[] {
+export function levelTrims(
+  level: LevelDef,
+  style: StyleDef,
+  only?: ReadonlySet<Box>,
+): ColoredBox[] {
   const out: ColoredBox[] = [];
   const boxes = level.boxes;
   for (const b of boxes) {
     // Earth, leaves and boards have no stone trim (v3 M31), nor what is not drawn.
+    if (only && !only.has(b)) continue;
     if (b.hidden || b.look === 'grass' || b.look === 'dirt' || b.look === 'wood') continue;
     const base = new Color(b.color ?? style.materials[b.material]);
     const light = base.clone().lerp(new Color(style.edgeColor), 0.25);

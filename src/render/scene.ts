@@ -15,6 +15,7 @@ import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
 import { levelTrims } from './decor';
 import { useGrading } from './grading';
 import { createLevelMesh } from './levelMesh';
+import { createChunkedLevel, type ChunkedLevel } from './chunks';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 
@@ -53,6 +54,8 @@ export interface WorldScene {
   environment: Texture;
   scenery: IslesScenery | null;
   levelMaterial: ShaderMaterial;
+  /** A big map drawn in chunks (v4 M33). */
+  chunks: ChunkedLevel | null;
 }
 
 /**
@@ -71,12 +74,24 @@ export function buildWorldScene(
   scene.background = new Color(style.sky);
   const world = style.world;
   // Trims along edges and wall feet (Sky Isles look only; the classic look stays plain).
-  const trims = world ? levelTrims(level, style) : [];
+  const trims = world && !level.chunk ? levelTrims(level, style) : [];
+  const scenery = world ? createIslesScenery(level, style, world) : null;
+  if (level.chunk) {
+    const chunks = createChunkedLevel(level, quality.lightTexel);
+    scene.add(chunks.group);
+    if (scenery) scene.add(...scenery.meshes);
+    return { scene, environment, scenery, levelMaterial: chunks.material, chunks };
+  }
   const levelMesh = createLevelMesh(level, world ? quality.lightTexel : 0, trims);
   scene.add(levelMesh);
-  const scenery = world ? createIslesScenery(level, style, world) : null;
   if (scenery) scene.add(...scenery.meshes);
-  return { scene, environment, scenery, levelMaterial: levelMesh.material as ShaderMaterial };
+  return {
+    scene,
+    environment,
+    scenery,
+    levelMaterial: levelMesh.material as ShaderMaterial,
+    chunks: null,
+  };
 }
 
 export function createRenderContext(
@@ -111,7 +126,11 @@ export function createRenderContext(
     anisotropy: Math.min(quality.anisotropy, renderer.capabilities.getMaxAnisotropy()),
     lite: quality.lite,
   });
-  const { scene, environment, scenery, levelMaterial } = buildWorldScene(renderer, level, quality);
+  const { scene, environment, scenery, levelMaterial, chunks } = buildWorldScene(
+    renderer,
+    level,
+    quality,
+  );
 
   const camera = new PerspectiveCamera(70, 1, 0.05, 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
@@ -145,6 +164,7 @@ export function createRenderContext(
     },
     updateScenery(seconds) {
       scenery?.update(camera, seconds);
+      chunks?.update(camera.position);
       updateLevelMaterial(levelMaterial, camera.position);
     },
     setFog(near, far) {

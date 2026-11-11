@@ -103,9 +103,11 @@ export function createModeSetup(
   applyArenaRoundTimes(config, level.id);
   if (fight === 'brawl' && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
   if (fight === 'tdm' && level.duel) return createTdmSetup(level, config, root, hud, botLevel);
-  const duel = level.duel
-    ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
-    : null;
+  // A big map without a fight picked (v4 M33) is walked alone: no duel on an island.
+  const duel =
+    !level.chunk && level.duel
+      ? new DuelMatch(level, config, botDifficulties[botLevel], (Math.random() * 1e9) >>> 0)
+      : null;
   const aim =
     !duel && level.aim
       ? new AimTrainingMode(aimMode, level, config.body.eyeHeight, (Math.random() * 1e9) >>> 0)

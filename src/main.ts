@@ -8,6 +8,8 @@ import { startMainMenu } from './ui/mainMenu';
 import { OnlineHud } from './ui/onlineHud';
 import { blockMouseNavigation } from './input/mouseNav';
 import { activeStyle, useLevelTheme } from './render/style';
+import { arrival } from './levels/places';
+import { prebakeChunks } from './render/chunks';
 import { prebakeLevel, restoreBake } from './render/prebake';
 import { prepareSurfaces } from './render/surfacePrep';
 import { QUALITY } from './render/quality';
@@ -45,11 +47,15 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
   bootProgress(0.2, 'Loading map');
   // Surfaces and light at the same time, each off the main thread.
   const surfaces = prepareSurfaces(quality.textureSize).then(() => bootProgress(0.6));
-  const light = restoreBake(level, texel).then(async (had) => {
-    if (had) return;
-    bootProgress(0.3, 'Baking light (first time only)');
-    await prebakeLevel(level, texel);
-  });
+  const light = level.chunk
+    ? prebakeChunks(level, texel, (share) =>
+        bootProgress(0.3 + share * 0.45, 'Baking light (first time only)'),
+      )
+    : restoreBake(level, texel).then(async (had) => {
+        if (had) return;
+        bootProgress(0.3, 'Baking light (first time only)');
+        await prebakeLevel(level, texel);
+      });
   await Promise.all([surfaces, light]);
   bootProgress(0.8, 'Building scene');
   // One frame for the bar to show its state before the build blocks.
@@ -100,4 +106,10 @@ if (params.get('sounds')) {
     if (clip) void play(levelById(clip.meta.levelId), clip);
     else window.location.href = '?menu=clips';
   });
-} else void play(levelById(levelParam));
+} else {
+  const level = levelById(levelParam);
+  // `&at=<place>` starts at a named place of a big map (v4 M33: looking around the island).
+  const at = arrival(level, params.get('at') ?? '');
+  if (at) Object.assign(level.spawn, at);
+  void play(level);
+}
