@@ -1760,6 +1760,54 @@
 - Validation: `check` 534 tests, `build`, full `test:e2e` 113 of 113 in one run (installed Chrome, one
   worker). Compose with the volume, Caddy and real players are untested: no Docker here.
 
+### Roadmap v4 (user, 2026-11-11): performance, Battle Royale, online latency
+
+- User asked for better performance without visible loss, a less laggy online mode and a new
+  Battle Royale mode (huge map, 30+ bots, loot, shrinking zone, epic end screen). Decisions
+  (user): BR offline against bots first; performance first, then BR, online latency last;
+  landing = a jump from a sky island with a steerable fall; loot = pistol, SMG, sniper in grey,
+  blue and gold, no new guns. Milestones: M32 performance foundation, M33 BR tech and map,
+  M34 rules (landing, loot, zone), M35 BR bots, M36 end screen, M37 online latency. One at a
+  time, each tested by the user.
+
+### M32 (performance foundation) done, awaiting the user's test
+
+- Measured first (`npm run perf`, new: 11 bot matches with fixed seeds, ms per tick and a
+  fingerprint of world hash + kills that only speed changes must leave alone). Sim + bots cost
+  0.02-0.29 ms per tick before, far below a frame. In a match on the dev machine's GPU (RTX 3060,
+  High, 1600 x 900) the main thread works about 0.5 ms per frame; 1 frame above 20 ms in 15 s.
+  So average frame rate was not the problem there. What was: stalls and startup.
+- Box grid (`src/sim/grid.ts`): static boxes sorted into 8 m XZ cells once per world; sweeps,
+  ground checks and rays test only nearby boxes. Order and tie rules of the old loops are kept
+  (first box of equal sweep hits; for rays nearer wins, at equal distance the higher index);
+  movers and gates behind the grid are scanned as before. No per-tick allocations: query
+  rectangles go through a scratch object (loose double arguments were boxed: 366 -> 2096 KB of
+  garbage per 20000 ticks before that fix, 366-846 KB noise after, as before the grid).
+  All 11 fingerprints identical. Sum of mean tick cost 1.24 -> 0.38 ms; Skyline Hotel Brawl
+  0.285 -> 0.071 ms. `src/levels/boxGrid.test.ts` compares grid and loop on every level
+  (1500 rays and sweeps each, also on cell borders); breaking the grid three ways fails it.
+- Mistake caught on the way: while moving the sweep loop into a function a `continue` of the
+  inner axis loop became `return`. The grid-versus-loop test could not see it (both sides ran
+  the same code); the fingerprints did, and 103 existing tests fail on it. Lesson: compare with
+  numbers taken before the change, not only with a twin inside the new code.
+- First tick of a match: every bot built the same waypoint visibility table twice
+  (`Navigator`), up to 240 ms of stall at the start (Skyline Hotel Brawl). Now one shared
+  table per waypoint list: worst tick 246 -> 4.8 ms. The grid alone had brought it to 47 ms.
+- Shader log checks (`renderer.debug.checkShaderErrors`) only in development: reading the log
+  forces a synchronous compile. Warm match start to first frame (median of 6, GPU): Plaza
+  462 -> 360 ms, Freighter TDM 519 -> 387 ms, Skyline Hotel Brawl 542 -> 396 ms, menu 414 -> 375 ms;
+  long tasks 275-353 -> 176-206 ms. A broken shader would now draw nothing in a build without a
+  console error; dev and all tests still check.
+- Measured, not changed: first visit 1.5-1.8 s to the first frame (painting and baking, already
+  in workers), JS heap 106-120 MB in a match, 36 draw calls on Freighter.
+- Decision: no split of level meshes for frustum culling now. With 23-48 draw calls and 0.5 ms of
+  main-thread work per frame it buys nothing measurable on today's arenas; it belongs to M33,
+  where the BR map needs chunks anyway. No quality preset, tuning value or netcode changed.
+- Validation: `check` 550 tests, `build`, full `test:e2e` 113 of 113 in one run (installed Chrome,
+  one worker), `bench` mean 0.001 ms per tick.
+- Not measured: GPU time per frame (headless Chrome runs capped at 200 FPS, all frames at
+  5.0 ms), weak or integrated GPUs, other browsers. Whether it feels smoother is the user's call.
+
 ## Decisions
 
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
@@ -1976,6 +2024,8 @@
 
 ## Next step
 
+- M32 is done: user tests (match start, long sessions, FPS display), then M33 (BR tech and map)
+  after the user's OK. Not started.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
 - Still open from before: review of creating/joining rooms, copying a code/link and retrying
