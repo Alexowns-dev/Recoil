@@ -1,4 +1,4 @@
-import { Group, ShaderMaterial, type Mesh, type Vector3 } from 'three';
+import { Group, ShaderMaterial, type BufferAttribute, type Mesh, type Vector3 } from 'three';
 import type { Box, LevelDef, SceneryDef, Vec3 } from '../sim/types';
 import type { BakeRequest } from './bakeWorker';
 import { loadEntry, saveEntry } from './bakeStore';
@@ -214,6 +214,21 @@ export async function prebakeChunks(
     void saveEntry<StoredChunks>(storeKey, { saved: Date.now(), bakes: replies });
 }
 
+/**
+ * Drops a mesh's vertex data from the JS heap once the GPU has it. The island's geometry is
+ * about 90 MB of arrays nothing reads again (bounds are computed when it is built).
+ */
+function releaseAfterUpload(mesh: Mesh): void {
+  const free = function (this: BufferAttribute): void {
+    (this as { array: unknown }).array = EMPTY;
+  };
+  const g = mesh.geometry;
+  for (const name of Object.keys(g.attributes))
+    (g.attributes[name] as BufferAttribute).onUpload(free);
+  g.index?.onUpload(free);
+}
+const EMPTY = new Float32Array(0);
+
 /** A chunked level in a scene. */
 export interface ChunkedLevel {
   group: Group;
@@ -247,6 +262,7 @@ export function createChunkedLevel(level: LevelDef, lightTexel: number): Chunked
     if (style.world && p.chunk.scenery.length > 0) {
       meshes.push(...buildScenery(part(level, level.id, [], p.chunk.scenery), style, CHUNK_FOG));
     }
+    for (const m of meshes) releaseAfterUpload(m);
     group.add(...meshes);
     items.push({ x: p.chunk.x, z: p.chunk.z, meshes });
   }

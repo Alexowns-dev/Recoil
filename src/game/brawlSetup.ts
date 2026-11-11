@@ -36,7 +36,9 @@ export function createBrawlSetup(
   hud: Hud,
   botLevel: BotLevel,
 ): ModeSetup {
-  const botCount = brawlBotsFor(level.id);
+  // `&bots=<n>` overrides the arena's count (v4 M33: a full lobby on the island, for tests).
+  const asked = Number(new URLSearchParams(window.location.search).get('bots'));
+  const botCount = asked >= 1 && asked <= 40 ? Math.floor(asked) : brawlBotsFor(level.id);
   const match = new BrawlMatch(
     level,
     config,

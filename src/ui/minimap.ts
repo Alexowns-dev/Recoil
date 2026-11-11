@@ -21,6 +21,8 @@ export class Minimap {
   private readonly canvas: HTMLCanvasElement;
   private readonly g: CanvasRenderingContext2D;
   private readonly map: HTMLCanvasElement;
+  /** px of the map picture per m. */
+  private readonly imageScale: number;
   private readonly minX: number;
   private readonly minZ: number;
   private readonly pingAt: number[] = [];
@@ -56,11 +58,13 @@ export class Minimap {
       minY = Math.min(minY, b.max.y);
       maxY = Math.max(maxY, b.max.y);
     }
+    // A big map (v4 M33) gets a coarser picture: at most 2048 px a side.
+    this.imageScale = Math.min(IMAGE_SCALE, 2048 / Math.max(maxX - minX, maxZ - minZ));
     this.minX = minX;
     this.minZ = minZ;
     this.map = document.createElement('canvas');
-    this.map.width = Math.ceil((maxX - minX) * IMAGE_SCALE);
-    this.map.height = Math.ceil((maxZ - minZ) * IMAGE_SCALE);
+    this.map.width = Math.ceil((maxX - minX) * this.imageScale);
+    this.map.height = Math.ceil((maxZ - minZ) * this.imageScale);
     const m = this.map.getContext('2d') as CanvasRenderingContext2D;
     // Lowest tops first, so higher surfaces cover them; brightness by height.
     const sorted = [...level.boxes].sort((a, b) => a.max.y - b.max.y);
@@ -71,10 +75,10 @@ export class Minimap {
         b.material === 'wall'
           ? `rgb(${light + 30},${light + 30},${light + 34})`
           : `rgb(${light},${light + 4},${light + 10})`;
-      const x = (b.min.x - minX) * IMAGE_SCALE;
-      const z = (b.min.z - minZ) * IMAGE_SCALE;
-      const w = (b.max.x - b.min.x) * IMAGE_SCALE;
-      const h = (b.max.z - b.min.z) * IMAGE_SCALE;
+      const x = (b.min.x - minX) * this.imageScale;
+      const z = (b.min.z - minZ) * this.imageScale;
+      const w = (b.max.x - b.min.x) * this.imageScale;
+      const h = (b.max.z - b.min.z) * this.imageScale;
       m.fillRect(x, z, w, h);
       m.strokeStyle = 'rgba(0,0,0,0.35)';
       m.lineWidth = 1;
@@ -114,8 +118,11 @@ export class Minimap {
     g.save();
     g.translate(r, r);
     g.rotate(yaw);
-    g.scale(scale / IMAGE_SCALE, scale / IMAGE_SCALE);
-    g.translate(-(me.pos.x - this.minX) * IMAGE_SCALE, -(me.pos.z - this.minZ) * IMAGE_SCALE);
+    g.scale(scale / this.imageScale, scale / this.imageScale);
+    g.translate(
+      -(me.pos.x - this.minX) * this.imageScale,
+      -(me.pos.z - this.minZ) * this.imageScale,
+    );
     g.globalAlpha = 0.9;
     g.drawImage(this.map, 0, 0);
     g.globalAlpha = 1;
