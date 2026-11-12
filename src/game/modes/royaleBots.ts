@@ -22,9 +22,43 @@ const ROAM_RADIUS = 35;
 /** s a roaming bot keeps its spot before it picks another. */
 const ROAM = 22;
 
+/**
+ * How a bot plays a Battle Royale (v4 M37 playtest: "more tactical, many types of bots, like
+ * real Battle Royale games"). Each is rolled once per match from the seed.
+ * - looter: gathers everything first, fights only what comes close.
+ * - hunter: once armed, goes where the shooting is and to supply drops.
+ * - sniper: once it has a rifle, takes a high spot inside the zone and holds it.
+ * - camper: once armed, holds a house inside the next circle until the zone moves it.
+ * - rat: avoids fights, keeps to the zone's edge, moves late; shoots when found.
+ */
+export type RoyaleStyle = 'looter' | 'hunter' | 'sniper' | 'camper' | 'rat';
+const STYLES: readonly [RoyaleStyle, number][] = [
+  ['looter', 0.3],
+  ['hunter', 0.25],
+  ['sniper', 0.15],
+  ['camper', 0.18],
+  ['rat', 0.12],
+];
+
+/** m within which each style notices and opens fire on an opponent (hit: it answers anyway). */
+export const STYLE_SIGHT: Record<RoyaleStyle, number> = {
+  looter: 90,
+  hunter: 150,
+  sniper: 230,
+  camper: 140,
+  rat: 60,
+};
+
+/** s a heard shot stays worth a hunter's walk. */
+const NOISE_LIFE = 15;
+/** m: shots further away than this are not heard (a hunter's lead). */
+const NOISE_REACH = 200;
+/** s a sniper or camper holds its spot before it picks another (the zone may move it sooner). */
+const HOLD = 40;
+
 /** Per bot: what it walks to and since when. */
 interface Errand {
-  kind: 'none' | 'loot' | 'zone' | 'roam';
+  kind: 'none' | 'loot' | 'zone' | 'roam' | 'noise' | 'perch' | 'house';
   item: number;
   since: number;
   until: number;
@@ -42,6 +76,16 @@ export class RoyaleBots {
   private readonly errands: Errand[] = [];
   /** Per bot and item: tick until which it ignores that gun (it could not reach it). */
   private readonly skip = new Map<number, number>();
+  /** Per entity: its style. */
+  readonly styles: RoyaleStyle[] = [];
+  /** Recent shots: where and when (a hunter's leads). */
+  private readonly noiseX = new Float64Array(32);
+  private readonly noiseZ = new Float64Array(32);
+  private readonly noiseAt = new Int32Array(32).fill(-1e9);
+  private noiseNext = 0;
+  /** Waypoints up high (roofs, towers, walls) and spots inside houses, for snipers and campers. */
+  private readonly high: Waypoint[];
+  private readonly houses: Vec3[];
 
   constructor(
     private readonly loot: RoyaleLoot,
@@ -49,7 +93,38 @@ export class RoyaleBots {
     private readonly waypoints: readonly Waypoint[],
     private readonly seed: number,
     private readonly config: GameConfig,
-  ) {}
+    houseSpots: readonly Vec3[] = [],
+  ) {
+    this.high = waypoints.filter((w) => w.pos.y > 3);
+    this.houses = [...houseSpots];
+  }
+
+  /** The style of entity `e` (rolled from the seed on first ask). */
+  styleOf(e: number): RoyaleStyle {
+    let s = this.styles[e];
+    if (!s) {
+      let roll = hash01(this.seed, e, 77);
+      s = 'looter';
+      for (const [name, share] of STYLES) {
+        if (roll < share) {
+          s = name;
+          break;
+        }
+        roll -= share;
+      }
+      this.styles[e] = s;
+    }
+    return s;
+  }
+
+  /** A shot was fired here (hunters go after it). */
+  noise(x: number, z: number, tick: number): void {
+    const i = this.noiseNext;
+    this.noiseX[i] = x;
+    this.noiseZ[i] = z;
+    this.noiseAt[i] = tick;
+    this.noiseNext = (i + 1) % this.noiseAt.length;
+  }
 
   reset(): void {
     this.errands.length = 0;
@@ -87,8 +162,12 @@ export class RoyaleBots {
     const next = zone.next();
     const soon = zone.shrinking || (zone.ticksToNext >= 0 && zone.ticksToNext < ZONE_EARLY * 60);
     const out = zone.outside(me.pos.x, me.pos.z);
-    const outNext = Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r * 0.85;
-    if (out || (soon && outNext)) {
+    const style = this.styleOf(e);
+    // A rat waits on the zone's edge as long as it can; the others go in early.
+    const margin = style === 'rat' ? 0.97 : 0.85;
+    const outNext = Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r * margin;
+    const late = style === 'rat' ? zone.shrinking : soon;
+    if (out || (late && outNext)) {
       const circle = soon ? next : zone.now;
       // Keep the spot it runs to while it still lies well inside (a new one each time made it
       // turn back and forth).
@@ -97,6 +176,25 @@ export class RoyaleBots {
         Math.hypot(err.spot.x - circle.x, err.spot.z - circle.z) <= Math.max(4, circle.r * 0.6);
       if (!keep) this.into(err, circle, me, e, tick);
       return;
+    }
+    const armed = this.armed(me);
+    // Hunters, once armed, go where it is loud (and to drops, below).
+    if (style === 'hunter' && armed >= 2) {
+      const lead = this.lead(me, tick);
+      if (lead) {
+        err.kind = 'noise';
+        err.since = tick;
+        Object.assign(err.spot, lead);
+        return;
+      }
+    }
+    // Snipers with a rifle and campers with two guns take a spot and hold it.
+    const hasRifle = ((me.owned >> 1) & 1) === 1;
+    if ((style === 'sniper' && hasRifle) || (style === 'camper' && armed >= 2)) {
+      const kind = style === 'sniper' ? 'perch' : 'house';
+      const fresh = err.kind !== kind || tick > err.until || zone.outside(err.spot.x, err.spot.z);
+      if (fresh && this.hold(err, kind, me, e, tick)) return;
+      if (!fresh) return;
     }
     // Guns: a supply drop first, then whatever it lacks most, near and inside the zone.
     let best = -1;
@@ -108,7 +206,12 @@ export class RoyaleBots {
       if (!this.loot.wants(me, item, this.config.rules, this.config.weapon.maxHp)) continue;
       if ((this.skip.get(e * 4096 + i) ?? -1) > tick) continue;
       const d = Math.hypot(item.pos.x - me.pos.x, item.pos.z - me.pos.z);
-      const reach = item.drop ? DROP_REACH : LOOT_REACH;
+      // Looters search further; a rat does not run to drops (everyone else does).
+      const reach = item.drop
+        ? style === 'rat'
+          ? 0
+          : DROP_REACH
+        : LOOT_REACH * (style === 'looter' ? 1.5 : 1);
       if (d > reach || zone.outside(item.pos.x, item.pos.z)) continue;
       // A gun it does not have counts double; a drop is gold and worth the run.
       const fresh = ((me.owned >> item.weapon) & 1) === 0;
@@ -140,6 +243,69 @@ export class RoyaleBots {
       err.kind = 'roam';
       err.until = tick + ROAM * 60;
     }
+  }
+
+  /** How many slots hold a gun with rounds (loaded or in reserve). */
+  private armed(me: EntityState): number {
+    let n = 0;
+    for (let s = 0; s < 3; s++) {
+      const w = me.slotWeapons[s] ?? -1;
+      if (w < 0) continue;
+      const loaded = s === me.slot ? (me.ammo[w] ?? 0) : (me.slotAmmo[s] ?? 0);
+      if (loaded > 0 || (me.reserve[w] ?? 0) > 0) n++;
+    }
+    return n;
+  }
+
+  /** The nearest fresh shot it heard, inside the zone. */
+  private lead(me: EntityState, tick: number): Vec3 | null {
+    let best = -1;
+    let bestD = NOISE_REACH;
+    for (let i = 0; i < this.noiseAt.length; i++) {
+      if (tick - (this.noiseAt[i] as number) > NOISE_LIFE * 60) continue;
+      const d = Math.hypot(
+        (this.noiseX[i] as number) - me.pos.x,
+        (this.noiseZ[i] as number) - me.pos.z,
+      );
+      if (d < 8 || d > bestD) continue;
+      if (this.zone.outside(this.noiseX[i] as number, this.noiseZ[i] as number)) continue;
+      bestD = d;
+      best = i;
+    }
+    return best < 0
+      ? null
+      : { x: this.noiseX[best] as number, y: 0, z: this.noiseZ[best] as number };
+  }
+
+  /** A spot to hold: up high (sniper) or in a house (camper), inside the next circle, near it. */
+  private hold(
+    err: Errand,
+    kind: 'perch' | 'house',
+    me: EntityState,
+    e: number,
+    tick: number,
+  ): boolean {
+    const next = this.zone.next();
+    const r = Math.max(10, next.r * 0.8);
+    const list: readonly { x: number; y: number; z: number }[] =
+      kind === 'perch' ? this.high.map((w) => w.pos) : this.houses;
+    let best: { x: number; y: number; z: number } | null = null;
+    let bestD = 160;
+    for (let k = 0; k < 40 && list.length > 0; k++) {
+      const p = list[Math.floor(hash01(this.seed + tick, e, 200 + k) * list.length)];
+      if (!p || Math.hypot(p.x - next.x, p.z - next.z) > r) continue;
+      const d = Math.hypot(p.x - me.pos.x, p.z - me.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    if (!best) return false;
+    err.kind = kind;
+    err.since = tick;
+    err.until = tick + HOLD * 60;
+    Object.assign(err.spot, best);
+    return true;
   }
 
   /** An errand to a ground waypoint inside `circle` (its inner half), rolled per bot. */

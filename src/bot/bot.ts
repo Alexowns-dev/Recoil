@@ -91,6 +91,8 @@ export class Bot {
   errand: { x: number; y: number; z: number } | null = null;
   /** m beyond which it does not notice an opponent (Battle Royale: no duels across fields). */
   sightRange = Infinity;
+  /** An aggressive bot closing in from far holds its fire (Battle Royale: it shoots). */
+  holdFireRushing = true;
   /** Its own route planner for errands (the tactics replan theirs every half second). */
   private errandNav: Navigator | null = null;
   /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
@@ -366,7 +368,10 @@ export class Bot {
     const maxHp = config.weapon.maxHp;
 
     // Senses: sight (clear line only; the head if only the head shows) and hearing.
-    const far = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > this.sightRange;
+    // Beyond its range it does not notice an opponent, unless that one is hurting it.
+    const far =
+      Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > this.sightRange &&
+      this.hurtTicks === 0;
     const seenAt = far ? -1 : visibleHeight(me, foe, s.aimHeight, level.boxes, config);
     const visible = seenAt >= 0;
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
@@ -457,7 +462,12 @@ export class Bot {
       // holds fire meanwhile; with an SMG it walks in firing. Otherwise it aims down
       // sights at range.
       // A bot with pressure (Hard, Insane) walks in firing instead (v3 M31 playtest).
-      rushing = fight.far && p.aggression >= 0.5 && me.weapon !== WeaponId.smg && s.pressure < 0.2;
+      rushing =
+        this.holdFireRushing &&
+        fight.far &&
+        p.aggression >= 0.5 &&
+        me.weapon !== WeaponId.smg &&
+        s.pressure < 0.2;
       if (rushing) c.buttons |= Buttons.sprint;
       else if (fight.ads) c.buttons |= Buttons.aim;
       if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;

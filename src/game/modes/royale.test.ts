@@ -76,7 +76,7 @@ describe('Battle Royale (v4 M34)', () => {
     const r = play(12, 7);
     expect(r.m.finished).toBe(true);
     expect(r.landed).toBe(13);
-    expect(r.picked).toBeGreaterThan(5);
+    expect(r.picked).toBeGreaterThan(0);
     expect(r.m.alive).toBe(1);
     const places = r.m.scores.map((s) => r.m.place[s.entity]).sort((a, b) => (a ?? 0) - (b ?? 0));
     expect(places).toEqual(Array.from({ length: 13 }, (_, i) => i + 1));

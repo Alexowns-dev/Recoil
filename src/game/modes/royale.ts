@@ -19,7 +19,7 @@ import type { Session } from '../session';
 import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
 import { RoyaleZone } from './royaleZone';
-import { RoyaleBots } from './royaleBots';
+import { RoyaleBots, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
 
 /** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
@@ -38,8 +38,6 @@ const SKY_DEPTH = 10;
 const down = { x: 0, y: -1, z: 0 };
 const from = { x: 0, y: 0, z: 0 };
 
-/** m beyond which bots do not notice an opponent (no duels across the island's fields). */
-const SIGHT_RANGE = 75;
 /** s a supply drop takes to fall. */
 export const DROP_FALL = 10;
 /** m around the middle of the island the first zone reaches. */
@@ -159,7 +157,16 @@ export class RoyaleMode extends BrawlMode {
       world.config,
     );
     this.dropsDone = 0;
-    this.bots = new RoyaleBots(this.loot, this.zone, this.arena.waypoints, this.seed, world.config);
+    // Snipers want spots up high, campers spots in houses (the indoor loot spots).
+    const houses = (level.loot ?? []).filter((_, i) => (level.lootRank?.[i] ?? 0) >= 1);
+    this.bots = new RoyaleBots(
+      this.loot,
+      this.zone,
+      this.arena.waypoints,
+      this.seed,
+      world.config,
+      houses,
+    );
     this.zone.reset(
       world.tick,
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
@@ -319,11 +326,17 @@ export class RoyaleMode extends BrawlMode {
   override steerBots(session: Session, botFor: (entity: number) => Bot | null): void {
     if (!this.bots || this.finished) return;
     const { world } = session;
+    for (let i = 0; i < world.shotCount; i++) {
+      const shot = world.shots[i];
+      if (shot && !shot.pierced) this.bots.noise(shot.origin.x, shot.origin.z, world.tick);
+    }
     for (const s of this.scores) {
       const bot = botFor(s.entity);
       if (!bot) continue;
       const me = world.entities[s.entity] as EntityState;
-      bot.sightRange = SIGHT_RANGE;
+      // Each style sees and opens fire from its own range; none holds fire while it closes in.
+      bot.sightRange = STYLE_SIGHT[this.bots.styleOf(s.entity)];
+      bot.holdFireRushing = false;
       this.bots.steer(bot, s.entity, me, this.stage[s.entity] === Stage.ground, world.tick);
     }
   }
