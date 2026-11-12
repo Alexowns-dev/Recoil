@@ -537,7 +537,7 @@ export function fence(
 /** A street lamp (a thin post that collides, a glowing head). */
 export function lamp(f: Frame, x: number, z: number): void {
   f.box(x - 0.1, 0, z - 0.1, x + 0.1, 3.6, z + 0.1, 0x3f4448, 'plaster');
-  f.slab(x - 0.3, 3.6, z - 0.3, x + 0.3, 3.85, z + 0.3, 0xfff0c0, 0xffe9a8);
+  f.slab(x - 0.3, 3.6, z - 0.3, x + 0.3, 3.85, z + 0.3, 0xffe9a8, 1.5);
 }
 
 /** A flat plate on the rectangle with rectangular holes cut out (each [x0, z0, x1, z1]). */

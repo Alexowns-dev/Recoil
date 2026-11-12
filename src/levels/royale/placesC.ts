@@ -180,7 +180,7 @@ export function bazaar(kit: Kit): void {
     p.box(-s, k, -s, s, k + 1, s, k % 2 ? SAND : SAND - 0x0c0c0a, 'plaster', 'platform');
   }
   // Egg: a golden skateboard on top (the game used to be called KICKFLIP).
-  p.slab(-1.3, 8.35, -0.35, 1.3, 8.45, 0.35, 0xffd24a, 0xffc832);
+  p.slab(-1.3, 8.35, -0.35, 1.3, 8.45, 0.35, 0xffc832, 1.5);
   for (const x of [-0.8, 0.8]) p.slab(x - 0.12, 8.1, -0.3, x + 0.12, 8.34, 0.3, 0x3a3a3c);
   p.box(-0.5, 8, -0.5, 0.5, 8.1, 0.5, 0xb89a6a, 'plaster', 'platform');
   p.loot(0, 1.6, 8, 2);
@@ -525,7 +525,7 @@ export function chapel(kit: Kit): void {
     doorH: 3.4,
   });
   tower(f.sub(6, -14), 7, 4, 0xcfc6b4, 'plaster');
-  f.slab(8.6, 14.8, -11.4, 10.4, 16.2, -9.6, 0xc9a23a, 0xffd88a);
+  f.slab(8.6, 14.8, -11.4, 10.4, 16.2, -9.6, 0xffd88a, 1.5);
   // Pews and an altar inside.
   for (let z = -8; z < 0; z += 2.2) {
     f.box(-6.6, 0, z, -3.4, 0.6, z + 0.6, 0x6b5a48, 'wood', 'platform');
@@ -543,7 +543,7 @@ export function chapel(kit: Kit): void {
   }
   f.slab(-4.3, 0.005, 8.6, -3.1, 0.03, 11, 0x2a2420);
   f.box(-4.3, 0, 8, -3.1, 1.5, 8.35, 0x8f8f8a, 'plaster', 'platform');
-  f.slab(-4.1, 0.9, 8.36, -3.3, 1.3, 8.4, 0xffb347, 0xffb347);
+  f.slab(-4.1, 0.9, 8.36, -3.3, 1.3, 8.4, 0xffb347, 1.5);
   fence(f, -24, 24, 26, 24, 1.2, 0x7d7f7c, 'brick', 12);
   fence(f, -24, 4, -24, 24, 1.2, 0x7d7f7c, 'brick', 12);
   lamp(f, 2, 6);
@@ -574,7 +574,7 @@ export function lighthouse(kit: Kit): void {
   f.hidden(-1, 0, -3.3, 1, 20, 3.3);
   f.box(-5, 20, -5, 5, 20.4, 5, 0x3f4448, 'plaster', 'platform');
   f.cyl(0, 0, 20.4, 23.4, 1.6, 0xfff0c0, 0xb5483a);
-  f.slab(-1.5, 21, -1.5, 1.5, 22.8, 1.5, 0xfff6d8, 0xfff0b0);
+  f.slab(-1.5, 21, -1.5, 1.5, 22.8, 1.5, 0xfff0b0, 1.5);
   f.hidden(-1.2, 20.4, -1.2, 1.2, 23.4, 1.2);
   lift(f, 0, -5, 0, 20.4, 0, 1);
   f.node(3.6, 0, 20.4);
@@ -587,7 +587,7 @@ export function lighthouse(kit: Kit): void {
   f.box(14, 31.5, 4, 17, 31.9, 7, 0xdcd6c8, 'stone', 'platform');
   f.box(7, 37, 9, 11, 37.4, 13, 0xdcd6c8, 'stone', 'platform');
   f.box(8.2, 37.4, 11.4, 9.8, 38.6, 12.6, 0xc9a23a, 'plaster', 'platform');
-  f.slab(8.4, 38.6, 11.6, 9.6, 39, 12.4, 0xffd24a, 0xffc832);
+  f.slab(8.4, 38.6, 11.6, 9.6, 39, 12.4, 0xffc832, 1.5);
   f.loot(9, 10, 37.4, 2);
   f.node(0, -14, 0);
   f.node(9, 0, 0);
@@ -669,7 +669,7 @@ export function oddities(kit: Kit): void {
     const t = (a / 8) * Math.PI * 2;
     const x = Math.cos(t) * 6.6;
     const z = Math.sin(t) * 6.6;
-    u.slab(x - 0.3, 1.25, z - 0.3, x + 0.3, 1.4, z + 0.3, 0x8fffd0, 0x7fffc8);
+    u.slab(x - 0.3, 1.25, z - 0.3, x + 0.3, 1.4, z + 0.3, 0x7fffc8, 1.5);
   }
   rocks(u, 10, 4, 1.1, 0x4a4038);
   rocks(u, -9, -6, 0.9, 0x4a4038);
@@ -731,7 +731,7 @@ export function oddities(kit: Kit): void {
         );
         g.hidden(tx + 0.9, 0, -1.8, tx + 2.1, 1.3, 1.8);
       }
-      g.slab(-0.4, 0.01, 3.6, 0.4, 0.4, 4.4, 0xff9a3c, 0xff8a2c);
+      g.slab(-0.4, 0.01, 3.6, 0.4, 0.4, 4.4, 0xff8a2c, 1.5);
       crates(g, -1, -5, 2);
       g.loot(0, 1.5, 0);
       g.node(0, 0, 0);

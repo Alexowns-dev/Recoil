@@ -182,7 +182,7 @@ export function mesa(kit: Kit): void {
   f.box(-6.8, 11.5, 6.3, 12.8, 12.3, 7.7, STONE, 'stone', 'platform');
   f.box(13, 6, -2.5, 14.2, 7.1, 4, STONE, 'stone', 'platform');
   f.box(-1.6, 6, -1.2, 1.6, 7, 1.2, STONE, 'stone', 'platform');
-  f.slab(-0.5, 7, -0.5, 0.5, 7.25, 0.5, 0xffd24a, 0xffd24a);
+  f.slab(-0.5, 7, -0.5, 0.5, 7.25, 0.5, 0xffd24a, 1.5);
   f.loot(0, 2.4, 6, 2);
   f.loot(-10, 0, 6);
   f.loot(-3, -7, 12.3, 2);
@@ -286,7 +286,7 @@ export function castle(kit: Kit): void {
   crates(f, 20, -4, 3);
   // Egg: the sword in the stone.
   f.box(-1.2, 0, 13.2, 1.2, 1, 15.2, 0x7d7f7c, 'plaster', 'platform');
-  f.slab(-0.09, 1, 14.15, 0.09, 2.6, 14.25, 0xdfe8ee, 0xbfe8ff);
+  f.slab(-0.09, 1, 14.15, 0.09, 2.6, 14.25, 0xbfe8ff, 1.5);
   f.slab(-0.5, 2.5, 14.1, 0.5, 2.68, 14.3, 0xc9a23a);
   f.slab(-0.1, 2.68, 14.12, 0.1, 3.2, 14.28, 0x5d4633);
   f.loot(0, 12, 0, 2);
@@ -327,7 +327,7 @@ export function northwatch(kit: Kit): void {
   // The mast: a landmark you see from half the island.
   f.box(27.6, 0, -24.4, 28.4, 34, -23.6, 0xb5483a, 'plaster');
   for (let y = 6; y < 34; y += 7) f.slab(26, y, -24.1, 30, y + 0.2, -23.9, 0xe8e2d4);
-  f.slab(27.5, 34, -24.5, 28.5, 34.6, -23.5, 0xff5040, 0xff4030);
+  f.slab(27.5, 34, -24.5, 28.5, 34.6, -23.5, 0xff4030, 1.5);
   f.box(25, 0, -27, 31, 0.5, -21, 0x8f918d, 'brick', 'platform');
   for (const [x, z, r] of [
     [-32, -6, 0],
@@ -380,7 +380,7 @@ export function northwatch(kit: Kit): void {
       'platform',
     );
   }
-  f.slab(5.5, 0.01, 11.5, 6.5, 0.5, 12.5, 0xff9a3c, 0xff8a2c);
+  f.slab(5.5, 0.01, 11.5, 6.5, 0.5, 12.5, 0xff8a2c, 1.5);
   crates(f, 12, -8, 3);
   for (const [x, z] of [
     [6, 6],
@@ -418,7 +418,7 @@ export function henge(kit: Kit): void {
     f.box(x0, 5, z0, x1, 5.8, z1, STONE, 'plaster', 'platform');
   }
   f.box(-1.5, 0, -1, 1.5, 1, 1, STONE, 'plaster', 'platform');
-  f.slab(-0.6, 1, -0.4, 0.6, 1.12, 0.4, 0x8fffd0, 0x7fffc8);
+  f.slab(-0.6, 1, -0.4, 0.6, 1.12, 0.4, 0x7fffc8, 1.5);
   f.loot(0, 2.2, 0, 2);
   f.loot(13, 0, 5.8, 1);
   for (const [x, z] of [

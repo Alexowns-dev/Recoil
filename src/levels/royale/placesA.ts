@@ -45,9 +45,9 @@ function robotStatue(f: Frame): void {
   }
   f.box(-1.9, 5.2, -0.9, 1.9, 9.8, 0.9, BODY, 'plaster', 'platform');
   f.box(-1.1, 9.8, -0.8, 1.1, 11.6, 0.8, BODY, 'plaster', 'platform');
-  f.slab(-0.8, 10.5, -0.86, -0.25, 10.9, -0.8, 0x7fe8ff, 0x7fe8ff);
-  f.slab(0.25, 10.5, -0.86, 0.8, 10.9, -0.8, 0x7fe8ff, 0x7fe8ff);
-  f.slab(-0.5, 7, -0.96, 0.5, 8, -0.9, 0xffb347, 0xffb347);
+  f.slab(-0.8, 10.5, -0.86, -0.25, 10.9, -0.8, 0x7fe8ff, 1.5);
+  f.slab(0.25, 10.5, -0.86, 0.8, 10.9, -0.8, 0x7fe8ff, 1.5);
+  f.slab(-0.5, 7, -0.96, 0.5, 8, -0.9, 0xffb347, 1.5);
   f.loot(0, 0, 11.6, 2);
 }
 
@@ -143,7 +143,7 @@ export function town(kit: Kit): void {
     crates(side, 14, -27, 3);
   }
   tower(f.sub(18, 16), 7, 4, 0xc9b79a, 'brick');
-  f.slab(20.5, 11, 15.9, 22.5, 13, 16, 0xf4efd8, 0xfff0c0);
+  f.slab(20.5, 11, 15.9, 22.5, 13, 16, 0xfff0c0, 1.5);
   chess(f.sub(-28, 10));
 }
 
