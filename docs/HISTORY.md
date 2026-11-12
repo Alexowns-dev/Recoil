@@ -1933,3 +1933,38 @@ here when the reason behind old code matters.
   a player in the match it ends when the player is out anyway; slower zone or a shorter sight
   range would stretch it.
 - All 11 arena fingerprints unchanged; 721 tests, build, 120 browser tests green.
+
+### M36 (end screen, spectating) and the playtest after M35, awaiting the user's test
+
+- User (2026-11-12, after playing M35): the island does not show in the menu (3D backdrop, map
+  picker); endless rounds are wrong, ammo must be found; a key (F) to pick up and swap, two
+  snipers allowed, everything swappable but the knife (like Fortnite and co.); enemy sounds
+  must fade with distance and be silent far away, like good shooters; little action, much is
+  samey: more content that makes sense; the ground looks blocky like Minecraft, no transitions.
+- Menu: the backdrop bakes and orbits the island over the town (fog 260-480 m); the map picker
+  has a Halcyon Isle card in Battle Royale.
+- Inventory (`src/sim/inventory.ts`, `EntityState.inventory` and slot fields; off elsewhere, all
+  11 fingerprints unchanged): the weapon request is a slot; each slot keeps gun, tier and
+  magazine (stored on a switch); reloads take from `reserve` and do not start without it.
+  Reserve caps 64 / 150 / 20 (pistol, SMG, sniper), start 16 pistol rounds. Bots ask for the
+  best slot holding the gun they want and only consider guns with rounds.
+- Loot (`royaleLoot.ts`): per spot a gun (55 %, 70 % with an ammo box beside), ammo (25 %),
+  a medkit (10 %) or a shield cell (10 %); 13 % of indoor and hidden spots a chest. Ammo,
+  medkits and shields are taken on walking over when they help; guns into a free slot; F swaps
+  (with the knife in hand: the worst slot). Fallen fighters drop guns, reserve and shield where
+  they fell (snapped to the floor). `Buttons.use` = 512, bound to F ("use").
+- Sounds (`audio/hearing.ts`): our own loudness curve (knee and reach per sound: steps 9/30 m,
+  pistol 22/170, SMG 20/150, sniper 45/280, knife 5/18) and a low-pass falling with distance;
+  the HRTF panner only places. Out of reach: not played at all.
+- Ground: `LevelDef.ground` (the 8 m surface grid) becomes two textures; on ground tops the
+  level shader reads colors filtered and the surface layer through two octaves of noise warp
+  (about 4.5 m): borders run organically; no bevels or edge lines on the ground strips.
+- M36: `RoyaleCamera` (spectate behind a fighter, orbit the winner), `RoyaleEnd` (end card,
+  confetti), synth `victory` fanfare. The match goes on after the player is out
+  (`endOnPlayerDeath` false; `humanSeat` marks seat 0 as a person). Bug found on the way: the
+  `hidden` attribute does not hide an element whose CSS sets `display` (the end card was
+  always there, empty); explicit `[hidden]` rules.
+- `npm run royales` (3 matches): 3:31-4:53, 27-30 kills, 0-1 zone deaths, 107-128 pickups,
+  0.32-0.47 ms per tick. Shorter than before: bots are better armed now.
+- Not done: online Battle Royale; the death card still shows a respawn hairline for its first
+  2.5 s; tents' edges are not solid.
