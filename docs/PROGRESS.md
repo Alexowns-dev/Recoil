@@ -25,6 +25,14 @@ Current state, decisions, known issues, next step. The full story milestone by m
   21 places, 77 lift pads, 315 loot spots, built on first use. Chunked rendering
   (`src/render/chunks.ts`), bot graph of 2439 waypoints, lazy sight and heap paths above 512
   waypoints. 31 fighters: 0.72 ms per tick. First visit 4.0 s, again 1.05 s; JS heap 204 MB.
+- **M34 (Battle Royale mode), awaiting the user's test:** `?level=royale&mode=royale` or the
+  "Battle Royale" card in the menu. Sky island 220 m over the town (`LevelDef.sky`), walk off,
+  glide (20 m/s across, 12 down, crouch dives at 32), untouchable until landing. One life, start
+  with the pistol; guns picked up by walking over them if new or a better tier (blue x1.15
+  damage x1.25 magazine, gold x1.3 / x1.5). Zone: 75 s, then 6 phases of 45 s shrink + 35 s
+  hold, 2 HP/s + 3 per phase. Code: `src/game/modes/royale*.ts`, `royaleSetup.ts`,
+  `ui/royaleHud.ts`, `render/royaleView.ts`. Bots still play Brawl on the ground: 30 hard bots
+  finish a match in about 2 min, before the zone matters (M35).
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 714 tests). Full e2e: about 13 min, run it in the foreground
@@ -249,8 +257,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- M33 is done: the user walks the island (`?level=royale`, `&at=<place>`) and judges size,
-  places and performance. Then M34 (landing, loot, zone, the mode itself) after the user's OK.
+- M34 is done: the user plays Battle Royale and judges landing, loot tiers and zone times.
+  Then M35 (BR bots: look for guns, follow the zone, no hunting across the island) after the OK.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
 - Still open from before: review of creating/joining rooms, copying a code/link and retrying

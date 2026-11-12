@@ -1870,3 +1870,33 @@ here when the reason behind old code matters.
 - Not done, on purpose: no loot, zone, landing or BR mode (M34), no BR bot behavior (M35), no
   menu entry. From high above the haze hides the island (fog is by distance): the jump from
   the sky island in M34 needs its own fog rule.
+
+### M34 (Battle Royale mode) done, awaiting the user's test
+
+- User (2026-11-12): first the two token savers (short PROGRESS.md, `npm run gpuperf`), then
+  M34, quickly. Values below are new (no old ones): proposals the user may change.
+- Sim: `EntityState.owned` (bit per gun) and `tiers` (0 grey, 1 blue, 2 gold), not hashed and
+  not sent online; `updateGun` only selects carried guns; `tierDamage` and `magazineOf` scale
+  damage and magazines. With the defaults (all guns, grey) nothing changes: all 11 match
+  fingerprints are identical.
+- Mode (`RoyaleMode` extends `BrawlMode`, run by `BrawlMatch` with a mode factory, so the kill
+  feed, kill cam, figures and result screen of the Brawl work unchanged): stages sky, drop,
+  ground. Bots leave the sky island at rolled times toward a rolled place, everyone left is
+  thrown off after 30 s. Gliding is a velocity rule in the mode after each tick (steering 8 %
+  of the gap per tick, a cap on the fall speed); a pad launch on the map ends the glide (a glide
+  steering past a ledge looped on a pad forever in the first run). Landing on the sky island
+  again puts a fighter back to waiting (a recoil jump off and on).
+- Decision: pick-up by walking over a gun, no key: bots need no new input and it is quicker to
+  play. A new gun is drawn at once if the pistol is in hand.
+- Zone (`royaleZone.ts`): circles shrink by 0.55 each, the last to 0; each center is a ground
+  waypoint inside the room the last circle leaves. Damage every 0.5 s as pending damage from -1
+  (shows as "zone" in the feed). The haze opens with height (far up to 490 m) so the island is
+  visible from the sky island.
+- Fixed on the way: loot colors went stale after a restart (the tiers are rolled again on every
+  reset; the view now recolors on a new roll).
+- Measured: three headless matches with 30 hard bots end after 111-131 s, all by kills, before
+  the first shrink; 0.48-0.52 ms per tick, worst 14-41 ms. Bots pick up 0-3 guns per match
+  (only what lies on their way). Browser: a match on High runs at the 5 ms cap with 42 draw
+  calls on the ground.
+- Not done: BR bots (M35), victory screen and spectating (M36). The kill heal of the Brawl
+  (+50 HP) also applies in Battle Royale.
