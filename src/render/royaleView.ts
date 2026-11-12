@@ -17,9 +17,20 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
-import type { LootItem, RoyaleLoot } from '../game/modes/royaleLoot';
+import type { RoyaleLoot } from '../game/modes/royaleLoot';
 import type { RoyaleZone } from '../game/modes/royaleZone';
 import { createGunModel, type GunColors } from './gunModels';
+import {
+  bandages,
+  battery,
+  batteryCores,
+  cellCores,
+  cells,
+  medkit,
+  pistolAmmo,
+  smgAmmo,
+  sniperAmmo,
+} from './lootModels';
 
 /** Loot colors per tier (grey, blue, gold); also used by the HUD. */
 export const TIER_COLORS = ['#c4c7cc', '#4aa3ff', '#ffc94a'] as const;
@@ -46,19 +57,6 @@ const BEAM_HEIGHT = 5;
 const REPLACE = 10;
 /** Items a match may add to the map's own (dropped by the fallen, swapped, from the sky). */
 const EXTRA = 900;
-/** Glow colors of the other items: ammo by gun kind, medkits, shield cells. */
-const AMMO_COLORS: Record<number, string> = {
-  [WeaponId.pistol]: '#f0c860',
-  [WeaponId.smg]: '#f08a3a',
-  [WeaponId.sniper]: '#8fd070',
-};
-
-function colorOf(item: LootItem): string {
-  if (item.kind === 'gun') return TIER_COLORS[item.tier] ?? TIER_COLORS[0];
-  if (item.kind === 'ammo') return AMMO_COLORS[item.weapon] ?? '#f0c860';
-  if (item.kind === 'chest') return '#ffc94a';
-  return item.kind === 'medkit' ? '#ff6a5a' : '#6fc3ff';
-}
 /** m per tick a supply drop falls (it starts DROP_FALL s up: 10 s x 60 x 0.2 = 120 m). */
 const DROP_SPEED = 0.2;
 const UP = new Vector3(0, 1, 0);
@@ -114,10 +112,16 @@ function lyingGun(id: WeaponId, paint: GunColors, length: number): BufferGeometr
  */
 export class RoyaleView {
   private readonly guns: InstancedMesh[] = [];
-  private readonly ammo: InstancedMesh;
+  /** Ammo per gun kind (pistol, SMG, sniper), bandages, medkits, cells, batteries. */
+  private readonly ammo: InstancedMesh[];
+  private readonly bandages: InstancedMesh;
   private readonly medkits: InstancedMesh;
-  private readonly crosses: InstancedMesh;
   private readonly cells: InstancedMesh;
+  private readonly cellCores: InstancedMesh;
+  private readonly batteries: InstancedMesh;
+  private readonly batteryCores: InstancedMesh;
+  /** Every item mesh but the guns and beams. */
+  private readonly items: InstancedMesh[];
   private readonly chests: InstancedMesh;
   private readonly bands: InstancedMesh;
   private readonly cap: number;
@@ -135,6 +139,8 @@ export class RoyaleView {
   /** Supply drop crates on their way down (a few at most). */
   private readonly crates: Mesh[] = [];
   private falling = 0;
+  /** Every instanced mesh placed per round of placing. */
+  private readonly all: InstancedMesh[];
 
   constructor(
     scene: Scene,
@@ -188,24 +194,19 @@ export class RoyaleView {
     this.wall.frustumCulled = false;
     this.wall.renderOrder = 3;
     scene.add(...this.guns, this.beams, this.wall);
-    // Ammo boxes (colored by gun kind), medkits (white with a red cross), shield cells.
-    const plain = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.1 });
-    this.ammo = new InstancedMesh(new BoxGeometry(0.42, 0.24, 0.3).translate(0, 0.12, 0), plain, n);
-    this.medkits = new InstancedMesh(
-      new BoxGeometry(0.5, 0.26, 0.36).translate(0, 0.13, 0),
-      plain,
-      n,
-    );
-    const cross = mergeGeometries([
-      new BoxGeometry(0.28, 0.02, 0.08).translate(0, 0.27, 0),
-      new BoxGeometry(0.08, 0.02, 0.24).translate(0, 0.27, 0),
-    ]) as BufferGeometry;
-    this.crosses = new InstancedMesh(cross, new MeshBasicMaterial({ color: 0xd8342c }), n);
-    this.cells = new InstancedMesh(
-      new CylinderGeometry(0.13, 0.13, 0.36, 12).translate(0, 0.18, 0),
-      new MeshBasicMaterial({ color: 0x6fc3ff, toneMapped: false }),
-      n,
-    );
+    // Ammo per gun kind, bandages, medkits, shield cells and batteries (v4 M37 playtest:
+    // "recognizable"): small models with their colors in the vertices; the shields' cores glow.
+    const items = new MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 });
+    const glow = new MeshBasicMaterial({ color: 0x6fc3ff, toneMapped: false });
+    const mesh = (g: BufferGeometry, m: Material = items): InstancedMesh =>
+      new InstancedMesh(g, m, n);
+    this.ammo = [mesh(pistolAmmo()), mesh(sniperAmmo()), mesh(smgAmmo())];
+    this.bandages = mesh(bandages());
+    this.medkits = mesh(medkit());
+    this.cells = mesh(cells());
+    this.cellCores = mesh(cellCores(), glow);
+    this.batteries = mesh(battery());
+    this.batteryCores = mesh(batteryCores(), glow);
     // Chests: a wooden box with a gold band and lock (v4 M36).
     this.chests = new InstancedMesh(
       new BoxGeometry(1.0, 0.62, 0.62).translate(0, 0.31, 0),
@@ -220,12 +221,23 @@ export class RoyaleView {
       new MeshStandardMaterial({ color: 0xffc94a, roughness: 0.3, metalness: 0.8 }),
       n,
     );
-    for (const m of [this.ammo, this.medkits, this.crosses, this.cells, this.chests, this.bands]) {
+    this.items = [
+      ...this.ammo,
+      this.bandages,
+      this.medkits,
+      this.cells,
+      this.cellCores,
+      this.batteries,
+      this.batteryCores,
+      this.chests,
+      this.bands,
+    ];
+    for (const m of this.items) {
       m.frustumCulled = false;
       m.count = 0;
     }
-    for (let i = 0; i < n; i++) this.ammo.setColorAt(i, this.color);
-    scene.add(this.ammo, this.medkits, this.crosses, this.cells, this.chests, this.bands);
+    scene.add(...this.items);
+    this.all = [...this.guns, ...this.items, this.beams];
     const crateMaterial = new MeshStandardMaterial({
       color: 0xc99a3a,
       roughness: 0.6,
@@ -276,16 +288,7 @@ export class RoyaleView {
       this.shownRound = this.loot.round;
       this.placedAt.x = camera.x;
       this.placedAt.z = camera.z;
-      const all = [
-        ...this.guns,
-        this.ammo,
-        this.medkits,
-        this.crosses,
-        this.cells,
-        this.chests,
-        this.bands,
-        this.beams,
-      ];
+      const all = this.all;
       for (const m of all) m.count = 0;
       this.loot.items.forEach((item, i) => {
         if (item.taken || (item.landTick ?? 0) > tick) return;
@@ -302,14 +305,18 @@ export class RoyaleView {
         this.p.set(item.pos.x, item.pos.y, item.pos.z);
         this.m.compose(this.p, this.q, this.s);
         if (item.kind === 'ammo') {
-          this.color.set(colorOf(item));
-          this.ammo.setColorAt(this.ammo.count, this.color);
-          this.ammo.setMatrixAt(this.ammo.count++, this.m);
+          const box = this.ammo[item.weapon] ?? (this.ammo[0] as InstancedMesh);
+          box.setMatrixAt(box.count++, this.m);
         } else if (item.kind === 'medkit') {
-          this.medkits.setMatrixAt(this.medkits.count++, this.m);
-          this.crosses.setMatrixAt(this.crosses.count++, this.m);
-        } else if (item.kind === 'shield') this.cells.setMatrixAt(this.cells.count++, this.m);
-        else if (item.kind === 'chest') {
+          const kit = item.tier > 0 ? this.medkits : this.bandages;
+          kit.setMatrixAt(kit.count++, this.m);
+        } else if (item.kind === 'shield') {
+          const [shell, core] =
+            item.tier > 0 ? [this.batteries, this.batteryCores] : [this.cells, this.cellCores];
+          shell.setMatrixAt(shell.count, this.m);
+          core.setMatrixAt(core.count++, this.m);
+          shell.count++;
+        } else if (item.kind === 'chest') {
           this.chests.setMatrixAt(this.chests.count++, this.m);
           this.bands.setMatrixAt(this.bands.count++, this.m);
         } else {
@@ -319,9 +326,7 @@ export class RoyaleView {
         }
       });
       for (const g of all) g.instanceMatrix.needsUpdate = true;
-      for (const g of [this.beams, this.ammo]) {
-        if (g.instanceColor) g.instanceColor.needsUpdate = true;
-      }
+      if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     }
     const z = this.zone.now;
     this.wall.visible = z.r > 0.5;

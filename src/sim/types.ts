@@ -239,6 +239,9 @@ export const Buttons = {
   reload: 32,
   /** Pick up or swap (Battle Royale, v4 M36). Bits 6-8 are the weapon slot. */
   use: 512,
+  /** Use a heal, use a shield (Battle Royale, v4 M37 playtest). */
+  heal: 1024,
+  shieldUp: 2048,
 } as const;
 
 /**
@@ -331,6 +334,14 @@ export interface EntityState {
   slot: number;
   reserve: number[];
   shield: number;
+  /**
+   * Battle Royale supplies (v4 M37 playtest), not hashed, not sent online: carried bandages,
+   * medkits, shield cells and shield batteries (`SupplyKind`); the one being used (-1: none)
+   * and ticks into its use.
+   */
+  supplies: number[];
+  useItem: number;
+  useTicks: number;
   /** Ticks until the newly selected weapon is ready. */
   switchTicks: number;
   /** Aim-down-sights progress in ticks (0 = hip, the gun's ADS ticks = fully aimed). */

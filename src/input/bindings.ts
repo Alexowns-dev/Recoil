@@ -19,6 +19,8 @@ export const ACTIONS = [
   'debug',
   'clip',
   'use',
+  'heal',
+  'shieldUp',
   'map',
 ] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -45,6 +47,8 @@ export const ACTION_LABELS: Record<Action, string> = {
   debug: 'Debug overlay',
   clip: 'Save clip (last 30 s)',
   use: 'Pick up / swap (Battle Royale)',
+  heal: 'Heal: bandage / medkit (Battle Royale)',
+  shieldUp: 'Shield up: cell / battery (Battle Royale)',
   map: 'Map (Battle Royale)',
 };
 
@@ -66,6 +70,8 @@ export const defaultBindings: Bindings = {
   debug: ['KeyH'],
   clip: ['KeyK'],
   use: ['KeyF'],
+  heal: ['Digit5', 'KeyX'],
+  shieldUp: ['Digit6', 'KeyV'],
   map: ['KeyM'],
 };
 

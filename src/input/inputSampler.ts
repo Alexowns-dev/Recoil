@@ -147,6 +147,8 @@ export class InputSampler {
     // The restart key reloads; it only restarts where magazines never empty (practice).
     if (this.heldOrTapped('restart')) buttons |= Buttons.reload;
     if (this.heldOrTapped('use')) buttons |= Buttons.use;
+    if (this.heldOrTapped('heal')) buttons |= Buttons.heal;
+    if (this.heldOrTapped('shieldUp')) buttons |= Buttons.shieldUp;
     this.fireLatched = false;
     this.aimLatched = false;
     c.buttons = buttons | selectWeaponBits(this.weapon);

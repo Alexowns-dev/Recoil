@@ -41,7 +41,12 @@ export type SoundName =
   | 'kill5'
   | 'heal'
   /** v4 M36: the end of a Battle Royale you won. */
-  | 'victory';
+  | 'victory'
+  /** v4 M37 playtest: a bandage unrolled, a medkit opened, a shield canister clicked in, done. */
+  | 'bandage'
+  | 'medkit'
+  | 'shieldUse'
+  | 'shieldDone';
 
 /** Victory jingle (original): [s from start, Hz, s], lead in eighths at about 167 bpm. */
 const WIN_LEAD: readonly (readonly [number, number, number])[] = [
@@ -385,6 +390,23 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 1.62, 'sine', 2093, 2637, 0.02, 0.9, 0.3);
       break;
     }
+    case 'bandage': // cloth: three soft tearing pulls
+      for (let i = 0; i < 3; i++) hiss(o, t + i * 0.22, 'bandpass', 2400, 1400, 0.09, 0.16);
+      break;
+    case 'medkit': // a case's latches, then the hiss of a spray
+      tone(o, t, 'square', 1800, 1200, 0.04, 0.03);
+      tone(o, t + 0.07, 'square', 1700, 1100, 0.04, 0.03);
+      hiss(o, t + 0.35, 'highpass', 5000, 3000, 0.05, 0.5);
+      break;
+    case 'shieldUse': // a canister clicks in, then a charge winding up
+      tone(o, t, 'square', 900, 600, 0.05, 0.04);
+      tone(o, t + 0.05, 'sawtooth', 160, 640, 0.035, 0.9, 0.2);
+      tone(o, t + 0.05, 'sine', 320, 1280, 0.04, 0.9, 0.2);
+      break;
+    case 'shieldDone': // the shield up: a bright, glassy chime
+      tone(o, t, 'sine', 1320, 1980, 0.06, 0.35, 0.35);
+      tone(o, t + 0.04, 'triangle', 660, 990, 0.05, 0.4, 0.3);
+      break;
     case 'heal': // health back after a kill (v3 M31): a soft, low rise, under everything else
       tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);

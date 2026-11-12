@@ -17,6 +17,7 @@ import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
 import { playSound, playSoundAt } from '../audio/synth';
 import { Footsteps } from './footsteps';
 import { Stage } from './modes/royale';
+import { useTicksOf } from './modes/royaleSupplies';
 import { Minimap } from '../ui/minimap';
 import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
@@ -838,6 +839,8 @@ export function startApp(
     switching: 0,
     switchTime: 0.3,
     reloading: 0,
+    supply: -1,
+    supplyProgress: 0,
   };
   // Rendered positions for the effects (created once: no closure per frame).
   let frameAlpha = 1;
@@ -956,12 +959,16 @@ export function startApp(
     weaponMotion.switching = p.switchTicks / Math.max(1, secondsToTicks(gun.switchTime));
     weaponMotion.switchTime = gun.switchTime;
     weaponMotion.reloading = p.reloadTicks / Math.max(1, secondsToTicks(gun.reloadTime));
+    weaponMotion.supply = p.alive ? p.useItem : -1;
+    weaponMotion.supplyProgress =
+      p.useItem >= 0 ? p.useTicks / Math.max(1, useTicksOf(p.useItem, config.rules)) : 0;
     if (kc) {
       // The killer's gun in the kill cam: its weapon and aim (scope included), no sway.
       weaponMotion.weapon = kc.weapon;
       weaponMotion.ads = kc.ads;
       weaponMotion.switching = 0;
       weaponMotion.reloading = 0;
+      weaponMotion.supply = -1;
       weaponMotion.sprinting = false;
       weaponMotion.yaw = camera.rotation.y;
       weaponMotion.pitch = camera.rotation.x;

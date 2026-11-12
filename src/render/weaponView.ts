@@ -22,6 +22,7 @@ import { Casings } from './casings';
 import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
 import { activeStyle } from './style';
 import { KnifeMotion } from './knifeMotion';
+import { SupplyView } from './supplyView';
 
 /** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
 /** s the gun takes to come up after a respawn. */
@@ -93,6 +94,9 @@ export interface WeaponMotion {
   /** s a switch to the held gun takes (its `switchTime`). */
   switchTime: number;
   reloading: number;
+  /** Battle Royale supply in use (-1: none) and its progress 0..1 (v4 M37 playtest). */
+  supply: number;
+  supplyProgress: number;
 }
 
 /**
@@ -122,6 +126,9 @@ export class WeaponView {
   private swayX = 0;
   private swayY = 0;
   private lower = 0;
+  /** 0 gun in hand .. 1 stowed for a supply. */
+  private stow = 0;
+  private readonly supplies: SupplyView;
   private bobPhase = 0;
   private bobAmount = 0;
   /** The gun coming in while the old one is still going down (null: none). */
@@ -160,6 +167,7 @@ export class WeaponView {
     this.root.scale.setScalar(SCALE);
     this.scene.add(this.root);
     this.casings = new Casings(this.scene, SCALE);
+    this.supplies = new SupplyView(this.scene);
     // v2 M23: the sky environment (setEnvironment) lights it too; less hemisphere.
     this.scene.add(new HemisphereLight(0xfff4e0, 0x6b6157, 1.0));
     const key = new DirectionalLight(0xffffff, 1.7);
@@ -287,6 +295,9 @@ export class WeaponView {
       switchPose('draw', m.switching > 0 ? 1 - Math.min(1, left / total) : 1, pose);
     }
     const reload = Math.sin(Math.PI * Math.min(1, m.reloading * 1.15)) * (m.reloading > 0 ? 1 : 0);
+    // A supply in use: the gun goes down out of view, the hands take over.
+    this.stow += ((m.supply >= 0 ? 1 : 0) - this.stow) * (1 - Math.exp(-dt / 0.07));
+    this.supplies.update(dt, m.supply, m.supplyProgress);
 
     // Hip and aimed positions blend; kick pushes back along the view.
     const a = this.pos.copy(BASE).lerp(model.adsOffset, m.ads);
@@ -298,11 +309,16 @@ export class WeaponView {
         this.kick * 0.015 * (0.4 + 0.6 * hip) -
         this.lower * 0.045 +
         pose.y -
-        reload * 0.07,
+        reload * 0.07 -
+        this.stow * 0.32,
       a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
     );
     this.root.rotation.set(
-      this.kick * 0.2 * (0.35 + 0.65 * hip) - this.lower * 0.35 + pose.pitch - reload * 0.35,
+      this.kick * 0.2 * (0.35 + 0.65 * hip) -
+        this.lower * 0.35 +
+        pose.pitch -
+        reload * 0.35 -
+        this.stow * 0.9,
       this.lower * 0.25 + HIP_YAW * hip + pose.yaw,
       -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + pose.roll,
     );
@@ -316,7 +332,7 @@ export class WeaponView {
       );
     }
     // A fully scoped sniper is the scope overlay, not a model.
-    this.root.visible = !m.scoped;
+    this.root.visible = !m.scoped && this.stow < 0.97;
 
     // The core shows the charges (SMG: its heat); each crystal is one charge and pops when
     // it refills.
@@ -360,7 +376,9 @@ export class WeaponView {
     for (const model of this.models) if (model !== held) this.root.add(model.group);
     this.casings.setVisible(true);
     this.flash.visible = true;
+    this.supplies.setAllVisible(true);
     renderer.compile(this.scene, this.camera);
+    this.supplies.setAllVisible(false);
     for (const model of this.models) if (model !== held) this.root.remove(model.group);
     this.casings.setVisible(false);
     this.flash.visible = false;
@@ -372,7 +390,7 @@ export class WeaponView {
   }
 
   render(renderer: WebGLRenderer): void {
-    if (!this.root.visible) return;
+    if (!this.root.visible && this.stow < 0.5) return;
     renderer.clearDepth();
     renderer.render(this.scene, this.camera);
   }

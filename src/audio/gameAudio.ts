@@ -109,6 +109,15 @@ export class GameAudio {
     else if (this.player.playAt) this.player.playAt('enemyStep', intensity, x, y + 0.1, z);
   }
 
+  /** Using a supply (v4 M37 playtest): its start, and the end that heals or shields. */
+  supplyStart(kind: number): void {
+    this.player.play(kind === 0 ? 'bandage' : kind === 1 ? 'medkit' : 'shieldUse');
+  }
+
+  supplyDone(kind: number): void {
+    this.player.play(kind < 2 ? 'heal' : 'shieldDone');
+  }
+
   /** You won a Battle Royale (v4 M36). */
   victory(): void {
     this.player.play('victory');

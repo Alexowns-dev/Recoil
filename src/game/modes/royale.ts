@@ -8,9 +8,11 @@ import {
 import { startInventory } from '../../sim/inventory';
 import { raycastLevel, rayHit } from '../../sim/raycast';
 import { hash01 } from '../../sim/gun';
+import { cancelUse, pickSupply, startUse, tickUse } from './royaleSupplies';
 import {
   Buttons,
   SimEventKind,
+  WEAPON_SELECT_MASK,
   type DuelDef,
   type EntityState,
   type SimEvent,
@@ -35,6 +37,8 @@ const DIVE_NEAR = 30;
 const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
+/** s without being hit before a bot heals or shields up (half of it without firing). */
+const BOT_SAFE = 4;
 /** m/s up, at least m/s out, and m past the sky island's half size of the throw off it. */
 const LAUNCH_UP = 9;
 const LAUNCH_MIN = 9;
@@ -70,12 +74,16 @@ export class RoyaleMode extends BrawlMode {
   onLoot: ((entity: number, item: LootItem) => void) | null = null;
   /** A supply drop is on its way down (v4 M35). */
   onDrop: ((item: LootItem) => void) | null = null;
+  /** A fighter started using a supply, and finished it (v4 M37 playtest). */
+  onSupplyStart: ((entity: number, kind: number) => void) | null = null;
+  onSupplyDone: ((entity: number, kind: number) => void) | null = null;
   /** Fighters left at which the HUD calls it out (once each). */
   onMilestone: ((alive: number) => void) | null = null;
   private bots: RoyaleBots | null = null;
   private config: GameConfig = defaultConfig;
-  /** Per fighter: the use key (F) was down last tick. */
+  /** Per fighter: the use key (F) was down last tick; its buttons last tick (supplies). */
   private readonly usePrev: boolean[] = [];
+  private readonly buttonsPrev: number[] = [];
   private dropsDone = 0;
   private readonly leaveAt: number[] = [];
   private readonly targetX: number[] = [];
@@ -234,6 +242,7 @@ export class RoyaleMode extends BrawlMode {
         const item = this.loot.walkOver(ent, config, world.tick);
         if (item) this.onLoot?.(e, item);
         this.useKey(session, ent, e);
+        this.useSupplies(session, ent, e);
         if (zoneTick && this.zone.outside(ent.pos.x, ent.pos.z)) {
           ent.pendingDamage += Math.round(this.zone.damage() * ZONE_EVERY);
           ent.pendingDamageFrom = -1;
@@ -268,6 +277,51 @@ export class RoyaleMode extends BrawlMode {
       this.loot.swap(ent, gun, world.config, this.loot.worstSlot(ent));
     } else this.loot.swap(ent, gun, world.config);
     this.onLoot?.(e, gun);
+  }
+
+  /**
+   * Bandages, medkits, shield cells and batteries (v4 M37 playtest): the player's heal and
+   * shield keys start one; a bot uses one once nobody has hit it for a while and it has not
+   * fired. Firing, switching weapons or another supply key cancels a use.
+   */
+  private useSupplies(session: Session, ent: EntityState, e: number): void {
+    const { world } = session;
+    const config = world.config;
+    const maxHp = config.weapon.maxHp;
+    const cmd = session.command(e);
+    const buttons = cmd ? cmd.buttons : 0;
+    const before = this.buttonsPrev[e] ?? 0;
+    const pressed = buttons & ~before;
+    this.buttonsPrev[e] = buttons;
+    if (ent.useItem >= 0) {
+      // The weapon bits ride on every command: a new choice is a change of them.
+      const asked = ((buttons & WEAPON_SELECT_MASK) >> 6) - 1;
+      const switched = (buttons & WEAPON_SELECT_MASK) !== (before & WEAPON_SELECT_MASK);
+      const cancel =
+        (buttons & Buttons.fire) !== 0 ||
+        (pressed & (Buttons.heal | Buttons.shieldUp)) !== 0 ||
+        (switched && asked >= 0 && asked !== ent.slot);
+      if (cancel) {
+        cancelUse(ent, config);
+        return;
+      }
+      const done = tickUse(ent, config);
+      if (done >= 0) this.onSupplyDone?.(e, done);
+      return;
+    }
+    let k = -1;
+    if (e === 0 && this.humanSeat) {
+      if (pressed & Buttons.heal) k = pickSupply(ent, false, config.rules, maxHp);
+      else if (pressed & Buttons.shieldUp) k = pickSupply(ent, true, config.rules, maxHp);
+    } else if (
+      world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_SAFE) &&
+      ent.ticksSinceShot > secondsToTicks(BOT_SAFE) / 2 &&
+      (buttons & Buttons.fire) === 0
+    ) {
+      k = ent.hp < maxHp * 0.75 ? pickSupply(ent, false, config.rules, maxHp) : -1;
+      if (k < 0) k = pickSupply(ent, true, config.rules, maxHp);
+    }
+    if (startUse(ent, k, config.rules, maxHp)) this.onSupplyStart?.(e, k);
   }
 
   /**

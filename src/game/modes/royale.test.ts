@@ -10,6 +10,7 @@ import { RoyaleLoot } from './royaleLoot';
 import { giveGun, refill, selectSlot, startInventory } from '../../sim/inventory';
 import { createScenario } from '../../sim/scenario';
 import { RoyaleZone } from './royaleZone';
+import { cancelUse, pickSupply, startUse, Supply, tickUse, useTicksOf } from './royaleSupplies';
 
 const level = royale();
 
@@ -171,16 +172,35 @@ describe('inventory and loot (v4 M36)', () => {
     expect(loot.items.some((i) => i.kind === 'medkit' || i.kind === 'shield')).toBe(true);
   });
 
-  it('medkits heal, shield cells shield', () => {
+  it('supplies go into the pack and work only once used to the end (v4 M37 playtest)', () => {
     const e = fighter();
     e.hp = 50;
     const loot = new RoyaleLoot();
-    loot.add('medkit', at, -1, 0, rules.royaleMedkit);
-    loot.add('shield', at, -1, 0, rules.royaleShieldCell);
+    loot.add('medkit', at, -1, 0, rules.royaleCarryBandage + 2);
+    loot.add('shield', at, -1, 1, 1);
     loot.walkOver(e, config, 0);
     loot.walkOver(e, config, 0);
-    expect(e.hp).toBe(50 + rules.royaleMedkit);
-    expect(e.shield).toBe(rules.royaleShieldCell);
+    expect(e.supplies[Supply.bandage]).toBe(rules.royaleCarryBandage);
+    expect(e.supplies[Supply.battery]).toBe(1);
+    expect(loot.items.some((i) => !i.taken && i.kind === 'medkit' && i.amount === 2)).toBe(true);
+    expect(e.hp).toBe(50);
+    // A bandage: the gun stays down while it is applied, the heal comes at the end.
+    expect(pickSupply(e, false, rules, 100)).toBe(Supply.bandage);
+    expect(startUse(e, Supply.bandage, rules, 100)).toBe(true);
+    const ticks = useTicksOf(Supply.bandage, rules);
+    for (let t = 1; t < ticks; t++) expect(tickUse(e, config)).toBe(-1);
+    expect(e.switchTicks).toBeGreaterThan(0);
+    expect(tickUse(e, config)).toBe(Supply.bandage);
+    expect(e.hp).toBe(50 + rules.royaleBandage);
+    expect(e.supplies[Supply.bandage]).toBe(rules.royaleCarryBandage - 1);
+    // Bandages stop at their cap; a cancelled battery gives nothing and is kept.
+    e.hp = rules.royaleBandageCap;
+    expect(startUse(e, Supply.bandage, rules, 100)).toBe(false);
+    expect(startUse(e, Supply.battery, rules, 100)).toBe(true);
+    tickUse(e, config);
+    cancelUse(e, config);
+    expect(e.shield).toBe(0);
+    expect(e.supplies[Supply.battery]).toBe(1);
   });
 });
 

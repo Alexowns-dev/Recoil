@@ -1,10 +1,31 @@
-import { TICK_RATE } from '../sim/config';
+import { TICK_RATE, type RulesConfig } from '../sim/config';
 import { freeSlot, GUN_SLOTS } from '../sim/inventory';
 import type { EntityState } from '../sim/types';
 import { Stage, type RoyaleMode } from '../game/modes/royale';
 import { TIER_NAMES, type LootItem } from '../game/modes/royaleLoot';
 import { TIER_COLORS } from '../render/royaleView';
 import { GUN_NAMES } from './weaponHud';
+import {
+  Supply,
+  SUPPLY_KINDS,
+  SUPPLY_NAMES,
+  supplyOf,
+  useTicksOf,
+} from '../game/modes/royaleSupplies';
+
+/** Small pictures of the supplies (inline SVG, 24 x 24). */
+const SUPPLY_ICONS = [
+  // Bandage: a rolled strip with a red stripe.
+  '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="10" rx="2" fill="#efe4cc"/><rect x="15" y="9" width="6" height="6" rx="1" fill="#d9ccb0"/><rect x="9" y="7" width="2.4" height="10" fill="#d8524a"/></svg>',
+  // Medkit: a white case with a red cross.
+  '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="3" rx="1" fill="none" stroke="#e8e2d4" stroke-width="1.6"/><rect x="3" y="6" width="18" height="14" rx="2.5" fill="#f2efe8"/><path d="M10.4 9h3.2v3.4H17v3.2h-3.4V19h-3.2v-3.4H7v-3.2h3.4z" fill="#d8423f"/></svg>',
+  // Shield cell: a small canister with a blue core.
+  '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="3" rx="1" fill="#9aa4ad"/><rect x="7" y="6" width="10" height="14" rx="2.5" fill="#2c3540"/><rect x="9.2" y="8" width="5.6" height="10" rx="1.5" fill="#55b4ff"/></svg>',
+  // Shield battery: a bigger pack with a bolt.
+  '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="2.5" rx="1" fill="#9aa4ad"/><rect x="4" y="4.5" width="16" height="17" rx="3" fill="#24303c"/><rect x="6" y="6.5" width="12" height="13" rx="2" fill="#3f8fe0"/><path d="M13 7.5 8.6 14h3l-1 5 4.8-6.8h-3.1z" fill="#e8f6ff"/></svg>',
+] as const;
+/** Ring of the use progress: its circumference (r = 26). */
+const RING = 2 * Math.PI * 26;
 
 function clock(ticks: number): string {
   const s = Math.max(0, Math.ceil(ticks / TICK_RATE));
@@ -25,8 +46,17 @@ export class RoyaleHud {
   private readonly banner: HTMLDivElement;
   private readonly prompt: HTMLDivElement;
   private shownPrompt = '';
-  /** The key bound to "use" (shown in the prompt). */
+  /** The key bound to "use" (shown in the prompt), and to the heal and shield keys. */
   useKey = 'F';
+  healKey = '5';
+  shieldKey = '6';
+  private readonly supplies: HTMLDivElement;
+  private readonly use: HTMLDivElement;
+  private readonly useArc: SVGCircleElement;
+  private readonly useText: HTMLElement;
+  private readonly useLeft: HTMLElement;
+  private shownSupplies = '';
+  private shownUse = -1;
   private bannerUntil = 0;
   private wasShrinking = false;
   private shown = '';
@@ -41,6 +71,12 @@ export class RoyaleHud {
       <div class="royale-top"></div>
       <div class="royale-hint"></div>
       <div class="royale-guns"></div>
+      <div class="royale-supplies"></div>
+      <div class="royale-use" hidden>
+        <svg viewBox="0 0 64 64"><circle class="ru-track" cx="32" cy="32" r="26"/><circle class="ru-arc" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
+        <div class="ru-icon"></div>
+        <b class="ru-text"></b><small class="ru-left"></small>
+      </div>
       <div class="royale-toast" hidden></div>
       <div class="royale-banner" hidden></div>
       <div class="royale-prompt" hidden></div>`;
@@ -52,6 +88,11 @@ export class RoyaleHud {
     this.toast = q('.royale-toast');
     this.banner = q('.royale-banner');
     this.prompt = q('.royale-prompt');
+    this.supplies = q('.royale-supplies');
+    this.use = q('.royale-use');
+    this.useArc = this.use.querySelector('.ru-arc') as SVGCircleElement;
+    this.useText = this.use.querySelector('.ru-text') as HTMLElement;
+    this.useLeft = this.use.querySelector('.ru-left') as HTMLElement;
   }
 
   /** A big line across the top for a moment (fighters left, the zone, a supply drop). */
@@ -71,14 +112,52 @@ export class RoyaleHud {
         ? `<b style="color:${TIER_COLORS[item.tier]}">${TIER_NAMES[item.tier]} ${GUN_NAMES[item.weapon] ?? ''}</b> picked up`
         : item.kind === 'ammo'
           ? `<b class="rg-ammo">+${item.amount}</b> ${GUN_NAMES[item.weapon] ?? ''} rounds`
-          : item.kind === 'medkit'
-            ? `<b class="rg-heal">Medkit</b> +${item.amount} HP`
-            : `<b class="rg-shield">Shield</b> +${item.amount}`;
+          : `<b class="${item.kind === 'medkit' ? 'rg-heal' : 'rg-shield'}">${item.amount > 1 ? `${item.amount} × ` : ''}${SUPPLY_NAMES[supplyOf(item.kind, item.tier)] ?? ''}</b> picked up`;
     this.toast.hidden = false;
     this.toast.classList.remove('pop');
     void this.toast.offsetWidth;
     this.toast.classList.add('pop');
     this.toastUntil = now + 2500;
+  }
+
+  /** The pack (bandages, medkits, cells, batteries with the keys) and the use in progress. */
+  private updateSupplies(me: Readonly<EntityState>, on: boolean, rules: RulesConfig): void {
+    let html = '';
+    if (on) {
+      for (let k = 0; k < SUPPLY_KINDS; k++) {
+        const n = me.supplies[k] ?? 0;
+        const key = k === Supply.bandage ? this.healKey : k === Supply.cell ? this.shieldKey : '';
+        html += `<span class="rs-item${n > 0 ? '' : ' none'}${k >= Supply.cell ? ' blue' : ''}${me.useItem === k ? ' using' : ''}" title="${SUPPLY_NAMES[k]}">${SUPPLY_ICONS[k]}<b>${n}</b>${key ? `<kbd>${key}</kbd>` : ''}</span>`;
+      }
+    }
+    if (html !== this.shownSupplies) {
+      this.shownSupplies = html;
+      this.supplies.innerHTML = html;
+      this.supplies.hidden = html === '';
+    }
+    const k = on ? me.useItem : -1;
+    if (k !== this.shownUse) {
+      this.shownUse = k;
+      this.use.hidden = k < 0;
+      if (k >= 0) {
+        this.useText.textContent =
+          k === Supply.bandage
+            ? 'Applying bandage'
+            : k === Supply.medkit
+              ? 'Using medkit'
+              : k === Supply.cell
+                ? 'Charging shield'
+                : 'Charging battery';
+        this.use.classList.toggle('blue', k >= Supply.cell);
+        (this.use.querySelector('.ru-icon') as HTMLElement).innerHTML = SUPPLY_ICONS[k] ?? '';
+      }
+    }
+    if (k >= 0) {
+      const total = useTicksOf(k, rules);
+      const done = Math.min(1, me.useTicks / total);
+      this.useArc.style.strokeDashoffset = String(RING * (1 - done));
+      this.useLeft.textContent = `${((total - me.useTicks) / TICK_RATE).toFixed(1)} s · fire cancels`;
+    }
   }
 
   update(mode: RoyaleMode, me: Readonly<EntityState>, tick: number, now: number): void {
@@ -127,6 +206,7 @@ export class RoyaleHud {
       this.shownGuns = guns;
       this.guns.innerHTML = guns;
     }
+    this.updateSupplies(me, stage === Stage.ground && me.alive, mode.zone.rules);
     // Near a gun on the floor: what F does.
     const gun = me.alive && stage === Stage.ground ? mode.loot.nearestUse(me, tick) : null;
     let prompt = '';

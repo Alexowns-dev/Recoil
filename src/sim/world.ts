@@ -130,6 +130,9 @@ export function createEntity(
     slot: 0,
     reserve: [0, 0, 0, 0],
     shield: 0,
+    supplies: [0, 0, 0, 0],
+    useItem: -1,
+    useTicks: 0,
     switchTicks: 0,
     adsTicks: 0,
     reloadTicks: 0,
@@ -213,6 +216,9 @@ export function resetEntity(
   }
   e.slot = 0;
   e.shield = 0;
+  for (let i = 0; i < e.supplies.length; i++) e.supplies[i] = 0;
+  e.useItem = -1;
+  e.useTicks = 0;
   e.punchPitch = 0;
   e.punchYaw = 0;
   e.ticksSinceShot = 0;

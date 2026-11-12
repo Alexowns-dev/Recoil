@@ -64,6 +64,8 @@ export function createRoyaleSetup(
     (arena, seed) => (royale = new RoyaleMode(arena, seed, config.rules)),
   );
   const mode = royale as unknown as RoyaleMode;
+  // Tests (?test=1) reach the match itself, e.g. to lay loot in front of the camera.
+  if (new URLSearchParams(location.search).has('test')) Object.assign(window, { __royale: mode });
   const session = match.session;
   const first = session.firstBot;
   const names: BrawlNames = {
@@ -74,7 +76,10 @@ export function createRoyaleSetup(
   root.classList.add('duel-mode', 'royale-mode');
   const feed = new BrawlHud(root, names, 1);
   const royaleHud = new RoyaleHud(root);
-  royaleHud.useKey = keyLabel(loadSettings().bindings.use[0] ?? 'KeyF');
+  const keys = loadSettings().bindings;
+  royaleHud.useKey = keyLabel(keys.use[0] ?? 'KeyF');
+  royaleHud.healKey = keyLabel(keys.heal[0] ?? 'Digit5');
+  royaleHud.shieldKey = keyLabel(keys.shieldUp[0] ?? 'Digit6');
   const view = new RoyaleView(scene, mode.loot, mode.zone);
   const end = new RoyaleEnd(root);
   // The map on M (v4 M37): toggled by its key, open or not the match goes on.
@@ -142,6 +147,12 @@ export function createRoyaleSetup(
     marks.length = 0;
     for (const item of mode.loot.items) if (item.drop && !item.taken) marks.push(item.pos);
     return marks;
+  };
+  mode.onSupplyStart = (entity, kind) => {
+    if (entity === 0) audio.supplyStart(kind);
+  };
+  mode.onSupplyDone = (entity, kind) => {
+    if (entity === 0) audio.supplyDone(kind);
   };
   mode.onLoot = (entity, item) => {
     if (entity !== 0) return;

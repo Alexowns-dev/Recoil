@@ -78,6 +78,18 @@ export interface PlayerSnapshot {
 export interface PlayerOverride {
   pos?: { x: number; y: number; z: number };
   vel?: { x: number; y: number; z: number };
+  /** Battle Royale tests (v4 M37 playtest): health, shield and supplies carried. */
+  hp?: number;
+  shield?: number;
+  supplies?: number[];
+}
+
+function override(e: EntityState, o: PlayerOverride): void {
+  if (o.pos) Object.assign(e.pos, o.pos);
+  if (o.vel) Object.assign(e.vel, o.vel);
+  if (o.hp !== undefined) e.hp = o.hp;
+  if (o.shield !== undefined) e.shield = o.shield;
+  if (o.supplies) o.supplies.forEach((n, k) => (e.supplies[k] = n));
 }
 
 /**
@@ -229,16 +241,13 @@ export function installTestHook(deps: TestHookDeps): KickflipTestHook {
       if (!e) throw new Error(`no entity ${index}`);
       return snapshotOf(e);
     },
-    setPlayer(override) {
-      const p = deps.session.player;
-      if (override.pos) Object.assign(p.pos, override.pos);
-      if (override.vel) Object.assign(p.vel, override.vel);
+    setPlayer(o) {
+      override(deps.session.player, o);
       return snapshot();
     },
-    setEntity(index, override) {
+    setEntity(index, o) {
       const e = deps.session.world.entities[index] as EntityState;
-      if (override.pos) Object.assign(e.pos, override.pos);
-      if (override.vel) Object.assign(e.vel, override.vel);
+      override(e, o);
       return snapshotOf(e);
     },
     restart: deps.restart,

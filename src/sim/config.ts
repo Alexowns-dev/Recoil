@@ -257,13 +257,32 @@ export interface RulesConfig {
   royaleMaxPistol: number;
   royaleMaxSniper: number;
   royaleMaxSmg: number;
-  /** Rounds in an ammo box per gun kind, HP of a medkit, shield of a shield cell, max shield. */
+  /**
+   * Rounds in an ammo box per gun kind; HP a medkit gives (to full), shield of a shield cell,
+   * max shield. Since the v4 M37 playtest supplies are carried and used over time (below).
+   */
   royaleBoxPistol: number;
   royaleBoxSniper: number;
   royaleBoxSmg: number;
   royaleMedkit: number;
   royaleShieldCell: number;
   royaleMaxShield: number;
+  /** HP of a bandage and the HP it heals up to; shield of a shield battery. */
+  royaleBandage: number;
+  royaleBandageCap: number;
+  royaleBattery: number;
+  /** s to use a bandage, a medkit, a shield cell, a shield battery. */
+  royaleBandageTime: number;
+  royaleMedkitTime: number;
+  royaleCellTime: number;
+  royaleBatteryTime: number;
+  /** How many of each are carried at most. */
+  royaleCarryBandage: number;
+  royaleCarryMedkit: number;
+  royaleCarryCell: number;
+  royaleCarryBattery: number;
+  /** m/s: walking speed while using one. */
+  royaleUseSpeed: number;
   /** HP per second outside the zone in the first phase, and added per later phase. */
   royaleZoneDamage: number;
   royaleZoneDamageStep: number;
@@ -530,9 +549,23 @@ export const defaultConfig: GameConfig = {
     royaleBoxPistol: 16,
     royaleBoxSniper: 5,
     royaleBoxSmg: 36,
-    royaleMedkit: 40,
-    royaleShieldCell: 50,
+    // v4 M37 playtest (supplies carried, used over time): medkit 40 -> 100 (to full, 6 s),
+    // shield cell 50 -> 25 (2.5 s); new: bandage +20 up to 75 (3 s), battery +50 (5 s).
+    royaleMedkit: 100,
+    royaleShieldCell: 25,
     royaleMaxShield: 100,
+    royaleBandage: 20,
+    royaleBandageCap: 75,
+    royaleBattery: 50,
+    royaleBandageTime: 3,
+    royaleMedkitTime: 6,
+    royaleCellTime: 2.5,
+    royaleBatteryTime: 5,
+    royaleCarryBandage: 10,
+    royaleCarryMedkit: 3,
+    royaleCarryCell: 6,
+    royaleCarryBattery: 3,
+    royaleUseSpeed: 2.6,
     royaleZoneDamage: 2,
     royaleZoneDamageStep: 5,
   },

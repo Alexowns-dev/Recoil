@@ -2,12 +2,16 @@ import { WeaponId, type GameConfig, type GunConfig, type RulesConfig } from '../
 import { hash01, magazineOf } from '../../sim/gun';
 import { clearSlot, freeSlot, giveGun, GUN_SLOTS, storeHeld } from '../../sim/inventory';
 import type { EntityState, Vec3 } from '../../sim/types';
+import { carryMax, lootOfSupply, SUPPLY_KINDS, supplyOf } from './royaleSupplies';
 
 /** Loot tiers (v4 M34): grey, blue, gold. */
 export const Tier = { grey: 0, blue: 1, gold: 2 } as const;
 export const TIER_NAMES = ['Grey', 'Blue', 'Gold'] as const;
 
-/** What lies on the map (v4 M36): a gun, an ammo box, a medkit, a shield cell. */
+/**
+ * What lies on the map (v4 M36): a gun, an ammo box, a chest, healing ('medkit': tier 0 a
+ * bandage, 1 a medkit) or shield ('shield': tier 0 a cell, 1 a battery), see royaleSupplies.
+ */
 export type LootKind = 'gun' | 'ammo' | 'medkit' | 'shield' | 'chest';
 
 export interface LootItem {
@@ -16,7 +20,7 @@ export interface LootItem {
   /** Gun: its `WeaponId`; ammo box: the gun kind it fits. */
   weapon: number;
   tier: number;
-  /** Gun: rounds in its magazine; ammo box: rounds in it; medkit / shield cell: points. */
+  /** Gun: rounds in its magazine; ammo box: rounds in it; supplies: how many. */
   amount: number;
   taken: boolean;
   /** A supply drop (v4 M35): falls from the sky, can be taken from `landTick` on. */
@@ -96,7 +100,7 @@ export class RoyaleLoot {
         );
         return;
       }
-      if (k < 0.55) {
+      if (k < 0.5) {
         // Better guns where they are harder to find (v4 M35 playtest: "more hidden in houses").
         const t = hash01(seed, i, 12);
         const [grey, blue] = TIER_ODDS[ranks[i] ?? 0] ?? ([0.8, 0.18] as const);
@@ -108,9 +112,17 @@ export class RoyaleLoot {
           const beside = { x: pos.x + Math.cos(a) * 0.8, y: pos.y, z: pos.z + Math.sin(a) * 0.8 };
           this.add('ammo', beside, weapon, 0, boxRounds(rules, weapon));
         }
-      } else if (k < 0.8) this.add('ammo', pos, weapon, 0, boxRounds(rules, weapon));
-      else if (k < 0.9) this.add('medkit', pos, -1, 0, rules.royaleMedkit);
-      else this.add('shield', pos, -1, 0, rules.royaleShieldCell);
+      } else if (k < 0.72) this.add('ammo', pos, weapon, 0, boxRounds(rules, weapon));
+      else if (k < 0.84) {
+        // Healing: three bandages, or now and then a medkit.
+        if (hash01(seed, i, 17) < 0.7) this.add('medkit', pos, -1, 0, 3);
+        else this.add('medkit', pos, -1, 1, 1);
+      } else {
+        // Shields (v4 M37 playtest: "more shields, snipers one-shot from afar"): two cells or
+        // a battery.
+        if (hash01(seed, i, 17) < 0.65) this.add('shield', pos, -1, 0, 2);
+        else this.add('shield', pos, -1, 1, 1);
+      }
     });
     this.version++;
     this.round++;
@@ -153,7 +165,12 @@ export class RoyaleLoot {
       const r = e.reserve[w] ?? 0;
       if (r > 0) things.push(['ammo', w, 0, Math.min(r, maxReserve(rules, w))]);
     }
-    if (e.shield > 0) things.push(['shield', -1, 0, rules.royaleShieldCell]);
+    for (let k = 0; k < SUPPLY_KINDS; k++) {
+      const n = e.supplies[k] ?? 0;
+      if (n <= 0) continue;
+      const [kind, tier] = lootOfSupply(k);
+      things.push([kind, -1, tier, n]);
+    }
     things.forEach(([kind, w, tier, amount], i) => {
       const a = (i / Math.max(1, things.length)) * Math.PI * 2;
       this.add(
@@ -166,8 +183,8 @@ export class RoyaleLoot {
     });
   }
 
-  /** `item` would help `e`: a gun better than its worst, ammo it can use, health or shield it lacks. */
-  wants(e: EntityState, item: LootItem, rules: RulesConfig, maxHp: number): boolean {
+  /** `item` would help `e`: a gun better than its worst, ammo it can use, supplies it has room for. */
+  wants(e: EntityState, item: LootItem, rules: RulesConfig, _maxHp?: number): boolean {
     if (item.taken) return false;
     if (item.kind === 'gun') {
       if (freeSlot(e) >= 0) return true;
@@ -178,9 +195,9 @@ export class RoyaleLoot {
         (e.reserve[item.weapon] ?? 0) < maxReserve(rules, item.weapon) && carries(e, item.weapon)
       );
     }
-    if (item.kind === 'medkit') return e.hp < maxHp;
     if (item.kind === 'chest') return true;
-    return e.shield < rules.royaleMaxShield;
+    const k = supplyOf(item.kind, item.tier);
+    return k >= 0 && (e.supplies[k] ?? 0) < carryMax(k, rules);
   }
 
   /** The gun slot worth least: [weapon, tier] (and its index via `worstSlot`). */
@@ -229,9 +246,14 @@ export class RoyaleLoot {
         e.reserve[item.weapon] = have + Math.min(room, item.amount);
         // What did not fit stays on the floor.
         if (item.amount > room) this.add('ammo', item.pos, item.weapon, 0, item.amount - room);
-      } else if (item.kind === 'medkit') {
-        e.hp = Math.min(config.weapon.maxHp, e.hp + item.amount);
-      } else e.shield = Math.min(rules.royaleMaxShield, e.shield + item.amount);
+      } else {
+        // Into the pack, as many as fit; the rest stays on the floor.
+        const k = supplyOf(item.kind, item.tier);
+        const have = e.supplies[k] ?? 0;
+        const room = carryMax(k, rules) - have;
+        e.supplies[k] = have + Math.min(room, item.amount);
+        if (item.amount > room) this.add(item.kind, item.pos, -1, item.tier, item.amount - room);
+      }
       return item;
     }
     return null;
@@ -254,8 +276,8 @@ export class RoyaleLoot {
     });
     this.add('gun', chest.pos, weapon, tier, (config.guns[weapon] as GunConfig).magazine);
     this.add('ammo', at(0.4), weapon, 0, boxRounds(config.rules, weapon) * 2);
-    if (hash01(seed, i, 33) < 0.5) this.add('medkit', at(2.5), -1, 0, config.rules.royaleMedkit);
-    else this.add('shield', at(2.5), -1, 0, config.rules.royaleShieldCell);
+    if (hash01(seed, i, 33) < 0.4) this.add('medkit', at(2.5), -1, 1, 1);
+    else this.add('shield', at(2.5), -1, hash01(seed, i, 34) < 0.5 ? 1 : 0, 2);
   }
 
   /** What F acts on for `e`: the nearest gun or closed chest within reach. */

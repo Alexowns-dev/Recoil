@@ -8045,3 +8045,132 @@ body {
 .rg-gun.held {
   background: rgba(30, 32, 38, 0.75);
 }
+
+/* Battle Royale supplies (v4 M37 playtest): the pack and the use in progress. */
+.rg-shield-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(74, 163, 255, 0.55) var(--fill),
+    rgba(12, 14, 18, 0.5) var(--fill)
+  );
+}
+
+.royale-supplies {
+  position: absolute;
+  left: 22px;
+  bottom: 96px;
+  display: flex;
+  gap: 6px;
+}
+
+.royale-supplies[hidden],
+.royale-use[hidden] {
+  display: none;
+}
+
+.rs-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 5px;
+  border-radius: 8px;
+  background: rgba(12, 14, 18, 0.5);
+  backdrop-filter: blur(4px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.rs-item svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rs-item.none {
+  opacity: 0.38;
+}
+
+.rs-item.using {
+  box-shadow: inset 0 0 0 1.5px #ff8a6a;
+}
+
+.rs-item.blue.using {
+  box-shadow: inset 0 0 0 1.5px #6fc3ff;
+}
+
+.rs-item kbd {
+  position: absolute;
+  top: -8px;
+  left: -4px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #f3e6c8;
+  color: #1a140e;
+  font: 800 10px/14px inherit;
+}
+
+.royale-use {
+  position: absolute;
+  top: calc(50% + 34px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  pointer-events: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+.royale-use svg {
+  grid-area: 1 / 1;
+  width: 64px;
+  height: 64px;
+  transform: rotate(-90deg);
+}
+
+.royale-use .ru-icon {
+  grid-area: 1 / 1;
+  align-self: center;
+  width: 26px;
+  height: 26px;
+}
+
+.royale-use .ru-icon svg {
+  width: 26px;
+  height: 26px;
+  transform: none;
+}
+
+.ru-track {
+  fill: rgba(12, 14, 18, 0.45);
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 4;
+}
+
+.ru-arc {
+  fill: none;
+  stroke: #ff8a6a;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.royale-use.blue .ru-arc {
+  stroke: #6fc3ff;
+}
+
+.royale-use b {
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.royale-use small {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.spectating .royale-supplies,
+.spectating .royale-use {
+  display: none;
+}

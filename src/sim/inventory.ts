@@ -122,6 +122,9 @@ export function startInventory(e: EntityState, config: GameConfig, reserve: numb
   for (let s = 0; s < GUN_SLOTS; s++) clearSlot(e, s);
   for (let w = 0; w < e.reserve.length; w++) e.reserve[w] = 0;
   e.reserve[WeaponId.pistol] = reserve;
+  for (let i = 0; i < e.supplies.length; i++) e.supplies[i] = 0;
+  e.useItem = -1;
+  e.useTicks = 0;
   e.slot = 0;
   giveGun(e, 0, WeaponId.pistol, 0, (config.guns[WeaponId.pistol] as GunConfig).magazine, config);
   holdSlot(e, 0, config);
