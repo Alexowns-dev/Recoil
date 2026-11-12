@@ -34,7 +34,10 @@ Current state, decisions, known issues, next step. The full story milestone by m
   fallen drop everything; gold supply drops at each shrink; no kill heal. Out: spectate (Space
   next, Enter results); at the end the camera circles the winner under an end card. Other
   players' sounds fade with distance and go silent at a reach per sound. The island's ground
-  blends its surfaces. `npm run royales`: 31 hard bots finish in 3.5-5 min, 110-130 items
+  blends its surfaces. Since the M36 playtest: bot styles (looter, hunter, sniper, camper, rat;
+  60-230 m sight, firing while closing in), Skyhaven (the new sky island), the map on M,
+  furniture in every storey and props in the streets, a glide that banks and widens the view,
+  a glass-panel HUD; glows no longer blow out to white. `npm run royales`: 31 hard bots finish in 3.5-5 min, 110-130 items
   picked up. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
   `src/game/modes/royale*.ts`, `royaleSetup.ts`, `royaleCamera.ts`, `ui/royaleHud.ts`,
   `ui/royaleEnd.ts`, `render/royaleView.ts`, `audio/hearing.ts`.
@@ -262,8 +265,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- M36 is done: the user plays Battle Royale (inventory and F, ammo, chests, sounds, ground,
-  spectating and the end). Then M37 (online latency) or more Battle Royale, the user decides.
+- The M36 playtest round is done: the user plays Battle Royale again (bots at range, the sky
+  island, the glide, the map on M, houses, the HUD). Then M37 (online latency) or more Battle
+  Royale, the user decides.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
 - Still open from before: review of creating/joining rooms, copying a code/link and retrying

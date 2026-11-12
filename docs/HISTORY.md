@@ -1968,3 +1968,36 @@ here when the reason behind old code matters.
   0.32-0.47 ms per tick. Shorter than before: bots are better armed now.
 - Not done: online Battle Royale; the death card still shows a respawn hairline for its first
   2.5 s; tents' edges are not solid.
+
+### Battle Royale playtest after M36: bots at range, Skyhaven, map, furniture
+
+- User (2026-11-12): bots should shoot from further away (too easy to kill); white blocks
+  "like at the platform"; a cooler, more unusual top platform; a cleaner, cooler glide; bots
+  more tactical with many types, like Battle Royale games; menu text for Battle Royale and the
+  in-game overlays cleaner and more modern; a map on M, clean like good games; more detail in
+  houses and streets, which feel empty, with an eye on performance.
+- White blocks: `Frame.slab` took a brightness factor as its last argument, and 18 calls passed
+  a color there (millions of times too bright). The colors now go where colors belong (1.5x).
+- Bot styles (`royaleBots.ts`), rolled per bot: looter 30 % (searches 1.5x as far, sight 90 m),
+  hunter 25 % (armed with two guns it walks to shots heard within 200 m in the last 15 s; 150 m),
+  sniper 15 % (with a rifle it holds a high waypoint inside the next circle for 40 s; 230 m),
+  camper 18 % (with two guns it holds a house spot inside the next circle; 140 m), rat 12 %
+  (waits on the zone's edge until it shrinks, skips drops; 60 m). Any bot answers whoever hurts
+  it at any range; `Bot.holdFireRushing` off: no bot holds fire while closing in.
+- Skyhaven (`skyIsland.ts`): octagon of meadow round a paved plaza, a beacon with gold rings and
+  banners, eight diving boards with gold lights, two waterfalls, roots and rock steps below,
+  four drifting rocks. No shadows onto the island.
+- Glide: field of view up to +14 degrees with the fall speed, a bank of up to 0.22 rad into the
+  sideways motion, the gun stowed, the height in the hint.
+- Map (`ui/royaleMap.ts`, key "map" = M): 1024 px picture painted once (blurred ground grid,
+  shadowed buildings, roofs, trees, names, an A-H / 1-8 grid); live at 15 fps: the storm outside
+  the zone, the next circle dashed, drops, you with heading and a pulse.
+- Furniture (`furniture.ts`): per storey of a house with windows a shelf, a sofa (ground) or a
+  bed (upstairs), a table with chairs (75 %), a rug, a plant and a lamp, all in corners. Town:
+  benches, planters, bins, parked cars (only on free ground, after all houses stand); port:
+  barrels and a car. Boxes 7366 -> 8264, scenery slabs 465 -> 2124; draw calls unchanged
+  (chunks), first visit 3.3 -> 3.9 s.
+- Found on the way: rocks crowded a lift pad (pads now keep 3.5 m, rocks 4 m); a bot link ended
+  0.4 m from a wall and failed the validation by 2e-15 m (links now check every step and both
+  ends with the validation's own formula).
+- `npm run royales`: see PROGRESS for the current numbers.
