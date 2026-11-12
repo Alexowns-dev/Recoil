@@ -16,6 +16,7 @@ import { levelTrims } from './decor';
 import { useGrading } from './grading';
 import { createLevelMesh } from './levelMesh';
 import { createChunkedLevel, type ChunkedLevel } from './chunks';
+import { HORIZON_FAR } from './horizon';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 
@@ -132,7 +133,8 @@ export function createRenderContext(
     quality,
   );
 
-  const camera = new PerspectiveCamera(70, 1, 0.05, 500);
+  // A chunked map sees its horizon far out (depth precision hangs on the near plane, not this).
+  const camera = new PerspectiveCamera(70, 1, 0.05, level.chunk ? HORIZON_FAR : 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
   camera.rotation.order = 'YXZ';
 

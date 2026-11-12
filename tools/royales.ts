@@ -1,6 +1,6 @@
 /**
  * `npm run royales`: whole Battle Royale matches on Halcyon Isle without a player (v4 M35):
- * 30 bots plus a bot in the player's seat, until one is left. Per match: how long it ran, how
+ * 40 bots (ROYALE_BOTS) plus a bot in the player's seat, until one is left. Per match: how long it ran, how
  * the fighters went out (kills, zone, falls), guns picked up and supply drops taken, zone
  * phase at the end, and the sim + bot cost per tick. `npm run royales -- 6 hard` plays 6
  * matches with hard bots (default 4, hard).
@@ -12,6 +12,8 @@ import { royale } from '../src/levels/royale';
 import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
 
+/** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
+const BOTS = 40;
 const matches = Number(process.argv[2] ?? 4);
 const level = (process.argv[3] ?? 'hard') as BotLevel;
 const skill = botDifficulties[level];
@@ -23,7 +25,7 @@ let totalZone = 0;
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
   let mode: RoyaleMode | null = null;
-  const match = new BrawlMatch(island, config, skill, 30, 101 + m, skill, (arena, seed) => {
+  const match = new BrawlMatch(island, config, skill, BOTS, 101 + m, skill, (arena, seed) => {
     mode = new RoyaleMode(arena, seed, config.rules);
     mode.endOnPlayerDeath = false;
     mode.humanSeat = false;
@@ -70,7 +72,7 @@ for (let m = 0; m < matches; m++) {
     ].join(' '),
   );
 }
-console.log(`${matches} matches, 31 ${level} bots on Halcyon Isle`);
+console.log(`${matches} matches, ${BOTS + 1} ${level} bots on Halcyon Isle`);
 console.log('match       time  kills  zone falls  pickups drops phase  ms/tick worst');
 for (const row of rows) console.log(row);
 console.log(

@@ -37,8 +37,12 @@ Current state, decisions, known issues, next step. The full story milestone by m
   blends its surfaces. Since the M36 playtest: bot styles (looter, hunter, sniper, camper, rat;
   60-230 m sight, firing while closing in), Skyhaven (the new sky island), the map on M,
   furniture in every storey and props in the streets, a glide that banks and widens the view,
-  a glass-panel HUD; glows no longer blow out to white. `npm run royales`: 31 hard bots finish in 3.5-5 min, 110-130 items
-  picked up. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
+  a glass-panel HUD; glows no longer blow out to white. Since the second playtest: 40 bots,
+  supplies carried and used over time (5/X heal, 6/V shield, with first-person animations),
+  more shields, a harsher late zone, a smooth throw off the sky island, a smooth spectator
+  camera, far islands and clouds on the horizon (camera reach 2400 m on the island), ammo and
+  supply models, ground-colored dust, a chiptune victory jingle. `npm run royales`: 41 hard
+  bots finish in 4-5.3 min, 0.32-0.58 ms per tick. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
   `src/game/modes/royale*.ts`, `royaleSetup.ts`, `royaleCamera.ts`, `ui/royaleHud.ts`,
   `ui/royaleEnd.ts`, `render/royaleView.ts`, `audio/hearing.ts`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
@@ -265,8 +269,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- The M36 playtest round is done: the user plays Battle Royale again (bots at range, the sky
-  island, the glide, the map on M, houses, the HUD). Then M37 (online latency) or more Battle
+- The second Battle Royale playtest round is done: the user plays again (supplies and their
+  animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).

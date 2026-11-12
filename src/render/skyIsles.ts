@@ -17,6 +17,7 @@ import { createLevelMaterial } from './levelMaterial';
 import { createBoxMesh, type ColoredBox } from './levelMesh';
 import { RockBuilder } from './rocks';
 import { buildScenery } from './scenery';
+import { createHorizon, HORIZON_FAR } from './horizon';
 import type { IslesWorld, StyleDef } from './style';
 
 const SKY_RADIUS = 450;
@@ -382,6 +383,13 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
           : farIslands(level, style, w, farRocks);
   const far = createBoxMesh(farBoxes, createLevelMaterial(farFog));
   const meshes: Object3D[] = [sky, clouds, far];
+  // A chunked map gets a world beyond it (v4 M37 playtest): far islands and clouds out to
+  // HORIZON_FAR, so the sky and the sea grow with the camera's reach.
+  if (level.chunk) {
+    meshes.push(createHorizon(cx, cz, water ?? 0, horizon, sunDir));
+    sky.scale.setScalar((HORIZON_FAR * 0.9) / SKY_RADIUS);
+    clouds.scale.setScalar((HORIZON_FAR * 2.6) / CLOUD_SIZE);
+  }
   // A chunked map builds its scenery chunk by chunk (chunks.ts).
   if (!level.chunk) meshes.push(...buildScenery(level, style, farFog));
   const rocks =

@@ -2001,3 +2001,38 @@ here when the reason behind old code matters.
   0.4 m from a wall and failed the validation by 2e-15 m (links now check every step and both
   ends with the validation's own formula).
 - `npm run royales`: see PROGRESS for the current numbers.
+
+### Battle Royale playtest 2: supplies, 40 bots, horizon, smoothness
+
+- User (2026-11-12): about 10 more bots; more shields (snipers one-shot from afar); FPS drops
+  when supply drops come; spectating lags and smears when the watched player turns; bandages
+  and shields applied with good animations; a better background; more zone damage late; the
+  green effect on landing, jumping and shooting; a Mario-like (original) win sound; the throw
+  off the platform is laggy; recognizable ammo; jumping under a tree puts the head in its crown;
+  the gold things at the boards' ends look buggy; "change nothing else".
+- Bots 30 -> 40 (`ROYALE_BOTS`, `&bots` up to 60). Zone damage step 3 -> 5 HP/s per phase
+  (phase 6: 17 -> 27 HP/s; the first phase unchanged).
+- Supplies (`royaleSupplies.ts`, `EntityState.supplies/useItem/useTicks`): bandage +20 HP
+  up to 75 (3 s, carry 10), medkit to full (6 s, 3), shield cell +25 (2.5 s, 6), battery +50
+  (5 s, 3). Keys heal 5/X, shield 6/V; the bigger one when much is missing. During a use the
+  gun is down and the walk is capped at 2.6 m/s; fire, a weapon switch or another supply key
+  cancels (nothing used up). Bots use them 4 s after their last hit and 2 s after their last
+  shot. Map spots: gun 50 %, ammo 22 %, healing 12 %, shields 16 % (was 55/25/10/10).
+- First-person animations (`render/supplyView.ts`): a bandage wound round the forearm, a
+  medkit opened and an injector pressed in, a cell's cap twisted and its glow drained, a
+  battery slotted in while its bars light. HUD: the pack bottom left, a progress ring under
+  the crosshair. Sounds: cloth, latches and spray, a charge, a glassy chime.
+- Floor models (`render/lootModels.ts`): pistol box with rounds, two SMG magazines, a sniper
+  crate with long rounds, bandage rolls, a medkit case, cells and a battery with glowing cores.
+- Supply drop stutter: the loot was placed again every frame while a crate fell, and the crate
+  shaders compiled on the first drop; now placed once on landing, crates compiled at start.
+- Spectator: the camera rode the raw tick position with a lagging follow; now a boom on the
+  interpolated position, yaw smoothed, pulled in by walls.
+- Throw off the sky island: a launch from where one stands (up 9 m/s, out fast enough to pass
+  the boards) instead of a jump to the edge in one tick; carried out until clear.
+- Trees: crowns solid from just above their underside (two boxes per crown). Gold tip lights
+  on the boards removed. Dust on the island: the ground cell's color mixed with stone, stone
+  off walls (was meadow green everywhere). Victory: an original square-wave jingle.
+- Horizon (`render/horizon.ts`): 17 far islands (mountains with snow, green islands, sea
+  stacks) and cloud banks 640-1500 m out, baked light, distance haze, one draw call; the
+  island's camera reaches 2400 m (sky and sea scaled).
