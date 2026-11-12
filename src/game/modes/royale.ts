@@ -35,6 +35,10 @@ const DIVE_NEAR = 30;
 const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
+/** m/s up, at least m/s out, and m past the sky island's half size of the throw off it. */
+const LAUNCH_UP = 9;
+const LAUNCH_MIN = 9;
+const LAUNCH_CLEAR = 6;
 const down = { x: 0, y: -1, z: 0 };
 const from = { x: 0, y: 0, z: 0 };
 
@@ -76,6 +80,9 @@ export class RoyaleMode extends BrawlMode {
   private readonly leaveAt: number[] = [];
   private readonly targetX: number[] = [];
   private readonly targetZ: number[] = [];
+  /** Per fighter: the horizontal velocity of its throw off the sky island. */
+  private readonly launchX: number[] = [];
+  private readonly launchZ: number[] = [];
   private startTick = 0;
 
   constructor(arena: DuelDef, seed: number, rules: RulesConfig) {
@@ -263,25 +270,35 @@ export class RoyaleMode extends BrawlMode {
     this.onLoot?.(e, gun);
   }
 
-  /** Off the edge of the sky island toward its landing spot (bots; everyone at the end). */
+  /**
+   * Thrown off the sky island (bots at their time; everyone at the end): from where it
+   * stands, out and up, fast enough to clear the edge (v4 M37 playtest: the old jump to the
+   * edge in one tick looked like lag). Outward from the middle, so nobody flies into the
+   * beacon; from the middle itself toward the landing spot (the player: where it looks).
+   */
   private leap(
     ent: EntityState,
     e: number,
     sky: { x: number; y: number; z: number; half: number },
   ): void {
-    let dx = (this.targetX[e] as number) - sky.x;
-    let dz = (this.targetZ[e] as number) - sky.z;
-    if ((e === 0 && this.humanSeat) || Math.hypot(dx, dz) < 1) {
-      dx = -Math.sin(ent.yaw);
-      dz = -Math.cos(ent.yaw);
+    let dx = ent.pos.x - sky.x;
+    let dz = ent.pos.z - sky.z;
+    const r = Math.hypot(dx, dz);
+    if (r < 1.5) {
+      dx = (this.targetX[e] as number) - sky.x;
+      dz = (this.targetZ[e] as number) - sky.z;
+      if ((e === 0 && this.humanSeat) || Math.hypot(dx, dz) < 1) {
+        dx = -Math.sin(ent.yaw);
+        dz = -Math.cos(ent.yaw);
+      }
     }
     const len = Math.hypot(dx, dz) || 1;
-    ent.pos.x = sky.x + (dx / len) * (sky.half + 1.5);
-    ent.pos.z = sky.z + (dz / len) * (sky.half + 1.5);
-    ent.pos.y = sky.y - 1;
-    ent.vel.x = (dx / len) * 8;
-    ent.vel.z = (dz / len) * 8;
-    ent.vel.y = 0;
+    // Up at LAUNCH_UP, out fast enough to pass the boards' tips before it is down again.
+    const air = (2 * LAUNCH_UP) / this.config.movement.gravity;
+    const out = Math.max(LAUNCH_MIN, (sky.half + LAUNCH_CLEAR - r) / air);
+    ent.vel.x = this.launchX[e] = (dx / len) * out;
+    ent.vel.z = this.launchZ[e] = (dz / len) * out;
+    ent.vel.y = LAUNCH_UP;
     ent.onGround = false;
     this.stage[e] = Stage.drop;
     if (e === 0) {
@@ -293,6 +310,18 @@ export class RoyaleMode extends BrawlMode {
   /** Gliding: the keys (bots: their landing spot) steer across, crouch dives. */
   private glide(session: Session, ent: EntityState, e: number): void {
     const rules = session.world.config.rules;
+    // Still flying clear of the sky island after the throw: carried out, no steering yet (air
+    // control would turn a bot back toward its waypoint up there).
+    const sky = session.level.sky;
+    if (
+      sky &&
+      ent.pos.y > sky.y - SKY_DEPTH &&
+      Math.hypot(ent.pos.x - sky.x, ent.pos.z - sky.z) < sky.half + LAUNCH_CLEAR
+    ) {
+      ent.vel.x = this.launchX[e] ?? ent.vel.x;
+      ent.vel.z = this.launchZ[e] ?? ent.vel.z;
+      return;
+    }
     let wx = 0;
     let wz = 0;
     let dive = false;

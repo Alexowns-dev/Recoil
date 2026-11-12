@@ -534,7 +534,7 @@ export const defaultConfig: GameConfig = {
     royaleShieldCell: 50,
     royaleMaxShield: 100,
     royaleZoneDamage: 2,
-    royaleZoneDamageStep: 3,
+    royaleZoneDamageStep: 5,
   },
 };
 

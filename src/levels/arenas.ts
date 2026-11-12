@@ -110,7 +110,7 @@ export const ROYALE_INFO: ArenaInfo = {
   mood: 'Noon',
   blurb:
     'An island of 21 places: a town, a port, a castle in the snow, a pyramid in the dunes. Jump from the sky island, find guns, outlast the zone.',
-  brawlBots: 30,
+  brawlBots: 40,
   modes: [],
 };
 

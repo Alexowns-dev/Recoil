@@ -437,7 +437,10 @@ export function tree(f: Frame, x: number, z: number, kind: TreeKind, scale = 1):
       const col = kind === 'snowpine' && i > 0 ? 0xeef3f4 : green;
       f.lump(x - w, y0, z - w, x + w, y0 + hgt * 0.36, z + w, col);
     }
-    f.hidden(x - 1.2 * k, hgt * 0.3, z - 1.2 * k, x + 1.2 * k, hgt * 0.8, z + 1.2 * k);
+    // Solid from the lowest branches' underside (v4 M37 playtest: a jump under a tree put the
+    // head into the crown): a core under the middle, a wider band where the bottom lump is wide.
+    f.hidden(x - 1.1 * k, hgt * 0.24, z - 1.1 * k, x + 1.1 * k, hgt * 0.95, z + 1.1 * k);
+    f.hidden(x - 1.6 * k, hgt * 0.31, z - 1.6 * k, x + 1.6 * k, hgt * 0.5, z + 1.6 * k);
     return;
   }
   if (kind === 'palm') {
@@ -459,7 +462,10 @@ export function tree(f: Frame, x: number, z: number, kind: TreeKind, scale = 1):
   f.cyl(x, z, 0, hgt * 0.5, kind === 'birch' ? 0.2 : 0.34, bark);
   f.hidden(x - 0.3, 0, z - 0.3, x + 0.3, hgt * 0.5, z + 0.3);
   f.lump(x - w, hgt * 0.36, z - w, x + w, hgt, z + w, leaf);
-  f.hidden(x - w * 0.55, hgt * 0.48, z - w * 0.55, x + w * 0.55, hgt * 0.9, z + w * 0.55);
+  // The crown is an ellipsoid from hgt * 0.36 up: solid from just above its underside (a jump
+  // under it bumps the head on the leaves, not into them), a core and a wider band.
+  f.hidden(x - w * 0.42, hgt * 0.38, z - w * 0.42, x + w * 0.42, hgt * 0.97, z + w * 0.42);
+  f.hidden(x - w * 0.62, hgt * 0.47, z - w * 0.62, x + w * 0.62, hgt * 0.9, z + w * 0.62);
 }
 
 /** A few boulders: cover in the open. */

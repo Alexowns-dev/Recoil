@@ -10,7 +10,7 @@ import {
   type Camera,
   type Scene,
 } from 'three';
-import type { Box, EntityState, LevelDef, Vec3 } from '../sim/types';
+import type { Box, EntityState, GroundGrid, LevelDef, Vec3 } from '../sim/types';
 import { Beams } from './beams';
 import { Decals } from './decals';
 import { createDustPool, createLightPool, type EmitOptions, type ParticlePool } from './particles';
@@ -22,6 +22,9 @@ const RING_LIFE = 0.5;
 const TRAIL_EVERY = 0.035;
 /** m above killY where the cloud sea is (see skyIsles). */
 const CLOUD_ABOVE_KILL = 5;
+
+/** Stone-grey dust (big maps): off walls and paving it reads as dust, not as grass. */
+const NEUTRAL_DUST = 0xb5ab98;
 
 /**
  * All world effects of shots and movement (M12, render only): beams, impact dust and
@@ -45,7 +48,7 @@ export class Effects {
   private readonly prevY: number[] = [];
 
   private readonly dustColor: Color;
-  private readonly impactDustColor: Color;
+  private impactDustColor: Color;
   private readonly dustDark: Color;
   private readonly glow: Color;
   private readonly enemy: Color;
@@ -58,10 +61,15 @@ export class Effects {
   private readonly s = new Vector3();
   private readonly zero = new Matrix4().makeScale(0, 0, 0);
   private readonly t1 = new Vector3();
+  private readonly ground: GroundGrid | null;
+  /** Scratch: the dust color of the last surface asked for. */
+  private readonly surface = new Color();
   private readonly t2 = new Vector3();
 
   constructor(scene: Scene, level: LevelDef) {
-    this.airWalls = level.boxes.filter((b) => b.noShadow);
+    // Only the invisible walls round a map (the sky island casts no shadow, but is solid).
+    this.airWalls = level.boxes.filter((b) => b.noShadow && b.hidden);
+    this.ground = level.ground ?? null;
     const style = activeStyle();
     this.beams = new Beams(scene);
     this.decals = new Decals(scene, new Color(style.weapon.core));
@@ -73,6 +81,13 @@ export class Effects {
     this.impactDustColor =
       level.id === 'hollow-farm' ? new Color(0xafa48c).multiplyScalar(0.8) : this.dustColor;
     this.dustDark = this.dustColor.clone().multiplyScalar(0.75);
+    // A big map's dust takes the color of what it comes off (v4 M37 playtest: green dust
+    // everywhere): its ground surface, or a neutral stone dust off walls and floors.
+    if (this.ground) {
+      this.dustColor.setHex(NEUTRAL_DUST).multiplyScalar(0.8);
+      this.dustDark.copy(this.dustColor).multiplyScalar(0.75);
+      this.impactDustColor = this.dustColor;
+    }
     this.glow = new Color(style.weapon.core);
     this.enemy = new Color(style.opponent).lerp(new Color(0xff8a5a), 0.35);
     this.cloudY = level.killY + CLOUD_ABOVE_KILL;
@@ -173,7 +188,9 @@ export class Effects {
         0.6 + Math.random() * 0.4,
         0.15,
         0.65,
-        this.impactDustColor,
+        normal.y > 0.5
+          ? this.dustAt(point.x, point.y, point.z, this.impactDustColor)
+          : this.impactDustColor,
         0.75,
         1.5,
         3,
@@ -199,6 +216,22 @@ export class Effects {
     this.emit(this.light, point, 0, 0, 0, 0.1, 0.2, 0.7, this.glow, 0.8, 0, 0);
   }
 
+  /** Dust for a point on a big map's ground: its surface, a little toward stone dust. */
+  private dustAt(x: number, y: number, z: number, fallback: Color): Color {
+    const g = this.ground;
+    if (!g || Math.abs(y) > 0.15) return fallback;
+    const cx = Math.floor((x + g.half) / g.cell);
+    const cz = Math.floor((z + g.half) / g.cell);
+    const k =
+      cx >= 0 && cz >= 0 && cx < g.count && cz < g.count
+        ? (g.cells[cz * g.count + cx] as number)
+        : 0;
+    const look = g.looks[k];
+    if (!look || k === 0) return fallback;
+    return this.surface.setHex(look.color).lerp(this.neutral, 0.45).multiplyScalar(0.8);
+  }
+  private readonly neutral = new Color(NEUTRAL_DUST);
+
   /** Dust ring on landing, bigger for harder landings (`speed` = impact speed in m/s). */
   landing(feet: Readonly<Vec3>, speed: number): void {
     if (speed < 4) return;
@@ -219,7 +252,7 @@ export class Effects {
         0.45 + 0.3 * k,
         0.2,
         0.55 + 0.45 * k,
-        Math.random() < 0.5 ? this.dustColor : this.dustDark,
+        this.dustAt(feet.x, feet.y, feet.z, Math.random() < 0.5 ? this.dustColor : this.dustDark),
         0.4 + 0.2 * k,
         0,
         4,
@@ -241,7 +274,7 @@ export class Effects {
         0.4,
         0.2,
         0.55,
-        this.dustColor,
+        this.dustAt(feet.x, feet.y, feet.z, this.dustColor),
         0.45,
         0,
         4,

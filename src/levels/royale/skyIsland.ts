@@ -92,7 +92,7 @@ export function skyIsland(kit: Kit): void {
     const bz = Math.sin(a) * 12.6;
     f.lump(bx - 1.1, y, bz - 1.1, bx + 1.1, y + 1.5, bz + 1.1, i % 2 ? 0x4f8a3c : 0x5c9645);
   }
-  // Eight diving boards out over the edge, each with a gold light at its tip.
+  // Eight diving boards out over the edge (bare tips: the gold lights there looked like a bug).
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const c = Math.cos(a);
@@ -108,7 +108,6 @@ export function skyIsland(kit: Kit): void {
       const [x0, x1] = ax ? [Math.min(c * r0, c * r1), Math.max(c * r0, c * r1)] : [-w, w];
       const [z0, z1] = az ? [Math.min(s * r0, s * r1), Math.max(s * r0, s * r1)] : [-w, w];
       box(x0, z0, x1, z1, y - 0.3, y, 0x8a6c44, 'wood');
-      f.slab(c * r1 - 0.25, y, s * r1 - 0.25, c * r1 + 0.25, y + 0.9, s * r1 + 0.25, 0xffc94a, 1.4);
     } else {
       const sx = Math.sign(c);
       const sz = Math.sign(s);
@@ -124,9 +123,6 @@ export function skyIsland(kit: Kit): void {
         0x8a6c44,
         'wood',
       );
-      const lx = sx * (outer - 0.4);
-      const lz = sz * (outer - 0.4);
-      f.slab(lx - 0.25, y, lz - 0.25, lx + 0.25, y + 0.9, lz + 0.25, 0xffc94a, 1.4);
     }
   }
   // Two waterfalls off the meadow's edge, fading into the haze far below.

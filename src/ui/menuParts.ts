@@ -77,7 +77,7 @@ export const MODE_CARDS: { mode: MenuMode | null; name: string; text: string; co
   {
     mode: 'royale',
     name: 'Battle Royale',
-    text: 'You + 30 bots · last one standing',
+    text: 'You + 40 bots · last one standing',
     color: '#c58cff',
   },
   { mode: 'practice', name: 'Practice', text: 'Playground · time trials · aim', color: '#8fe07a' },
