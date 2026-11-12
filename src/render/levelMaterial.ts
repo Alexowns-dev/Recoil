@@ -1,4 +1,4 @@
-import { Color, ShaderMaterial, Vector2, Vector3, type DataTexture } from 'three';
+import { Color, ShaderMaterial, Vector2, Vector3, type DataTexture, type Texture } from 'three';
 import { activeStyle } from './style';
 import { surfaceTextures, TEXTURE_METERS } from './textures';
 
@@ -58,6 +58,11 @@ const fragmentShader = /* glsl */ `
   uniform sampler2DArray uDetailTex;
   uniform sampler2DArray uNormalTex;
   uniform sampler2D uLightMap;
+  #ifdef GROUND_MAP
+  uniform sampler2D uGroundColor;
+  uniform sampler2D uGroundLayer;
+  uniform float uGroundHalf;
+  #endif
   varying vec3 vWorld;
   varying vec3 vLocal;
   varying vec3 vNormal;
@@ -99,13 +104,32 @@ const fragmentShader = /* glsl */ `
 
     // Surface detail: albedo, roughness, cavity and the normal from the texture layer.
     vec2 tuv = plane / SURFACE_METERS;
-    vec4 detail = texture(uDetailTex, vec3(tuv, vLayer));
+    vec3 surfaceColor = vColor;
+    float layer = vLayer;
+    float notGround = 1.0;
+    #ifdef GROUND_MAP
+    // The island's ground (v4 M36 playtest: "blocky like Minecraft, no transitions"): colors
+    // from a filtered map, so neighbors blend; the surface texture from a nearest map read
+    // through wavy noise, so borders run organically instead of along the cells.
+    if (n.y > 0.5 && abs(vWorld.y) < 0.02) {
+      notGround = 0.0;
+      vec2 p = vWorld.xz;
+      vec2 warp = vec2(vnoise(p * 0.11), vnoise(p * 0.11 + 17.3)) - 0.5;
+      warp += 0.5 * (vec2(vnoise(p * 0.37 + 5.1), vnoise(p * 0.37 + 9.7)) - 0.5);
+      vec2 guv = (p + warp * 9.0 + uGroundHalf) / (2.0 * uGroundHalf);
+      surfaceColor = texture2D(uGroundColor, guv).rgb;
+      layer = floor(texture2D(uGroundLayer, guv).r * 255.0 + 0.5);
+      // A little variation in tone across big fields.
+      surfaceColor *= 0.93 + 0.14 * vnoise(p * 0.05);
+    }
+    #endif
+    vec4 detail = texture(uDetailTex, vec3(tuv, layer));
     vec2 toMin = vFaceUv;
     vec2 toMax = vFaceSize - vFaceUv;
     #ifdef SURFACE_LITE
     vec3 N = n;
     #else
-    vec3 tn = texture(uNormalTex, vec3(tuv, vLayer)).xyz * 2.0 - 1.0;
+    vec3 tn = texture(uNormalTex, vec3(tuv, layer)).xyz * 2.0 - 1.0;
     vec3 N = normalize(n + (tu * tn.x + tv * tn.y) * uDetail);
 
     // Rounded edges: near a face border the normal leans outward (a soft bevel).
@@ -114,10 +138,10 @@ const fragmentShader = /* glsl */ `
       (1.0 - smoothstep(0.0, bevel, toMax.x)) - (1.0 - smoothstep(0.0, bevel, toMin.x)),
       (1.0 - smoothstep(0.0, bevel, toMax.y)) - (1.0 - smoothstep(0.0, bevel, toMin.y))
     );
-    N = normalize(N + (tu * lean.x + tv * lean.y) * 0.8 * uDetail);
+    N = normalize(N + (tu * lean.x + tv * lean.y) * 0.8 * uDetail * notGround);
     #endif
 
-    vec3 base = vColor * mix(1.0, detail.r * 2.0, uDetail);
+    vec3 base = surfaceColor * mix(1.0, detail.r * 2.0, uDetail);
     if (uNoise > 0.0) {
       float stone = 0.6 * vnoise(plane * 0.9) + 0.4 * vnoise(plane * 3.7);
       base *= 1.0 + uNoise * (stone - 0.5) * 2.0;
@@ -156,7 +180,8 @@ const fragmentShader = /* glsl */ `
 
     float d = min(min(toMin.x, toMax.x), min(toMin.y, toMax.y));
     float edge = 1.0 - smoothstep(uEdgeWidth, uEdgeWidth + 1.5 * fwidth(d), d);
-    color = mix(color, uEdgeColor * (ambient + direct + 0.25), uEdgeAmount * edge);
+    // No seams between the strips the ground is laid in.
+    color = mix(color, uEdgeColor * (ambient + direct + 0.25), uEdgeAmount * edge * notGround);
 
     float fog = smoothstep(uFogNear, uFogFar, vDepth);
     gl_FragColor = vec4(mix(color, uFogColor, fog), 1.0);
@@ -164,6 +189,13 @@ const fragmentShader = /* glsl */ `
     #include <colorspace_fragment>
   }
 `;
+
+/** A big map's ground as two small textures (see `groundMaps` in chunks.ts). */
+export interface GroundMaps {
+  color: Texture;
+  layer: Texture;
+  half: number;
+}
 
 /** What the level shader gets beyond the style: textures and the baked light. */
 export interface SurfaceSetup {
@@ -188,6 +220,7 @@ export function createLevelMaterial(
   fog?: { near: number; far: number },
   lightMap: DataTexture | null = null,
   farmSurfaces = false,
+  ground: GroundMaps | null = null,
 ): ShaderMaterial {
   const style = activeStyle();
   const sun = style.world?.sunDir ?? [0.45, 1.0, 0.3];
@@ -199,6 +232,7 @@ export function createLevelMaterial(
     defines: {
       SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
       ...(surface.lite ? { SURFACE_LITE: '' } : {}),
+      ...(ground ? { GROUND_MAP: '' } : {}),
     },
     vertexShader,
     fragmentShader,
@@ -231,6 +265,9 @@ export function createLevelMaterial(
       uDetailTex: { value: textures.detail },
       uNormalTex: { value: textures.normal },
       uLightMap: { value: lightMap },
+      uGroundColor: { value: ground?.color ?? null },
+      uGroundLayer: { value: ground?.layer ?? null },
+      uGroundHalf: { value: ground?.half ?? 1 },
     },
   });
 }

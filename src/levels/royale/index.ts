@@ -1,7 +1,7 @@
 import { findGround, fitsAt } from '../../sim/collision';
 import { indexBoxes } from '../../sim/grid';
 import type { DuelDef, LevelDef, SpawnPoint } from '../../sim/types';
-import { Kit } from './kit';
+import { CELL, CELLS, GROUND_LOOK, HALF, Kit } from './kit';
 import { buildWaypoints } from './nav';
 import { depot, port, stadium, town } from './placesA';
 import { castle, farm, henge, mesa, northwatch } from './placesB';
@@ -224,6 +224,7 @@ export function royale(): LevelDef {
     spawn: { x: SKY.x, y: SKY.y, z: SKY.z + 6 },
     spawnYaw: 0,
     sky: SKY,
+    ground: { half: HALF, cell: CELL, count: CELLS, cells: kit.ground, looks: GROUND_LOOK },
     killY: -8,
     dummies: [],
     get duel(): DuelDef {

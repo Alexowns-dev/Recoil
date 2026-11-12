@@ -30,7 +30,7 @@ const LAYERS: Record<Material, { top: number; side: number }> = {
 };
 
 /** Texture layers per box look (v3 M31): top and side. */
-const LOOKS: Record<BoxLook, { top: number; side: number }> = {
+export const LOOKS: Record<BoxLook, { top: number; side: number }> = {
   grass: { top: SurfaceLayer.moss, side: SurfaceLayer.dirt },
   dirt: { top: SurfaceLayer.dirt, side: SurfaceLayer.dirt },
   wood: { top: SurfaceLayer.planks, side: SurfaceLayer.planks },

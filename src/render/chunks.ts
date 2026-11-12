@@ -1,10 +1,19 @@
+import {
+  ClampToEdgeWrapping,
+  Color,
+  DataTexture,
+  LinearFilter,
+  NearestFilter,
+  RGBAFormat,
+  UnsignedByteType,
+} from 'three';
 import { Group, ShaderMaterial, type BufferAttribute, type Mesh, type Vector3 } from 'three';
 import type { Box, LevelDef, SceneryDef, Vec3 } from '../sim/types';
 import type { BakeRequest } from './bakeWorker';
 import { loadEntry, saveEntry } from './bakeStore';
 import { levelTrims } from './decor';
-import { createLevelMaterial } from './levelMaterial';
-import { createBoxMesh, toColored, type ColoredBox } from './levelMesh';
+import { createLevelMaterial, type GroundMaps } from './levelMaterial';
+import { createBoxMesh, LOOKS, toColored, type ColoredBox } from './levelMesh';
 import { lightTexture } from './lightmap';
 import { bakeCache, bakeKey } from './prebake';
 import { buildScenery } from './scenery';
@@ -231,6 +240,44 @@ function releaseAfterUpload(mesh: Mesh): void {
 }
 const EMPTY = new Float32Array(0);
 
+/**
+ * The ground grid as two textures (v4 M36): its colors (linearly filtered: neighbors blend)
+ * and its surface layers (nearest). Water cells take the color and layer of the nearest
+ * land, so the shore blends into sand instead of into black.
+ */
+function groundMaps(level: LevelDef): GroundMaps | null {
+  const g = level.ground;
+  if (!g) return null;
+  const n = g.count;
+  const color = new Uint8Array(n * n * 4);
+  const layer = new Uint8Array(n * n * 4);
+  const c = new Color();
+  for (let i = 0; i < n * n; i++) {
+    let k = g.cells[i] as number;
+    if (k === 0) k = 3; // water: sand
+    const look = g.looks[k] ?? g.looks[1];
+    if (!look) continue;
+    c.setHex(look.color);
+    color.set([Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 255], i * 4);
+    layer[i * 4] = LOOKS[look.look].top;
+    layer[i * 4 + 3] = 255;
+  }
+  const make = (
+    data: Uint8Array,
+    filter: typeof LinearFilter | typeof NearestFilter,
+  ): DataTexture => {
+    const t = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
+    t.magFilter = filter;
+    t.minFilter = filter;
+    t.wrapS = ClampToEdgeWrapping;
+    t.wrapT = ClampToEdgeWrapping;
+    t.generateMipmaps = false;
+    t.needsUpdate = true;
+    return t;
+  };
+  return { color: make(color, LinearFilter), layer: make(layer, NearestFilter), half: g.half };
+}
+
 /** A chunked level in a scene. */
 export interface ChunkedLevel {
   group: Group;
@@ -244,7 +291,7 @@ export interface ChunkedLevel {
 export function createChunkedLevel(level: LevelDef, lightTexel: number): ChunkedLevel {
   const style = activeStyle();
   const texel = style.world ? chunkTexel(lightTexel) : 0;
-  const base = createLevelMaterial(CHUNK_FOG, null);
+  const base = createLevelMaterial(CHUNK_FOG, null, false, groundMaps(level));
   const group = new Group();
   group.matrixAutoUpdate = false;
   const size = level.chunk ?? 96;

@@ -152,6 +152,19 @@ export interface PlaceDef {
   radius: number;
 }
 
+/**
+ * Render only (v4 M36): the ground of a big map as a grid of surfaces, so the renderer can
+ * blend them into each other instead of drawing hard squares. `cells` holds an index into
+ * `looks` per cell, rows along x, from (-half, -half).
+ */
+export interface GroundGrid {
+  half: number;
+  cell: number;
+  count: number;
+  cells: Uint8Array;
+  looks: readonly { color: number; look: BoxLook }[];
+}
+
 /** Time of day / palette of a level's look (render only, M21). */
 export type LevelTheme =
   'noon' | 'sunset' | 'dusk' | 'industrial' | 'evening' | 'meadow' | 'skyline';
@@ -190,6 +203,8 @@ export interface LevelDef {
   chunk?: number;
   /** Named spots of a big map (v4 M33). */
   places?: readonly PlaceDef[];
+  /** Render only (v4 M36): the ground's surfaces, blended in the shader. */
+  ground?: GroundGrid;
   /** Battle Royale (v4 M34): the sky island everyone starts on (top at `y`, half size). */
   sky?: { x: number; y: number; z: number; half: number };
   /** Per loot spot (v4 M35): 0 in the open, 1 indoors, 2 hidden or hard to reach. */
