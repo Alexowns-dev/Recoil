@@ -105,7 +105,7 @@ export function farm(kit: Kit): void {
     }
   }
   f.slab(-77.2, 0.005, 0.8, -74.8, 0.03, 3.2, 0x6f5a36);
-  f.loot(-76, 2, 0);
+  f.loot(-76, 2, 0, 2);
   // The east field: rows of low crops, crouch behind them.
   for (let x = 56; x < 98; x += 6) f.box(x, 0, -26, x + 0.8, 0.7, 26, 0x7f9a3c, 'grass');
   fence(f, -46, -32, 46, -32, 1.1, 0x927455, 'wood', 16);
@@ -183,9 +183,9 @@ export function mesa(kit: Kit): void {
   f.box(13, 6, -2.5, 14.2, 7.1, 4, STONE, 'stone', 'platform');
   f.box(-1.6, 6, -1.2, 1.6, 7, 1.2, STONE, 'stone', 'platform');
   f.slab(-0.5, 7, -0.5, 0.5, 7.25, 0.5, 0xffd24a, 0xffd24a);
-  f.loot(0, 2.4, 6);
+  f.loot(0, 2.4, 6, 2);
   f.loot(-10, 0, 6);
-  f.loot(-3, -7, 12.3);
+  f.loot(-3, -7, 12.3, 2);
   for (const [x, z] of [
     [0, 4],
     [-9, 0],
@@ -289,7 +289,7 @@ export function castle(kit: Kit): void {
   f.slab(-0.09, 1, 14.15, 0.09, 2.6, 14.25, 0xdfe8ee, 0xbfe8ff);
   f.slab(-0.5, 2.5, 14.1, 0.5, 2.68, 14.3, 0xc9a23a);
   f.slab(-0.1, 2.68, 14.12, 0.1, 3.2, 14.28, 0x5d4633);
-  f.loot(0, 12, 0);
+  f.loot(0, 12, 0, 2);
   for (const [x, z] of [
     [0, 4],
     [0, 22],
@@ -419,8 +419,8 @@ export function henge(kit: Kit): void {
   }
   f.box(-1.5, 0, -1, 1.5, 1, 1, STONE, 'plaster', 'platform');
   f.slab(-0.6, 1, -0.4, 0.6, 1.12, 0.4, 0x8fffd0, 0x7fffc8);
-  f.loot(0, 2.2, 0);
-  f.loot(13, 0, 5.8);
+  f.loot(0, 2.2, 0, 2);
+  f.loot(13, 0, 5.8, 1);
   for (const [x, z] of [
     [0, 5],
     [0, -6],

@@ -168,7 +168,7 @@ export function bazaar(kit: Kit): void {
     tree(o, Math.cos(t) * 15, Math.sin(t) * 12, 'palm');
   }
   rocks(o, -13, 0, 1, 0xb89a6a);
-  o.loot(0, 0, 0);
+  o.loot(0, 0, 0, 1);
   o.node(0, 0, 0);
 
   // Sandspire: eight 1 m steps to the top (hop up), a chamber at its foot.
@@ -183,7 +183,7 @@ export function bazaar(kit: Kit): void {
   p.slab(-1.3, 8.35, -0.35, 1.3, 8.45, 0.35, 0xffd24a, 0xffc832);
   for (const x of [-0.8, 0.8]) p.slab(x - 0.12, 8.1, -0.3, x + 0.12, 8.34, 0.3, 0x3a3a3c);
   p.box(-0.5, 8, -0.5, 0.5, 8.1, 0.5, 0xb89a6a, 'plaster', 'platform');
-  p.loot(0, 1.6, 8);
+  p.loot(0, 1.6, 8, 2);
   for (const [x, z] of [
     [0, 28],
     [28, 0],
@@ -227,7 +227,7 @@ export function ironworks(kit: Kit): void {
   const off = f.node(-11.2, 20, 8.3);
   const yard = f.node(-7, 20, 0);
   f.jump(off, yard);
-  f.loot(-28.5, 0, 8.3);
+  f.loot(-28.5, 0, 8.3, 2);
   // Machines inside the halls: cover.
   for (const z of [-30, 18]) {
     f.box(-36, 0, z, -30, 2.4, z + 4, 0x4a5258, 'plaster', 'platform');
@@ -323,7 +323,7 @@ export function scrapyard(kit: Kit): void {
   ] as const) {
     f.box(x, 0, z, x + 0.6, 3.4, z + 0.6, 0x4a5258, 'plaster');
   }
-  f.loot(20, 14, 0);
+  f.loot(20, 14, 0, 1);
   // The magnet crane holds a car over the yard.
   f.box(-2.5, 0, 12, -1.5, 14, 13, 0xb86a2c, 'plaster');
   f.box(-2.5, 14, 6, -1.5, 15, 28, 0xb86a2c, 'plaster', 'platform');
@@ -390,7 +390,7 @@ export function airfield(kit: Kit): void {
   f.box(-8, 0, -36, -7.4, 2, -35.4, 0x3a3a3c, 'plaster');
   f.box(5.6, 0, -36, 6.2, 2, -35.4, 0x3a3a3c, 'plaster');
   f.slab(-2.6, 2.6, -44.06, -0.8, 3.4, -44, 0x2a3440);
-  f.loot(-1.7, -35, 4);
+  f.loot(-1.7, -35, 4, 2);
   // Inside a hangar: a small plane's worth of crates and a tug.
   crates(f, -34, -22, 4);
   crates(f, -30, 16, 3);
@@ -488,7 +488,7 @@ export function treehouses(kit: Kit): void {
   f.box(3.2, Y, -21.2, 3.5, Y + 2.6, -16, WOOD, 'wood');
   f.box(-3.7, Y + 2.6, -21.7, 3.7, Y + 2.8, -14.8, 0x6d4a34, 'wood', 'platform');
   f.box(-0.5, 11, 13.5, 4.5, 11.3, 18.5, WOOD, 'wood', 'platform');
-  f.loot(3.6, 17.6, 11.3);
+  f.loot(3.6, 17.6, 11.3, 2);
   // Up: a lift onto the south-west platform. Down: step off the east side.
   lift(f, -22, 17.5, 0, Y, 0, -1);
   const off = f.node(24.6, 14, Y);
@@ -532,7 +532,7 @@ export function chapel(kit: Kit): void {
     f.box(-0.6, 0, z, 2.6, 0.6, z + 0.6, 0x6b5a48, 'wood', 'platform');
   }
   f.box(-3.4, 0, -14.6, -0.6, 1.1, -13.6, 0xe8e2d4, 'stone', 'platform');
-  f.loot(-2, -12.6, 0);
+  f.loot(-2, -12.6, 0, 2);
   // Graves in rows; one is open (egg: the name on it is the old game's).
   for (let i = 0; i < 4; i++) {
     for (let j = 0; j < 3; j++) {
@@ -582,13 +582,13 @@ export function lighthouse(kit: Kit): void {
   const off = f.node(0, 3.9, 20.4);
   const down = f.node(0, 9, 0);
   f.jump(off, down);
-  f.loot(3.6, 3.6, 20.4);
+  f.loot(3.6, 3.6, 20.4, 2);
   f.box(8, 26, -3, 11.5, 26.4, 0.5, 0xdcd6c8, 'stone', 'platform');
   f.box(14, 31.5, 4, 17, 31.9, 7, 0xdcd6c8, 'stone', 'platform');
   f.box(7, 37, 9, 11, 37.4, 13, 0xdcd6c8, 'stone', 'platform');
   f.box(8.2, 37.4, 11.4, 9.8, 38.6, 12.6, 0xc9a23a, 'plaster', 'platform');
   f.slab(8.4, 38.6, 11.6, 9.6, 39, 12.4, 0xffd24a, 0xffc832);
-  f.loot(9, 10, 37.4);
+  f.loot(9, 10, 37.4, 2);
   f.node(0, -14, 0);
   f.node(9, 0, 0);
   f.node(-9, 0, 0);
@@ -611,7 +611,7 @@ export function lake(kit: Kit): void {
   tree(f, -2, -2, 'birch');
   f.box(1, 0, 1, 2.6, 1, 2.6, 0x9a7a4e, 'wood', 'platform');
   f.loot(2.6, -1.4, 0);
-  f.loot(-1, 3, 0);
+  f.loot(-1, 3, 0, 1);
   for (let i = 0; i < 14; i++) {
     const x = 9 + i * 4.2;
     const z = (i % 2) * 1.6 - 0.8;
@@ -628,7 +628,7 @@ export function lake(kit: Kit): void {
   f.slab(-20.6, 5.4, -9.8, -20.3, 5.9, -9.4, 0x1c1c1e);
   f.hidden(-28.5, -1.6, -14.5, -21.5, 3.6, -7.5);
   f.hidden(-23.6, 3.6, -12.6, -20.4, 6.8, -9.4);
-  f.loot(-25, -11, 3.6);
+  f.loot(-25, -11, 3.6, 2);
   // A pier from the north shore and the boat house beside it.
   const n = kit.frame(LAKE.x + 4, LAKE.z - LAKE.rz - 6);
   n.paint(-4, 0, 4, 26, Ground.plank, true);
@@ -674,7 +674,7 @@ export function oddities(kit: Kit): void {
   rocks(u, 10, 4, 1.1, 0x4a4038);
   rocks(u, -9, -6, 0.9, 0x4a4038);
   u.loot(0, 9.5, 0);
-  u.loot(0, 3.6, 2.6);
+  u.loot(0, 3.6, 2.6, 2);
   u.node(0, 11, 0);
 
   // A door in the woods: a frame, a door ajar, nothing behind it. Walk through anyway.
@@ -685,7 +685,7 @@ export function oddities(kit: Kit): void {
   d.box(-1.1, 2.6, -0.15, 1.1, 2.9, 0.15, 0xe8e2d4, 'wood');
   d.box(0.72, 0, 0.15, 0.8, 2.5, 1.6, 0xb5483a, 'wood');
   d.slab(-0.8, 0.005, -0.6, 0.8, 0.03, 0.6, 0x9a4a3a);
-  d.loot(0, 1.4, 0);
+  d.loot(0, 1.4, 0, 2);
   d.node(0, 2.4, 0);
   d.node(0, -2.4, 0);
 

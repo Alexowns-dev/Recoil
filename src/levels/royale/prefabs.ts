@@ -108,6 +108,8 @@ export interface BuildingOpts {
   roofAccess?: boolean;
   /** A low wall around a flat roof. */
   parapet?: boolean;
+  /** A chimney on a pitched roof (default: some houses). */
+  chimney?: boolean;
 }
 
 /** Local helpers per side: the wall's line and the outward direction. */
@@ -173,7 +175,7 @@ export function building(f: Frame, o: BuildingOpts): void {
         const x = T + 1.1 + ((i + 0.5) * (w - 2 * T - 2.2)) / nx;
         const z = T + 1.1 + ((j + 0.5) * (d - 2 * T - 2.2)) / nz;
         f.node(x, z, y0);
-        if ((i + j + k) % 2 === 0) f.loot(x + 0.9, z + 0.7, y0);
+        f.loot(x + 0.9, z + 0.7, y0, k === 0 ? 1 : 2);
       }
     }
     if (k === 0) {
@@ -243,14 +245,109 @@ export function building(f: Frame, o: BuildingOpts): void {
       }
     }
     f.node(w / 2, d / 2, top + SLAB);
-    f.loot(w / 2 + 1, d / 2 + 1, top + SLAB);
+    f.loot(w / 2 + 1, d / 2 + 1, top + SLAB, 1);
   } else if (roof === 'gable') {
-    f.box(-0.2, top, -0.2, w + 0.2, top + 0.2, d + 0.2, color, look, 'platform');
-    const rise = Math.min(w, d) * 0.32;
-    const along = w >= d ? 'x' : 'z';
-    f.gable(-0.5, top + 0.2, -0.5, w + 0.5, top + 0.2 + rise, d + 0.5, along, roofColor, color);
-    if (along === 'x') f.hidden(0, top + 0.2, d * 0.3, w, top + 0.2 + rise * 0.6, d * 0.7);
-    else f.hidden(w * 0.3, top + 0.2, 0, w * 0.7, top + 0.2 + rise * 0.6, d);
+    pitchedRoof(f, w, d, top, color, look, roofColor, o.chimney ?? (w * 7 + d * 3) % 5 < 2);
+  }
+}
+
+/** m of a pitched roof's overhang past the walls. */
+const EAVES = 0.5;
+/** m per step of a pitched roof's collider (the slope a body stands on, under the tiles). */
+const ROOF_STEP = 0.25;
+
+/**
+ * A pitched roof over the walls 0..w, 0..d at `top` (v4 M35: you could walk through the old
+ * one). The ceiling slab, the tiled gable as scenery, and inside it a stack of thin hidden
+ * boxes that follows the slope step by step: shots and bodies stop at the tiles, you can stand
+ * on the roof and hop up to the ridge. A ridge beam, fascia boards along the eaves and maybe a
+ * chimney finish it.
+ */
+function pitchedRoof(
+  f: Frame,
+  w: number,
+  d: number,
+  top: number,
+  color: number,
+  look: BoxLook,
+  roofColor: number,
+  chimney: boolean,
+): void {
+  const base = top + 0.2;
+  f.box(-0.2, top, -0.2, w + 0.2, base, d + 0.2, color, look, 'platform');
+  const alongX = w >= d;
+  const span = (alongX ? d : w) + 2 * EAVES;
+  const len = (alongX ? w : d) + 2 * EAVES;
+  const rise = Math.min(w, d) * 0.4;
+  f.gable(
+    -EAVES,
+    base,
+    -EAVES,
+    w + EAVES,
+    base + rise,
+    d + EAVES,
+    alongX ? 'x' : 'z',
+    roofColor,
+    color,
+  );
+  // Steps: each one as wide as the roof is at the step's top, so nothing pokes out.
+  const steps = Math.max(1, Math.round(rise / ROOF_STEP));
+  for (let i = 0; i < steps; i++) {
+    const y0 = base + (i * rise) / steps;
+    const y1 = base + ((i + 1) * rise) / steps;
+    const half = (span / 2) * (1 - (i + 1) / steps) + 0.02;
+    const mid = (alongX ? d : w) / 2;
+    if (half < 0.05) break;
+    if (alongX) f.hidden(-EAVES, y0, mid - half, w + EAVES, y1, mid + half);
+    else f.hidden(mid - half, y0, -EAVES, mid + half, y1, d + EAVES);
+  }
+  const mid = (alongX ? d : w) / 2;
+  const ridge = base + rise;
+  const dark = roofColor - 0x101010;
+  // Ridge beam and fascia boards (drawn only: inside or flush with the collider).
+  if (alongX) {
+    f.slab(
+      -EAVES - 0.05,
+      ridge - 0.1,
+      mid - 0.14,
+      w + EAVES + 0.05,
+      ridge + 0.08,
+      mid + 0.14,
+      dark,
+    );
+    for (const z of [-EAVES, d + EAVES]) {
+      f.slab(-EAVES, base - 0.18, z - 0.04, w + EAVES, base + 0.02, z + 0.04, 0x6b5a48);
+    }
+  } else {
+    f.slab(
+      mid - 0.14,
+      ridge - 0.1,
+      -EAVES - 0.05,
+      mid + 0.14,
+      ridge + 0.08,
+      d + EAVES + 0.05,
+      dark,
+    );
+    for (const x of [-EAVES, w + EAVES]) {
+      f.slab(x - 0.04, base - 0.18, -EAVES, x + 0.04, base + 0.02, d + EAVES, 0x6b5a48);
+    }
+  }
+  if (chimney) {
+    // On one slope, a third along the ridge: a brick stack that collides, a dark cap.
+    const a = len * 0.3 - EAVES;
+    const c = mid + span * 0.18 - EAVES * 0;
+    const [cx, cz] = alongX ? [a, c] : [c, a];
+    f.box(cx - 0.45, base, cz - 0.45, cx + 0.45, ridge + 0.9, cz + 0.45, 0x9a5a44, 'brick');
+    f.box(
+      cx - 0.55,
+      ridge + 0.9,
+      cz - 0.55,
+      cx + 0.55,
+      ridge + 1.05,
+      cz + 0.55,
+      0x3a3a3c,
+      'plaster',
+    );
   }
 }
 
@@ -279,7 +376,7 @@ export function tower(
     wallRun(f, 'z', T, s - T, 0, y0, y0 + h, [win], color, look);
     wallRun(f, 'z', T, s - T, s - T, y0, y0 + h, [win], color, look);
     f.node(mid, mid + 0.6, y0);
-    f.loot(mid + 0.8, mid - 0.6, y0);
+    f.loot(mid + 0.8, mid - 0.6, y0, 1);
   }
   f.node(s / 2 - 1.6, -1.7, 0);
   f.node(s / 2 - 1.6, 1.3, 0);
@@ -308,7 +405,7 @@ export function tower(
   // The pad lands over the south wall, where the parapet is open.
   lift(f, s / 2 + 1.6, 0, 0, top, 0, 1);
   f.node(s / 2, s / 2 + 0.8, top);
-  f.loot(s / 2 - 1, s / 2 + 1, top);
+  f.loot(s / 2 - 1, s / 2 + 1, top, 2);
 }
 
 export type TreeKind = 'oak' | 'pine' | 'snowpine' | 'palm' | 'autumn' | 'birch' | 'dead';

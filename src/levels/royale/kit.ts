@@ -73,6 +73,8 @@ export class Kit {
   readonly nodes: NavNode[] = [];
   readonly places: PlaceDef[] = [];
   readonly loot: Vec3[] = [];
+  /** Per loot spot: 0 in the open, 1 indoors, 2 hidden or hard to reach (better guns). */
+  readonly lootRank: number[] = [];
   readonly ground = new Uint8Array(CELLS * CELLS);
   private readonly taken = new Uint8Array(RES_N * RES_N);
   readonly rng = new Prng(3301);
@@ -273,8 +275,10 @@ export class Frame {
     (this.kit.nodes[from] as NavNode).jumps.push(to);
   }
 
-  loot(x: number, z: number, y = 0): void {
+  /** A loot spot; `rank` 0 open, 1 indoors, 2 hidden or hard to reach. */
+  loot(x: number, z: number, y = 0, rank = 0): void {
     this.kit.loot.push({ x: this.wx(x, z), y, z: this.wz(x, z) });
+    this.kit.lootRank.push(rank);
   }
 
   paint(x0: number, z0: number, x1: number, z1: number, surface: number, force = false): void {

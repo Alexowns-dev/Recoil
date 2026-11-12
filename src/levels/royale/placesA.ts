@@ -48,7 +48,7 @@ function robotStatue(f: Frame): void {
   f.slab(-0.8, 10.5, -0.86, -0.25, 10.9, -0.8, 0x7fe8ff, 0x7fe8ff);
   f.slab(0.25, 10.5, -0.86, 0.8, 10.9, -0.8, 0x7fe8ff, 0x7fe8ff);
   f.slab(-0.5, 7, -0.96, 0.5, 8, -0.9, 0xffb347, 0xffb347);
-  f.loot(0, 0, 11.6);
+  f.loot(0, 0, 11.6, 2);
 }
 
 /** A chessboard with pieces as tall as a player (cover in the park). */
@@ -161,7 +161,7 @@ function crane(f: Frame, x: number, z: number): void {
   f.box(x + 6, 15.4, z + 5, x + 9, 18, z + 9, 0x3f4448, 'plaster');
   f.slab(x + 7.4, 6, z + 6.9, x + 7.6, 15.4, z + 7.1, 0x2a2a2a);
   f.box(x + 6.2, 4.6, z + 5.7, x + 8.8, 6, z + 8.3, 0x8a8f94, 'plaster', 'platform');
-  f.loot(x, z + 7, 19.2);
+  f.loot(x, z + 7, 19.2, 2);
 }
 
 /** Port Halcyon: a quay of containers, two warehouses, cranes, a moored freighter. */
@@ -238,8 +238,8 @@ export function port(kit: Kit): void {
   ship.cyl(68, 41, 4.4, 8, 1.3, 0xb5483a, 0x2a2a2a);
   containers(ship, 74, 36, 2, 0x3f6f9a, 6);
   containers(ship, 74, 43, 1, 0xc9a23a, 6);
-  ship.loot(81, 41, 1);
-  ship.loot(68, 41, 4.4);
+  ship.loot(81, 41, 1, 1);
+  ship.loot(68, 41, 4.4, 2);
   for (const x of [66, 76, 84]) f.node(x, -44, 0);
   for (const x of [66, 76]) f.node(x, 28, 0);
   // Egg: a wreck off the quay; only its masts and the crow's nest stand out of the sea.
@@ -248,7 +248,7 @@ export function port(kit: Kit): void {
   f.box(62.5, -1.6, -9, 65, 0, -6.5, 0x5d4633, 'wood', 'platform');
   f.box(78, -1.6, -4, 78.5, 8, -3.5, 0x5d4633, 'wood');
   f.slab(70.6, 7.6, -7.75, 73, 8.8, -7.65, 0x1c1c1e);
-  f.loot(69, -9, 5.6);
+  f.loot(69, -9, 5.6, 2);
 }
 
 /** Cinder Depot: a station, two platforms and a train of box cars. */
@@ -270,7 +270,7 @@ export function depot(kit: Kit): void {
   for (let i = 0; i < 5; i++) {
     const open = i === 2;
     f.box(4.5, 0.6, z, 7.5, open ? 1.2 : 3.6, z + 11, pick(kit, CONTAINER), 'plaster', 'platform');
-    if (open) f.loot(6, z + 5, 1.2);
+    if (open) f.loot(6, z + 5, 1.2, 1);
     z += 12.2;
   }
   // A lone wagon on the west track, its doors open: walk through it.
@@ -352,7 +352,7 @@ export function stadium(kit: Kit): void {
     const off = f.node(s * 28.6, -s * 15, 4);
     const down = f.node(s * 28.6, -s * 19, 0);
     f.jump(off, down);
-    f.loot(s * 28.6, s * -8, 4);
+    f.loot(s * 28.6, s * -8, 4, 1);
   }
   for (const [x, z] of [
     [0, 16],

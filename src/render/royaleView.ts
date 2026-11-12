@@ -1,6 +1,9 @@
 import {
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
+  CanvasTexture,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -8,28 +11,112 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+  type BufferGeometry,
+  type Material,
   type Scene,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { WeaponId } from '../sim/config';
 import type { RoyaleLoot } from '../game/modes/royaleLoot';
 import type { RoyaleZone } from '../game/modes/royaleZone';
+import { createGunModel, type GunColors } from './gunModels';
 
 /** Loot colors per tier (grey, blue, gold); also used by the HUD. */
 export const TIER_COLORS = ['#c4c7cc', '#4aa3ff', '#ffc94a'] as const;
+/** The guns' own paint per tier: grey steel, blue, gold. */
+const TIER_PAINT: readonly GunColors[] = [
+  { light: 0xb9bec4, dark: 0x50555c, metal: 0xd8dde2, core: 0xe8eef2 },
+  { light: 0x3f86e0, dark: 0x1d3560, metal: 0x9cc8ff, core: 0x7fdcff },
+  { light: 0xe8b84a, dark: 0x6a4e14, metal: 0xffe7a0, core: 0xfff2b0 },
+];
+/** m: how long each gun lies on the floor. */
+const LENGTH: Record<number, number> = {
+  [WeaponId.pistol]: 0.5,
+  [WeaponId.smg]: 0.8,
+  [WeaponId.sniper]: 1.25,
+};
+const GUNS = [WeaponId.pistol, WeaponId.smg, WeaponId.sniper] as const;
 const ZONE_HEIGHT = 140;
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
+const UP = new Vector3(0, 1, 0);
+
+/** A soft round spot, bright in the middle and fading out (the glow under a gun). */
+function softSpot(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d') as CanvasRenderingContext2D;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
+  grad.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new CanvasTexture(c);
+}
 
 /**
- * What the Battle Royale adds to the world (v4 M34): a glowing case for every gun lying
- * on the map (one instanced mesh, hidden once taken), a beam over the blue and gold ones,
- * and the zone as a translucent wall. Two to three draw calls in all.
+ * A first-person gun model as one static geometry with its colors in the vertices, lying on
+ * its side on the floor (origin under its middle), `length` m long.
+ */
+function lyingGun(id: WeaponId, paint: GunColors, length: number): BufferGeometry {
+  const group = createGunModel(id, paint, false).group;
+  group.scale.setScalar(1);
+  group.updateMatrixWorld(true);
+  const parts: BufferGeometry[] = [];
+  const c = new Color();
+  group.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const source = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+    const g = source.applyMatrix4(mesh.matrixWorld);
+    for (const name of Object.keys(g.attributes)) {
+      if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    }
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    c.copy((mesh.material as Material & { color: Color }).color);
+    const n = g.getAttribute('position').count;
+    const colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) colors.set([c.r, c.g, c.b], i * 3);
+    g.setAttribute('color', new BufferAttribute(colors, 3));
+    parts.push(g);
+  });
+  const merged = mergeGeometries(parts) as BufferGeometry;
+  // On its side: the model's up turns sideways, its length stays along z.
+  merged.rotateZ(Math.PI / 2);
+  merged.computeBoundingBox();
+  const box = merged.boundingBox;
+  if (!box) return merged;
+  const size = new Vector3();
+  box.getSize(size);
+  const k = length / Math.max(size.x, size.y, size.z);
+  const mid = new Vector3();
+  box.getCenter(mid);
+  merged.translate(-mid.x, -box.min.y, -mid.z);
+  merged.scale(k, k, k);
+  merged.translate(0, 0.02, 0);
+  return merged;
+}
+
+/**
+ * What the Battle Royale adds to the world (v4 M34, M35 playtest: "the guns should lie flat
+ * on the floor"): every gun lying on the map as its own model in its tier's paint (one
+ * instanced mesh per gun and tier), a soft glow on the floor under it, a beam over the blue
+ * and gold ones, and the zone as a translucent wall. About a dozen draw calls in all.
  */
 export class RoyaleView {
-  private readonly cases: InstancedMesh;
+  private readonly guns: InstancedMesh[] = [];
+  private readonly glow: InstancedMesh;
   private readonly beams: InstancedMesh;
   private readonly wall: Mesh;
   private shownVersion = -1;
   private shownRound = -1;
   private readonly m = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly p = new Vector3();
+  private readonly s = new Vector3(1, 1, 1);
   private readonly color = new Color();
 
   constructor(
@@ -38,18 +125,44 @@ export class RoyaleView {
     private readonly zone: RoyaleZone,
   ) {
     const n = Math.max(1, loot.items.length);
-    this.cases = new InstancedMesh(
-      new BoxGeometry(0.9, 0.35, 0.45),
-      // Not tone mapped: the tier colors read as they are, even in the shade.
-      new MeshBasicMaterial({ color: 0xffffff, toneMapped: false }),
-      n,
-    );
-    this.beams = new InstancedMesh(
-      new BoxGeometry(0.12, 6, 0.12),
+    const material = new MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.4,
+      metalness: 0.35,
+    });
+    for (const id of GUNS) {
+      for (let tier = 0; tier < 3; tier++) {
+        const mesh = new InstancedMesh(
+          lyingGun(id, TIER_PAINT[tier] as GunColors, LENGTH[id] ?? 0.8),
+          material,
+          n,
+        );
+        mesh.frustumCulled = false;
+        mesh.count = 0;
+        this.guns.push(mesh);
+      }
+    }
+    const glowGeometry = new CircleGeometry(0.85, 24);
+    glowGeometry.rotateX(-Math.PI / 2);
+    this.glow = new InstancedMesh(
+      glowGeometry,
       new MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.55,
+        map: softSpot(),
+        toneMapped: false,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      }),
+      n,
+    );
+    this.beams = new InstancedMesh(
+      new BoxGeometry(0.1, 7, 0.1),
+      new MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.4,
         toneMapped: false,
         blending: AdditiveBlending,
         depthWrite: false,
@@ -57,10 +170,10 @@ export class RoyaleView {
       n,
     );
     for (let i = 0; i < n; i++) {
-      this.cases.setColorAt(i, this.color);
+      this.glow.setColorAt(i, this.color);
       this.beams.setColorAt(i, this.color);
     }
-    this.cases.frustumCulled = false;
+    this.glow.frustumCulled = false;
     this.beams.frustumCulled = false;
     this.wall = new Mesh(
       new CylinderGeometry(1, 1, ZONE_HEIGHT, 96, 1, true),
@@ -74,40 +187,51 @@ export class RoyaleView {
     );
     this.wall.frustumCulled = false;
     this.wall.renderOrder = 3;
-    scene.add(this.cases, this.beams, this.wall);
+    scene.add(...this.guns, this.glow, this.beams, this.wall);
   }
 
-  /** Per frame: cases follow the loot (only when something was taken), the wall the zone. */
+  /** Per frame: the guns follow the loot (only when something changed), the wall the zone. */
   update(seconds: number): void {
     if (this.shownRound !== this.loot.round) {
       this.shownRound = this.loot.round;
       this.shownVersion = -1;
       this.loot.items.forEach((item, i) => {
         this.color.set(TIER_COLORS[item.tier] ?? TIER_COLORS[0]);
-        this.cases.setColorAt(i, this.color);
+        this.glow.setColorAt(i, this.color);
         this.beams.setColorAt(i, this.color);
       });
-      if (this.cases.instanceColor) this.cases.instanceColor.needsUpdate = true;
+      if (this.glow.instanceColor) this.glow.instanceColor.needsUpdate = true;
       if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
     }
     if (this.shownVersion !== this.loot.version) {
       this.shownVersion = this.loot.version;
+      for (const g of this.guns) g.count = 0;
       this.loot.items.forEach((item, i) => {
         if (item.taken) {
-          this.cases.setMatrixAt(i, HIDDEN);
+          this.glow.setMatrixAt(i, HIDDEN);
           this.beams.setMatrixAt(i, HIDDEN);
           return;
         }
-        this.m.makeTranslation(item.pos.x, item.pos.y + 0.45, item.pos.z);
-        this.cases.setMatrixAt(i, this.m);
+        const slot = GUNS.indexOf(item.weapon as (typeof GUNS)[number]);
+        const mesh = this.guns[Math.max(0, slot) * 3 + item.tier];
+        if (mesh) {
+          // Each gun turned its own way (from its index: the same every time).
+          this.q.setFromAxisAngle(UP, ((i * 2.399) % (Math.PI * 2)) - Math.PI);
+          this.p.set(item.pos.x, item.pos.y, item.pos.z);
+          mesh.setMatrixAt(mesh.count++, this.m.compose(this.p, this.q, this.s));
+        }
+        this.m.makeTranslation(item.pos.x, item.pos.y + 0.03, item.pos.z);
+        this.glow.setMatrixAt(i, this.m);
         if (item.tier > 0) {
-          this.m.makeTranslation(item.pos.x, item.pos.y + 3.5, item.pos.z);
+          this.m.makeTranslation(item.pos.x, item.pos.y + 3.6, item.pos.z);
           this.beams.setMatrixAt(i, this.m);
         } else this.beams.setMatrixAt(i, HIDDEN);
       });
-      this.cases.instanceMatrix.needsUpdate = true;
+      for (const g of this.guns) g.instanceMatrix.needsUpdate = true;
+      this.glow.instanceMatrix.needsUpdate = true;
       this.beams.instanceMatrix.needsUpdate = true;
     }
+    (this.glow.material as MeshBasicMaterial).opacity = 0.75 + 0.25 * Math.sin(seconds * 3);
     const z = this.zone.now;
     this.wall.visible = z.r > 0.5;
     this.wall.position.set(z.x, ZONE_HEIGHT / 2 - 10, z.z);

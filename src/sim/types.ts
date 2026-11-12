@@ -192,6 +192,8 @@ export interface LevelDef {
   places?: readonly PlaceDef[];
   /** Battle Royale (v4 M34): the sky island everyone starts on (top at `y`, half size). */
   sky?: { x: number; y: number; z: number; half: number };
+  /** Per loot spot (v4 M35): 0 in the open, 1 indoors, 2 hidden or hard to reach. */
+  lootRank?: readonly number[];
   /** Feet positions where loot may lie (v4 M33; used from M34). */
   loot?: readonly Vec3[];
   /** Name in the menu and HUD (courses). */

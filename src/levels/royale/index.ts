@@ -191,7 +191,9 @@ export function royale(): LevelDef {
   // Loot only where a body can stand: a crate or a tree may have taken a room's spot.
   indexBoxes(kit.boxes);
   const body = { halfWidth: 0.4, height: 1.8 };
-  const loot = kit.loot.filter((p) => fitsAt(p, kit.boxes, body) && findGround(p, kit.boxes, body));
+  const keep = kit.loot.map((p) => fitsAt(p, kit.boxes, body) && findGround(p, kit.boxes, body));
+  const loot = kit.loot.filter((_, i) => keep[i]);
+  const lootRank = kit.lootRank.filter((_, i) => keep[i]);
 
   const spawn = { x: 9, y: 0, z: 31 };
   let duel: DuelDef | null = null;
@@ -217,6 +219,7 @@ export function royale(): LevelDef {
     pads: kit.pads,
     places: kit.places,
     loot,
+    lootRank,
     // Walking the island alone starts on the sky island too: jump off and glide down.
     spawn: { x: SKY.x, y: SKY.y, z: SKY.z + 6 },
     spawnYaw: 0,

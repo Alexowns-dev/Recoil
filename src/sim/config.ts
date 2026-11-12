@@ -238,6 +238,9 @@ export interface RulesConfig {
   royaleGoldDamage: number;
   royaleBlueMagazine: number;
   royaleGoldMagazine: number;
+  /** Reload time factors of blue and gold loot (v4 M35). */
+  royaleBlueReload: number;
+  royaleGoldReload: number;
   /** s on the sky island before everyone left on it is thrown off. */
   royaleDropTime: number;
   /** Gliding down from the sky island: m/s across, m/s down, m/s down while diving (crouch). */
@@ -492,10 +495,14 @@ export const defaultConfig: GameConfig = {
     tdmDuration: 480,
     tdmRespawnDelay: 2.5,
     killHeal: 50,
-    royaleBlueDamage: 1.15,
-    royaleGoldDamage: 1.3,
-    royaleBlueMagazine: 1.25,
-    royaleGoldMagazine: 1.5,
+    // v4 M35 playtest ("the difference could be bigger"): 1.15 / 1.3 -> 1.25 / 1.5 damage,
+    // 1.25 / 1.5 -> 1.5 / 2 magazine, new: faster reloads. A gold sniper kills with a body shot.
+    royaleBlueDamage: 1.25,
+    royaleGoldDamage: 1.5,
+    royaleBlueMagazine: 1.5,
+    royaleGoldMagazine: 2,
+    royaleBlueReload: 0.85,
+    royaleGoldReload: 0.65,
     royaleDropTime: 30,
     royaleGlideSpeed: 20,
     royaleGlideFall: 12,

@@ -14,13 +14,20 @@ export interface LootItem {
   taken: boolean;
 }
 
+/** Chance of grey and blue per loot spot rank (open, indoors, hidden); the rest is gold. */
+const TIER_ODDS: readonly (readonly [number, number])[] = [
+  [0.8, 0.18],
+  [0.5, 0.38],
+  [0.2, 0.45],
+];
+
 /** m around a body's feet (flat, and up and down) where it picks up what lies there. */
 const REACH = 1.3;
 const REACH_UP = 1.6;
 
 /**
  * The guns on the map (v4 M34): one per loot spot of the level, gun and tier rolled from
- * the seed (pistol 25 %, SMG 40 %, sniper 35 %; grey 55 %, blue 33 %, gold 12 %). Walking
+ * the seed (pistol 25 %, SMG 40 %, sniper 35 %; the tier by the spot's rank). Walking
  * over a gun takes it if it is new or better than the one carried. Deterministic.
  */
 export class RoyaleLoot {
@@ -30,13 +37,15 @@ export class RoyaleLoot {
   /** Goes up with every new roll (a restart): tiers changed. */
   round = 0;
 
-  reset(spots: readonly Vec3[], seed: number): void {
+  reset(spots: readonly Vec3[], seed: number, ranks: readonly number[] = []): void {
     this.items.length = 0;
     spots.forEach((pos, i) => {
       const g = hash01(seed, i, 11);
       const t = hash01(seed, i, 12);
       const weapon = g < 0.25 ? WeaponId.pistol : g < 0.65 ? WeaponId.smg : WeaponId.sniper;
-      const tier = t < 0.55 ? Tier.grey : t < 0.88 ? Tier.blue : Tier.gold;
+      // Better guns where they are harder to find (v4 M35 playtest: "more hidden in houses").
+      const [grey, blue] = TIER_ODDS[ranks[i] ?? 0] ?? ([0.8, 0.18] as const);
+      const tier = t < grey ? Tier.grey : t < grey + blue ? Tier.blue : Tier.gold;
       this.items.push({ pos, weapon, tier, taken: false });
     });
     this.version++;

@@ -131,7 +131,9 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
     e.switchTicks === 0 &&
     (ammo <= 0 || (reloadPressed && ammo < magazineOf(e, e.weapon, config)))
   ) {
-    e.reloadTicks = secondsToTicks(gun.reloadTime);
+    const t = e.tiers[e.weapon] ?? 0;
+    const k = t === 2 ? config.rules.royaleGoldReload : t === 1 ? config.rules.royaleBlueReload : 1;
+    e.reloadTicks = secondsToTicks(gun.reloadTime * k);
   }
 
   const adsMax = secondsToTicks(gun.adsTime);

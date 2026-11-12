@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Navigator } from '../bot/navigation';
 import { findGround, fitsAt } from '../sim/collision';
+import { raycastLevel, rayHit } from '../sim/raycast';
 import { defaultConfig } from '../sim/config';
 import { indexBoxes } from '../sim/grid';
 import { createScenario, runUntil } from '../sim/scenario';
@@ -138,5 +139,40 @@ describe('island lift pads (real sim)', () => {
       });
       expect(s.player.pos.y, `from (${dx}, ${dz})`).toBeCloseTo(target.pos.y, 1);
     }
+  });
+});
+
+describe('pitched roofs (v4 M35: you could walk and shoot through them)', () => {
+  const gables = (level.scenery ?? []).filter(
+    (s): s is Extract<NonNullable<typeof level.scenery>[number], { kind: 'gable' }> =>
+      s.kind === 'gable',
+  );
+  it('stop a shot from above close under the tiles, all across', () => {
+    const down = { x: 0, y: -1, z: 0 };
+    const bad: string[] = [];
+    for (const g of gables) {
+      // Tents are small cloth roofs over their own hidden box; houses are what matters.
+      if (g.max.y - g.min.y < 2) continue;
+      const alongX = g.axis === 'x';
+      const [c0, c1] = alongX ? [g.min.z, g.max.z] : [g.min.x, g.max.x];
+      const mid = (c0 + c1) / 2;
+      for (const t of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+        const across = c0 + (c1 - c0) * t;
+        const along = alongX ? (g.min.x + g.max.x) / 2 : (g.min.z + g.max.z) / 2;
+        const x = alongX ? along : across;
+        const z = alongX ? across : along;
+        // The tiles' height here (a straight slope from the eaves to the ridge).
+        const surface =
+          g.min.y + (g.max.y - g.min.y) * (1 - Math.abs(across - mid) / ((c1 - c0) / 2));
+        const from = { x, y: g.max.y + 5, z };
+        const hit = raycastLevel(from, down, level.boxes, 50) ? from.y - rayHit.t : -Infinity;
+        if (hit < surface - 0.45)
+          bad.push(
+            `(${x.toFixed(1)}, ${z.toFixed(1)}): tiles ${surface.toFixed(2)}, hit ${hit.toFixed(2)}`,
+          );
+      }
+    }
+    expect(gables.length).toBeGreaterThan(30);
+    expect(bad).toEqual([]);
   });
 });

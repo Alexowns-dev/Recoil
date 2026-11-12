@@ -119,7 +119,7 @@ export class RoyaleMode extends BrawlMode {
             Math.floor(hash01(this.seed, e, 24) * Math.max(1, drop - secondsToTicks(4)));
       this.onRespawn?.(e, ent.yaw);
     });
-    this.loot.reset(level.loot ?? [], this.seed);
+    this.loot.reset(level.loot ?? [], this.seed, level.lootRank);
     this.zone.reset(
       world.tick,
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
