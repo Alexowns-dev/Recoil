@@ -4,6 +4,7 @@ Fast desktop browser FPS where the weapon is the main movement tool: every shot 
 Solo first (movement playground, time trial with ghost), built multiplayer-ready via a deterministic sim.
 
 Full brief: `docs/SPEC.md`. Current state, decisions, next step: `docs/PROGRESS.md` (read both first).
+History per milestone: `docs/HISTORY.md` (only when the reason behind old code matters).
 
 ## Tech stack
 
@@ -29,6 +30,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Brawl: `?level=foundry&mode=brawl&bot=hard` (v2 M24; any duel arena works)
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
 - `npm run perf`: sim + bot cost per tick on every arena, with match fingerprints that must stay equal
+- `npm run gpuperf`: built game in Chrome on the real GPU: first frame, JS heap, frame times, draw calls
+  (`npm run build` first; `-- --island` tours the island and writes screenshots)
 - `npm run royalemap`: builds the Battle Royale island, prints its numbers, draws it from above
   (`artifacts/royale-map.png`; `-- --nav` adds the bot graph)
 - Island: `?level=royale`, `&at=<place id>` starts at a place, `&mode=brawl&bots=30` adds bots
@@ -59,7 +62,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 
 1. One milestone at a time (SPEC section 8). Start with a short plan (files, steps, tests), wait for OK,
    then implement, verify, report, stop. Never start the next milestone on your own.
-2. After each milestone update `docs/PROGRESS.md` (state, decisions with reasons, known issues, next step).
+2. After each milestone update `docs/PROGRESS.md` (state, decisions with reasons, known issues, next step):
+   keep its State short (replace, do not append); the milestone's full notes go to `docs/HISTORY.md`.
 3. After every change `npm run check`. Before closing a milestone also `npm run build` and
    `npm run test:e2e`, and look at the screenshots yourself.
 4. Small commits after each green step, Conventional Commits in English.

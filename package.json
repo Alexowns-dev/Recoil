@@ -30,7 +30,8 @@
     "soundcheck": "tsx tools/soundcheck.ts",
     "spawns": "tsx tools/spawncheck.ts",
     "accuracy": "tsx tools/accuracy.ts",
-    "royalemap": "tsx tools/royalemap.ts"
+    "royalemap": "tsx tools/royalemap.ts",
+    "gpuperf": "tsx tools/gpuperf.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
