@@ -40,6 +40,8 @@ const LENGTH: Record<number, number> = {
 };
 const GUNS = [WeaponId.pistol, WeaponId.smg, WeaponId.sniper] as const;
 const ZONE_HEIGHT = 140;
+/** m per tick a supply drop falls (it starts DROP_FALL s up: 10 s x 60 x 0.2 = 120 m). */
+const DROP_SPEED = 0.2;
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const UP = new Vector3(0, 1, 0);
 
@@ -118,6 +120,9 @@ export class RoyaleView {
   private readonly p = new Vector3();
   private readonly s = new Vector3(1, 1, 1);
   private readonly color = new Color();
+  /** Supply drop crates on their way down (a few at most). */
+  private readonly crates: Mesh[] = [];
+  private falling = 0;
 
   constructor(
     scene: Scene,
@@ -188,10 +193,45 @@ export class RoyaleView {
     this.wall.frustumCulled = false;
     this.wall.renderOrder = 3;
     scene.add(...this.guns, this.glow, this.beams, this.wall);
+    const crateMaterial = new MeshStandardMaterial({
+      color: 0xc99a3a,
+      roughness: 0.6,
+      metalness: 0.2,
+    });
+    const chuteMaterial = new MeshBasicMaterial({ color: 0xffc94a, toneMapped: false });
+    for (let i = 0; i < 4; i++) {
+      const crate = new Mesh(new BoxGeometry(1.2, 1.2, 1.2), crateMaterial);
+      const chute = new Mesh(new CylinderGeometry(2.2, 0.4, 1.4, 12, 1, true), chuteMaterial);
+      chute.position.y = 4.2;
+      (chute.material as MeshBasicMaterial).side = DoubleSide;
+      const flare = new Mesh(new BoxGeometry(0.15, 60, 0.15), this.beams.material);
+      flare.position.y = -30;
+      crate.add(chute, flare);
+      crate.visible = false;
+      this.crates.push(crate);
+      scene.add(crate);
+    }
   }
 
   /** Per frame: the guns follow the loot (only when something changed), the wall the zone. */
-  update(seconds: number): void {
+  update(seconds: number, tick = 0): void {
+    // Supply drops falling: the guns show once they are down (their spot changes as they land).
+    let falling = 0;
+    for (const item of this.loot.items) {
+      if (!item.drop || item.taken) continue;
+      const left = (item.landTick ?? 0) - tick;
+      const crate = this.crates[falling];
+      if (left > 0 && crate) {
+        crate.visible = true;
+        crate.position.set(item.pos.x, item.pos.y + 0.6 + left * DROP_SPEED, item.pos.z);
+        crate.rotation.y = seconds * 0.6;
+        falling++;
+      }
+    }
+    for (let i = falling; i < this.crates.length; i++) (this.crates[i] as Mesh).visible = false;
+    // While one falls, and once it is down, the guns are placed again.
+    if (falling > 0 || falling !== this.falling) this.shownVersion = -1;
+    this.falling = falling;
     if (this.shownRound !== this.loot.round) {
       this.shownRound = this.loot.round;
       this.shownVersion = -1;
@@ -207,7 +247,7 @@ export class RoyaleView {
       this.shownVersion = this.loot.version;
       for (const g of this.guns) g.count = 0;
       this.loot.items.forEach((item, i) => {
-        if (item.taken) {
+        if (item.taken || (item.landTick ?? 0) > tick) {
           this.glow.setMatrixAt(i, HIDDEN);
           this.beams.setMatrixAt(i, HIDDEN);
           return;

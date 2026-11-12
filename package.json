@@ -31,7 +31,8 @@
     "spawns": "tsx tools/spawncheck.ts",
     "accuracy": "tsx tools/accuracy.ts",
     "royalemap": "tsx tools/royalemap.ts",
-    "gpuperf": "tsx tools/gpuperf.ts"
+    "gpuperf": "tsx tools/gpuperf.ts",
+    "royales": "tsx tools/royales.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -51,6 +51,8 @@ export class BrawlMatch {
   private readonly lastAttacker: number[] = [];
   private readonly lastHitTick: number[] = [];
   private restarts = 0;
+  /** m beyond which fighters do not notice each other (Infinity in a Brawl). */
+  sightRange = Infinity;
   onRespawn: ((entity: number, yaw: number) => void) | null = null;
 
   constructor(
@@ -102,6 +104,7 @@ export class BrawlMatch {
     const { session } = this;
     const world = session.world;
     this.noteHits();
+    this.mode.steerBots(session, (e) => this.botFor(e));
     for (let i = 0; i < this.botCount; i++) {
       const e = this.entityOf(i);
       session.setCommand(e, (this.bots[i] as Bot).think(world, e, this.pickTarget(e)));
@@ -162,6 +165,7 @@ export class BrawlMatch {
       this.targetSince[self] ?? -1e9,
       this.lastAttacker[self] ?? -1,
       this.lastHitTick[self] ?? -1e9,
+      this.sightRange,
     );
     if (best < 0) {
       // 2. Whoever just hit it.

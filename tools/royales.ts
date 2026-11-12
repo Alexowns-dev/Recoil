@@ -1,0 +1,77 @@
+/**
+ * `npm run royales`: whole Battle Royale matches on Halcyon Isle without a player (v4 M35):
+ * 30 bots plus a bot in the player's seat, until one is left. Per match: how long it ran, how
+ * the fighters went out (kills, zone, falls), guns picked up and supply drops taken, zone
+ * phase at the end, and the sim + bot cost per tick. `npm run royales -- 6 hard` plays 6
+ * matches with hard bots (default 4, hard).
+ */
+import { performance } from 'node:perf_hooks';
+import { BrawlMatch } from '../src/game/brawlMatch';
+import { RoyaleMode } from '../src/game/modes/royale';
+import { royale } from '../src/levels/royale';
+import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../src/sim/config';
+import { createInputCmd } from '../src/sim/input';
+
+const matches = Number(process.argv[2] ?? 4);
+const level = (process.argv[3] ?? 'hard') as BotLevel;
+const skill = botDifficulties[level];
+const island = royale();
+const idle = createInputCmd();
+const rows: string[] = [];
+let totalSeconds = 0;
+let totalZone = 0;
+for (let m = 0; m < matches; m++) {
+  const config = cloneConfig(defaultConfig);
+  let mode: RoyaleMode | null = null;
+  const match = new BrawlMatch(island, config, skill, 30, 101 + m, skill, (arena, seed) => {
+    mode = new RoyaleMode(arena, seed, config.rules);
+    mode.endOnPlayerDeath = false;
+    return mode;
+  });
+  const r = mode as unknown as RoyaleMode;
+  const outs: Record<string, number> = {};
+  let picked = 0;
+  let drops = 0;
+  r.onLoot = (_e, item) => {
+    picked++;
+    if (item.drop) drops++;
+  };
+  r.onScore = (_k, _v, reason) => {
+    outs[reason] = (outs[reason] ?? 0) + 1;
+  };
+  let ticks = 0;
+  let worst = 0;
+  const start = performance.now();
+  while (!r.finished && ticks < 60 * 60 * 15) {
+    const t = performance.now();
+    match.tick(idle);
+    worst = Math.max(worst, performance.now() - t);
+    ticks++;
+  }
+  const ms = performance.now() - start;
+  const seconds = ticks / 60;
+  totalSeconds += seconds;
+  totalZone += outs.zone ?? 0;
+  rows.push(
+    [
+      `match ${m + 1}`.padEnd(9),
+      `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`.padStart(
+        6,
+      ),
+      String(outs.kill ?? 0).padStart(6),
+      String(outs.zone ?? 0).padStart(5),
+      String((outs.fall ?? 0) + (outs.ringOut ?? 0)).padStart(5),
+      String(picked).padStart(7),
+      String(drops).padStart(6),
+      String(r.zone.phase).padStart(6),
+      (ms / ticks).toFixed(3).padStart(8),
+      worst.toFixed(0).padStart(6),
+    ].join(' '),
+  );
+}
+console.log(`${matches} matches, 31 ${level} bots on Halcyon Isle`);
+console.log('match       time  kills  zone falls  pickups drops phase  ms/tick worst');
+for (const row of rows) console.log(row);
+console.log(
+  `mean length ${(totalSeconds / matches / 60).toFixed(1)} min, zone deaths per match ${(totalZone / matches).toFixed(1)}`,
+);

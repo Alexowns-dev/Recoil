@@ -91,6 +91,23 @@ export function createRoyaleSetup(
   hud.showRingOuts(false);
   hud.showHp(true);
   const tally = new MatchTally();
+  const marks: { x: number; z: number }[] = [];
+  mode.onMilestone = (alive) => {
+    const text =
+      alive === 2
+        ? 'Final two'
+        : alive === 3
+          ? 'Final three'
+          : alive === 5
+            ? 'Top five'
+            : 'Ten left';
+    if (session.player.alive) royaleHud.announce(text, 'plain', performance.now());
+  };
+  setup.dropMarks = () => {
+    marks.length = 0;
+    for (const item of mode.loot.items) if (item.drop && !item.taken) marks.push(item.pos);
+    return marks;
+  };
   mode.onLoot = (entity, item) => {
     if (entity === 0) royaleHud.picked(item, performance.now());
   };
@@ -129,7 +146,7 @@ export function createRoyaleSetup(
     const now = performance.now();
     feed.update(ranking, 0, true);
     royaleHud.update(mode, player, session.world.tick, now);
-    view.update(now / 1000);
+    view.update(now / 1000, session.world.tick);
     hud.setHp(player.hp, config.weapon.maxHp);
     hud.setShield(player.alive && player.invulnerable);
     for (let i = 0; i < botCount; i++) {

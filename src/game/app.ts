@@ -211,6 +211,7 @@ export function startApp(
   const fight = modes.duel || modes.brawl || modes.tdm || online;
   const minimap = fight ? new Minimap(hudEl, level, modes.isTeammate) : null;
   if (minimap && modes.royale) minimap.zone = modes.royale.zone;
+  if (minimap && modes.dropMarks) minimap.marks = modes.dropMarks;
   if (minimap) {
     const before = session.onShot;
     session.onShot = (shot) => {

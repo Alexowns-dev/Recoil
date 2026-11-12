@@ -10,6 +10,7 @@ import {
   type SimEvent,
   type SpawnPoint,
 } from '../../sim/types';
+import type { Bot } from '../../bot/bot';
 import type { GameMode, Session } from '../session';
 
 /** m: never spawn closer than this to a living opponent, even out of sight. */
@@ -58,6 +59,9 @@ export class BrawlMode implements GameMode {
     readonly arena: DuelDef,
     protected seed = 0,
   ) {}
+
+  /** Before the bots think (Battle Royale gives them errands); nothing in a Brawl. */
+  steerBots(_session: Session, _botFor: (entity: number) => Bot | null): void {}
 
   reseed(seed: number): void {
     this.seed = seed;

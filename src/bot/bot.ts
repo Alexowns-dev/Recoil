@@ -23,6 +23,10 @@ import { ClimbPhase, Climber } from './climb';
 import { findPerches } from './perches';
 
 const DEG = Math.PI / 180;
+/** m from an errand's spot inside which a bot walks straight at it. */
+const ERRAND_STRAIGHT = 3;
+/** Ticks without progress on an errand before a bot hops (three times that: another way). */
+const ERRAND_STUCK = 40;
 /** Ticks of target positions kept for the tracking lag. */
 const HISTORY = 40;
 /** Ticks a bot holds crouch for one of its rare slides. */
@@ -67,6 +71,22 @@ export class Bot {
   private readonly cmd = createInputCmd();
   private readonly rng: Prng;
   private nav: Navigator | null = null;
+  /**
+   * A spot to walk to while it fights nobody (Battle Royale, v4 M35: a gun, the zone, a
+   * supply drop); null leaves the walk to its tactics. Set by the match before `think`.
+   */
+  errand: { x: number; y: number; z: number } | null = null;
+  /** m beyond which it does not notice an opponent (Battle Royale: no duels across fields). */
+  sightRange = Infinity;
+  /** Its own route planner for errands (the tactics replan theirs every half second). */
+  private errandNav: Navigator | null = null;
+  /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
+  private ownedArms: number[] = [];
+  /** Ticks an errand made no progress (stuck on a corner): it hops and tries another way. */
+  private errandStuck = 0;
+  /** The errand's next point is below it (a roof, a ledge): it may step off. */
+  private errandDown = false;
+  private ownedMask = -1;
   /** Taking the high ground now and then (v3 M29 playtest). */
   private climber: Climber | null = null;
   /** Its own randomness: the rest of the bot rolls exactly as before the climbs came. */
@@ -171,6 +191,7 @@ export class Bot {
   /** The guns of a duel round's class (v3 M29); its style is rolled again to fit them. */
   setArms(weapons: readonly number[]): void {
     this.arms = weapons;
+    this.ownedMask = -1;
     if (!this.role) this.personality = this.driven(rollPersonality(this.rng, weapons));
     if (this.tactics) this.tactics.personality = this.personality;
   }
@@ -222,12 +243,44 @@ export class Bot {
   }
 
   /** Picks a gun for the distance to the target, with some patience before switching. */
-  private chooseWeapon(distance: number): void {
-    const pick = pickWeapon(this.arms, this.personality.prefer, distance);
+  private chooseWeapon(distance: number, me: EntityState): void {
+    if (me.owned !== this.ownedMask) {
+      this.ownedMask = me.owned;
+      this.ownedArms = this.arms.filter((w) => ((me.owned >> w) & 1) === 1);
+    }
+    const pick = pickWeapon(this.ownedArms, this.personality.prefer, distance);
     if (pick !== this.wantWeapon) {
       this.wantWeapon = pick;
       this.wantTicks = 0;
     } else if (++this.wantTicks >= SWITCH_PATIENCE) this.weapon = pick;
+  }
+
+  /** The next point on the way to `errand`: over the waypoint graph, the last meters straight. */
+  private errandStep(
+    me: EntityState,
+    errand: { x: number; y: number; z: number },
+    world: World,
+  ): { x: number; y: number; z: number } {
+    // No progress while it means to walk: after a moment hop, then try another way.
+    this.errandStuck = Math.hypot(me.vel.x, me.vel.z) < 1 && me.onGround ? this.errandStuck + 1 : 0;
+    if (Math.hypot(errand.x - me.pos.x, errand.z - me.pos.z) < ERRAND_STRAIGHT) {
+      this.errandDown = errand.y < me.pos.y - 1.5;
+      return errand;
+    }
+    const en = (this.errandNav ??= new Navigator(
+      this.duel.waypoints,
+      world.level.boxes,
+      world.config,
+    ));
+    if (this.errandStuck > ERRAND_STUCK * 3) {
+      this.errandStuck = 0;
+      en.reroll(this.rng, 0.8);
+    }
+    en.setGoal(me.pos, en.nearest(errand));
+    const wp = en.steer(me.pos);
+    const to = !wp || en.arrived(me.pos) ? errand : wp;
+    this.errandDown = to.y < me.pos.y - 1.5;
+    return to;
   }
 
   /** Where the target was `lag` ticks ago (or now, without enough history). */
@@ -298,7 +351,8 @@ export class Bot {
     const maxHp = config.weapon.maxHp;
 
     // Senses: sight (clear line only; the head if only the head shows) and hearing.
-    const seenAt = visibleHeight(me, foe, s.aimHeight, level.boxes, config);
+    const far = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > this.sightRange;
+    const seenAt = far ? -1 : visibleHeight(me, foe, s.aimHeight, level.boxes, config);
     const visible = seenAt >= 0;
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
     if (hint && !visible) this.memory.tell(hint.x, hint.y, hint.z, world.tick, this.rng);
@@ -334,7 +388,7 @@ export class Bot {
     const guess = this.guess;
     if (visible || mem.known) {
       const at = visible ? foe.pos : guess;
-      this.chooseWeapon(Math.hypot(at.x - me.pos.x, at.z - me.pos.z));
+      this.chooseWeapon(Math.hypot(at.x - me.pos.x, at.z - me.pos.z), me);
     }
     c.buttons |= selectWeaponBits(this.weapon);
     const gun = gunOf(me, config);
@@ -346,8 +400,14 @@ export class Bot {
     tactics.look(meNode, tick);
     tactics.update(me, foe, meNode, guess, visible);
     const mode = tactics.mode;
-    const holding = mode === Mode.hold;
-    const waypoint = holding ? null : nav.steer(me.pos);
+    // An errand (Battle Royale) takes over the walk whenever it is not fighting.
+    const errand = !reacting ? this.errand : null;
+    const holding = mode === Mode.hold && !errand;
+    const waypoint = errand
+      ? this.errandStep(me, errand, world)
+      : holding
+        ? null
+        : nav.steer(me.pos);
     const wish = this.wish;
     wish.x = waypoint ? waypoint.x - me.pos.x : 0;
     wish.z = waypoint ? waypoint.z - me.pos.z : 0;
@@ -494,8 +554,11 @@ export class Bot {
       wish.x = this.center.x - me.pos.x;
       wish.z = this.center.z - me.pos.z;
     }
-    // In the air over a face it leans onto the top: no edge check there.
-    if (!climbing && keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
+    // In the air over a face it leans onto the top: no edge check there. On an errand from
+    // a roof or ledge down to the ground it steps off (Battle Royale: they landed up there).
+    const down = errand !== null && this.errandDown;
+    if (!climbing && !down && keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
+    if (errand && this.errandStuck > ERRAND_STUCK) c.buttons |= Buttons.jump;
     moveAxes(c, this.aim.yaw, wish);
     // On its way it sprints like a player holding Shift (and now and then slides); while
     // fighting or holding an angle it walks, like a player who wants to hit.

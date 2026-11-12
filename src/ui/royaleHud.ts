@@ -21,6 +21,9 @@ export class RoyaleHud {
   private readonly hint: HTMLDivElement;
   private readonly guns: HTMLDivElement;
   private readonly toast: HTMLDivElement;
+  private readonly banner: HTMLDivElement;
+  private bannerUntil = 0;
+  private wasShrinking = false;
   private shown = '';
   private shownHint = '';
   private shownGuns = '';
@@ -33,13 +36,25 @@ export class RoyaleHud {
       <div class="royale-top"></div>
       <div class="royale-hint"></div>
       <div class="royale-guns"></div>
-      <div class="royale-toast" hidden></div>`;
+      <div class="royale-toast" hidden></div>
+      <div class="royale-banner" hidden></div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLDivElement => this.root.querySelector(c) as HTMLDivElement;
     this.top = q('.royale-top');
     this.hint = q('.royale-hint');
     this.guns = q('.royale-guns');
     this.toast = q('.royale-toast');
+    this.banner = q('.royale-banner');
+  }
+
+  /** A big line across the top for a moment (fighters left, the zone, a supply drop). */
+  announce(text: string, kind: 'gold' | 'zone' | 'plain', now: number): void {
+    this.banner.textContent = text;
+    this.banner.className = `royale-banner ${kind}`;
+    this.banner.hidden = false;
+    void this.banner.offsetWidth;
+    this.banner.classList.add('pop');
+    this.bannerUntil = now + 3200;
   }
 
   /** A gun was picked up by the player. */
@@ -55,13 +70,7 @@ export class RoyaleHud {
   update(mode: RoyaleMode, me: Readonly<EntityState>, tick: number, now: number): void {
     const zone = mode.zone;
     const kills = mode.scoreOf(0)?.kills ?? 0;
-    const zoneText =
-      zone.ticksToNext < 0
-        ? 'Zone closed'
-        : zone.shrinking
-          ? `Zone closing ${clock(zone.ticksToNext)}`
-          : `Zone ${clock(zone.ticksToNext)}`;
-    const top = `<div class="rt-cell"><b>${mode.alive}</b><small>Alive</small></div><div class="rt-cell"><b>${kills}</b><small>Kills</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zoneText.replace('Zone ', '')}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
+    const top = `<div class="rt-cell"><b>${mode.alive}</b><small>Alive</small></div><div class="rt-cell"><b>${kills}</b><small>Kills</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zone.ticksToNext < 0 ? '–' : clock(zone.ticksToNext)}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
     if (top !== this.shown) {
       this.shown = top;
       this.top.innerHTML = top;
@@ -98,5 +107,15 @@ export class RoyaleHud {
       this.guns.innerHTML = guns;
     }
     if (!this.toast.hidden && now > this.toastUntil) this.toast.hidden = true;
+    if (!this.banner.hidden && now > this.bannerUntil) this.banner.hidden = true;
+    if (zone.shrinking && !this.wasShrinking) {
+      const drop = mode.loot.items.some((i) => i.drop && (i.landTick ?? 0) > tick);
+      this.announce(
+        drop ? 'Zone closing · supply drop' : 'The zone is closing',
+        drop ? 'gold' : 'zone',
+        now,
+      );
+    }
+    this.wasShrinking = zone.shrinking;
   }
 }

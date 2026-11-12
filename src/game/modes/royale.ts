@@ -11,6 +11,8 @@ import type { Session } from '../session';
 import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
 import { RoyaleZone } from './royaleZone';
+import { RoyaleBots } from './royaleBots';
+import type { Bot } from '../../bot/bot';
 
 /** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
 export const Stage = { sky: 0, drop: 1, ground: 2 } as const;
@@ -25,6 +27,10 @@ const DIVE_NEAR = 30;
 const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
+/** m beyond which bots do not notice an opponent (no duels across the island's fields). */
+const SIGHT_RANGE = 75;
+/** s a supply drop takes to fall. */
+export const DROP_FALL = 10;
 /** m around the middle of the island the first zone reaches. */
 const ZONE_RADIUS = 380;
 
@@ -47,6 +53,12 @@ export class RoyaleMode extends BrawlMode {
   endOnPlayerDeath = true;
   /** Someone picked up a gun. */
   onLoot: ((entity: number, item: LootItem) => void) | null = null;
+  /** A supply drop is on its way down (v4 M35). */
+  onDrop: ((item: LootItem) => void) | null = null;
+  /** Fighters left at which the HUD calls it out (once each). */
+  onMilestone: ((alive: number) => void) | null = null;
+  private bots: RoyaleBots | null = null;
+  private dropsDone = 0;
   private readonly leaveAt: number[] = [];
   private readonly targetX: number[] = [];
   private readonly targetZ: number[] = [];
@@ -120,6 +132,8 @@ export class RoyaleMode extends BrawlMode {
       this.onRespawn?.(e, ent.yaw);
     });
     this.loot.reset(level.loot ?? [], this.seed, level.lootRank);
+    this.dropsDone = 0;
+    this.bots = new RoyaleBots(this.loot, this.zone, this.arena.waypoints, this.seed);
     this.zone.reset(
       world.tick,
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
@@ -146,6 +160,7 @@ export class RoyaleMode extends BrawlMode {
       this.out(session, ev.entity, killer, killer >= 0 ? 'kill' : 'zone');
     }
 
+    this.supplyDrops(world.tick);
     const throwAll = world.tick >= this.startTick + secondsToTicks(config.rules.royaleDropTime);
     const zoneTick = world.tick % secondsToTicks(ZONE_EVERY) === 0;
     for (const s of this.scores) {
@@ -176,7 +191,7 @@ export class RoyaleMode extends BrawlMode {
           ent.invulnerable = false;
         } else this.glide(session, ent, e);
       } else {
-        const item = this.loot.pickUp(ent, config);
+        const item = this.loot.pickUp(ent, config, world.tick);
         if (item) this.onLoot?.(e, item);
         if (zoneTick && this.zone.outside(ent.pos.x, ent.pos.z)) {
           ent.pendingDamage += Math.round(this.zone.damage() * ZONE_EVERY);
@@ -195,7 +210,7 @@ export class RoyaleMode extends BrawlMode {
   ): void {
     let dx = (this.targetX[e] as number) - sky.x;
     let dz = (this.targetZ[e] as number) - sky.z;
-    if (e === 0 || Math.hypot(dx, dz) < 1) {
+    if ((e === 0 && this.endOnPlayerDeath) || Math.hypot(dx, dz) < 1) {
       dx = -Math.sin(ent.yaw);
       dz = -Math.cos(ent.yaw);
     }
@@ -220,7 +235,8 @@ export class RoyaleMode extends BrawlMode {
     let wx = 0;
     let wz = 0;
     let dive = false;
-    if (e === 0 || !session.command(e)) {
+    const human = e === 0 && this.endOnPlayerDeath;
+    if (human || !session.command(e)) {
       const cmd = session.command(e);
       if (cmd) {
         const fx = -Math.sin(ent.yaw);
@@ -237,10 +253,49 @@ export class RoyaleMode extends BrawlMode {
     }
     const len = Math.hypot(wx, wz);
     const speed = len > 1e-6 ? rules.royaleGlideSpeed / len : 0;
-    ent.vel.x += (wx * speed - ent.vel.x) * GLIDE_STEER;
-    ent.vel.z += (wz * speed - ent.vel.z) * GLIDE_STEER;
+    // Bots fly straight to their spot (their own keys still fight on); the player steers softly.
+    const k = human ? GLIDE_STEER : 1;
+    ent.vel.x += (wx * speed - ent.vel.x) * k;
+    ent.vel.z += (wz * speed - ent.vel.z) * k;
     const fall = dive ? rules.royaleDiveFall : rules.royaleGlideFall;
     if (ent.vel.y < -fall) ent.vel.y = -fall;
+  }
+
+  /** Battle Royale bots: an errand each, on the ground (see royaleBots.ts). */
+  override steerBots(session: Session, botFor: (entity: number) => Bot | null): void {
+    if (!this.bots || this.finished) return;
+    const { world } = session;
+    for (const s of this.scores) {
+      const bot = botFor(s.entity);
+      if (!bot) continue;
+      const me = world.entities[s.entity] as EntityState;
+      bot.sightRange = SIGHT_RANGE;
+      this.bots.steer(bot, s.entity, me, this.stage[s.entity] === Stage.ground, world.tick);
+    }
+  }
+
+  /**
+   * A supply drop as each shrink starts (v4 M35, "more fun"): a gold SMG or sniper falls for
+   * `DROP_FALL` s onto a ground waypoint inside the next circle. Everyone sees it coming.
+   */
+  private supplyDrops(tick: number): void {
+    const zone = this.zone;
+    if (!zone.shrinking || zone.phase <= this.dropsDone || zone.phase >= zone.circles.length - 1)
+      return;
+    this.dropsDone = zone.phase;
+    const next = zone.next();
+    const ground = this.arena.waypoints;
+    let spot = { x: next.x, y: 0, z: next.z };
+    for (let k = 0; k < 40; k++) {
+      const w = ground[Math.floor(hash01(this.seed, zone.phase, 40 + k) * ground.length)];
+      if (!w || w.pos.y > 0.5 || w.links.length < 3) continue;
+      if (Math.hypot(w.pos.x - next.x, w.pos.z - next.z) > next.r * 0.7) continue;
+      spot = { ...w.pos };
+      break;
+    }
+    const weapon = hash01(this.seed, zone.phase, 39) < 0.5 ? WeaponId.smg : WeaponId.sniper;
+    const item = this.loot.drop(spot, weapon, tick + secondsToTicks(DROP_FALL));
+    this.onDrop?.(item);
   }
 
   private out(
@@ -253,6 +308,9 @@ export class RoyaleMode extends BrawlMode {
     this.place[e] = this.alive;
     this.alive--;
     this.score(session.world, killer, e, reason);
+    if (this.alive === 10 || this.alive === 5 || this.alive === 3 || this.alive === 2) {
+      this.onMilestone?.(this.alive);
+    }
   }
 
   private finish(): void {

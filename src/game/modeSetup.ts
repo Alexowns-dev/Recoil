@@ -48,6 +48,8 @@ export interface ModeSetup {
   brawl?: BrawlMatch | null;
   /** Battle Royale rules on the Brawl match (v4 M34). */
   royale?: RoyaleMode | null;
+  /** Battle Royale: supply drops for the minimap. */
+  dropMarks?: () => readonly { x: number; z: number }[];
   brawlNames?: BrawlNames;
   /** Own figure colors per entity (Brawl bots). */
   figureColors?: ReadonlyMap<number, number>;

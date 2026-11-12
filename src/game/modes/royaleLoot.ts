@@ -12,6 +12,9 @@ export interface LootItem {
   weapon: number;
   tier: number;
   taken: boolean;
+  /** A supply drop (v4 M35): falls from the sky, can be taken from `landTick` on. */
+  drop?: boolean;
+  landTick?: number;
 }
 
 /** Chance of grey and blue per loot spot rank (open, indoors, hidden); the rest is gold. */
@@ -52,6 +55,14 @@ export class RoyaleLoot {
     this.round++;
   }
 
+  /** A supply drop: a gold gun falling onto `pos`, there from `landTick` on. */
+  drop(pos: Vec3, weapon: number, landTick: number): LootItem {
+    const item: LootItem = { pos, weapon, tier: Tier.gold, taken: false, drop: true, landTick };
+    this.items.push(item);
+    this.version++;
+    return item;
+  }
+
   /** `e` would take this gun: one it does not carry, or a better tier of one it does. */
   wants(e: EntityState, item: LootItem): boolean {
     return !item.taken && (!owns(e, item.weapon) || item.tier > (e.tiers[item.weapon] ?? 0));
@@ -61,9 +72,9 @@ export class RoyaleLoot {
    * Lets `e` pick up whatever it stands on. Returns the item taken (or null). A new gun is
    * drawn at once when the pistol is in hand; the magazine is full.
    */
-  pickUp(e: EntityState, config: GameConfig): LootItem | null {
+  pickUp(e: EntityState, config: GameConfig, tick = 0): LootItem | null {
     for (const item of this.items) {
-      if (item.taken) continue;
+      if (item.taken || (item.landTick ?? 0) > tick) continue;
       if (Math.abs(item.pos.x - e.pos.x) > REACH || Math.abs(item.pos.z - e.pos.z) > REACH)
         continue;
       if (Math.abs(item.pos.y - e.pos.y) > REACH_UP || !this.wants(e, item)) continue;

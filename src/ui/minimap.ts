@@ -89,6 +89,8 @@ export class Minimap {
 
   /** Battle Royale (v4 M34): the zone now and where it heads, drawn as rings. */
   zone: { now: Circle; next(): Circle } | null = null;
+  /** Battle Royale (v4 M35): supply drops on their way or lying there, as gold diamonds. */
+  marks: (() => readonly { x: number; z: number }[]) | null = null;
 
   /** Every shot: the shooter shows on the radar for a moment. */
   noteShot(shot: Readonly<ShotEvent>, now: number): void {
@@ -143,6 +145,21 @@ export class Minimap {
       ring(this.zone.next(), 'rgba(255,255,255,0.85)', [6, 5]);
       ring(this.zone.now, 'rgba(95,180,255,0.95)', []);
       g.setLineDash([]);
+    }
+    if (this.marks) {
+      const k = this.imageScale;
+      const size = (7 * k) / scale;
+      g.fillStyle = '#ffc94a';
+      for (const m of this.marks()) {
+        const x = (m.x - this.minX) * k;
+        const z = (m.z - this.minZ) * k;
+        g.beginPath();
+        g.moveTo(x, z - size);
+        g.lineTo(x + size, z);
+        g.lineTo(x, z + size);
+        g.lineTo(x - size, z);
+        g.fill();
+      }
     }
     g.restore();
     // Dots: teammates always, enemies while their shot is fresh.
