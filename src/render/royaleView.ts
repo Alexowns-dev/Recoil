@@ -52,6 +52,7 @@ const AMMO_COLORS: Record<number, string> = {
 function colorOf(item: LootItem): string {
   if (item.kind === 'gun') return TIER_COLORS[item.tier] ?? TIER_COLORS[0];
   if (item.kind === 'ammo') return AMMO_COLORS[item.weapon] ?? '#f0c860';
+  if (item.kind === 'chest') return '#ffc94a';
   return item.kind === 'medkit' ? '#ff6a5a' : '#6fc3ff';
 }
 /** m per tick a supply drop falls (it starts DROP_FALL s up: 10 s x 60 x 0.2 = 120 m). */
@@ -128,6 +129,8 @@ export class RoyaleView {
   private readonly medkits: InstancedMesh;
   private readonly crosses: InstancedMesh;
   private readonly cells: InstancedMesh;
+  private readonly chests: InstancedMesh;
+  private readonly bands: InstancedMesh;
   private readonly cap: number;
   private readonly glow: InstancedMesh;
   private readonly beams: InstancedMesh;
@@ -232,12 +235,26 @@ export class RoyaleView {
       new MeshBasicMaterial({ color: 0x6fc3ff, toneMapped: false }),
       n,
     );
-    for (const m of [this.ammo, this.medkits, this.crosses, this.cells]) {
+    // Chests: a wooden box with a gold band and lock (v4 M36).
+    this.chests = new InstancedMesh(
+      new BoxGeometry(1.0, 0.62, 0.62).translate(0, 0.31, 0),
+      new MeshStandardMaterial({ color: 0x8a5a2c, roughness: 0.7, metalness: 0.05 }),
+      n,
+    );
+    this.bands = new InstancedMesh(
+      mergeGeometries([
+        new BoxGeometry(1.04, 0.08, 0.66).translate(0, 0.46, 0),
+        new BoxGeometry(0.16, 0.18, 0.04).translate(0, 0.4, 0.33),
+      ]) as BufferGeometry,
+      new MeshStandardMaterial({ color: 0xffc94a, roughness: 0.3, metalness: 0.8 }),
+      n,
+    );
+    for (const m of [this.ammo, this.medkits, this.crosses, this.cells, this.chests, this.bands]) {
       m.frustumCulled = false;
       m.count = 0;
     }
     for (let i = 0; i < n; i++) this.ammo.setColorAt(i, this.color);
-    scene.add(this.ammo, this.medkits, this.crosses, this.cells);
+    scene.add(this.ammo, this.medkits, this.crosses, this.cells, this.chests, this.bands);
     const crateMaterial = new MeshStandardMaterial({
       color: 0xc99a3a,
       roughness: 0.6,
@@ -291,7 +308,16 @@ export class RoyaleView {
     if (this.shownVersion !== this.loot.version) {
       this.shownVersion = this.loot.version;
       for (const g of this.guns) g.count = 0;
-      for (const m of [this.ammo, this.medkits, this.crosses, this.cells]) m.count = 0;
+      for (const m of [
+        this.ammo,
+        this.medkits,
+        this.crosses,
+        this.cells,
+        this.chests,
+        this.bands,
+      ]) {
+        m.count = 0;
+      }
       this.loot.items.forEach((item, i) => {
         if (i >= this.cap) return;
         if (item.taken || (item.landTick ?? 0) > tick) {
@@ -312,6 +338,10 @@ export class RoyaleView {
           this.medkits.setMatrixAt(this.medkits.count++, this.m);
           this.crosses.setMatrixAt(this.crosses.count++, this.m);
         } else if (item.kind === 'shield') this.cells.setMatrixAt(this.cells.count++, this.m);
+        else if (item.kind === 'chest') {
+          this.chests.setMatrixAt(this.chests.count++, this.m);
+          this.bands.setMatrixAt(this.bands.count++, this.m);
+        }
         const slot = GUNS.indexOf(item.weapon as (typeof GUNS)[number]);
         const mesh = item.kind === 'gun' ? this.guns[Math.max(0, slot) * 3 + item.tier] : undefined;
         if (mesh) {
@@ -327,7 +357,15 @@ export class RoyaleView {
           this.beams.setMatrixAt(i, this.m);
         } else this.beams.setMatrixAt(i, HIDDEN);
       });
-      for (const g of [...this.guns, this.ammo, this.medkits, this.crosses, this.cells]) {
+      for (const g of [
+        ...this.guns,
+        this.ammo,
+        this.medkits,
+        this.crosses,
+        this.cells,
+        this.chests,
+        this.bands,
+      ]) {
         g.instanceMatrix.needsUpdate = true;
       }
       for (const g of [this.glow, this.beams, this.ammo]) {

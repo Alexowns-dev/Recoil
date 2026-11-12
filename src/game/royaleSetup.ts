@@ -57,7 +57,8 @@ export function createRoyaleSetup(
     config,
     botLevel === 'insane' ? brawlInsane : botDifficulties[botLevel],
     botCount,
-    (Math.random() * 1e9) >>> 0,
+    // `&seed=<n>` plays a given match again (tests, bug reports).
+    Number(new URLSearchParams(window.location.search).get('seed')) || (Math.random() * 1e9) >>> 0,
     undefined,
     (arena, seed) => (royale = new RoyaleMode(arena, seed, config.rules)),
   );

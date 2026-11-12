@@ -8,7 +8,7 @@ export const Tier = { grey: 0, blue: 1, gold: 2 } as const;
 export const TIER_NAMES = ['Grey', 'Blue', 'Gold'] as const;
 
 /** What lies on the map (v4 M36): a gun, an ammo box, a medkit, a shield cell. */
-export type LootKind = 'gun' | 'ammo' | 'medkit' | 'shield';
+export type LootKind = 'gun' | 'ammo' | 'medkit' | 'shield' | 'chest';
 
 export interface LootItem {
   kind: LootKind;
@@ -85,6 +85,17 @@ export class RoyaleLoot {
       const k = hash01(seed, i, 10);
       const g = hash01(seed, i, 11);
       const weapon = g < 0.25 ? WeaponId.pistol : g < 0.65 ? WeaponId.smg : WeaponId.sniper;
+      // A chest now and then indoors or in a hidden spot (v4 M36): F opens it.
+      if ((ranks[i] ?? 0) >= 1 && hash01(seed, i, 15) < 0.13) {
+        this.add(
+          'chest',
+          pos,
+          -1,
+          Math.min(2, (ranks[i] ?? 0) - 1 + (hash01(seed, i, 16) < 0.5 ? 1 : 0)),
+          0,
+        );
+        return;
+      }
       if (k < 0.55) {
         // Better guns where they are harder to find (v4 M35 playtest: "more hidden in houses").
         const t = hash01(seed, i, 12);
@@ -168,6 +179,7 @@ export class RoyaleLoot {
       );
     }
     if (item.kind === 'medkit') return e.hp < maxHp;
+    if (item.kind === 'chest') return true;
     return e.shield < rules.royaleMaxShield;
   }
 
@@ -200,6 +212,7 @@ export class RoyaleLoot {
       if (Math.abs(item.pos.x - e.pos.x) > REACH || Math.abs(item.pos.z - e.pos.z) > REACH)
         continue;
       if (Math.abs(item.pos.y - e.pos.y) > REACH_UP) continue;
+      if (item.kind === 'chest') continue;
       if (item.kind === 'gun') {
         const s = freeSlot(e);
         if (s < 0) continue;
@@ -224,12 +237,34 @@ export class RoyaleLoot {
     return null;
   }
 
-  /** The gun F would take for `e`: the nearest within reach. */
-  nearestGun(e: EntityState, tick: number): LootItem | null {
+  /**
+   * A chest opens (v4 M36): a gun of its tier or better, rounds for it, and a medkit or a
+   * shield cell, spilled around it.
+   */
+  open(chest: LootItem, seed: number, config: GameConfig): void {
+    this.take(chest);
+    const i = this.items.length;
+    const g = hash01(seed, i, 31);
+    const weapon = g < 0.2 ? WeaponId.pistol : g < 0.6 ? WeaponId.smg : WeaponId.sniper;
+    const tier = Math.min(2, chest.tier + (hash01(seed, i, 32) < 0.35 ? 1 : 0));
+    const at = (a: number): Vec3 => ({
+      x: chest.pos.x + Math.cos(a) * 0.9,
+      y: chest.pos.y,
+      z: chest.pos.z + Math.sin(a) * 0.9,
+    });
+    this.add('gun', chest.pos, weapon, tier, (config.guns[weapon] as GunConfig).magazine);
+    this.add('ammo', at(0.4), weapon, 0, boxRounds(config.rules, weapon) * 2);
+    if (hash01(seed, i, 33) < 0.5) this.add('medkit', at(2.5), -1, 0, config.rules.royaleMedkit);
+    else this.add('shield', at(2.5), -1, 0, config.rules.royaleShieldCell);
+  }
+
+  /** What F acts on for `e`: the nearest gun or closed chest within reach. */
+  nearestUse(e: EntityState, tick: number): LootItem | null {
     let best: LootItem | null = null;
     let bestD = USE_REACH;
     for (const item of this.items) {
-      if (item.kind !== 'gun' || item.taken || (item.landTick ?? 0) > tick) continue;
+      if ((item.kind !== 'gun' && item.kind !== 'chest') || item.taken) continue;
+      if ((item.landTick ?? 0) > tick) continue;
       if (Math.abs(item.pos.y - e.pos.y) > REACH_UP) continue;
       const d = Math.hypot(item.pos.x - e.pos.x, item.pos.z - e.pos.z);
       if (d < bestD) {

@@ -123,7 +123,7 @@ describe('inventory and loot (v4 M36)', () => {
     giveGun(e, 2, WeaponId.smg, 0, 30, config);
     e.pos.x = 5;
     selectSlot(e, 2, config);
-    const gold = loot.nearestGun(e, 0);
+    const gold = loot.nearestUse(e, 0);
     expect(gold?.tier).toBe(2);
     loot.swap(e, gold!, config);
     expect(e.slotWeapons).toEqual([WeaponId.pistol, WeaponId.sniper, WeaponId.sniper, -1]);
@@ -156,6 +156,19 @@ describe('inventory and loot (v4 M36)', () => {
     expect(loot.items.some((i) => !i.taken && i.amount === 10)).toBe(true);
     loot.add('ammo', at, WeaponId.sniper, 0, 5);
     expect(loot.walkOver(e, config, 0)).toBeNull();
+  });
+
+  it('a chest opens into a gun of its tier or better, rounds and healing', () => {
+    const loot = new RoyaleLoot();
+    const chest = loot.add('chest', at, -1, 1, 0);
+    const e = fighter();
+    expect(loot.nearestUse(e, 0)).toBe(chest);
+    loot.open(chest, 7, config);
+    expect(chest.taken).toBe(true);
+    const gun = loot.items.find((i) => i.kind === 'gun');
+    expect(gun?.tier).toBeGreaterThanOrEqual(1);
+    expect(loot.items.some((i) => i.kind === 'ammo' && i.weapon === gun?.weapon)).toBe(true);
+    expect(loot.items.some((i) => i.kind === 'medkit' || i.kind === 'shield')).toBe(true);
   });
 
   it('medkits heal, shield cells shield', () => {

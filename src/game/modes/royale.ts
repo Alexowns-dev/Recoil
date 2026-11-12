@@ -240,8 +240,13 @@ export class RoyaleMode extends BrawlMode {
     const use = human && cmd !== null && (cmd.buttons & Buttons.use) !== 0;
     const pressed = use && !this.usePrev[e];
     this.usePrev[e] = use;
-    const gun = pressed || !human ? this.loot.nearestGun(ent, world.tick) : null;
+    const gun = pressed || !human ? this.loot.nearestUse(ent, world.tick) : null;
     if (!gun) return;
+    if (gun.kind === 'chest') {
+      const near = human || Math.hypot(gun.pos.x - ent.pos.x, gun.pos.z - ent.pos.z) < 1.4;
+      if (near) this.loot.open(gun, this.seed + world.tick, world.config);
+      return;
+    }
     if (!human) {
       const near = Math.hypot(gun.pos.x - ent.pos.x, gun.pos.z - ent.pos.z) < 1.2;
       if (!near || !this.loot.wants(ent, gun, world.config.rules, world.config.weapon.maxHp))

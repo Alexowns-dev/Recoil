@@ -128,9 +128,11 @@ export class RoyaleHud {
       this.guns.innerHTML = guns;
     }
     // Near a gun on the floor: what F does.
-    const gun = me.alive && stage === Stage.ground ? mode.loot.nearestGun(me, tick) : null;
+    const gun = me.alive && stage === Stage.ground ? mode.loot.nearestUse(me, tick) : null;
     let prompt = '';
-    if (gun) {
+    if (gun?.kind === 'chest') {
+      prompt = `<kbd>${this.useKey}</kbd> Open ${TIER_NAMES[gun.tier]} chest`;
+    } else if (gun) {
       const name = `<b style="color:${TIER_COLORS[gun.tier]}">${TIER_NAMES[gun.tier]} ${GUN_NAMES[gun.weapon] ?? ''}</b>`;
       const full = freeSlot(me) < 0;
       const held = me.slot < GUN_SLOTS ? (me.slotWeapons[me.slot] ?? -1) : -1;
