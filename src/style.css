@@ -7654,3 +7654,155 @@ body {
   font-weight: 800;
   text-align: center;
 }
+
+/* Battle Royale end and spectating (v4 M36). */
+.spectating .death-screen,
+.cinematic .death-screen,
+.cinematic .hud,
+.cinematic .royale-hud,
+.cinematic .brawl-feed {
+  display: none !important;
+}
+
+.royale-spectate {
+  position: absolute;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 22px;
+  border-radius: 12px;
+  background: rgba(20, 16, 12, 0.72);
+  color: #f3e6c8;
+  pointer-events: none;
+}
+
+.royale-spectate small {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.royale-spectate b {
+  font-size: 24px;
+}
+
+.royale-spectate em {
+  font-style: normal;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.royale-spectate kbd {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #f3e6c8;
+  color: #1a140e;
+  font-weight: 800;
+}
+
+.royale-end {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: start center;
+  padding-top: 9vh;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 30%, rgba(0, 0, 0, 0) 40%, rgba(10, 8, 6, 0.55));
+  overflow: hidden;
+}
+
+.re-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  color: #f3e6c8;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+  animation: re-in 0.9s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+.re-card small {
+  font-size: 14px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.re-card h1 {
+  margin: 0;
+  font-size: clamp(42px, 7vw, 92px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.re-card.won h1 {
+  background: linear-gradient(180deg, #fff3c4, #ffc94a 55%, #d8902a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 4px 18px rgba(255, 190, 70, 0.45));
+}
+
+.re-stats {
+  display: flex;
+  gap: 28px;
+  margin-top: 6px;
+  padding: 12px 26px;
+  border-radius: 14px;
+  background: rgba(20, 16, 12, 0.62);
+}
+
+.re-stats div {
+  display: grid;
+  justify-items: center;
+}
+
+.re-stats b {
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.re-stats span {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.re-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 9px;
+  height: 14px;
+  border-radius: 2px;
+  animation: re-fall 3.2s linear infinite;
+}
+
+@keyframes re-fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
+@keyframes re-in {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+.royale-end[hidden],
+.royale-spectate[hidden] {
+  display: none;
+}
+
+.spectating .hud,
+.spectating .royale-guns,
+.spectating .royale-prompt,
+.spectating .royale-hint {
+  display: none !important;
+}

@@ -7,6 +7,10 @@ import { BrawlHud, type BrawlNames } from '../ui/brawlHud';
 import { EnemyBar } from '../ui/enemyBar';
 import type { Hud } from '../ui/hud';
 import { RoyaleHud } from '../ui/royaleHud';
+import { RoyaleEnd } from '../ui/royaleEnd';
+import { RoyaleCamera } from './royaleCamera';
+import type { GameAudio } from '../audio/gameAudio';
+import type { BrawlScore } from './modes/brawl';
 import { keyLabel } from '../input/bindings';
 import { loadSettings } from './settings';
 import { GUN_NAMES } from '../ui/weaponHud';
@@ -17,6 +21,9 @@ import { RoyaleMode } from './modes/royale';
 import { loadProfile } from './profile';
 import { MatchTally, recordMatch } from './stats';
 import { addXp, XP } from './xp';
+
+/** s the end card shows over the winner's orbit before the results. */
+const END_CARD = 6;
 
 /** Bots in a Battle Royale (the player makes 31). */
 export const ROYALE_BOTS = 30;
@@ -40,6 +47,7 @@ export function createRoyaleSetup(
   root: HTMLElement,
   hud: Hud,
   botLevel: BotLevel,
+  audio: GameAudio,
 ): ModeSetup {
   const asked = Number(new URLSearchParams(window.location.search).get('bots'));
   const botCount = asked >= 1 && asked <= 40 ? Math.floor(asked) : ROYALE_BOTS;
@@ -66,6 +74,12 @@ export function createRoyaleSetup(
   const royaleHud = new RoyaleHud(root);
   royaleHud.useKey = keyLabel(loadSettings().bindings.use[0] ?? 'KeyF');
   const view = new RoyaleView(scene, mode.loot, mode.zone);
+  const end = new RoyaleEnd(root);
+  const cam = new RoyaleCamera(session, () => mode.fighters(session));
+  /** The results are up (the match may go on behind them). */
+  let concluded = false;
+  let outAtTick = -1;
+  let pickups = 0;
   const bars = Array.from({ length: botCount }, () => new EnemyBar(root));
   const figureColors = new Map<number, number>();
   for (let i = 0; i < botCount; i++)
@@ -86,7 +100,14 @@ export function createRoyaleSetup(
     restart: () => {
       match.restart();
       feed.reset();
+      cam.reset();
+      end.hide();
+      root.classList.remove('spectating', 'cinematic');
+      concluded = false;
+      outAtTick = -1;
+      pickups = 0;
     },
+    cameraOverride: (camera, now, dt) => cam.update(camera, now, dt),
     update: () => undefined,
     onPlayerFacing: null,
   };
@@ -112,16 +133,15 @@ export function createRoyaleSetup(
     return marks;
   };
   mode.onLoot = (entity, item) => {
-    if (entity === 0) royaleHud.picked(item, performance.now());
+    if (entity !== 0) return;
+    pickups++;
+    royaleHud.picked(item, performance.now());
   };
-  mode.onScore = (killer, victim, reason) => {
-    tally.note(killer, victim);
-    const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
-    feed.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
-    setup.onBrawlScore?.(killer, victim, reason);
-    if (killer >= 0) setup.onKill?.(killer, victim);
-  };
-  mode.onFinish = (ranking) => {
+  /** XP, the stats and the results screen, once per match. */
+  const conclude = (ranking: readonly BrawlScore[]): void => {
+    if (concluded) return;
+    concluded = true;
+    end.hide();
     const place = ranking.findIndex((r) => r.entity === 0);
     addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
     recordMatch(
@@ -136,6 +156,46 @@ export function createRoyaleSetup(
     if (setup.beforeFinish) setup.beforeFinish(show);
     else show();
   };
+  // Spectating: Space or the arrows switch, Enter skips to the results.
+  window.addEventListener('keydown', (e) => {
+    if (concluded || !cam.spectating(performance.now())) return;
+    if (e.code === 'Space' || e.code === 'ArrowRight') cam.cycle(1);
+    else if (e.code === 'ArrowLeft') cam.cycle(-1);
+    else if (e.code === 'Enter') conclude(mode.ranking());
+  });
+  mode.onScore = (killer, victim, reason) => {
+    tally.note(killer, victim);
+    const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
+    feed.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
+    setup.onBrawlScore?.(killer, victim, reason);
+    if (killer >= 0) setup.onKill?.(killer, victim);
+    if (victim === 0) {
+      outAtTick = session.world.tick;
+      cam.playerOut(killer, performance.now());
+    }
+  };
+  // The end (v4 M36): the camera circles the winner under the end card, then the results.
+  mode.onFinish = (ranking) => {
+    if (concluded) return;
+    const winner = ranking[0]?.entity ?? 0;
+    const won = winner === 0;
+    const place = ranking.findIndex((r) => r.entity === 0) + 1;
+    cam.crown(winner, performance.now());
+    root.classList.add('cinematic');
+    end.show({
+      won,
+      place,
+      of: ranking.length,
+      kills: mode.scoreOf(0)?.kills ?? 0,
+      seconds: ((outAtTick >= 0 ? outAtTick : session.world.tick) - startTick) / 60,
+      pickups,
+      winnerName: names.name(winner),
+      winnerColor: names.color(winner),
+    });
+    if (won) audio.victory();
+    window.setTimeout(() => conclude(ranking), END_CARD * 1000);
+  };
+  const startTick = session.world.tick;
 
   const pos = vec3();
   let ranking = mode.ranking();
@@ -148,6 +208,17 @@ export function createRoyaleSetup(
     }
     const now = performance.now();
     feed.update(ranking, 0, true);
+    // Spectating: who, and a class that hides the death card meanwhile.
+    const watching = !concluded && cam.spectating(now) && cam.target > 0;
+    root.classList.toggle('spectating', watching);
+    if (watching) {
+      end.watching(
+        names.name(cam.target),
+        names.color(cam.target),
+        mode.scoreOf(cam.target)?.kills ?? 0,
+        mode.place[0] ?? 0,
+      );
+    } else end.watching(null, '', 0, 0);
     royaleHud.update(mode, player, session.world.tick, now);
     view.update(now / 1000, session.world.tick);
     hud.setHp(player.hp, config.weapon.maxHp);

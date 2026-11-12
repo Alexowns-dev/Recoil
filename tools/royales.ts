@@ -26,6 +26,7 @@ for (let m = 0; m < matches; m++) {
   const match = new BrawlMatch(island, config, skill, 30, 101 + m, skill, (arena, seed) => {
     mode = new RoyaleMode(arena, seed, config.rules);
     mode.endOnPlayerDeath = false;
+    mode.humanSeat = false;
     return mode;
   });
   const r = mode as unknown as RoyaleMode;

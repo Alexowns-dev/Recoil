@@ -3,7 +3,7 @@ import { mapNameOf } from './clips';
 import { updateProfile } from './profile';
 import { addXp, XP } from './xp';
 import { showXpToast } from '../ui/xpLine';
-import type { Camera, Scene } from 'three';
+import type { Camera, PerspectiveCamera, Scene } from 'three';
 import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, InputCmd, LevelDef } from '../sim/types';
 import type { GameAudio } from '../audio/gameAudio';
@@ -48,6 +48,11 @@ export interface ModeSetup {
   brawl?: BrawlMatch | null;
   /** Battle Royale rules on the Brawl match (v4 M34). */
   royale?: RoyaleMode | null;
+  /**
+   * Places the camera itself this frame (Battle Royale: spectating, the winner's orbit);
+   * false leaves the normal view. `dt` in s.
+   */
+  cameraOverride?: (camera: PerspectiveCamera, now: number, dt: number) => boolean;
   /** Battle Royale: supply drops for the minimap. */
   dropMarks?: () => readonly { x: number; z: number }[];
   brawlNames?: BrawlNames;
@@ -108,7 +113,7 @@ export function createModeSetup(
 ): ModeSetup {
   applyArenaRoundTimes(config, level.id);
   if (fight === 'royale' && level.duel && level.sky) {
-    return createRoyaleSetup(level, config, scene, root, hud, botLevel);
+    return createRoyaleSetup(level, config, scene, root, hud, botLevel, audio);
   }
   if (fight === 'brawl' && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
   if (fight === 'tdm' && level.duel) return createTdmSetup(level, config, root, hud, botLevel);

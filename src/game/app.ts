@@ -621,7 +621,13 @@ export function startApp(
   const overlays = [
     // No gun in hand while dead (v3 M29).
     (r: WebGLRenderer): void => {
-      if (session.player.alive || manual) weaponView.render(r);
+      if (
+        (session.player.alive || manual) &&
+        !root.classList.contains('cinematic') &&
+        !root.classList.contains('spectating')
+      ) {
+        weaponView.render(r);
+      }
     },
     (r: WebGLRenderer): void => speedLines.render(r),
   ];
@@ -666,12 +672,16 @@ export function startApp(
       const dropping = alive && p.vel.y < -VOID_FALL_SPEED && p.pos.y < level.killY + VOID_FADE;
       deathScreen.update(alive, killer, dropping || (!alive && deathCam.overVoid));
     }
-    if (deathCam.active) camera.position.set(deathCam.x, deathCam.y, deathCam.z);
+    // Battle Royale: spectating after the end, the orbit round the winner (v4 M36).
+    const overridden = !replaying && (modes.cameraOverride?.(camera, now, frameDt) ?? false);
+    if (overridden) {
+      // The mode placed the camera.
+    } else if (deathCam.active) camera.position.set(deathCam.x, deathCam.y, deathCam.z);
     else if (!replaying) camera.position.set(eye.x, eye.y + eyeHeight.value + dip, eye.z);
     // Mouse look applies every frame; in manual test mode the camera follows the sim.
     // The view kick of recent shots rides on top of the aim (the sim shoots along both).
-    if (replaying) {
-      // The kill cam placed the camera in the killer's eyes.
+    if (replaying || overridden) {
+      // The kill cam placed the camera in the killer's eyes (or the mode placed it).
     } else if (manual) {
       const p = session.player;
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);

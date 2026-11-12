@@ -109,6 +109,11 @@ export class GameAudio {
     else if (this.player.playAt) this.player.playAt('enemyStep', intensity, x, y + 0.1, z);
   }
 
+  /** You won a Battle Royale (v4 M36). */
+  victory(): void {
+    this.player.play('victory');
+  }
+
   /** Health came back after a kill (v3 M31). */
   heal(): void {
     this.player.play('heal');

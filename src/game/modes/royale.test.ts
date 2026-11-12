@@ -29,6 +29,7 @@ function play(bots: number, seed: number) {
   const match = new BrawlMatch(level, config, skill, bots, seed, skill, (arena, s) => {
     mode = new RoyaleMode(arena, s, config.rules);
     mode.endOnPlayerDeath = false;
+    mode.humanSeat = false;
     return mode;
   });
   const m = mode as unknown as RoyaleMode;

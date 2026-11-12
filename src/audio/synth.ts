@@ -39,7 +39,9 @@ export type SoundName =
   | 'kill3'
   | 'kill4'
   | 'kill5'
-  | 'heal';
+  | 'heal'
+  /** v4 M36: the end of a Battle Royale you won. */
+  | 'victory';
 
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
 type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
@@ -343,6 +345,15 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t, 'sine', 220, 330, 0.09, 0.16);
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
+    case 'victory': {
+      // A rising fanfare: four notes up, then a held major chord with a shimmer on top.
+      const notes = [392, 523, 659, 784];
+      notes.forEach((f, i) => tone(o, t + i * 0.13, 'triangle', f, f, 0.16, 0.22));
+      for (const f of [523, 659, 784, 1047])
+        tone(o, t + 0.55, 'triangle', f, f * 1.003, 0.12, 1.6, 0.05);
+      tone(o, t + 0.55, 'sine', 1568, 2093, 0.03, 1.2, 0.3);
+      break;
+    }
     case 'heal': // health back after a kill (v3 M31): a soft, low rise, under everything else
       tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);

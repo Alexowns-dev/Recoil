@@ -61,7 +61,9 @@ export class RoyaleMode extends BrawlMode {
   readonly place: number[] = [];
   alive = 0;
   /** The match ends when the player is out (false: headless runs end with one left). */
-  endOnPlayerDeath = true;
+  endOnPlayerDeath = false;
+  /** Seat 0 is a person (keys steer the glide, F picks up); false in headless runs. */
+  humanSeat = true;
   /** Someone picked up a gun. */
   onLoot: ((entity: number, item: LootItem) => void) | null = null;
   /** A supply drop is on its way down (v4 M35). */
@@ -233,7 +235,7 @@ export class RoyaleMode extends BrawlMode {
    */
   private useKey(session: Session, ent: EntityState, e: number): void {
     const { world } = session;
-    const human = e === 0 && this.endOnPlayerDeath;
+    const human = e === 0 && this.humanSeat;
     const cmd = session.command(e);
     const use = human && cmd !== null && (cmd.buttons & Buttons.use) !== 0;
     const pressed = use && !this.usePrev[e];
@@ -257,7 +259,7 @@ export class RoyaleMode extends BrawlMode {
   ): void {
     let dx = (this.targetX[e] as number) - sky.x;
     let dz = (this.targetZ[e] as number) - sky.z;
-    if ((e === 0 && this.endOnPlayerDeath) || Math.hypot(dx, dz) < 1) {
+    if ((e === 0 && this.humanSeat) || Math.hypot(dx, dz) < 1) {
       dx = -Math.sin(ent.yaw);
       dz = -Math.cos(ent.yaw);
     }
@@ -282,7 +284,7 @@ export class RoyaleMode extends BrawlMode {
     let wx = 0;
     let wz = 0;
     let dive = false;
-    const human = e === 0 && this.endOnPlayerDeath;
+    const human = e === 0 && this.humanSeat;
     if (human || !session.command(e)) {
       const cmd = session.command(e);
       if (cmd) {
