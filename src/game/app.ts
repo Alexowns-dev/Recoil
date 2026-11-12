@@ -678,7 +678,7 @@ export function startApp(
       deathScreen.update(alive, killer, dropping || (!alive && deathCam.overVoid));
     }
     // Battle Royale: spectating after the end, the orbit round the winner (v4 M36).
-    const overridden = !replaying && (modes.cameraOverride?.(camera, now, frameDt) ?? false);
+    const overridden = !replaying && (modes.cameraOverride?.(camera, now, frameDt, alpha) ?? false);
     if (overridden) {
       // The mode placed the camera.
     } else if (deathCam.active) camera.position.set(deathCam.x, deathCam.y, deathCam.z);

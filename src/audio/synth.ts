@@ -43,6 +43,33 @@ export type SoundName =
   /** v4 M36: the end of a Battle Royale you won. */
   | 'victory';
 
+/** Victory jingle (original): [s from start, Hz, s], lead in eighths at about 167 bpm. */
+const WIN_LEAD: readonly (readonly [number, number, number])[] = [
+  [0, 784, 0.1],
+  [0.09, 1047, 0.1],
+  [0.18, 1319, 0.16],
+  [0.36, 1175, 0.1],
+  [0.45, 1319, 0.1],
+  [0.54, 1568, 0.24],
+  [0.81, 1397, 0.1],
+  [0.9, 1319, 0.1],
+  [0.99, 1175, 0.1],
+  [1.08, 1319, 0.1],
+  [1.17, 1568, 0.1],
+  [1.26, 1760, 0.1],
+  [1.35, 1976, 0.22],
+];
+const WIN_BASS: readonly (readonly [number, number, number])[] = [
+  [0, 131, 0.16],
+  [0.18, 196, 0.16],
+  [0.36, 165, 0.16],
+  [0.54, 175, 0.16],
+  [0.72, 220, 0.16],
+  [0.9, 196, 0.16],
+  [1.08, 175, 0.16],
+  [1.26, 196, 0.3],
+];
+
 /** Where sounds go: the dry mix and (optional) the room reverb send. */
 type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
 
@@ -346,12 +373,16 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
       break;
     case 'victory': {
-      // A rising fanfare: four notes up, then a held major chord with a shimmer on top.
-      const notes = [392, 523, 659, 784];
-      notes.forEach((f, i) => tone(o, t + i * 0.13, 'triangle', f, f, 0.16, 0.22));
-      for (const f of [523, 659, 784, 1047])
-        tone(o, t + 0.55, 'triangle', f, f * 1.003, 0.12, 1.6, 0.05);
-      tone(o, t + 0.55, 'sine', 1568, 2093, 0.03, 1.2, 0.3);
+      // An original 8-bit "course clear" jingle (v4 M37 playtest: "more like a jump-and-run"):
+      // a square-wave lead that hops up, turns, and lands on a held high C over a bouncing
+      // triangle bass, with noise ticks for drums and a last bright chord.
+      for (const [at, f, len] of WIN_LEAD) tone(o, t + at, 'square', f, f, 0.05, len, 0.08);
+      for (const [at, f, len] of WIN_BASS) tone(o, t + at, 'triangle', f, f, 0.16, len);
+      for (let i = 0; i < 8; i++) hiss(o, t + i * 0.18, 'highpass', 7000, 9000, 0.03, 0.04);
+      for (const f of [1047, 1319, 1568])
+        tone(o, t + 1.62, 'square', f, f * 1.004, 0.028, 1.1, 0.15);
+      tone(o, t + 1.62, 'triangle', 131, 131, 0.18, 1.2);
+      tone(o, t + 1.62, 'sine', 2093, 2637, 0.02, 0.9, 0.3);
       break;
     }
     case 'heal': // health back after a kill (v3 M31): a soft, low rise, under everything else

@@ -1,5 +1,6 @@
 import type { PerspectiveCamera } from 'three';
-import type { EntityState } from '../sim/types';
+import { raycastLevel, rayHit } from '../sim/raycast';
+import type { EntityState, Vec3 } from '../sim/types';
 import type { Session } from './session';
 
 /** s the death card stays before the view moves to someone else. */
@@ -7,8 +8,12 @@ const DEATH_HOLD = 2.5;
 /** m behind and above the fighter the spectator camera rides. */
 const BEHIND = 4.2;
 const ABOVE = 1.9;
-/** Share of the way to the wanted camera spot per 1/60 s (smooth, never stuck). */
+/** Share of the way to the wanted camera spot per 1/60 s (the winner's orbit). */
 const FOLLOW = 0.12;
+/** 1/s: how fast the spectator view turns after the watched fighter's aim. */
+const TURN = 9;
+/** m kept between the camera and a wall behind the fighter. */
+const WALL_GAP = 0.3;
 
 /**
  * The Battle Royale cameras (v4 M36): after the player is out, a third-person view behind a
@@ -25,6 +30,11 @@ export class RoyaleCamera {
   private placed = false;
   private orbitStart = 0;
   private readonly at = { x: 0, y: 0, z: 0 };
+  /** Interpolated feet of the one watched, and the smoothed view angles round it. */
+  private readonly feet: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly ray: Vec3 = { x: 0, y: 0, z: 0 };
+  private yaw = 0;
+  private pitch = 0;
 
   constructor(
     private readonly session: Session,
@@ -62,16 +72,16 @@ export class RoyaleCamera {
   }
 
   /** Places `camera`; false when the normal first-person view should run. */
-  update(camera: PerspectiveCamera, now: number, dt: number): boolean {
+  update(camera: PerspectiveCamera, now: number, dt: number, alpha = 1): boolean {
     const world = this.session.world;
     if (this.winner >= 0) {
-      const w = world.entities[this.winner] as EntityState;
+      const w = this.session.interpolatedPosition(this.winner, alpha, this.feet);
       const a = ((now - this.orbitStart) / 1000) * 0.35;
       const r = 6.5 - Math.min(2, (now - this.orbitStart) / 2500);
-      this.at.x = w.pos.x;
-      this.at.y = w.pos.y + 1.2;
-      this.at.z = w.pos.z;
-      this.move(w.pos.x + Math.sin(a) * r, w.pos.y + 2.6, w.pos.z + Math.cos(a) * r, dt);
+      this.at.x = w.x;
+      this.at.y = w.y + 1.2;
+      this.at.z = w.z;
+      this.move(w.x + Math.sin(a) * r, w.y + 2.6, w.z + Math.cos(a) * r, dt);
       camera.position.set(this.pos.x, this.pos.y, this.pos.z);
       camera.lookAt(this.at.x, this.at.y, this.at.z);
       return true;
@@ -80,12 +90,45 @@ export class RoyaleCamera {
     if (!this.alive(this.target)) this.target = this.next(this.target, 1);
     if (this.target < 0) return false;
     const t = world.entities[this.target] as EntityState;
-    // Behind its view, a little above, looking where it looks.
-    const fx = -Math.sin(t.yaw);
-    const fz = -Math.cos(t.yaw);
-    this.move(t.pos.x - fx * BEHIND, t.pos.y + ABOVE + 0.6, t.pos.z - fz * BEHIND, dt);
+    // A camera on a boom over its shoulder (v4 M37 playtest: it lagged behind and smeared when
+    // the fighter turned). The boom hangs on where its robot is drawn (interpolated, never a
+    // tick behind or ahead) and turns smoothly after its aim; a wall behind pulls it in.
+    const feet = this.session.interpolatedPosition(this.target, alpha, this.feet);
+    if (!this.placed) {
+      this.yaw = t.yaw;
+      this.pitch = t.pitch;
+      this.placed = true;
+    }
+    const k = 1 - Math.exp(-TURN * Math.min(0.1, dt));
+    let dy = t.yaw - this.yaw;
+    dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2;
+    this.yaw += dy * k;
+    this.pitch += (t.pitch * 0.6 - this.pitch) * k;
+    const fx = -Math.sin(this.yaw);
+    const fz = -Math.cos(this.yaw);
+    const px = feet.x;
+    const py = feet.y + ABOVE;
+    const pz = feet.z;
+    // Back and up from the pivot, as far as the level lets it.
+    const bx = -fx * BEHIND;
+    const by = 0.6 - Math.sin(this.pitch) * BEHIND * 0.5;
+    const bz = -fz * BEHIND;
+    const len = Math.hypot(bx, by, bz);
+    this.ray.x = bx / len;
+    this.ray.y = by / len;
+    this.ray.z = bz / len;
+    this.at.x = px;
+    this.at.y = py;
+    this.at.z = pz;
+    const reach = raycastLevel(this.at, this.ray, this.session.level.boxes, len)
+      ? Math.max(0.4, rayHit.t - WALL_GAP)
+      : len;
+    this.pos.x = px + this.ray.x * reach;
+    this.pos.y = py + this.ray.y * reach;
+    this.pos.z = pz + this.ray.z * reach;
     camera.position.set(this.pos.x, this.pos.y, this.pos.z);
-    camera.lookAt(t.pos.x + fx * 6, t.pos.y + 1.4 + Math.sin(t.pitch) * 3, t.pos.z + fz * 6);
+    const c = Math.cos(this.pitch);
+    camera.lookAt(px + fx * 8 * c, py - 0.3 + Math.sin(this.pitch) * 8, pz + fz * 8 * c);
     return true;
   }
 

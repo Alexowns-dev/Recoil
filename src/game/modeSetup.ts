@@ -52,7 +52,7 @@ export interface ModeSetup {
    * Places the camera itself this frame (Battle Royale: spectating, the winner's orbit);
    * false leaves the normal view. `dt` in s.
    */
-  cameraOverride?: (camera: PerspectiveCamera, now: number, dt: number) => boolean;
+  cameraOverride?: (camera: PerspectiveCamera, now: number, dt: number, alpha: number) => boolean;
   /** Battle Royale: supply drops for the minimap. */
   dropMarks?: () => readonly { x: number; z: number }[];
   brawlNames?: BrawlNames;

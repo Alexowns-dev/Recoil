@@ -240,7 +240,9 @@ export class RoyaleView {
       const flare = new Mesh(new BoxGeometry(0.15, 60, 0.15), this.beams.material);
       flare.position.y = -30;
       crate.add(chute, flare);
-      crate.visible = false;
+      // Visible (far under the map) until the first frame: the start-up shader compile sees
+      // it, so the first drop does not stall the game building its shaders (v4 M37 playtest).
+      crate.position.y = -1000;
       this.crates.push(crate);
       scene.add(crate);
     }
@@ -262,8 +264,8 @@ export class RoyaleView {
       }
     }
     for (let i = falling; i < this.crates.length; i++) (this.crates[i] as Mesh).visible = false;
-    // While one falls, and once it is down, the guns are placed again.
-    if (falling > 0 || falling !== this.falling) this.shownVersion = -1;
+    // Once one is down its gun is placed (not every frame while it falls: that stuttered).
+    if (falling !== this.falling) this.shownVersion = -1;
     this.falling = falling;
     // Placed again when the loot changed or the camera moved on: only what is near is drawn
     // (v4 M37 playtest: "the loot lags"; 400 detailed guns across the island were drawn every

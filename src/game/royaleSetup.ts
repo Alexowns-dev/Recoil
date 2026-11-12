@@ -118,7 +118,7 @@ export function createRoyaleSetup(
       outAtTick = -1;
       pickups = 0;
     },
-    cameraOverride: (camera, now, dt) => cam.update(camera, now, dt),
+    cameraOverride: (camera, now, dt, alpha) => cam.update(camera, now, dt, alpha),
     update: () => undefined,
     onPlayerFacing: null,
   };
