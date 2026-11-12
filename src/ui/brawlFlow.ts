@@ -19,7 +19,16 @@ export interface BrawlFlowDeps {
   mainMenu: () => void;
 }
 
-const ORDINAL = ['1st', '2nd', '3rd'];
+/** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th ... 21st, 41st. */
+function ordinal(n: number): string {
+  const tens = n % 100;
+  const one = n % 10;
+  const end =
+    tens >= 11 && tens <= 13 ? 'th' : one === 1 ? 'st' : one === 2 ? 'nd' : one === 3 ? 'rd' : 'th';
+  return `${n}${end}`;
+}
+/** Rows of the result board (more fighters than this: the top and your own row). */
+const BOARD_ROWS = 8;
 
 /**
  * The Brawl's round flow (v2 M24), like the duel's: an intro card (all guns, first to N
@@ -77,16 +86,18 @@ export class BrawlFlow {
   finish(ranking: readonly BrawlScore[]): void {
     this.state = 'over';
     const place = ranking.findIndex((s) => s.entity === 0);
-    const title = place === 0 ? 'Victory' : `${ORDINAL[place] ?? `${place + 1}th`} place`;
+    const title = place === 0 ? 'Victory' : `${ordinal(place + 1)} place`;
     const result = place === 0 ? 'win' : place < 3 ? 'draw' : 'loss';
     const s = this.stats;
     const accuracy = s.shots > 0 ? `${Math.round((s.hits / s.shots) * 100)} %` : '–';
-    const rows = ranking
-      .map(
-        (r, i) =>
-          `<div class="board-row${r.entity === 0 ? ' me' : ''}"><span>${i + 1}</span><span style="color:${this.deps.names.color(r.entity)}">${this.deps.names.name(r.entity)}</span><span>${r.kills}</span><span>${r.deaths}</span></div>`,
-      )
-      .join('');
+    // The top ten, and your own row under a gap when you are further down (v4 M37 playtest:
+    // 41 rows in a Battle Royale ran off the screen).
+    const row = (r: BrawlScore, i: number): string =>
+      `<div class="board-row${r.entity === 0 ? ' me' : ''}"><span>${i + 1}</span><span style="color:${this.deps.names.color(r.entity)}">${this.deps.names.name(r.entity)}</span><span>${r.kills}</span><span>${r.deaths}</span></div>`;
+    let rows = ranking.slice(0, BOARD_ROWS).map(row).join('');
+    if (place >= BOARD_ROWS) {
+      rows += `<div class="board-row gap"><span>⋯</span></div>${row(ranking[place] as BrawlScore, place)}`;
+    }
     this.root.innerHTML = `
       <div class="flow-panel result">
         <div class="flow-kicker">${this.deps.subtitle}</div>

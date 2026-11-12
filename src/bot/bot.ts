@@ -93,6 +93,11 @@ export class Bot {
   sightRange = Infinity;
   /** An aggressive bot closing in from far holds its fire (Battle Royale: it shoots). */
   holdFireRushing = true;
+  /**
+   * Hit by someone it has not seen yet: it turns and answers quicker (Battle Royale, v4 M37
+   * playtest: "bots should shoot back more often"). Off elsewhere.
+   */
+  alertWhenHit = false;
   /** Its own route planner for errands (the tactics replan theirs every half second). */
   private errandNav: Navigator | null = null;
   /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
@@ -377,8 +382,10 @@ export class Bot {
     this.memory.update(world, me, self, target, visible, s.awareness, this.rng);
     if (hint && !visible) this.memory.tell(hint.x, hint.y, hint.z, world.tick, this.rng);
     if (this.pushing && !visible) this.memory.reset();
-    if (this.lastHp >= 0 && me.hp < this.lastHp) this.hurtTicks = 45;
-    this.lastHp = me.hp;
+    // Health and shield (Battle Royale): a hit on the shield is a hit too.
+    const health = me.hp + me.shield;
+    if (this.lastHp >= 0 && health < this.lastHp) this.hurtTicks = 45;
+    this.lastHp = health;
     if (this.hurtTicks > 0) this.hurtTicks--;
     const stress = Math.min(1, (1 - me.hp / maxHp) * 0.7 + (this.hurtTicks > 0 ? 0.4 : 0));
     if (visible) {
@@ -386,12 +393,12 @@ export class Bot {
         // Quicker where it was looking, slower for a flank or its back.
         const toFoe = Math.atan2(-(foe.pos.x - me.pos.x), -(foe.pos.z - me.pos.z));
         const angle = Math.abs(wrapAngle(toFoe - this.aim.yaw));
-        const attention = angle < 35 * DEG ? 0.8 : angle > 100 * DEG ? 1.4 : 1;
-        // Further away it takes longer to notice and react (v3 M29).
-        const far = Math.min(
-          0.8,
-          Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) * REACT_PER_M,
-        );
+        const shot = this.alertWhenHit && this.hurtTicks > 0;
+        const attention = shot ? 0.75 : angle < 35 * DEG ? 0.8 : angle > 100 * DEG ? 1.4 : 1;
+        // Further away it takes longer to notice and react (v3 M29); less so under fire.
+        const far =
+          Math.min(0.8, Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) * REACT_PER_M) *
+          (shot ? 0.4 : 1);
         this.reactTicks = secondsToTicks(
           s.reaction * attention * (1 + far) * (0.75 + this.rng.next() * 0.5),
         );

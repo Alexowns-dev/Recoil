@@ -8,18 +8,26 @@ const RANGE = 34;
 const IMAGE_SCALE = 6;
 /** s a shot shows its shooter on the radar (CoD-like: silent players stay hidden). */
 const PING_TIME = 2;
-/** Radar updates per second (enough for a radar, cheap). */
+/** Radar redraws per second (enough for a radar, cheap); turning and moving run every frame. */
 const FPS = 30;
+/** px of map drawn round the radar: room to slide between redraws without bare corners. */
+const PAD = 18;
 
 /**
  * The minimap (v2 M27, CoD/Valo-like): a round radar top left that turns with the view.
- * The level is drawn once from above (higher surfaces lighter); each update only turns
- * and moves that image and draws the dots: you in the middle, teammates always, enemies
- * only for a moment after they fired.
+ * The level is drawn once from above (higher surfaces lighter). At `FPS` the radar draws
+ * the map round you, north up, with the dots (teammates always, enemies only for a moment
+ * after they fired); every frame a GPU transform turns it with the view and slides it as you
+ * move (v4 M37 playtest: "the map should turn more smoothly"). Your arrow and the rim stay.
  */
 export class Minimap {
   enabled = true;
+  private readonly root: HTMLDivElement;
   private readonly canvas: HTMLCanvasElement;
+  /** Where the radar was last drawn round. */
+  private drawnX = 0;
+  private drawnZ = 0;
+  private shownTransform = '';
   private readonly g: CanvasRenderingContext2D;
   private readonly map: HTMLCanvasElement;
   /** px of the map picture per m. */
@@ -36,12 +44,17 @@ export class Minimap {
     level: LevelDef,
     private readonly isTeammate: (entity: number) => boolean = () => false,
   ) {
+    this.root = document.createElement('div');
+    this.root.className = 'minimap';
     this.canvas = document.createElement('canvas');
-    this.canvas.className = 'minimap';
+    this.canvas.className = 'minimap-map';
     const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.canvas.width = SIZE * dpr;
-    this.canvas.height = SIZE * dpr;
-    parent.appendChild(this.canvas);
+    this.canvas.width = (SIZE + 2 * PAD) * dpr;
+    this.canvas.height = (SIZE + 2 * PAD) * dpr;
+    this.root.innerHTML =
+      '<svg class="minimap-me" viewBox="-6 -8 12 14"><path d="M0 -7 L5 5 L0 2 L-5 5 Z"/></svg>';
+    this.root.prepend(this.canvas);
+    parent.appendChild(this.root);
     this.g = this.canvas.getContext('2d') as CanvasRenderingContext2D;
     this.g.scale(dpr, dpr);
 
@@ -107,23 +120,38 @@ export class Minimap {
     me: Readonly<EntityState>,
     entities: readonly EntityState[],
   ): void {
-    this.canvas.hidden = !this.enabled;
-    if (!this.enabled || now - this.last < 1000 / FPS) return;
-    this.last = now;
+    this.root.hidden = !this.enabled;
+    if (!this.enabled) return;
+    const scale = SIZE / 2 / RANGE; // px per m on the radar
+    if (now - this.last >= 1000 / FPS) {
+      this.last = now;
+      this.draw(now, me, entities, scale);
+    }
+    // Every frame: turned with the view, slid by how far you went since the last drawing.
+    const dx = ((me.pos.x - this.drawnX) * scale).toFixed(2);
+    const dz = ((me.pos.z - this.drawnZ) * scale).toFixed(2);
+    const t = `rotate(${yaw.toFixed(4)}rad) translate(${-dx}px, ${-dz}px)`;
+    if (t !== this.shownTransform) {
+      this.shownTransform = t;
+      this.canvas.style.transform = t;
+    }
+  }
+
+  /** The radar round `me`, north up: the map, the zone, drops and the dots. */
+  private draw(
+    now: number,
+    me: Readonly<EntityState>,
+    entities: readonly EntityState[],
+    scale: number,
+  ): void {
     const g = this.g;
-    const r = SIZE / 2;
-    const scale = r / RANGE; // px per m on the radar
-    g.clearRect(0, 0, SIZE, SIZE);
-    g.save();
-    g.beginPath();
-    g.arc(r, r, r - 1, 0, Math.PI * 2);
-    g.clip();
-    g.fillStyle = 'rgba(12, 14, 18, 0.72)';
-    g.fillRect(0, 0, SIZE, SIZE);
-    // The map turns so the view points up.
+    const r = SIZE / 2 + PAD;
+    const full = SIZE + 2 * PAD;
+    this.drawnX = me.pos.x;
+    this.drawnZ = me.pos.z;
+    g.clearRect(0, 0, full, full);
     g.save();
     g.translate(r, r);
-    g.rotate(yaw);
     g.scale(scale / this.imageScale, scale / this.imageScale);
     g.translate(
       -(me.pos.x - this.minX) * this.imageScale,
@@ -163,17 +191,11 @@ export class Minimap {
     }
     g.restore();
     // Dots: teammates always, enemies while their shot is fresh.
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
     const dot = (x: number, z: number, color: string, size: number, alpha: number): void => {
-      const dx = (x - me.pos.x) * scale;
-      const dz = (z - me.pos.z) * scale;
-      const sx = r + dx * cos - dz * sin;
-      const sy = r + dx * sin + dz * cos;
       g.globalAlpha = alpha;
       g.fillStyle = color;
       g.beginPath();
-      g.arc(sx, sy, size, 0, Math.PI * 2);
+      g.arc(r + (x - me.pos.x) * scale, r + (z - me.pos.z) * scale, size, 0, Math.PI * 2);
       g.fill();
     };
     for (let i = 1; i < entities.length; i++) {
@@ -190,21 +212,5 @@ export class Minimap {
       }
     }
     g.globalAlpha = 1;
-    // You: an arrow in the middle, pointing up (where you look).
-    g.fillStyle = '#ffc94a';
-    g.beginPath();
-    g.moveTo(r, r - 7);
-    g.lineTo(r + 5, r + 5);
-    g.lineTo(r, r + 2);
-    g.lineTo(r - 5, r + 5);
-    g.closePath();
-    g.fill();
-    g.restore();
-    // Rim.
-    g.strokeStyle = 'rgba(255, 236, 200, 0.35)';
-    g.lineWidth = 1.5;
-    g.beginPath();
-    g.arc(r, r, r - 1, 0, Math.PI * 2);
-    g.stroke();
   }
 }

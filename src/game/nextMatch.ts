@@ -23,7 +23,8 @@ export function createNextMatch(
 ): NextMatch {
   const params = new URLSearchParams(window.location.search);
   const seconds = Number(params.get('vote')) || VOTE_SECONDS;
-  const wanted = mode === 'brawl' || mode === 'tdm';
+  // A Battle Royale has its one island: Rematch, no vote over Brawl maps (v4 M37 playtest).
+  const wanted = (mode === 'brawl' || mode === 'tdm') && params.get('mode') !== 'royale';
   let vote: MatchVote | null = null;
 
   const go = (o: VoteOption): void => {

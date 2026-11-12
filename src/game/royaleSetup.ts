@@ -1,5 +1,5 @@
 import type { Camera, Scene } from 'three';
-import { botDifficulties, brawlInsane, type BotLevel, type GameConfig } from '../sim/config';
+import { botDifficulties, type BotLevel, type GameConfig } from '../sim/config';
 import type { EntityState, LevelDef } from '../sim/types';
 import { vec3 } from '../sim/vec';
 import { RoyaleView } from '../render/royaleView';
@@ -56,7 +56,9 @@ export function createRoyaleSetup(
   const match = new BrawlMatch(
     level,
     config,
-    botLevel === 'insane' ? brawlInsane : botDifficulties[botLevel],
+    // The full skill (v4 M37 playtest: "too easy"): a Battle Royale's fights are one against
+    // one or two, not the crowd the Brawl's milder Insane is made for.
+    botDifficulties[botLevel],
     botCount,
     // `&seed=<n>` plays a given match again (tests, bug reports).
     Number(new URLSearchParams(window.location.search).get('seed')) || (Math.random() * 1e9) >>> 0,

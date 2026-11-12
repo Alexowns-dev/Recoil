@@ -420,6 +420,7 @@ export class RoyaleMode extends BrawlMode {
       // Each style sees and opens fire from its own range; none holds fire while it closes in.
       bot.sightRange = STYLE_SIGHT[this.bots.styleOf(s.entity)];
       bot.holdFireRushing = false;
+      bot.alertWhenHit = true;
       this.bots.steer(bot, s.entity, me, this.stage[s.entity] === Stage.ground, world.tick);
     }
   }

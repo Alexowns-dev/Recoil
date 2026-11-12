@@ -2036,3 +2036,27 @@ here when the reason behind old code matters.
 - Horizon (`render/horizon.ts`): 17 far islands (mountains with snow, green islands, sea
   stacks) and cloud banks 640-1500 m out, baked light, distance haze, one draw call; the
   island's camera reaches 2400 m (sky and sea scaled).
+
+### Battle Royale playtest 3: arms, HUD, boards, bots that answer, minimap
+
+- User (2026-11-12): hands and arms wider (between too thick and too thin), everywhere; the
+  gold 1/4 strip under kick/slide and the slots above: one clean display; the result list too
+  long, text over edges; rounds too easy on the top difficulty (bots should last longer, react
+  better, shoot back more); performance; the minimap should turn more smoothly.
+- Arms: cross sections of hands and sleeves x1.2 (`viewArms.ts` `T`), grip points unchanged;
+  supply hands nearer (scale 0.6 -> 0.72) and wider.
+- HUD (Battle Royale): no slot strip or gun name under kick/slide; the guns as one card with a
+  tier stripe on the held row; the shield as a blue bar under the health bar. The HUD builds
+  its HTML only when a number in it changed (no strings per frame).
+- Boards: result board the top 8 and your own row after a gap (Tab board: top 12), names end
+  in an ellipsis, a tall panel scrolls; "41st" instead of "41th"; no map vote after a Battle
+  Royale (one island; Rematch).
+- Bots: a hit on the shield now counts as a hit (before, a bot with a shield did not notice it
+  was shot and did not answer: that is why they were easy). `Bot.alertWhenHit` (Battle Royale
+  only): hit by someone unseen, it reacts with attention 0.75 and the distance delay x0.4.
+  Insane in a Battle Royale uses the full Insane skill, not the Brawl's milder one. Arena
+  fingerprints unchanged. `npm run royales`: 4.4 min mean (was 4.9), 33-38 kills.
+- Minimap: drawn at 30 fps north-up round you with a margin; every frame a CSS transform turns
+  and slides it (GPU), the arrow and rim stay.
+- gpuperf: frame medians 7.0 ms everywhere, the same for the old build on this machine today
+  (a 144 Hz display); draw calls unchanged.

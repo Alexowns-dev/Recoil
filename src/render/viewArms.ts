@@ -27,6 +27,11 @@ export interface ArmPose {
 const GLOVE = 0x2a2e34;
 const SLEEVE = 0x3a3f46;
 const PLATE = 0x4c525a;
+/**
+ * Cross sections of hands and sleeves (v4 M37 playtest: "hands and arms a bit wider, not so
+ * thin"): widths and radii grow by this, lengths and grip points stay.
+ */
+const T = 1.2;
 
 const Z = new Vector3(0, 0, 1);
 const UP = new Vector3(0, 1, 0);
@@ -72,20 +77,29 @@ function arm(pose: ArmPose, out: ArmParts, side: number): void {
   const at = (d: number, x = 0, y = 0): Vector3 =>
     hand.clone().addScaledVector(along, d).addScaledVector(across, x).addScaledVector(up, y);
   // The back of the hand, a little high so the grip runs through the closed fingers.
-  out.glove.push(block(at(-0.03, 0, 0.008), at(0.055, 0, 0.004), 0.064, 0.05, 0.016));
+  out.glove.push(block(at(-0.03, 0, 0.008), at(0.055, 0, 0.004), 0.064 * T, 0.05 * T, 0.016));
   // Four curled fingers in a row under the grip (what reads as a hand around it).
   for (let f = 0; f < 4; f++) {
-    const x = (f - 1.5) * 0.0145;
-    out.glove.push(block(at(-0.04, x, -0.022), at(-0.012, x, -0.03), 0.0135, 0.02, 0.0065));
+    const x = (f - 1.5) * 0.0145 * T;
+    out.glove.push(
+      block(at(-0.04, x, -0.022 * T), at(-0.012, x, -0.03 * T), 0.0135 * T, 0.02 * T, 0.0065),
+    );
   }
   // The thumb along the outer side, its tip forward.
-  out.glove.push(tube(at(0.03, 0.03 * side, 0.004), at(-0.025, 0.026 * side, 0.016), 0.011, 0.009));
+  out.glove.push(
+    tube(
+      at(0.03, 0.03 * T * side, 0.004),
+      at(-0.025, 0.026 * T * side, 0.016),
+      0.011 * T,
+      0.009 * T,
+    ),
+  );
   // A soft knuckle plate on the back of the hand.
-  out.plate.push(block(at(-0.018, 0, 0.03), at(0.014, 0, 0.03), 0.042, 0.008, 0.004));
+  out.plate.push(block(at(-0.018, 0, 0.03 * T), at(0.014, 0, 0.03 * T), 0.042 * T, 0.008, 0.004));
   // Cuff with the glowing seam, then the round sleeve to the elbow.
-  out.sleeve.push(tube(at(0.055), at(0.09), 0.037, 0.04));
-  out.glow.push(tube(at(0.09), at(0.096), 0.0405, 0.0405));
-  out.sleeve.push(tube(at(0.096), elbow, 0.038, 0.046));
+  out.sleeve.push(tube(at(0.055), at(0.09), 0.037 * T, 0.04 * T));
+  out.glow.push(tube(at(0.09), at(0.096), 0.0405 * T, 0.0405 * T));
+  out.sleeve.push(tube(at(0.096), elbow, 0.038 * T, 0.046 * T));
 }
 
 /**

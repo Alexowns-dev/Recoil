@@ -45,8 +45,8 @@ class Limb {
   private readonly q = new Quaternion();
 
   constructor(parent: Group, sleeve: MeshStandardMaterial, glove: MeshStandardMaterial) {
-    this.sleeve = new Mesh(new CylinderGeometry(0.036, 0.044, 1, 14), sleeve);
-    this.hand = new Mesh(new RoundedBoxGeometry(0.075, 0.04, 0.095, 2, 0.016), glove);
+    this.sleeve = new Mesh(new CylinderGeometry(0.044, 0.054, 1, 14), sleeve);
+    this.hand = new Mesh(new RoundedBoxGeometry(0.09, 0.05, 0.105, 2, 0.018), glove);
     parent.add(this.sleeve, this.hand);
   }
 
@@ -113,7 +113,7 @@ export class SupplyView {
     this.roll = new Mesh(new CylinderGeometry(0.032, 0.032, 0.075, 16), cloth);
     const stripe = new Mesh(new CylinderGeometry(0.0325, 0.0325, 0.012, 16), std(0xd8524a));
     this.roll.add(stripe);
-    this.wrap = new Mesh(new CylinderGeometry(0.047, 0.047, 1, 16), cloth);
+    this.wrap = new Mesh(new CylinderGeometry(0.057, 0.057, 1, 16), cloth);
     this.strip = new Mesh(new BoxGeometry(0.06, 1, 0.002), cloth);
     bandage.add(this.roll, this.wrap, this.strip);
 
@@ -178,8 +178,8 @@ export class SupplyView {
     plug.position.y = 0.064;
     this.pack.add(plug);
     battery.add(this.pack);
-    // Scaled like the guns (their 0.66): the hands sit low and in front, not across the screen.
-    this.root.scale.setScalar(0.6);
+    // Scaled a little (the guns: 0.66): the hands sit low in front, not across the screen.
+    this.root.scale.setScalar(0.72);
     scene.add(this.root);
   }
 
@@ -199,7 +199,7 @@ export class SupplyView {
     this.age += dt;
     // Up into view over the first quarter second.
     const enter = ramp(this.age, 0, 0.28);
-    this.root.position.set(0.02, -0.05 - 0.2 * (1 - enter), -0.2 + 0.04 * (1 - enter));
+    this.root.position.set(0.02, -0.035 - 0.22 * (1 - enter), -0.13 + 0.04 * (1 - enter));
     this.root.rotation.x = -0.4 * (1 - enter);
     if (kind === 0) this.bandage(p);
     else if (kind === 1) this.medkit(p);
@@ -219,7 +219,7 @@ export class SupplyView {
     this.v.crossVectors(this.u, axis);
     const turn = ramp(p, 0.05, 0.92) * Math.PI * 2 * 3.5;
     const at = this.d.copy(wrist).addScaledVector(axis, -0.2 + ramp(p, 0.05, 0.92) * 0.07);
-    const r = 0.075;
+    const r = 0.088;
     this.roll.position
       .copy(at)
       .addScaledVector(this.u, Math.cos(turn) * r)
@@ -235,8 +235,8 @@ export class SupplyView {
     const s0 = this.roll.position;
     const s1 = this.b
       .copy(at)
-      .addScaledVector(this.u, Math.cos(turn - 0.9) * 0.047)
-      .addScaledVector(this.v, Math.sin(turn - 0.9) * 0.047);
+      .addScaledVector(this.u, Math.cos(turn - 0.9) * 0.057)
+      .addScaledVector(this.v, Math.sin(turn - 0.9) * 0.057);
     this.strip.position.addVectors(s0, s1).multiplyScalar(0.5);
     this.strip.quaternion.setFromUnitVectors(Y, this.e.subVectors(s1, s0).normalize());
     this.strip.scale.set(1, s0.distanceTo(s1), 1);

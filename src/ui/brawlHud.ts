@@ -168,13 +168,15 @@ export class BrawlHud {
     const key = ranking.map((s) => `${s.entity}:${s.kills}:${s.deaths}`).join('|');
     if (key === this.boardKey) return;
     this.boardKey = key;
+    const row = (s: BrawlScore, i: number): string =>
+      `<div class="board-row${s.entity === 0 ? ' me' : ''}"><span>${i + 1}</span><span style="color:${this.names.color(s.entity)}">${this.names.name(s.entity)}</span><span>${s.kills}</span><span>${s.deaths}</span></div>`;
+    // A Battle Royale has 41: the top twelve, and your own row further down.
+    const me = ranking.findIndex((s) => s.entity === 0);
+    let rows = ranking.slice(0, 12).map(row).join('');
+    if (me >= 12)
+      rows += `<div class="board-row gap"><span>⋯</span></div>${row(ranking[me] as BrawlScore, me)}`;
     this.board.innerHTML =
       '<div class="board-row head"><span>#</span><span>Player</span><span>Kills</span><span>Deaths</span></div>' +
-      ranking
-        .map(
-          (s, i) =>
-            `<div class="board-row${s.entity === 0 ? ' me' : ''}"><span>${i + 1}</span><span style="color:${this.names.color(s.entity)}">${this.names.name(s.entity)}</span><span>${s.kills}</span><span>${s.deaths}</span></div>`,
-        )
-        .join('');
+      rows;
   }
 }

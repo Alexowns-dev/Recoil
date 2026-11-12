@@ -24,6 +24,13 @@ const SUPPLY_ICONS = [
   // Shield battery: a bigger pack with a bolt.
   '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="2.5" rx="1" fill="#9aa4ad"/><rect x="4" y="4.5" width="16" height="17" rx="3" fill="#24303c"/><rect x="6" y="6.5" width="12" height="13" rx="2" fill="#3f8fe0"/><path d="M13 7.5 8.6 14h3l-1 5 4.8-6.8h-3.1z" fill="#e8f6ff"/></svg>',
 ] as const;
+/** Stores `v` at `i`; true when it was there already. */
+function same0(state: number[], i: number, v: number): boolean {
+  if (state[i] === v) return true;
+  state[i] = v;
+  return false;
+}
+
 /** Ring of the use progress: its circumference (r = 26). */
 const RING = 2 * Math.PI * 26;
 
@@ -55,13 +62,16 @@ export class RoyaleHud {
   private readonly useArc: SVGCircleElement;
   private readonly useText: HTMLElement;
   private readonly useLeft: HTMLElement;
-  private shownSupplies = '';
+  private readonly shield: HTMLDivElement;
+  private shownShield = -1;
   private shownUse = -1;
   private bannerUntil = 0;
   private wasShrinking = false;
-  private shown = '';
+  private topKey = NaN;
+  private readonly gunState: number[] = new Array<number>(1 + GUN_SLOTS * 4).fill(NaN);
+  private readonly supplyState: number[] = new Array<number>(2 + SUPPLY_KINDS).fill(NaN);
   private shownHint = '';
-  private shownGuns = '';
+
   private toastUntil = 0;
 
   constructor(parent: HTMLElement) {
@@ -72,6 +82,7 @@ export class RoyaleHud {
       <div class="royale-hint"></div>
       <div class="royale-guns"></div>
       <div class="royale-supplies"></div>
+      <div class="royale-shield"><div class="rsh-bar"><i></i></div><b>0</b></div>
       <div class="royale-use" hidden>
         <svg viewBox="0 0 64 64"><circle class="ru-track" cx="32" cy="32" r="26"/><circle class="ru-arc" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
         <div class="ru-icon"></div>
@@ -89,6 +100,7 @@ export class RoyaleHud {
     this.banner = q('.royale-banner');
     this.prompt = q('.royale-prompt');
     this.supplies = q('.royale-supplies');
+    this.shield = q('.royale-shield');
     this.use = q('.royale-use');
     this.useArc = this.use.querySelector('.ru-arc') as SVGCircleElement;
     this.useText = this.use.querySelector('.ru-text') as HTMLElement;
@@ -122,6 +134,14 @@ export class RoyaleHud {
 
   /** The pack (bandages, medkits, cells, batteries with the keys) and the use in progress. */
   private updateSupplies(me: Readonly<EntityState>, on: boolean, rules: RulesConfig): void {
+    // Built only when a number in it changed (no strings per frame for the garbage collector).
+    const st = this.supplyState;
+    let same = same0(st, 0, on ? 1 : 0) && same0(st, 1, me.useItem);
+    for (let k = 0; k < SUPPLY_KINDS; k++) same = same0(st, 2 + k, me.supplies[k] ?? 0) && same;
+    if (same) {
+      this.updateUse(me, on, rules);
+      return;
+    }
     let html = '';
     if (on) {
       for (let k = 0; k < SUPPLY_KINDS; k++) {
@@ -130,11 +150,12 @@ export class RoyaleHud {
         html += `<span class="rs-item${n > 0 ? '' : ' none'}${k >= Supply.cell ? ' blue' : ''}${me.useItem === k ? ' using' : ''}" title="${SUPPLY_NAMES[k]}">${SUPPLY_ICONS[k]}<b>${n}</b>${key ? `<kbd>${key}</kbd>` : ''}</span>`;
       }
     }
-    if (html !== this.shownSupplies) {
-      this.shownSupplies = html;
-      this.supplies.innerHTML = html;
-      this.supplies.hidden = html === '';
-    }
+    this.supplies.innerHTML = html;
+    this.supplies.hidden = html === '';
+    this.updateUse(me, on, rules);
+  }
+
+  private updateUse(me: Readonly<EntityState>, on: boolean, rules: RulesConfig): void {
     const k = on ? me.useItem : -1;
     if (k !== this.shownUse) {
       this.shownUse = k;
@@ -163,12 +184,31 @@ export class RoyaleHud {
   update(mode: RoyaleMode, me: Readonly<EntityState>, tick: number, now: number): void {
     const zone = mode.zone;
     const kills = mode.scoreOf(0)?.kills ?? 0;
-    const top = `<div class="rt-cell"><b>${mode.alive}</b><small>Alive</small></div><div class="rt-cell"><b>${kills}</b><small>Kills</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zone.ticksToNext < 0 ? '–' : clock(zone.ticksToNext)}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
-    if (top !== this.shown) {
-      this.shown = top;
-      this.top.innerHTML = top;
+    const secs = zone.ticksToNext < 0 ? -1 : Math.ceil(zone.ticksToNext / TICK_RATE);
+    const topKey = ((mode.alive * 1000 + kills) * 100000 + secs + 1) * 2 + (zone.shrinking ? 1 : 0);
+    if (topKey !== this.topKey) {
+      this.topKey = topKey;
+      this.updateTop(mode, kills);
     }
     const stage = mode.stage[0] ?? Stage.ground;
+    this.updateHint(mode, me, tick, stage);
+    this.updateGuns(me);
+    this.updateRest(mode, me, tick, now, stage);
+  }
+
+  /** Fighters left, own kills and the zone's clock (built when one of them changed). */
+  private updateTop(mode: RoyaleMode, kills: number): void {
+    const zone = mode.zone;
+    this.top.innerHTML = `<div class="rt-cell"><b>${mode.alive}</b><small>Alive</small></div><div class="rt-cell"><b>${kills}</b><small>Kills</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zone.ticksToNext < 0 ? '–' : clock(zone.ticksToNext)}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
+  }
+
+  private updateHint(
+    mode: RoyaleMode,
+    me: Readonly<EntityState>,
+    tick: number,
+    stage: number,
+  ): void {
+    const zone = mode.zone;
     const outside = me.alive && stage === Stage.ground && zone.outside(me.pos.x, me.pos.z);
     const toZone = Math.max(
       0,
@@ -189,7 +229,21 @@ export class RoyaleHud {
       this.hint.classList.toggle('danger', outside);
       this.hint.hidden = hint === '';
     }
-    // The three slots (keys 1-3) and the knife (4): gun, tier, rounds loaded / in reserve.
+  }
+
+  /** The three slots (keys 1-3): gun, tier, rounds loaded / in reserve; built on a change. */
+  private updateGuns(me: Readonly<EntityState>): void {
+    const st = this.gunState;
+    let same = same0(st, 0, me.slot);
+    for (let s = 0; s < GUN_SLOTS; s++) {
+      const w = me.slotWeapons[s] ?? -1;
+      const loaded = s === me.slot ? (me.ammo[w] ?? 0) : (me.slotAmmo[s] ?? 0);
+      same = same0(st, 1 + s * 4, w) && same;
+      same = same0(st, 2 + s * 4, me.slotTiers[s] ?? 0) && same;
+      same = same0(st, 3 + s * 4, loaded) && same;
+      same = same0(st, 4 + s * 4, w >= 0 ? (me.reserve[w] ?? 0) : 0) && same;
+    }
+    if (same) return;
     let guns = '';
     for (let s = 0; s < GUN_SLOTS; s++) {
       const w = me.slotWeapons[s] ?? -1;
@@ -201,12 +255,29 @@ export class RoyaleHud {
       const loaded = s === me.slot ? (me.ammo[w] ?? 0) : (me.slotAmmo[s] ?? 0);
       guns += `<span class="rg-gun${me.slot === s ? ' held' : ''}" style="--tier:${TIER_COLORS[tier]}"><i>${s + 1}</i>${GUN_NAMES[w] ?? ''}<small>${loaded} / ${me.reserve[w] ?? 0}</small></span>`;
     }
-    guns += `<span class="rg-shield-bar" style="--fill:${Math.round(me.shield)}%"><i>${Math.round(me.shield)}</i>Shield</span>`;
-    if (guns !== this.shownGuns) {
-      this.shownGuns = guns;
-      this.guns.innerHTML = guns;
-    }
+    this.guns.innerHTML = guns;
+  }
+
+  private updateRest(
+    mode: RoyaleMode,
+    me: Readonly<EntityState>,
+    tick: number,
+    now: number,
+    stage: number,
+  ): void {
+    const zone = mode.zone;
     this.updateSupplies(me, stage === Stage.ground && me.alive, mode.zone.rules);
+    // The shield: a blue bar under the health bar (v4 M37 playtest: one clean panel per side).
+    const shield = me.alive ? Math.round(me.shield) : 0;
+    if (shield !== this.shownShield) {
+      this.shownShield = shield;
+      this.shield.style.setProperty(
+        '--fill',
+        `${Math.min(100, (shield / mode.zone.rules.royaleMaxShield) * 100)}%`,
+      );
+      (this.shield.querySelector('b') as HTMLElement).textContent = String(shield);
+      this.shield.classList.toggle('empty', shield <= 0);
+    }
     // Near a gun on the floor: what F does.
     const gun = me.alive && stage === Stage.ground ? mode.loot.nearestUse(me, tick) : null;
     let prompt = '';
