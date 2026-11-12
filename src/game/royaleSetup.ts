@@ -8,6 +8,7 @@ import { EnemyBar } from '../ui/enemyBar';
 import type { Hud } from '../ui/hud';
 import { RoyaleHud } from '../ui/royaleHud';
 import { RoyaleEnd } from '../ui/royaleEnd';
+import { RoyaleMap } from '../ui/royaleMap';
 import { RoyaleCamera } from './royaleCamera';
 import type { GameAudio } from '../audio/gameAudio';
 import type { BrawlScore } from './modes/brawl';
@@ -76,6 +77,14 @@ export function createRoyaleSetup(
   royaleHud.useKey = keyLabel(loadSettings().bindings.use[0] ?? 'KeyF');
   const view = new RoyaleView(scene, mode.loot, mode.zone);
   const end = new RoyaleEnd(root);
+  // The map on M (v4 M37): toggled by its key, open or not the match goes on.
+  const map = new RoyaleMap(root, level);
+  const mapKeys = loadSettings().bindings.map;
+  map.setKey(keyLabel(mapKeys[0] ?? 'KeyM'));
+  window.addEventListener('keydown', (e) => {
+    if (e.repeat || !mapKeys.includes(e.code) || concluded) return;
+    map.toggle();
+  });
   const cam = new RoyaleCamera(session, () => mode.fighters(session));
   /** The results are up (the match may go on behind them). */
   let concluded = false;
@@ -103,6 +112,7 @@ export function createRoyaleSetup(
       feed.reset();
       cam.reset();
       end.hide();
+      map.toggle(false);
       root.classList.remove('spectating', 'cinematic');
       concluded = false;
       outAtTick = -1;
@@ -221,6 +231,7 @@ export function createRoyaleSetup(
       );
     } else end.watching(null, '', 0, 0);
     royaleHud.update(mode, player, session.world.tick, now);
+    map.update(mode, player, camera.rotation.y, now);
     view.update(now / 1000, session.world.tick);
     hud.setHp(player.hp, config.weapon.maxHp);
     hud.setShield(player.alive && player.invulnerable);

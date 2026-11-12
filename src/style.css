@@ -7806,3 +7806,105 @@ body {
 .spectating .royale-hint {
   display: none !important;
 }
+
+/* Battle Royale map on M (v4 M37). */
+.royale-map {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  align-items: center;
+  gap: 10px;
+  padding: 3vh 2vw;
+  background: rgba(8, 10, 14, 0.72);
+  backdrop-filter: blur(3px);
+  color: #f3e6c8;
+  pointer-events: none;
+}
+
+.royale-map[hidden] {
+  display: none;
+}
+
+.rm-head {
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.rm-head b {
+  font-size: 22px;
+  letter-spacing: 0.18em;
+}
+
+.rm-head kbd,
+.rm-legend kbd {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f3e6c8;
+  color: #1a140e;
+  font-weight: 800;
+}
+
+.rm-frame {
+  position: relative;
+  width: min(80vh, 90vw);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow:
+    0 0 0 1px rgba(255, 236, 200, 0.25),
+    0 20px 60px rgba(0, 0, 0, 0.55);
+}
+
+.rm-frame canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.rm-legend {
+  display: flex;
+  gap: 20px;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.rm-legend span {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.rm-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+
+.rm-you {
+  background: #ffc94a;
+}
+
+.rm-zone {
+  border: 2px solid #78c8ff;
+}
+
+.rm-next {
+  border: 2px dashed #fff;
+}
+
+.rm-drop {
+  background: #ffc94a;
+  transform: rotate(45deg) scale(0.8);
+  border-radius: 2px !important;
+}
