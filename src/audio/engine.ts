@@ -114,6 +114,9 @@ export class AudioEngine {
    * frame. Positions are in world meters, like the game.
    */
   listen(x: number, y: number, z: number, fx: number, fy: number, fz: number): void {
+    this.ear.x = x;
+    this.ear.y = y;
+    this.ear.z = z;
     const l = this.ctx?.listener;
     if (!l || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -133,6 +136,9 @@ export class AudioEngine {
       l.setOrientation(fx, fy, fz, 0, 1, 0);
     }
   }
+
+  /** Where the listener is (the camera), for the distance of placed sounds. */
+  readonly ear = { x: 0, y: 0, z: 0 };
 
   private capture: MediaStreamAudioDestinationNode | null = null;
 

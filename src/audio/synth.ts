@@ -1,3 +1,4 @@
+import { loudness, muffle, reachOf } from './hearing';
 import { playKillSound } from './killSound';
 
 /**
@@ -360,21 +361,34 @@ export function playSoundAt(
   x: number,
   y: number,
   z: number,
+  listener: { x: number; y: number; z: number } | null = null,
 ): void {
   const ctx = target.ctx;
+  // Loudness and dullness by distance (v4 M36): our own curve, silent beyond the sound's
+  // reach; the panner only places it (left, right, front, behind).
+  const r = reachOf(name);
+  const d = listener ? Math.hypot(x - listener.x, y - listener.y, z - listener.z) : 0;
+  const level = listener ? loudness(d, r) : 1;
+  if (level <= 0.002) return;
   const p = ctx.createPanner();
   p.panningModel = 'HRTF';
-  p.distanceModel = 'inverse';
-  p.refDistance = 3;
-  p.rolloffFactor = 1.1;
-  p.maxDistance = 120;
+  p.distanceModel = 'linear';
+  p.rolloffFactor = 0;
   if (p.positionX) {
     p.positionX.value = x;
     p.positionY.value = y;
     p.positionZ.value = z;
   } else p.setPosition(x, y, z);
+  const air = ctx.createBiquadFilter();
+  air.type = 'lowpass';
+  air.frequency.value = muffle(d, r);
+  air.connect(p);
   p.connect(target.destination);
-  playSound({ ctx, destination: p, reverb: target.reverb }, name, intensity);
-  // The panner outlives its sound by a little, then lets go (no node piles up).
-  setTimeout(() => p.disconnect(), 2500);
+  // Far shots keep more of their echo than their bang.
+  playSound({ ctx, destination: air, reverb: target.reverb }, name, intensity * level);
+  // The nodes outlive the sound by a little, then let go (no node piles up).
+  setTimeout(() => {
+    air.disconnect();
+    p.disconnect();
+  }, 2500);
 }

@@ -152,7 +152,7 @@ export function startApp(
     },
     playAt: (name, intensity, x, y, z) => {
       const out = audioEngine.output;
-      if (out) playSoundAt(out, name, intensity, x, y, z);
+      if (out) playSoundAt(out, name, intensity, x, y, z, audioEngine.ear);
     },
   };
   const audio = new GameAudio({
