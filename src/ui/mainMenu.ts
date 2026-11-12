@@ -12,7 +12,6 @@ import {
   type ArenaInfo,
   type ArenaMode,
 } from '../levels/arenas';
-import { hollowFarm } from '../levels/hollowFarm';
 import { RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
@@ -164,8 +163,7 @@ export function startMainMenu(root: HTMLElement): void {
   const fightOf = (m: MenuMode): ArenaMode => (m === 'practice' || m === 'royale' ? 'duel' : m);
   // Battle Royale has its one island (v4 M34), outside the arena list.
   const pool = (): ArenaInfo[] => (mode === 'royale' ? [ROYALE_INFO] : arenasFor(fightOf(mode)));
-  // The backdrop never builds the island (far too big to bake behind a menu): a meadow arena.
-  const backdrop = (): LevelDef => (mode === 'royale' ? hollowFarm : info().level);
+  const backdrop = (): LevelDef => info().level;
   // Without a fitting choice: the first map, for Team Deathmatch the newest (Freighter).
   const info = (): ArenaInfo => {
     const maps = pool();
@@ -266,15 +264,17 @@ export function startMainMenu(root: HTMLElement): void {
   /** Everything that depends on the mode, the arena and the difficulty. */
   const describe = (): void => {
     const a = info();
+    // One island in Battle Royale: no random pick there.
+    const pickRandom = random && mode !== 'royale';
     const brawl = mode === 'brawl';
     const tdm = mode === 'tdm';
     const royaleMode = mode === 'royale';
     const card = MODE_CARDS.find((m) => m.mode === mode);
-    const where = random ? 'Random arena' : a.name;
+    const where = pickRandom ? 'Random arena' : a.name;
     const times = ARENA_ROUND_SECONDS[a.level.id];
     const duration = royaleMode
       ? 'about 10 min'
-      : random
+      : pickRandom
         ? 'time by arena'
         : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
     swapText(q('.lobby-mode'), card?.name ?? mode);
@@ -287,12 +287,12 @@ export function startMainMenu(root: HTMLElement): void {
     const [w, d] = royaleMode ? [650, 650] : footprint(a.level);
     swapText(
       q('.lobby-map-text'),
-      random ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
+      pickRandom ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
     );
     const img = q<HTMLImageElement>('.lobby-map-img');
-    img.hidden = random;
+    img.hidden = pickRandom;
     const src = thumbs.get(a.level.id) ?? '';
-    if (!random && img.getAttribute('src') !== src) {
+    if (!pickRandom && img.getAttribute('src') !== src) {
       img.src = src;
       img.classList.remove('swap');
       void img.offsetWidth;
@@ -307,9 +307,9 @@ export function startMainMenu(root: HTMLElement): void {
       royaleMode
         ? `${where} · you + ${a.brawlBots} ${title(bot)} bots · last one standing`
         : brawl
-          ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
+          ? `${where} · ${pickRandom ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
           : tdm
-            ? `${where} · ${random ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
+            ? `${where} · ${pickRandom ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
             : `${where} · 1 vs 1 · ${title(bot)} bot`,
     );
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
@@ -319,9 +319,13 @@ export function startMainMenu(root: HTMLElement): void {
       el.hidden = (el.dataset.view === 'practice') !== (mode === 'practice');
     });
     menu.querySelectorAll<HTMLElement>('[data-arena]').forEach((el) => {
-      const on = random ? el.dataset.arena === RANDOM : el.dataset.arena === a.level.id;
+      const on = pickRandom ? el.dataset.arena === RANDOM : el.dataset.arena === a.level.id;
       el.classList.toggle('active', on);
-      if (el.dataset.modes) el.hidden = !el.dataset.modes.split(' ').includes(fightOf(mode));
+      if (el.dataset.modes) {
+        el.hidden = !el.dataset.modes
+          .split(' ')
+          .includes(mode === 'royale' ? 'royale' : fightOf(mode));
+      }
     });
     menu.querySelectorAll<HTMLElement>('[data-bot]').forEach((el) => {
       el.classList.toggle('active', el.dataset.bot === bot);

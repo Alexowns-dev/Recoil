@@ -57,7 +57,12 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
         <b>${a.name}</b><small>${a.size} · ${w}×${d} m · ${a.mood}</small>
       </button>`;
   });
-  cards.push(`<button class="arena-card random" data-arena="${RANDOM}" style="--mood:#c9c2b2">
+  // The Battle Royale island (v4 M36): its own card, only in that mode.
+  cards.push(`<button class="arena-card" data-arena="royale" data-modes="royale" style="--mood:#c58cff">
+        <img alt="" class="loading" src="${thumbs.get('royale') ?? ''}">
+        <b>Halcyon Isle</b><small>Island · 650×650 m · 21 places</small>
+      </button>`);
+  cards.push(`<button class="arena-card random" data-arena="${RANDOM}" data-modes="duel brawl tdm" style="--mood:#c9c2b2">
       <span class="random-mark">?</span>
       <b>Random</b><small>A different arena each time</small>
     </button>`);

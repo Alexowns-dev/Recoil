@@ -9,7 +9,8 @@ import {
 import type { LevelDef } from '../sim/types';
 import { useGrading } from '../render/grading';
 import { setSurfaceSetup, updateLevelMaterial } from '../render/levelMaterial';
-import { prebakeLevel } from '../render/prebake';
+import { prebakeChunks } from '../render/chunks';
+import { prebakeLevel as prebakeArena } from '../render/prebake';
 import type { QualityPreset } from '../render/quality';
 import { buildWorldScene, type WorldScene } from '../render/scene';
 import { activeStyle, useLevelTheme } from '../render/style';
@@ -22,6 +23,11 @@ interface Prepared {
   radius: number;
   ready: Promise<void>;
   compiled: boolean;
+}
+
+/** The light bake of any level: an arena in one piece, a big map (the island) chunk by chunk. */
+function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
+  return level.chunk ? prebakeChunks(level, texel) : prebakeArena(level, texel);
 }
 
 /** px of a map's preview picture (16:9), taken by `npm run thumbs`. */
@@ -137,8 +143,9 @@ export class MenuPreview {
     if (activeStyle().world) useGrading(this.renderer, theme);
     const world = buildWorldScene(this.renderer, level, this.quality);
     const u = world.levelMaterial.uniforms;
-    if (u.uFogNear) u.uFogNear.value = 90;
-    if (u.uFogFar) u.uFogFar.value = 320;
+    // The island (v4 M36 playtest: "the map is not shown") is seen from much further out.
+    if (u.uFogNear) u.uFogNear.value = level.chunk ? 260 : 90;
+    if (u.uFogFar) u.uFogFar.value = level.chunk ? 480 : 320;
     world.scene.traverse((o) => {
       const m = (o as Mesh).material as Material | Material[] | undefined;
       for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
@@ -150,7 +157,8 @@ export class MenuPreview {
     const prepared: Prepared = {
       id: level.id,
       world,
-      radius: Math.max(w, d) * 0.62 + 18,
+      // The island: an orbit over the town in the middle, the rest fading into the haze.
+      radius: level.chunk ? 230 : Math.max(w, d) * 0.62 + 18,
       ready: Promise.resolve(),
       compiled: false,
     };
