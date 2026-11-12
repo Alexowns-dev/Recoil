@@ -36,6 +36,7 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
   (`artifacts/royale-map.png`; `-- --nav` adds the bot graph)
 - Island: `?level=royale`, `&at=<place id>` starts at a place, `&mode=brawl&bots=30` adds bots
 - Battle Royale: `?level=royale&mode=royale&bot=hard` (v4 M34; `&bots=<n>` changes the 30 bots)
+- `npm run royales`: whole Battle Royale matches without a player (length, outs, pickups, ms/tick)
 - `npm run roomcost`: CPU and bandwidth per online room, per arena
 - `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it
 - Friends list: no accounts, `DATA_DIR` keeps `friends.json` (`src/server/friends/`)

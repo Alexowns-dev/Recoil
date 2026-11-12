@@ -25,14 +25,14 @@ Current state, decisions, known issues, next step. The full story milestone by m
   21 places, 77 lift pads, 315 loot spots, built on first use. Chunked rendering
   (`src/render/chunks.ts`), bot graph of 2439 waypoints, lazy sight and heap paths above 512
   waypoints. 31 fighters: 0.72 ms per tick. First visit 4.0 s, again 1.05 s; JS heap 204 MB.
-- **M34 (Battle Royale mode), awaiting the user's test:** `?level=royale&mode=royale` or the
-  "Battle Royale" card in the menu. Sky island 220 m over the town (`LevelDef.sky`), walk off,
-  glide (20 m/s across, 12 down, crouch dives at 32), untouchable until landing. One life, start
-  with the pistol; guns picked up by walking over them if new or a better tier (blue x1.15
-  damage x1.25 magazine, gold x1.3 / x1.5). Zone: 75 s, then 6 phases of 45 s shrink + 35 s
-  hold, 2 HP/s + 3 per phase. Code: `src/game/modes/royale*.ts`, `royaleSetup.ts`,
-  `ui/royaleHud.ts`, `render/royaleView.ts`. Bots still play Brawl on the ground: 30 hard bots
-  finish a match in about 2 min, before the zone matters (M35).
+- **Battle Royale (M34 + M35), awaiting the user's test:** `?level=royale&mode=royale` or the
+  menu card. Sky island 220 m up, glide (20 m/s, 12 down, crouch 32), untouchable until landing.
+  One life, pistol start, guns picked up by walking over them (blue 1.25x damage / 1.5x magazine
+  / 0.85x reload, gold 1.5x / 2x / 0.65x), better tiers indoors and in hidden spots. Zone: 75 s,
+  6 phases of 45 s shrink + 35 s hold; a gold supply drop at each shrink. Bots: errands (zone,
+  drop, guns, roam), notice opponents within 75 m. `npm run royales`: 31 hard bots finish in
+  about 5 min (3-6), 0-1 zone deaths, 36-49 guns picked up. Code: `src/game/modes/royale*.ts`,
+  `royaleSetup.ts`, `ui/royaleHud.ts`, `render/royaleView.ts`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 714 tests). Full e2e: about 13 min, run it in the foreground
@@ -257,8 +257,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- M34 is done: the user plays Battle Royale and judges landing, loot tiers and zone times.
-  Then M35 (BR bots: look for guns, follow the zone, no hunting across the island) after the OK.
+- M35 is done: the user plays Battle Royale (roofs, loot on the floor, tiers, bots, drops).
+  Then M36 (victory screen, spectating after death) after the user's OK.
 - User follows `docs/VPS-ANLEITUNG.md` step by step, then a real online duel over the internet.
   Fix what comes up; run `npm run roomcost` on the VPS. Afterwards: portfolio link (other session).
 - Still open from before: review of creating/joining rooms, copying a code/link and retrying

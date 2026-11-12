@@ -1900,3 +1900,36 @@ here when the reason behind old code matters.
   calls on the ground.
 - Not done: BR bots (M35), victory screen and spectating (M36). The kill heal of the Brawl
   (+50 HP) also applies in Battle Royale.
+
+### M35 (playtest fixes, Battle Royale bots, more fun) done, awaiting the user's test
+
+- User (2026-11-12, after deploying M34): pitched roofs let you walk and shoot through (they were
+  tiles over a hidden block in the middle third); the tier difference could be bigger; loot more
+  hidden in houses; the loot icons look bad, the gun should lie flat on the floor; more fun; M35.
+- Roofs: `pitchedRoof` (prefabs.ts) stacks 0.25 m hidden steps under the tiles, each as wide as
+  the roof at its top, plus a ridge beam, fascia boards and a chimney on some. A test shoots every
+  house roof from above at five points across and wants a hit within 0.45 m under the tiles.
+- Loot: every room has a spot now (403 spots: 34 open, 278 indoors, 91 hidden or high). Ranks
+  set the odds: open 80/18/2 % grey/blue/gold, indoors 50/38/12, hidden 20/45/35. Tiers: blue
+  1.15 -> 1.25 damage, 1.25 -> 1.5 magazine, new 0.85 reload; gold 1.3 -> 1.5, 1.5 -> 2,
+  new 0.65 reload (a gold sniper kills with a body shot: 105). The guns lie on their side as
+  their own first-person models (merged, vertex colors, one instanced mesh per gun and tier)
+  in grey, blue or gold paint over a soft glow; beams over blue and gold.
+- Bots (`royaleBots.ts`, `Bot.errand`): out of a fight an errand takes over the walk (its own
+  Navigator; the last 3 m straight). Priorities: into the zone (outside, or outside 85 % of the
+  next circle 25 s before it moves), a supply drop within 140 m, a gun it lacks or a better tier
+  within 75 m (score: distance - 18 m per tier - 25 m for a new gun), else roam within 70 m.
+  Found on the way: (1) bots glided only a fifth of the way (their own fighting keys fought the
+  steering): bots now fly straight, the player still steers softly; (2) bots froze: the zone spot
+  was rolled again every half second and they turned back and forth; it is kept while it lies
+  inside; (3) bots landed on roofs and never stepped off (they refuse edges): on an errand down
+  they may; stuck without progress they hop (0.7 s) and replan with another route (2 s).
+  `Bot.sightRange` (75 m in Battle Royale) also limits `visibleCombatTarget`.
+- Fun: a gold SMG or sniper drops by parachute into the next circle at each shrink (10 s fall,
+  gold mark on the minimap); banners for the zone closing, ten left, top five, final three and
+  final two.
+- `npm run royales` (3 matches, 31 hard bots): 4:56-5:17, 26-29 kills, 1 zone death each,
+  36-49 pickups, 2 drops taken, 0.22-0.28 ms per tick. Shorter than the 6-9 min aimed at: with
+  a player in the match it ends when the player is out anyway; slower zone or a shorter sight
+  range would stretch it.
+- All 11 arena fingerprints unchanged; 721 tests, build, 120 browser tests green.
