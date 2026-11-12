@@ -76,6 +76,27 @@ export function loadoutAllows(loadout: number, weapon: number): boolean {
   );
 }
 
+/** `e` carries gun `weapon` (Battle Royale; everyone carries all guns elsewhere). */
+export function owns(e: EntityState, weapon: number): boolean {
+  return ((e.owned >> weapon) & 1) === 1;
+}
+
+/** Damage factor of the held gun's loot tier (v4 M34; 1 for grey and outside Battle Royale). */
+export function tierDamage(e: EntityState, config: GameConfig): number {
+  const t = e.tiers[e.weapon] ?? 0;
+  return t === 2 ? config.rules.royaleGoldDamage : t === 1 ? config.rules.royaleBlueDamage : 1;
+}
+
+/** Rounds in a full magazine of `weapon` for `e` (more for blue and gold loot). */
+export function magazineOf(e: EntityState, weapon: number, config: GameConfig): number {
+  const base = (config.guns[weapon] as GunConfig).magazine;
+  const t = e.tiers[weapon] ?? 0;
+  if (t === 0) return base;
+  return Math.round(
+    base * (t === 2 ? config.rules.royaleGoldMagazine : config.rules.royaleBlueMagazine),
+  );
+}
+
 /**
  * SPEC 5.1 step 2 (M16): weapon choice, reload, aiming down sights and the view kick
  * returning. Runs before `tryFire`, after the view angles are set.
@@ -85,8 +106,10 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   // A class allows the pistol, its gun and the knife; any other request keeps what is held
   // (and a weapon outside the class goes back to the pistol).
   let want = requestedWeapon(cmd.buttons);
-  if (want >= 0 && !loadoutAllows(e.loadout, want)) want = -1;
-  if (want < 0 && !loadoutAllows(e.loadout, e.weapon)) want = WeaponId.pistol;
+  if (want >= 0 && !(loadoutAllows(e.loadout, want) && owns(e, want))) want = -1;
+  if (want < 0 && !(loadoutAllows(e.loadout, e.weapon) && owns(e, e.weapon))) {
+    want = WeaponId.pistol;
+  }
   if (want >= 0 && want < guns.length && want !== e.weapon) {
     e.weapon = want;
     e.switchTicks = secondsToTicks((guns[want] as GunConfig).switchTime);
@@ -101,12 +124,12 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   const reloadPressed =
     (cmd.buttons & Buttons.reload) !== 0 && (e.prevButtons & Buttons.reload) === 0;
   if (e.reloadTicks > 0) {
-    if (--e.reloadTicks === 0) e.ammo[e.weapon] = gun.magazine;
+    if (--e.reloadTicks === 0) e.ammo[e.weapon] = magazineOf(e, e.weapon, config);
   } else if (
     !gun.melee &&
     !config.weapon.infiniteAmmo &&
     e.switchTicks === 0 &&
-    (ammo <= 0 || (reloadPressed && ammo < gun.magazine))
+    (ammo <= 0 || (reloadPressed && ammo < magazineOf(e, e.weapon, config)))
   ) {
     e.reloadTicks = secondsToTicks(gun.reloadTime);
   }

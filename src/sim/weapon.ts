@@ -1,7 +1,7 @@
 import type { BodyExtents } from './collision';
 import { secondsToTicks, type GunConfig } from './config';
 import { hitExtents } from './crouch';
-import { gunSpread, hash01, kickView } from './gun';
+import { gunSpread, hash01, kickView, tierDamage } from './gun';
 import { hitZone, Zone } from './hitZones';
 import { raycastEntity, raycastLevel, rayHit } from './raycast';
 import { hitSolid } from './dynamic';
@@ -228,7 +228,8 @@ function strike(world: World, index: number, gun: GunConfig, share: number): boo
         : zone === Zone.legs
           ? (gun.legDamage ?? gun.damage)
           : gun.damage;
-    target.pendingDamage += Math.round(falloffDamage(gun, base, rayHit.t) * share);
+    const tier = tierDamage(world.entities[index] as EntityState, config);
+    target.pendingDamage += Math.round(falloffDamage(gun, base, rayHit.t) * share * tier);
     target.pendingDamageFrom = index;
   }
   target.pendingImpulse.x += dir.x * gun.impactImpulse * share;

@@ -233,6 +233,21 @@ export interface RulesConfig {
   tdmRespawnDelay: number;
   /** HP a kill gives back (v3 M31 playtest; Team Deathmatch and Brawl, up to `maxHp`). */
   killHeal: number;
+  /** Battle Royale (v4 M34): damage and magazine factors of blue (1) and gold (2) loot. */
+  royaleBlueDamage: number;
+  royaleGoldDamage: number;
+  royaleBlueMagazine: number;
+  royaleGoldMagazine: number;
+  /** s on the sky island before everyone left on it is thrown off. */
+  royaleDropTime: number;
+  /** Zone: s until it first shrinks, s per shrink, s it holds between, number of shrinks. */
+  royaleZoneStart: number;
+  royaleZoneShrink: number;
+  royaleZoneHold: number;
+  royaleZonePhases: number;
+  /** HP per second outside the zone in the first phase, and added per later phase. */
+  royaleZoneDamage: number;
+  royaleZoneDamageStep: number;
 }
 
 export interface GameConfig {
@@ -473,6 +488,17 @@ export const defaultConfig: GameConfig = {
     tdmDuration: 480,
     tdmRespawnDelay: 2.5,
     killHeal: 50,
+    royaleBlueDamage: 1.15,
+    royaleGoldDamage: 1.3,
+    royaleBlueMagazine: 1.25,
+    royaleGoldMagazine: 1.5,
+    royaleDropTime: 30,
+    royaleZoneStart: 75,
+    royaleZoneShrink: 45,
+    royaleZoneHold: 35,
+    royaleZonePhases: 6,
+    royaleZoneDamage: 2,
+    royaleZoneDamageStep: 3,
   },
 };
 

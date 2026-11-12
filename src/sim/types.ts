@@ -292,6 +292,12 @@ export interface EntityState {
   weapon: number;
   /** A round's only weapon (`WeaponId`, M21: picked before a duel), -1 = free choice. */
   loadout: number;
+  /**
+   * Battle Royale (v4 M34): bit per `WeaponId` of the guns carried (all bits set elsewhere),
+   * and each gun's loot tier (0 grey, 1 blue, 2 gold). Not hashed, not sent online.
+   */
+  owned: number;
+  tiers: number[];
   /** Ticks until the newly selected weapon is ready. */
   switchTicks: number;
   /** Aim-down-sights progress in ticks (0 = hip, the gun's ADS ticks = fully aimed). */

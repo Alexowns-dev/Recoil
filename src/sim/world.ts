@@ -121,6 +121,8 @@ export function createEntity(
     fireCooldownTicks: 0,
     weapon: 0,
     loadout: -1,
+    owned: ALL_GUNS,
+    tiers: [0, 0, 0, 0],
     switchTicks: 0,
     adsTicks: 0,
     reloadTicks: 0,
@@ -140,6 +142,9 @@ export function createEntity(
     pendingDamageFrom: -1,
   };
 }
+
+/** `EntityState.owned` of a fighter that carries every gun. */
+export const ALL_GUNS = (1 << WEAPON_COUNT) - 1;
 
 export function addEntity(world: World, pos: Readonly<Vec3>, yaw = 0): EntityState {
   const w = world.config.weapon;
@@ -190,6 +195,8 @@ export function resetEntity(
   e.adsTicks = 0;
   e.reloadTicks = 0;
   if (guns) for (let i = 0; i < e.ammo.length; i++) e.ammo[i] = guns[i]?.magazine ?? 0;
+  e.owned = ALL_GUNS;
+  for (let i = 0; i < e.tiers.length; i++) e.tiers[i] = 0;
   e.punchPitch = 0;
   e.punchYaw = 0;
   e.ticksSinceShot = 0;
