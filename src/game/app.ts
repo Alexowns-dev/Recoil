@@ -91,8 +91,8 @@ const VOID_FALL_SPEED = 12;
 const VOID_FADE = 10;
 
 /** `?mode=`: a duel arena played as a Brawl or a Team Deathmatch (else a duel). */
-function fightParam(mode: string | null): 'duel' | 'brawl' | 'tdm' {
-  return mode === 'brawl' || mode === 'tdm' ? mode : 'duel';
+function fightParam(mode: string | null): 'duel' | 'brawl' | 'tdm' | 'royale' {
+  return mode === 'brawl' || mode === 'tdm' || mode === 'royale' ? mode : 'duel';
 }
 
 function botLabel(level: string): string {
@@ -210,6 +210,7 @@ export function startApp(
   // The radar (v2 M27) in fights: duels, Brawl, online.
   const fight = modes.duel || modes.brawl || modes.tdm || online;
   const minimap = fight ? new Minimap(hudEl, level, modes.isTeammate) : null;
+  if (minimap && modes.royale) minimap.zone = modes.royale.zone;
   if (minimap) {
     const before = session.onShot;
     session.onShot = (shot) => {
@@ -366,6 +367,12 @@ export function startApp(
     modes.brawl && modes.brawlNames && flowWanted
       ? new BrawlFlow(root, {
           subtitle: `${levelName(level)} · vs ${modes.brawl.botCount} ${botLabel(parseBotLevel(botParam))} bots`,
+          ...(modes.royale
+            ? {
+                title: 'Battle Royale',
+                intro: `Everyone starts on the sky island: walk off the edge, glide down with the keys, crouch to dive. You land with the pistol only: walk over guns to pick them up (<b style="color:#4aa3ff">blue</b> and <b style="color:#ffc94a">gold</b> hit harder and hold more). One life. The zone shrinks and hurts outside. Be the last one standing.`,
+              }
+            : {}),
           kills: config.rules.brawlKills,
           names: modes.brawlNames,
           startRound: () => restart(),
@@ -516,11 +523,13 @@ export function startApp(
     root,
     online
       ? `Online duel · ${levelName(level)}`
-      : modes.brawl
-        ? `Brawl · ${levelName(level)}`
-        : modes.tdm
-          ? `Team Deathmatch · ${levelName(level)}`
-          : levelName(level),
+      : modes.royale
+        ? `Battle Royale · ${levelName(level)}`
+        : modes.brawl
+          ? `Brawl · ${levelName(level)}`
+          : modes.tdm
+            ? `Team Deathmatch · ${levelName(level)}`
+            : levelName(level),
     {
       resume: () => {
         audioEngine.unlock(); // browsers only allow audio after a user gesture

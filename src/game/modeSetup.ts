@@ -14,6 +14,8 @@ import type { Hud } from '../ui/hud';
 import { DuelMatch } from './duelMatch';
 import type { BrawlMatch } from './brawlMatch';
 import { createBrawlSetup } from './brawlSetup';
+import { createRoyaleSetup } from './royaleSetup';
+import type { RoyaleMode } from './modes/royale';
 import type { TdmMatch } from './tdmMatch';
 import { createTdmSetup } from './tdmSetup';
 import type { TdmScore } from './modes/tdm';
@@ -44,6 +46,8 @@ export interface ModeSetup {
   aim: AimTrainingMode | null;
   /** Brawl (v2 M24): everyone against everyone. */
   brawl?: BrawlMatch | null;
+  /** Battle Royale rules on the Brawl match (v4 M34). */
+  royale?: RoyaleMode | null;
   brawlNames?: BrawlNames;
   /** Own figure colors per entity (Brawl bots). */
   figureColors?: ReadonlyMap<number, number>;
@@ -98,9 +102,12 @@ export function createModeSetup(
   audio: GameAudio,
   botLevel: BotLevel,
   aimMode: AimMode = 'flick',
-  fight: 'duel' | 'brawl' | 'tdm' = 'duel',
+  fight: 'duel' | 'brawl' | 'tdm' | 'royale' = 'duel',
 ): ModeSetup {
   applyArenaRoundTimes(config, level.id);
+  if (fight === 'royale' && level.duel && level.sky) {
+    return createRoyaleSetup(level, config, scene, root, hud, botLevel);
+  }
   if (fight === 'brawl' && level.duel) return createBrawlSetup(level, config, root, hud, botLevel);
   if (fight === 'tdm' && level.duel) return createTdmSetup(level, config, root, hud, botLevel);
   // A big map without a fight picked (v4 M33) is walked alone: no duel on an island.

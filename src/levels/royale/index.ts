@@ -108,6 +108,45 @@ const ROADS: readonly (readonly (readonly [number, number])[])[] = [
   ],
 ];
 
+/** The sky island (v4 M34): a floating plaza high over the town, the start of every match. */
+export const SKY = { x: 0, y: 220, z: 20, half: 16 };
+
+function skyIsland(kit: Kit): void {
+  const { x, y, z, half: h } = SKY;
+  const f = kit.frame(x, z);
+  const top = (
+    x0: number,
+    z0: number,
+    x1: number,
+    z1: number,
+    y0: number,
+    y1: number,
+    color: number,
+  ): void => {
+    // Casts no shadow: the town 220 m below stays in the sun, and its bake stays small.
+    kit.boxes.push({
+      min: { x: x + x0, y: y0, z: z + z0 },
+      max: { x: x + x1, y: y1, z: z + z1 },
+      material: 'platform',
+      color,
+      topColor: color,
+      look: 'stone',
+      noShadow: true,
+    });
+  };
+  top(-h, -h, h, h, y - 1.2, y, 0xdcc7a4);
+  // Rock underneath, and four glowing posts at the corners to aim the jump.
+  f.lump(-h + 1, y - 22, -h + 1, h - 1, y - 2, h - 1, 0x8a8f72);
+  for (const [px, pz] of [
+    [-h + 1, -h + 1],
+    [h - 1, -h + 1],
+    [-h + 1, h - 1],
+    [h - 1, h - 1],
+  ] as const) {
+    f.slab(px - 0.3, y, pz - 0.3, px + 0.3, y + 2.4, pz + 0.3, 0xffd88a, 0xffc85a);
+  }
+}
+
 let made: LevelDef | null = null;
 
 /**
@@ -147,6 +186,7 @@ export function royale(): LevelDef {
   oddities(kit);
   scatter(kit);
   groundBoxes(kit);
+  skyIsland(kit);
 
   // Loot only where a body can stand: a crate or a tree may have taken a room's spot.
   indexBoxes(kit.boxes);
@@ -177,8 +217,10 @@ export function royale(): LevelDef {
     pads: kit.pads,
     places: kit.places,
     loot,
-    spawn,
+    // Walking the island alone starts on the sky island too: jump off and glide down.
+    spawn: { x: SKY.x, y: SKY.y, z: SKY.z + 6 },
     spawnYaw: 0,
+    sky: SKY,
     killY: -8,
     dummies: [],
     get duel(): DuelDef {

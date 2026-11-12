@@ -240,6 +240,10 @@ export interface RulesConfig {
   royaleGoldMagazine: number;
   /** s on the sky island before everyone left on it is thrown off. */
   royaleDropTime: number;
+  /** Gliding down from the sky island: m/s across, m/s down, m/s down while diving (crouch). */
+  royaleGlideSpeed: number;
+  royaleGlideFall: number;
+  royaleDiveFall: number;
   /** Zone: s until it first shrinks, s per shrink, s it holds between, number of shrinks. */
   royaleZoneStart: number;
   royaleZoneShrink: number;
@@ -493,6 +497,9 @@ export const defaultConfig: GameConfig = {
     royaleBlueMagazine: 1.25,
     royaleGoldMagazine: 1.5,
     royaleDropTime: 30,
+    royaleGlideSpeed: 20,
+    royaleGlideFall: 12,
+    royaleDiveFall: 32,
     royaleZoneStart: 75,
     royaleZoneShrink: 45,
     royaleZoneHold: 35,

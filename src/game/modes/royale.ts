@@ -1,0 +1,266 @@
+import { secondsToTicks, WeaponId, type RulesConfig } from '../../sim/config';
+import { hash01 } from '../../sim/gun';
+import {
+  Buttons,
+  SimEventKind,
+  type DuelDef,
+  type EntityState,
+  type SimEvent,
+} from '../../sim/types';
+import type { Session } from '../session';
+import { BrawlMode, type BrawlScore } from './brawl';
+import { RoyaleLoot, type LootItem } from './royaleLoot';
+import { RoyaleZone } from './royaleZone';
+
+/** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
+export const Stage = { sky: 0, drop: 1, ground: 2 } as const;
+
+/** s: a ring-out (a fall into the sea) counts for whoever hit the faller this recently. */
+const RING_OUT_CREDIT = 5;
+/** s between two zone hits (half the HP per second each). */
+const ZONE_EVERY = 0.5;
+/** m around its landing spot at which a gliding bot dives. */
+const DIVE_NEAR = 30;
+/** Share of the gap to the wished glide velocity closed per tick. */
+const GLIDE_STEER = 0.08;
+/** m under the sky island's top below which a fighter is over the map. */
+const SKY_DEPTH = 10;
+/** m around the middle of the island the first zone reaches. */
+const ZONE_RADIUS = 380;
+
+/**
+ * Battle Royale (v4 M34): everyone starts on the sky island high above the map, jumps off
+ * (bots at rolled times, everyone left after \`royaleDropTime\`), glides down steering with
+ * the keys (crouch dives) and lands untouchable. On the ground: one life, guns picked up by
+ * walking over them (only the pistol at the start), a zone that shrinks in phases and hurts
+ * outside. The last one standing wins. Places count from the back as fighters fall.
+ * Deterministic: everything rolls from the seed and the tick.
+ */
+export class RoyaleMode extends BrawlMode {
+  readonly loot = new RoyaleLoot();
+  readonly zone: RoyaleZone;
+  readonly stage: number[] = [];
+  /** Place of each fighter once out (1 = winner), 0 while in. */
+  readonly place: number[] = [];
+  alive = 0;
+  /** The match ends when the player is out (false: headless runs end with one left). */
+  endOnPlayerDeath = true;
+  /** Someone picked up a gun. */
+  onLoot: ((entity: number, item: LootItem) => void) | null = null;
+  private readonly leaveAt: number[] = [];
+  private readonly targetX: number[] = [];
+  private readonly targetZ: number[] = [];
+  private startTick = 0;
+
+  constructor(arena: DuelDef, seed: number, rules: RulesConfig) {
+    super(arena, seed);
+    this.zone = new RoyaleZone(rules);
+  }
+
+  override ticksLeft(): number {
+    return this.zone.ticksToNext < 0 ? 0 : this.zone.ticksToNext;
+  }
+
+  /** Standings: those still in first, then by place; kills break ties. */
+  override ranking(): BrawlScore[] {
+    const key = (s: BrawlScore): number => this.place[s.entity] || 0;
+    return [...this.scores].sort(
+      (a, b) => key(a) - key(b) || b.kills - a.kills || a.entity - b.entity,
+    );
+  }
+
+  /** Ticks left on the sky island (0 once everyone is thrown off). */
+  dropTicksLeft(now: number): number {
+    return Math.max(0, this.startTick + secondsToTicks(this.zone.rules.royaleDropTime) - now);
+  }
+
+  override reset(session: Session): void {
+    const { world, level } = session;
+    this.finished = false;
+    this.endTick = world.tick + secondsToTicks(3600);
+    this.startTick = world.tick;
+    this.scores.length = 0;
+    this.version++;
+    const fighters = this.fighters(session);
+    this.alive = fighters.length;
+    const sky = level.sky ?? { x: level.spawn.x, y: level.spawn.y, z: level.spawn.z, half: 8 };
+    const places = level.places ?? [];
+    const drop = secondsToTicks(world.config.rules.royaleDropTime);
+    const cols = Math.ceil(Math.sqrt(fighters.length));
+    fighters.forEach((e, i) => {
+      this.scores.push({ entity: e, kills: 0, deaths: 0 });
+      this.lastHitBy[e] = -1;
+      this.lastHitAt[e] = -1e9;
+      this.place[e] = 0;
+      this.stage[e] = Stage.sky;
+      // A grid on the island's top, everyone facing outward from its middle.
+      const gx = (i % cols) / Math.max(1, cols - 1) - 0.5;
+      const gz = Math.floor(i / cols) / Math.max(1, cols - 1) - 0.5;
+      const span = (sky.half - 3) * 2;
+      const x = sky.x + gx * span;
+      const z = sky.z + gz * span;
+      const yaw = Math.atan2(-(x - sky.x), -(z - sky.z));
+      session.respawnAt(e, { x, y: sky.y, z }, Number.isFinite(yaw) ? yaw : 0);
+      const ent = world.entities[e] as EntityState;
+      ent.owned = (1 << WeaponId.pistol) | (1 << WeaponId.knife);
+      ent.weapon = WeaponId.pistol;
+      ent.invulnerable = true;
+      // Bots jump at rolled times toward a rolled place; the player when it walks off.
+      const place = places[Math.floor(hash01(this.seed, e, 21) * places.length)];
+      const a = hash01(this.seed, e, 22) * Math.PI * 2;
+      const d = (place?.radius ?? 0) * 0.6 * hash01(this.seed, e, 23);
+      this.targetX[e] = (place?.pos.x ?? 0) + Math.cos(a) * d;
+      this.targetZ[e] = (place?.pos.z ?? 0) + Math.sin(a) * d;
+      this.leaveAt[e] =
+        e === 0
+          ? -1
+          : world.tick +
+            secondsToTicks(2) +
+            Math.floor(hash01(this.seed, e, 24) * Math.max(1, drop - secondsToTicks(4)));
+      this.onRespawn?.(e, ent.yaw);
+    });
+    this.loot.reset(level.loot ?? [], this.seed);
+    this.zone.reset(
+      world.tick,
+      { x: sky.x, z: sky.z, r: ZONE_RADIUS },
+      this.arena.waypoints,
+      this.seed,
+    );
+  }
+
+  override afterTick(session: Session): void {
+    if (this.finished) return;
+    const { world, level } = session;
+    const config = world.config;
+    const sky = level.sky ?? { x: 0, y: 0, z: 0, half: 8 };
+    this.zone.update(world.tick);
+
+    for (let i = 0; i < world.eventCount; i++) {
+      const ev = world.events[i] as SimEvent;
+      if (ev.kind === SimEventKind.damage && ev.other >= 0 && ev.other !== ev.entity) {
+        this.lastHitBy[ev.entity] = ev.other;
+        this.lastHitAt[ev.entity] = world.tick;
+      }
+      if (ev.kind !== SimEventKind.kill || !this.isFighter(ev.entity)) continue;
+      const killer = this.isFighter(ev.other) && ev.other !== ev.entity ? ev.other : -1;
+      this.out(session, ev.entity, killer, killer >= 0 ? 'kill' : 'zone');
+    }
+
+    const throwAll = world.tick >= this.startTick + secondsToTicks(config.rules.royaleDropTime);
+    const zoneTick = world.tick % secondsToTicks(ZONE_EVERY) === 0;
+    for (const s of this.scores) {
+      const e = s.entity;
+      const ent = world.entities[e] as EntityState;
+      if (!ent.alive) continue;
+      if (ent.pos.y < level.killY) {
+        ent.alive = false;
+        const by = this.lastHitBy[e] as number;
+        const recent =
+          world.tick - (this.lastHitAt[e] as number) <= secondsToTicks(RING_OUT_CREDIT);
+        this.out(session, e, recent && by >= 0 ? by : -1, recent && by >= 0 ? 'ringOut' : 'fall');
+        continue;
+      }
+      const stage = this.stage[e] as number;
+      if (stage === Stage.sky) {
+        const leave = this.leaveAt[e] as number;
+        if ((leave >= 0 && world.tick >= leave) || throwAll) this.leap(ent, e, sky);
+        else if (!ent.onGround && ent.pos.y < sky.y - 3) this.stage[e] = Stage.drop;
+      } else if (stage === Stage.drop) {
+        const onMap = ent.pos.y < sky.y - SKY_DEPTH;
+        if (ent.onGround && !onMap) {
+          // Back on the sky island (a recoil jump off and on again): still waiting there.
+          this.stage[e] = Stage.sky;
+        } else if (onMap && (ent.onGround || ent.vel.y > 0)) {
+          // Landed, or a pad on the map threw it (no more steering: it would miss the ledge).
+          this.stage[e] = Stage.ground;
+          ent.invulnerable = false;
+        } else this.glide(session, ent, e);
+      } else {
+        const item = this.loot.pickUp(ent, config);
+        if (item) this.onLoot?.(e, item);
+        if (zoneTick && this.zone.outside(ent.pos.x, ent.pos.z)) {
+          ent.pendingDamage += Math.round(this.zone.damage() * ZONE_EVERY);
+          ent.pendingDamageFrom = -1;
+        }
+      }
+    }
+    if (this.alive <= 1 || (this.endOnPlayerDeath && this.place[0] !== 0)) this.finish();
+  }
+
+  /** Off the edge of the sky island toward its landing spot (bots; everyone at the end). */
+  private leap(
+    ent: EntityState,
+    e: number,
+    sky: { x: number; y: number; z: number; half: number },
+  ): void {
+    let dx = (this.targetX[e] as number) - sky.x;
+    let dz = (this.targetZ[e] as number) - sky.z;
+    if (e === 0 || Math.hypot(dx, dz) < 1) {
+      dx = -Math.sin(ent.yaw);
+      dz = -Math.cos(ent.yaw);
+    }
+    const len = Math.hypot(dx, dz) || 1;
+    ent.pos.x = sky.x + (dx / len) * (sky.half + 1.5);
+    ent.pos.z = sky.z + (dz / len) * (sky.half + 1.5);
+    ent.pos.y = sky.y - 1;
+    ent.vel.x = (dx / len) * 8;
+    ent.vel.z = (dz / len) * 8;
+    ent.vel.y = 0;
+    ent.onGround = false;
+    this.stage[e] = Stage.drop;
+    if (e === 0) {
+      this.targetX[e] = ent.pos.x;
+      this.targetZ[e] = ent.pos.z;
+    }
+  }
+
+  /** Gliding: the keys (bots: their landing spot) steer across, crouch dives. */
+  private glide(session: Session, ent: EntityState, e: number): void {
+    const rules = session.world.config.rules;
+    let wx = 0;
+    let wz = 0;
+    let dive = false;
+    if (e === 0 || !session.command(e)) {
+      const cmd = session.command(e);
+      if (cmd) {
+        const fx = -Math.sin(ent.yaw);
+        const fz = -Math.cos(ent.yaw);
+        wx = fx * cmd.moveZ + -fz * cmd.moveX;
+        wz = fz * cmd.moveZ + fx * cmd.moveX;
+        dive = (cmd.buttons & Buttons.crouch) !== 0;
+      }
+    } else {
+      wx = (this.targetX[e] as number) - ent.pos.x;
+      wz = (this.targetZ[e] as number) - ent.pos.z;
+      dive = Math.hypot(wx, wz) < DIVE_NEAR;
+      if (dive) wx = wz = 0;
+    }
+    const len = Math.hypot(wx, wz);
+    const speed = len > 1e-6 ? rules.royaleGlideSpeed / len : 0;
+    ent.vel.x += (wx * speed - ent.vel.x) * GLIDE_STEER;
+    ent.vel.z += (wz * speed - ent.vel.z) * GLIDE_STEER;
+    const fall = dive ? rules.royaleDiveFall : rules.royaleGlideFall;
+    if (ent.vel.y < -fall) ent.vel.y = -fall;
+  }
+
+  private out(
+    session: Session,
+    e: number,
+    killer: number,
+    reason: 'kill' | 'ringOut' | 'fall' | 'zone',
+  ): void {
+    if (this.place[e] !== 0) return;
+    this.place[e] = this.alive;
+    this.alive--;
+    this.score(session.world, killer, e, reason);
+  }
+
+  private finish(): void {
+    // The last one standing wins; if the player fell first, the others are still in (0).
+    if (this.alive <= 1)
+      for (const s of this.scores) if (this.place[s.entity] === 0) this.place[s.entity] = 1;
+    this.finished = true;
+    this.version++;
+    this.onFinish?.(this.ranking());
+  }
+}

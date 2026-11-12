@@ -12,7 +12,7 @@ import { formatTicks } from './raceHud';
  */
 
 export const RANDOM = 'random';
-export const MODES = ['duel', 'brawl', 'tdm', 'practice'] as const;
+export const MODES = ['duel', 'brawl', 'tdm', 'royale', 'practice'] as const;
 export type MenuMode = (typeof MODES)[number];
 
 /** Map card accent per arena mood. */
@@ -69,6 +69,12 @@ export const MODE_CARDS: { mode: MenuMode | null; name: string; text: string; co
   { mode: 'duel', name: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
   { mode: 'brawl', name: 'Brawl', text: 'Free for all · first to 20', color: '#ff6a3d' },
   { mode: 'tdm', name: 'Team Deathmatch', text: '4 vs 4 · first to 50', color: '#5fb4ff' },
+  {
+    mode: 'royale',
+    name: 'Battle Royale',
+    text: 'You + 30 bots · last one standing',
+    color: '#c58cff',
+  },
   { mode: 'practice', name: 'Practice', text: 'Playground · time trials · aim', color: '#8fe07a' },
 ];
 

@@ -60,9 +60,11 @@ export class BrawlMatch {
     readonly botCount: number,
     private readonly seed: number,
     playerBot?: BotDifficulty,
+    /** Another set of rules on the same match (Battle Royale, v4 M34). */
+    mode?: (arena: DuelDef, seed: number) => BrawlMode,
   ) {
     const arena = level.duel as DuelDef;
-    this.mode = new BrawlMode(arena, seed);
+    this.mode = mode ? mode(arena, seed) : new BrawlMode(arena, seed);
     config.weapon.infiniteAmmo = false;
     config.movement.infiniteSlides = false; // slides cost charges in fights
     config.movement.hopFatigue = true; // endless bunny hops weaken

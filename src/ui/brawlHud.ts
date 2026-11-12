@@ -108,7 +108,14 @@ export class BrawlHud {
     const now = performance.now() / 1000;
     const line = document.createElement('div');
     line.className = `feed-line${killer === 0 ? ' mine' : victim === 0 ? ' me' : ''}`;
-    const how = reason === 'kill' ? weapon : reason === 'ringOut' ? 'ring-out' : 'fell';
+    const how =
+      reason === 'kill'
+        ? weapon
+        : reason === 'ringOut'
+          ? 'ring-out'
+          : reason === 'zone'
+            ? 'zone'
+            : 'fell';
     const who = (e: number): string =>
       `<b style="color:${this.names.color(e)}">${this.names.name(e)}</b>`;
     line.innerHTML =

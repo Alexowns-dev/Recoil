@@ -49,6 +49,11 @@ export class Session {
     this.cmds[index] = cmd;
   }
 
+  /** The command entity `index` ran in the last tick (null before its first). */
+  command(index: number): InputCmd | null {
+    return this.cmds[index] ?? null;
+  }
+
   /** Runs one tick with the player's command (stamped with the current tick). */
   tick(cmd: InputCmd): void {
     this.syncPrev();

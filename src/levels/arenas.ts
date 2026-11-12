@@ -5,6 +5,7 @@ import { duel3 } from './duel3';
 import { foundry } from './foundry';
 import { freighter } from './freighter';
 import { hollowFarm } from './hollowFarm';
+import { royale } from './royale';
 import { skylineHotel } from './skylineHotel';
 
 /** The fights a map is made for (v3 M28: the big ones host Team Deathmatch). */
@@ -94,6 +95,24 @@ export const ARENAS: readonly ArenaInfo[] = [
     modes: ['duel', 'brawl', 'tdm'],
   },
 ];
+
+/**
+ * The Battle Royale island (v4 M34) as a menu entry. Not one of `ARENAS`: the menu warms
+ * and bakes every arena behind it, and the island is far too big for that. Its level is
+ * built only when asked for.
+ */
+export const ROYALE_INFO: ArenaInfo = {
+  get level(): LevelDef {
+    return royale();
+  },
+  name: 'Halcyon Isle',
+  size: 'Huge',
+  mood: 'Noon',
+  blurb:
+    'An island of 21 places: a town, a port, a castle in the snow, a pyramid in the dunes. Jump from the sky island, find guns, outlast the zone.',
+  brawlBots: 30,
+  modes: [],
+};
 
 /** The arenas made for `mode`. */
 export function arenasFor(mode: ArenaMode): ArenaInfo[] {

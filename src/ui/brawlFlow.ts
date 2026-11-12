@@ -10,6 +10,9 @@ export interface BrawlFlowDeps {
   subtitle: string;
   kills: number;
   names: BrawlNames;
+  /** Another mode on the Brawl flow (Battle Royale): its title and intro. */
+  title?: string;
+  intro?: string;
   startRound: () => void;
   requestLock: () => void;
   releaseLock: () => void;
@@ -65,8 +68,8 @@ export class BrawlFlow {
     this.root.innerHTML = `
       <div class="flow-panel">
         <div class="flow-kicker">${this.deps.subtitle}</div>
-        <h2 class="flow-title">Brawl</h2>
-        ${showModeIntro('brawl') ? `<p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>` : ''}
+        <h2 class="flow-title">${this.deps.title ?? 'Brawl'}</h2>
+        ${this.deps.intro ? `<p class="flow-intro">${this.deps.intro}</p>` : showModeIntro('brawl') ? `<p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>` : ''}
         <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button></div>
       </div>`;
   }

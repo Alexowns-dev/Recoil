@@ -4,13 +4,15 @@ test('island: loads in chunks, the player stands and walks in town (v4 M33)', as
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
-  await page.goto('/?test=1&level=royale');
+  await page.goto('/?test=1&level=royale&at=brightwater');
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5, null, { timeout: 90_000 });
   // No duel on the island without a fight picked: the player walks it alone.
   await expect(page.locator('.duel-top')).toHaveCount(0);
   const state = await page.evaluate(() => {
     const hook = window.__kickflip!;
     hook.setManual(true);
+    // On the plaza, facing an open street (north).
+    hook.setPlayer({ pos: { x: 9, y: 0, z: 31 }, vel: { x: 0, y: 0, z: 0 } });
     const stand = hook.step({}, 30);
     const walk = hook.step({ moveZ: 1 }, 120);
     return { stand, walk, drawCalls: hook.drawCalls, colors: hook.sampleDistinctColors() };
@@ -66,4 +68,41 @@ test('island: a Brawl with 30 bots runs (v4 M33)', async ({ page }) => {
   expect(moved).toBeGreaterThan(20);
   await page.screenshot({ path: 'artifacts/m33-island-brawl.png' });
   expect(errors).toEqual([]);
+});
+
+test('battle royale: sky island, glide, land, HUD (v4 M34)', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.goto('/?test=1&level=royale&mode=royale&bot=easy');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5, null, { timeout: 90_000 });
+  await expect(page.locator('.royale-top')).toContainText('Alive');
+  await expect(page.locator('.royale-hint')).toContainText('Walk off the edge');
+  const start = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    hook.setManual(true);
+    return hook.step({}, 10);
+  });
+  expect(start.pos.y).toBeGreaterThan(200);
+  // Walk off the edge, glide, dive: down on the map in well under a minute.
+  const landed = await page.evaluate(() => {
+    const hook = window.__kickflip!;
+    let p = hook.step({ moveZ: 1 }, 200);
+    for (let i = 0; i < 40 && !p.onGround; i++) p = hook.step({ buttons: 2 }, 60);
+    return p;
+  });
+  expect(landed.onGround).toBe(true);
+  expect(landed.pos.y).toBeLessThan(60);
+  await page.screenshot({ path: 'artifacts/m34-royale.png' });
+  expect(errors).toEqual([]);
+});
+
+test('main menu: Battle Royale card starts the island (v4 M34)', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-click="pick-mode"]').click();
+  await page.locator('button[data-mode="royale"]').click();
+  await expect(page.locator('.play-sub')).toContainText('you + 30');
+  await page.screenshot({ path: 'artifacts/m34-menu.png' });
+  await page.locator('[data-click="play"]').click();
+  await page.waitForURL(/level=royale.*mode=royale/);
 });

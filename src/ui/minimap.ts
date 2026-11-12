@@ -1,4 +1,5 @@
 import type { EntityState, LevelDef, ShotEvent } from '../sim/types';
+import type { Circle } from '../game/modes/royaleZone';
 
 /** px of the radar on screen, m it shows from the middle to the edge. */
 const SIZE = 168;
@@ -86,6 +87,9 @@ export class Minimap {
     }
   }
 
+  /** Battle Royale (v4 M34): the zone now and where it heads, drawn as rings. */
+  zone: { now: Circle; next(): Circle } | null = null;
+
   /** Every shot: the shooter shows on the radar for a moment. */
   noteShot(shot: Readonly<ShotEvent>, now: number): void {
     if (shot.pierced) return;
@@ -126,6 +130,20 @@ export class Minimap {
     g.globalAlpha = 0.9;
     g.drawImage(this.map, 0, 0);
     g.globalAlpha = 1;
+    if (this.zone) {
+      const k = this.imageScale;
+      const ring = (c: Circle, color: string, dash: number[]): void => {
+        g.strokeStyle = color;
+        g.lineWidth = (2.5 * k) / scale;
+        g.setLineDash(dash.map((d) => (d * k) / scale));
+        g.beginPath();
+        g.arc((c.x - this.minX) * k, (c.z - this.minZ) * k, Math.max(0, c.r) * k, 0, Math.PI * 2);
+        g.stroke();
+      };
+      ring(this.zone.next(), 'rgba(255,255,255,0.85)', [6, 5]);
+      ring(this.zone.now, 'rgba(95,180,255,0.95)', []);
+      g.setLineDash([]);
+    }
     g.restore();
     // Dots: teammates always, enemies while their shot is fresh.
     const cos = Math.cos(yaw);

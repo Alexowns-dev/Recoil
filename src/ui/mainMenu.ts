@@ -4,7 +4,15 @@ import { ARENA_ROUND_SECONDS, defaultConfig } from '../sim/config';
 import type { LevelDef } from '../sim/types';
 import { pickQuality } from '../game/graphics';
 import { QUALITY } from '../render/quality';
-import { ARENAS, arenasFor, footprint, type ArenaInfo, type ArenaMode } from '../levels/arenas';
+import {
+  ARENAS,
+  arenasFor,
+  footprint,
+  ROYALE_INFO,
+  type ArenaInfo,
+  type ArenaMode,
+} from '../levels/arenas';
+import { hollowFarm } from '../levels/hollowFarm';
 import { RecordStore } from '../game/records';
 import { loadSettings, saveSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
@@ -153,8 +161,11 @@ export function startMainMenu(root: HTMLElement): void {
   let random = load(RANDOM_KEY, () => true, '') === '1';
   const kills = defaultConfig.rules.brawlKills;
   // The maps of the chosen fight (practice keeps the duel maps behind it).
-  const fightOf = (m: MenuMode): ArenaMode => (m === 'practice' ? 'duel' : m);
-  const pool = (): ArenaInfo[] => arenasFor(fightOf(mode));
+  const fightOf = (m: MenuMode): ArenaMode => (m === 'practice' || m === 'royale' ? 'duel' : m);
+  // Battle Royale has its one island (v4 M34), outside the arena list.
+  const pool = (): ArenaInfo[] => (mode === 'royale' ? [ROYALE_INFO] : arenasFor(fightOf(mode)));
+  // The backdrop never builds the island (far too big to bake behind a menu): a meadow arena.
+  const backdrop = (): LevelDef => (mode === 'royale' ? hollowFarm : info().level);
   // Without a fitting choice: the first map, for Team Deathmatch the newest (Freighter).
   const info = (): ArenaInfo => {
     const maps = pool();
@@ -249,7 +260,7 @@ export function startMainMenu(root: HTMLElement): void {
       el.hidden = el.dataset.picker !== which;
     });
     // Back from hovering maps: the chosen one shows again.
-    if (which === null) preview.show(info().level);
+    if (which === null) preview.show(backdrop());
   };
 
   /** Everything that depends on the mode, the arena and the difficulty. */
@@ -257,10 +268,15 @@ export function startMainMenu(root: HTMLElement): void {
     const a = info();
     const brawl = mode === 'brawl';
     const tdm = mode === 'tdm';
+    const royaleMode = mode === 'royale';
     const card = MODE_CARDS.find((m) => m.mode === mode);
     const where = random ? 'Random arena' : a.name;
     const times = ARENA_ROUND_SECONDS[a.level.id];
-    const duration = random ? 'time by arena' : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
+    const duration = royaleMode
+      ? 'about 10 min'
+      : random
+        ? 'time by arena'
+        : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
     swapText(q('.lobby-mode'), card?.name ?? mode);
     swapText(
       q('.lobby-mode-text'),
@@ -268,7 +284,7 @@ export function startMainMenu(root: HTMLElement): void {
     );
     q('.mode-pick').style.setProperty('--mode', card?.color ?? '#ffc94a');
     swapText(q('.lobby-map'), where);
-    const [w, d] = footprint(a.level);
+    const [w, d] = royaleMode ? [650, 650] : footprint(a.level);
     swapText(
       q('.lobby-map-text'),
       random ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
@@ -282,14 +298,19 @@ export function startMainMenu(root: HTMLElement): void {
       void img.offsetWidth;
       img.classList.add('swap');
     }
-    swapText(playMain, brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel');
+    swapText(
+      playMain,
+      royaleMode ? 'Play Battle Royale' : brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel',
+    );
     swapText(
       playSub,
-      brawl
-        ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
-        : tdm
-          ? `${where} · ${random ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
-          : `${where} · 1 vs 1 · ${title(bot)} bot`,
+      royaleMode
+        ? `${where} · you + ${a.brawlBots} ${title(bot)} bots · last one standing`
+        : brawl
+          ? `${where} · ${random ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
+          : tdm
+            ? `${where} · ${random ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
+            : `${where} · 1 vs 1 · ${title(bot)} bot`,
     );
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
       el.classList.toggle('active', el.dataset.mode === mode);
@@ -310,7 +331,7 @@ export function startMainMenu(root: HTMLElement): void {
   };
   const showArena = (): void => {
     const a = info();
-    preview.show(a.level);
+    preview.show(backdrop());
     infoEl.innerHTML = `
       <div class="arena-name">${a.name}</div>
       <p>${a.blurb}</p>`;
@@ -321,6 +342,10 @@ export function startMainMenu(root: HTMLElement): void {
   };
   const play = (): void => {
     const ids = pool().map((x) => x.level.id);
+    if (mode === 'royale') {
+      goTo('royale', bot, undefined, 'royale');
+      return;
+    }
     const id = random ? (ids[Math.floor(Math.random() * ids.length)] ?? arena) : info().level.id;
     goTo(id, bot, undefined, mode === 'brawl' || mode === 'tdm' ? mode : undefined);
   };
@@ -328,9 +353,9 @@ export function startMainMenu(root: HTMLElement): void {
   // Meanwhile every arena gets ready in the background: a later switch is instant. First
   // this mode's maps, then the first map of each other mode (a mode switch shows it).
   const firstOfModes = (): LevelDef[] =>
-    MODE_CARDS.flatMap((m) => (m.mode ? [arenasFor(fightOf(m.mode))[0]?.level] : [])).filter(
-      (l): l is LevelDef => l !== undefined,
-    );
+    MODE_CARDS.flatMap((m) =>
+      m.mode && m.mode !== 'royale' ? [arenasFor(fightOf(m.mode))[0]?.level] : [],
+    ).filter((l): l is LevelDef => l !== undefined);
   const order = [...pool().map((a) => a.level), ...firstOfModes(), ...ARENAS.map((a) => a.level)];
   preview.warm([...new Set(order)]);
 

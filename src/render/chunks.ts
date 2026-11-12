@@ -18,6 +18,8 @@ import { activeStyle, themedStyle, type StyleDef } from './style';
 
 /** Distance haze of a chunked level: wide views, the far side of the island fades out. */
 export const CHUNK_FOG = { near: 150, far: 470 };
+/** m: the haze never reaches past this (the camera draws to 500 m). */
+const MAX_FAR = 490;
 /** m around a chunk whose boxes shade it (the tallest thing's shadow at this sun height). */
 const SHADE_REACH = 40;
 /** Baked light of a big map is coarser than an arena's: there is 100 times the ground. */
@@ -246,7 +248,6 @@ export function createChunkedLevel(level: LevelDef, lightTexel: number): Chunked
   const group = new Group();
   group.matrixAutoUpdate = false;
   const size = level.chunk ?? 96;
-  const reach = CHUNK_FOG.far + size * 0.75;
   const items: { x: number; z: number; meshes: Mesh[] }[] = [];
   for (const p of partsOf(level, style, texel)) {
     const bake = texel > 0 ? (bakeCache.get(p.key) ?? null) : null;
@@ -270,6 +271,14 @@ export function createChunkedLevel(level: LevelDef, lightTexel: number): Chunked
     group,
     material: base,
     update(camera) {
+      // High above (the sky island, the glide down) the haze opens: the whole island shows.
+      const lift = Math.max(0, camera.y - 30);
+      const far = Math.min(MAX_FAR, CHUNK_FOG.far + lift * 1.6);
+      const near = Math.min(far - 40, CHUNK_FOG.near + lift);
+      const u = base.uniforms;
+      if (u.uFogFar) u.uFogFar.value = far;
+      if (u.uFogNear) u.uFogNear.value = near;
+      const reach = far + size * 0.75;
       for (const it of items) {
         const show = Math.hypot(it.x - camera.x, it.z - camera.z) < reach;
         for (const m of it.meshes) m.visible = show;

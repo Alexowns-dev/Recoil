@@ -190,6 +190,8 @@ export interface LevelDef {
   chunk?: number;
   /** Named spots of a big map (v4 M33). */
   places?: readonly PlaceDef[];
+  /** Battle Royale (v4 M34): the sky island everyone starts on (top at `y`, half size). */
+  sky?: { x: number; y: number; z: number; half: number };
   /** Feet positions where loot may lie (v4 M33; used from M34). */
   loot?: readonly Vec3[];
   /** Name in the menu and HUD (courses). */

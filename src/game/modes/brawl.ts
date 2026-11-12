@@ -20,7 +20,7 @@ const PROBE = { pos: { x: 0, y: 0, z: 0 }, alive: true } as EntityState;
 const WEIGHTS = new Float64Array(64);
 const HIDDEN = new Float64Array(64);
 
-export type BrawlReason = 'kill' | 'ringOut' | 'fall';
+export type BrawlReason = 'kill' | 'ringOut' | 'fall' | 'zone';
 
 /** One fighter's standing. */
 export interface BrawlScore {
@@ -45,8 +45,8 @@ export class BrawlMode implements GameMode {
   private readonly respawnAt: number[] = [];
   private readonly protectedUntil: number[] = [];
   /** Per fighter: who hit it last, and when. */
-  private readonly lastHitBy: number[] = [];
-  private readonly lastHitAt: number[] = [];
+  protected readonly lastHitBy: number[] = [];
+  protected readonly lastHitAt: number[] = [];
 
   /** `killer` scored against `victim` (killer -1: a fall without credit). */
   onScore: ((killer: number, victim: number, reason: BrawlReason) => void) | null = null;
@@ -56,7 +56,7 @@ export class BrawlMode implements GameMode {
 
   constructor(
     readonly arena: DuelDef,
-    private seed = 0,
+    protected seed = 0,
   ) {}
 
   reseed(seed: number): void {
@@ -155,11 +155,11 @@ export class BrawlMode implements GameMode {
     }
   }
 
-  private isFighter(entity: number): boolean {
+  protected isFighter(entity: number): boolean {
     return this.scoreOf(entity) !== undefined;
   }
 
-  private score(world: World, killer: number, victim: number, reason: BrawlReason): void {
+  protected score(world: World, killer: number, victim: number, reason: BrawlReason): void {
     const v = this.scoreOf(victim);
     if (v) v.deaths++;
     const k = killer >= 0 ? this.scoreOf(killer) : undefined;
