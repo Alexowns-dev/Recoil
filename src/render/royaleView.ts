@@ -1,9 +1,6 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
-  CanvasTexture,
-  CircleGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -40,6 +37,13 @@ const LENGTH: Record<number, number> = {
 };
 const GUNS = [WeaponId.pistol, WeaponId.smg, WeaponId.sniper] as const;
 const ZONE_HEIGHT = 140;
+/** m around the camera within which loot is drawn (guns are detailed models). */
+const DRAW_RANGE = 70;
+/** m within which blue and gold guns show their beam; its height. */
+const BEAM_RANGE = 220;
+const BEAM_HEIGHT = 5;
+/** m the camera moves before the loot is placed again. */
+const REPLACE = 10;
 /** Items a match may add to the map's own (dropped by the fallen, swapped, from the sky). */
 const EXTRA = 900;
 /** Glow colors of the other items: ammo by gun kind, medkits, shield cells. */
@@ -57,22 +61,7 @@ function colorOf(item: LootItem): string {
 }
 /** m per tick a supply drop falls (it starts DROP_FALL s up: 10 s x 60 x 0.2 = 120 m). */
 const DROP_SPEED = 0.2;
-const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const UP = new Vector3(0, 1, 0);
-
-/** A soft round spot, bright in the middle and fading out (the glow under a gun). */
-function softSpot(): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d') as CanvasRenderingContext2D;
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, 'rgba(255,255,255,0.9)');
-  grad.addColorStop(0.45, 'rgba(255,255,255,0.35)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return new CanvasTexture(c);
-}
 
 /**
  * A first-person gun model as one static geometry with its colors in the vertices, lying on
@@ -120,7 +109,7 @@ function lyingGun(id: WeaponId, paint: GunColors, length: number): BufferGeometr
 /**
  * What the Battle Royale adds to the world (v4 M34, M35 playtest: "the guns should lie flat
  * on the floor"): every gun lying on the map as its own model in its tier's paint (one
- * instanced mesh per gun and tier), a soft glow on the floor under it, a beam over the blue
+ * instanced mesh per gun and tier), a thin beam in its tier color over the blue
  * and gold ones, and the zone as a translucent wall. About a dozen draw calls in all.
  */
 export class RoyaleView {
@@ -132,7 +121,6 @@ export class RoyaleView {
   private readonly chests: InstancedMesh;
   private readonly bands: InstancedMesh;
   private readonly cap: number;
-  private readonly glow: InstancedMesh;
   private readonly beams: InstancedMesh;
   private readonly wall: Mesh;
   private shownVersion = -1;
@@ -142,6 +130,8 @@ export class RoyaleView {
   private readonly p = new Vector3();
   private readonly s = new Vector3(1, 1, 1);
   private readonly color = new Color();
+  /** Where the camera was when the loot was last placed. */
+  private readonly placedAt = { x: 1e9, z: 1e9 };
   /** Supply drop crates on their way down (a few at most). */
   private readonly crates: Mesh[] = [];
   private falling = 0;
@@ -171,38 +161,19 @@ export class RoyaleView {
         this.guns.push(mesh);
       }
     }
-    const glowGeometry = new CircleGeometry(0.85, 24);
-    glowGeometry.rotateX(-Math.PI / 2);
-    this.glow = new InstancedMesh(
-      glowGeometry,
+    this.beams = new InstancedMesh(
+      new BoxGeometry(0.06, BEAM_HEIGHT, 0.06),
       new MeshBasicMaterial({
         color: 0xffffff,
         transparent: true,
         opacity: 0.55,
-        map: softSpot(),
-        toneMapped: false,
-        blending: AdditiveBlending,
-        depthWrite: false,
-      }),
-      n,
-    );
-    this.beams = new InstancedMesh(
-      new BoxGeometry(0.1, 7, 0.1),
-      new MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.4,
-        toneMapped: false,
-        blending: AdditiveBlending,
         depthWrite: false,
       }),
       n,
     );
     for (let i = 0; i < n; i++) {
-      this.glow.setColorAt(i, this.color);
       this.beams.setColorAt(i, this.color);
     }
-    this.glow.frustumCulled = false;
     this.beams.frustumCulled = false;
     this.wall = new Mesh(
       new CylinderGeometry(1, 1, ZONE_HEIGHT, 96, 1, true),
@@ -216,7 +187,7 @@ export class RoyaleView {
     );
     this.wall.frustumCulled = false;
     this.wall.renderOrder = 3;
-    scene.add(...this.guns, this.glow, this.beams, this.wall);
+    scene.add(...this.guns, this.beams, this.wall);
     // Ammo boxes (colored by gun kind), medkits (white with a red cross), shield cells.
     const plain = new MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.1 });
     this.ammo = new InstancedMesh(new BoxGeometry(0.42, 0.24, 0.3).translate(0, 0.12, 0), plain, n);
@@ -276,7 +247,7 @@ export class RoyaleView {
   }
 
   /** Per frame: the guns follow the loot (only when something changed), the wall the zone. */
-  update(seconds: number, tick = 0): void {
+  update(seconds: number, tick = 0, camera: { x: number; z: number } = { x: 0, z: 0 }): void {
     // Supply drops falling: the guns show once they are down (their spot changes as they land).
     let falling = 0;
     for (const item of this.loot.items) {
@@ -294,44 +265,42 @@ export class RoyaleView {
     // While one falls, and once it is down, the guns are placed again.
     if (falling > 0 || falling !== this.falling) this.shownVersion = -1;
     this.falling = falling;
-    if (this.shownRound !== this.loot.round) {
-      this.shownRound = this.loot.round;
-      this.shownVersion = -1;
-      this.loot.items.forEach((item, i) => {
-        this.color.set(TIER_COLORS[item.tier] ?? TIER_COLORS[0]);
-        this.glow.setColorAt(i, this.color);
-        this.beams.setColorAt(i, this.color);
-      });
-      if (this.glow.instanceColor) this.glow.instanceColor.needsUpdate = true;
-      if (this.beams.instanceColor) this.beams.instanceColor.needsUpdate = true;
-    }
-    if (this.shownVersion !== this.loot.version) {
+    // Placed again when the loot changed or the camera moved on: only what is near is drawn
+    // (v4 M37 playtest: "the loot lags"; 400 detailed guns across the island were drawn every
+    // frame). Beams for blue and gold carry further, so you see where the good guns are.
+    const moved = Math.hypot(camera.x - this.placedAt.x, camera.z - this.placedAt.z) > REPLACE;
+    if (this.shownVersion !== this.loot.version || this.shownRound !== this.loot.round || moved) {
       this.shownVersion = this.loot.version;
-      for (const g of this.guns) g.count = 0;
-      for (const m of [
+      this.shownRound = this.loot.round;
+      this.placedAt.x = camera.x;
+      this.placedAt.z = camera.z;
+      const all = [
+        ...this.guns,
         this.ammo,
         this.medkits,
         this.crosses,
         this.cells,
         this.chests,
         this.bands,
-      ]) {
-        m.count = 0;
-      }
+        this.beams,
+      ];
+      for (const m of all) m.count = 0;
       this.loot.items.forEach((item, i) => {
-        if (i >= this.cap) return;
-        if (item.taken || (item.landTick ?? 0) > tick) {
-          this.glow.setMatrixAt(i, HIDDEN);
-          this.beams.setMatrixAt(i, HIDDEN);
-          return;
+        if (item.taken || (item.landTick ?? 0) > tick) return;
+        const d = Math.hypot(item.pos.x - camera.x, item.pos.z - camera.z);
+        const beam = item.kind === 'gun' && item.tier > 0 && d < BEAM_RANGE;
+        if (beam && this.beams.count < this.cap) {
+          this.color.set(TIER_COLORS[item.tier] ?? TIER_COLORS[0]);
+          this.beams.setColorAt(this.beams.count, this.color);
+          this.m.makeTranslation(item.pos.x, item.pos.y + BEAM_HEIGHT / 2 + 0.3, item.pos.z);
+          this.beams.setMatrixAt(this.beams.count++, this.m);
         }
-        this.color.set(colorOf(item));
-        this.glow.setColorAt(i, this.color);
-        this.beams.setColorAt(i, this.color);
+        if (d > DRAW_RANGE) return;
         this.q.setFromAxisAngle(UP, ((i * 2.399) % (Math.PI * 2)) - Math.PI);
         this.p.set(item.pos.x, item.pos.y, item.pos.z);
         this.m.compose(this.p, this.q, this.s);
         if (item.kind === 'ammo') {
+          this.color.set(colorOf(item));
           this.ammo.setColorAt(this.ammo.count, this.color);
           this.ammo.setMatrixAt(this.ammo.count++, this.m);
         } else if (item.kind === 'medkit') {
@@ -341,40 +310,17 @@ export class RoyaleView {
         else if (item.kind === 'chest') {
           this.chests.setMatrixAt(this.chests.count++, this.m);
           this.bands.setMatrixAt(this.bands.count++, this.m);
+        } else {
+          const slot = GUNS.indexOf(item.weapon as (typeof GUNS)[number]);
+          const mesh = this.guns[Math.max(0, slot) * 3 + item.tier];
+          if (mesh && mesh.count < this.cap) mesh.setMatrixAt(mesh.count++, this.m);
         }
-        const slot = GUNS.indexOf(item.weapon as (typeof GUNS)[number]);
-        const mesh = item.kind === 'gun' ? this.guns[Math.max(0, slot) * 3 + item.tier] : undefined;
-        if (mesh) {
-          // Each gun turned its own way (from its index: the same every time).
-          this.q.setFromAxisAngle(UP, ((i * 2.399) % (Math.PI * 2)) - Math.PI);
-          this.p.set(item.pos.x, item.pos.y, item.pos.z);
-          mesh.setMatrixAt(mesh.count++, this.m.compose(this.p, this.q, this.s));
-        }
-        this.m.makeTranslation(item.pos.x, item.pos.y + 0.03, item.pos.z);
-        this.glow.setMatrixAt(i, this.m);
-        if (item.kind === 'gun' && item.tier > 0) {
-          this.m.makeTranslation(item.pos.x, item.pos.y + 3.6, item.pos.z);
-          this.beams.setMatrixAt(i, this.m);
-        } else this.beams.setMatrixAt(i, HIDDEN);
       });
-      for (const g of [
-        ...this.guns,
-        this.ammo,
-        this.medkits,
-        this.crosses,
-        this.cells,
-        this.chests,
-        this.bands,
-      ]) {
-        g.instanceMatrix.needsUpdate = true;
-      }
-      for (const g of [this.glow, this.beams, this.ammo]) {
+      for (const g of all) g.instanceMatrix.needsUpdate = true;
+      for (const g of [this.beams, this.ammo]) {
         if (g.instanceColor) g.instanceColor.needsUpdate = true;
       }
-      this.glow.instanceMatrix.needsUpdate = true;
-      this.beams.instanceMatrix.needsUpdate = true;
     }
-    (this.glow.material as MeshBasicMaterial).opacity = 0.75 + 0.25 * Math.sin(seconds * 3);
     const z = this.zone.now;
     this.wall.visible = z.r > 0.5;
     this.wall.position.set(z.x, ZONE_HEIGHT / 2 - 10, z.z);

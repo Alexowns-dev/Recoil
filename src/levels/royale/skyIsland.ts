@@ -97,10 +97,11 @@ export function skyIsland(kit: Kit): void {
     const a = (i / 8) * Math.PI * 2;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const r0 = h - 1;
+    // From the meadow edge outward: a board lying on the turf flickered (two faces in one plane).
+    const r0 = h;
     const r1 = h + 5;
     const w = 0.9;
-    // Axis-aligned boards on the four sides, the diagonals as two short steps.
+    // Boards on the four sides; on the diagonals a deck filling the octagon's cut corner.
     const ax = Math.abs(c) > 0.9;
     const az = Math.abs(s) > 0.9;
     if (ax || az) {
@@ -109,10 +110,23 @@ export function skyIsland(kit: Kit): void {
       box(x0, z0, x1, z1, y - 0.3, y, 0x8a6c44, 'wood');
       f.slab(c * r1 - 0.25, y, s * r1 - 0.25, c * r1 + 0.25, y + 0.9, s * r1 + 0.25, 0xffc94a, 1.4);
     } else {
-      const rx = c * (h - arm * 0.5);
-      const rz = s * (h - arm * 0.5);
-      box(rx - 1.4, rz - 1.4, rx + 1.4, rz + 1.4, y - 0.3, y, 0x8a6c44, 'wood');
-      f.slab(rx - 0.25, y, rz - 0.25, rx + 0.25, y + 0.9, rz + 0.25, 0xffc94a, 1.4);
+      const sx = Math.sign(c);
+      const sz = Math.sign(s);
+      const inner = h - arm;
+      const outer = inner + 4.6;
+      box(
+        Math.min(sx * inner, sx * outer),
+        Math.min(sz * inner, sz * outer),
+        Math.max(sx * inner, sx * outer),
+        Math.max(sz * inner, sz * outer),
+        y - 0.3,
+        y,
+        0x8a6c44,
+        'wood',
+      );
+      const lx = sx * (outer - 0.4);
+      const lz = sz * (outer - 0.4);
+      f.slab(lx - 0.25, y, lz - 0.25, lx + 0.25, y + 0.9, lz + 0.25, 0xffc94a, 1.4);
     }
   }
   // Two waterfalls off the meadow's edge, fading into the haze far below.

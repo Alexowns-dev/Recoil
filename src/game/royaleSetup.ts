@@ -232,7 +232,7 @@ export function createRoyaleSetup(
     } else end.watching(null, '', 0, 0);
     royaleHud.update(mode, player, session.world.tick, now);
     map.update(mode, player, camera.rotation.y, now);
-    view.update(now / 1000, session.world.tick);
+    view.update(now / 1000, session.world.tick, camera.position);
     hud.setHp(player.hp, config.weapon.maxHp);
     hud.setShield(player.alive && player.invulnerable);
     for (let i = 0; i < botCount; i++) {
