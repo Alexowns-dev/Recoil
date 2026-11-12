@@ -16,6 +16,7 @@ import { AudioEngine } from '../audio/engine';
 import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
 import { playSound, playSoundAt } from '../audio/synth';
 import { Footsteps } from './footsteps';
+import { Stage } from './modes/royale';
 import { Minimap } from '../ui/minimap';
 import { DamageNumbers } from '../ui/damageNumbers';
 import { WindAmbience } from '../audio/wind';
@@ -624,7 +625,8 @@ export function startApp(
       if (
         (session.player.alive || manual) &&
         !root.classList.contains('cinematic') &&
-        !root.classList.contains('spectating')
+        !root.classList.contains('spectating') &&
+        !root.classList.contains('gliding')
       ) {
         weaponView.render(r);
       }
@@ -634,6 +636,9 @@ export function startApp(
   const killCamOverlays = [(r: WebGLRenderer): void => weaponView.render(r)];
   const eye = new Vector3();
   let lastRenderAt = performance.now();
+  /** Battle Royale glide: extra field of view (degrees) and bank (radians), eased. */
+  let glideFov = 0;
+  let glideRoll = 0;
   const renderFrame = (alpha: number): void => {
     const now = performance.now();
     const frameDt = Math.min(0.1, (now - lastRenderAt) / 1000);
@@ -687,7 +692,13 @@ export function startApp(
       camera.rotation.set(p.pitch + p.punchPitch, p.yaw + p.punchYaw, 0);
     } else if (deathCam.active) {
       camera.rotation.set(deathCam.pitch, deathCam.yaw, deathCam.roll);
-    } else camera.rotation.set(look.pitch + punchPitch, look.yaw + punchYaw, cameraMotion.roll);
+    } else {
+      camera.rotation.set(
+        look.pitch + punchPitch,
+        look.yaw + punchYaw,
+        cameraMotion.roll + cameraMotion.extraRoll,
+      );
+    }
     // Mode overlays (enemy health bars) test sight lines from this frame's camera: with
     // last frame's, a bar showed through walls for a moment after a respawn teleport.
     camera.updateMatrixWorld();
@@ -898,7 +909,17 @@ export function startApp(
     const viewAds = kc ? kc.ads : adsView;
     const viewWeapon = kc ? kc.weapon : p.weapon;
     const zoom = 1 - (1 - (ADS_ZOOM[viewWeapon] ?? 1)) * viewAds;
-    const viewFov = (fovNow + slideFov) * zoom;
+    // Gliding down in a Battle Royale (v4 M37 playtest: "cleaner, cooler"): the view widens
+    // with the fall speed, banks into turns, and the gun is put away.
+    const gliding = modes.royale?.stage[0] === Stage.drop && p.alive;
+    const fall = gliding ? Math.max(0, -p.vel.y) : 0;
+    glideFov += ((gliding ? Math.min(14, fall * 0.4) : 0) - glideFov) * Math.min(1, dt * 3);
+    const right = Math.cos(look.yaw) * p.vel.x - Math.sin(look.yaw) * p.vel.z;
+    const bank = gliding ? Math.max(-0.22, Math.min(0.22, -right * 0.012)) : 0;
+    glideRoll += (bank - glideRoll) * Math.min(1, dt * 4);
+    cameraMotion.extraRoll = glideRoll;
+    root.classList.toggle('gliding', gliding);
+    const viewFov = (fovNow + slideFov + glideFov) * zoom;
     if (Math.abs(viewFov - ctx.fovHorizontalDeg) > 0.01) ctx.setFov(viewFov);
     look.zoomScale = Math.tan((viewFov * DEG) / 2) / Math.tan((fovNow * DEG) / 2);
     look.gunScale = gunSensitivity(settings, p.weapon);

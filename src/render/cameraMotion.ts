@@ -27,6 +27,8 @@ export interface CameraMotionInput {
  */
 export class CameraMotion {
   roll = 0;
+  /** Roll added by others (the Battle Royale glide banks into turns). */
+  extraRoll = 0;
   /** deg added to the field of view (slides). */
   fov = 0;
   bob = 0;

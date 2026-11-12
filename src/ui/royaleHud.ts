@@ -100,7 +100,7 @@ export class RoyaleHud {
       : stage === Stage.sky
         ? `Walk off the edge to jump · thrown off in ${clock(mode.dropTicksLeft(tick))}`
         : stage === Stage.drop
-          ? 'Gliding · steer with the keys · crouch to dive'
+          ? `Gliding · ${Math.max(0, Math.round(me.pos.y))} m · steer with the keys · crouch to dive`
           : outside
             ? `Outside the zone · ${toZone} m back · −${zone.damage()} HP/s`
             : '';
