@@ -135,7 +135,7 @@ export function scatter(kit: Kit): void {
       if (kind) {
         tree(f, px, pz, kind);
         kit.reserve(px - 1, pz - 1, px + 1, pz + 1);
-      } else if (r.next() < rock) {
+      } else if (r.next() < rock && kit.free(px, pz, 4)) {
         const tint =
           s === Ground.dune || s === Ground.sand
             ? 0xb89a6a
@@ -143,6 +143,7 @@ export function scatter(kit: Kit): void {
               ? 0xa9b0b4
               : 0x8f8c84;
         rocks(f, px, pz, 0.8 + r.next() * 0.9, tint);
+        kit.reserve(px - 4, pz - 4, px + 4, pz + 4);
       }
     }
   }

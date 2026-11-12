@@ -300,12 +300,12 @@ export function startMainMenu(root: HTMLElement): void {
     }
     swapText(
       playMain,
-      royaleMode ? 'Play Battle Royale' : brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel',
+      royaleMode ? 'Drop in' : brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel',
     );
     swapText(
       playSub,
       royaleMode
-        ? `${where} · you + ${a.brawlBots} ${title(bot)} bots · last one standing`
+        ? `Battle Royale · ${where} · you + ${a.brawlBots} ${title(bot)} bots`
         : brawl
           ? `${where} · ${pickRandom ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
           : tdm

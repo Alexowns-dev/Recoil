@@ -263,7 +263,8 @@ export class Frame {
     const s = this.span(x - 0.5, y, z - 0.5, x + 0.5, y + 0.25, z + 0.5);
     const [lx, lz] = this.dir(dx * on, dz * on);
     this.kit.pads.push({ ...s, launch: { x: lx, y: up, z: lz } });
-    this.kit.reserve(s.min.x - 1.2, s.min.z - 1.2, s.max.x + 1.2, s.max.z + 1.2);
+    // Room around a pad: no rock or tree may crowd its run-up (bots path onto it).
+    this.kit.reserve(s.min.x - 3.5, s.min.z - 3.5, s.max.x + 3.5, s.max.z + 3.5);
   }
 
   node(x: number, z: number, y = 0): number {

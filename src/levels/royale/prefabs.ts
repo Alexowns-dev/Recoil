@@ -1,4 +1,5 @@
 import type { BoxLook } from '../../sim/types';
+import { furnish } from './furniture';
 import { padLaunch, type Frame } from './kit';
 
 /** m from floor to floor in the island's buildings. */
@@ -101,6 +102,8 @@ export interface BuildingOpts {
   doorW?: number;
   doorH?: number;
   windows?: boolean;
+  /** Furniture in each storey (v4 M37; default: houses with windows). */
+  furnished?: boolean;
   floorColor?: number;
   /** Side of the balcony upstairs (two floors and up); a pad lifts onto it. */
   balcony?: Side;
@@ -178,6 +181,7 @@ export function building(f: Frame, o: BuildingOpts): void {
         f.loot(x + 0.9, z + 0.7, y0, k === 0 ? 1 : 2);
       }
     }
+    if (o.furnished ?? windows) furnish(f, w, d, T, y0, k > 0);
     if (k === 0) {
       for (const side of doors) {
         const s = sideInfo(side as Side, w, d);

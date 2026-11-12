@@ -106,7 +106,9 @@ export function buildWaypoints(
     const A = pts[a] as (typeof pts)[number];
     const B = pts[b] as (typeof pts)[number];
     const steps = Math.max(1, Math.ceil(Math.hypot(B.x - A.x, B.z - A.z) / STEP));
-    for (let s = 1; s < steps; s++) {
+    // Every step and both ends, computed exactly as the level validation does (same floats).
+    // Every step and both ends, computed exactly as the level validation does (same floats).
+    for (let s = 0; s <= steps; s++) {
       const t = s / steps;
       p.x = A.x + (B.x - A.x) * t;
       p.y = A.y;

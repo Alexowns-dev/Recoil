@@ -1,6 +1,7 @@
 import { duel1 } from '../duel1';
 import { Ground, type Frame, type Kit } from './kit';
 import { building, containers, crates, fence, lamp, lift, tower } from './prefabs';
+import { barrels, bench, bin, car, planter } from './furniture';
 
 const PLASTER = [0xd9cfb8, 0xe3d6bd, 0xcfc0a2, 0xe6ddcc, 0xc9b79a, 0xd4c2b0] as const;
 const ROOFS = [0x9a4a3a, 0x4f6a86, 0x5a5f5c, 0x8a5a3c, 0x6d7d55] as const;
@@ -138,9 +139,22 @@ export function town(kit: Kit): void {
     }
     lamp(side, -26, -30);
     lamp(side, 26, -30);
+    // Life on the square and in the street behind (v4 M37): benches facing the fountain,
+    // planters, bins, cars parked along the back street.
+    bench(side, -0.9, -10.5);
+    planter(side, -22, -28.5);
+    planter(side, 18, -28.5, 1.8, 1.1);
+    bin(side, 23, -27);
     stall(side, -12 + r * 2, -24, pick(kit, CONTAINER));
     stall(side, 6 - r, -22, pick(kit, CONTAINER));
     crates(side, 14, -27, 3);
+  }
+  // Cars along the back streets, once every house (and its pad) stands.
+  for (let r = 0; r < 4; r++) {
+    const side = f.sub(0, 0, r);
+    for (let c = 0; c < 3; c++) {
+      if (kit.rng.next() < 0.7) car(side, -40 + c * 26 + kit.rng.next() * 6, -52.5);
+    }
   }
   tower(f.sub(18, 16), 7, 4, 0xc9b79a, 'brick');
   f.slab(20.5, 11, 15.9, 22.5, 13, 16, 0xfff0c0, 1.5);
@@ -217,6 +231,9 @@ export function port(kit: Kit): void {
   });
   crates(f, -44, 0, 4);
   crates(f, -38, 30, 4);
+  barrels(f, -26, -12, 4);
+  barrels(f, -22, 18, 3);
+  car(f, 10, -10);
   building(f.sub(-10, 48), {
     w: 12,
     d: 9,
