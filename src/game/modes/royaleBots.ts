@@ -1,4 +1,5 @@
 import type { Bot } from '../../bot/bot';
+import type { GameConfig } from '../../sim/config';
 import { hash01 } from '../../sim/gun';
 import type { EntityState, Vec3, Waypoint } from '../../sim/types';
 import type { RoyaleLoot } from './royaleLoot';
@@ -47,6 +48,7 @@ export class RoyaleBots {
     private readonly zone: RoyaleZone,
     private readonly waypoints: readonly Waypoint[],
     private readonly seed: number,
+    private readonly config: GameConfig,
   ) {}
 
   reset(): void {
@@ -102,7 +104,8 @@ export class RoyaleBots {
     const items = this.loot.items;
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
-      if (!item || item.taken || !this.loot.wants(me, item)) continue;
+      if (!item || item.taken) continue;
+      if (!this.loot.wants(me, item, this.config.rules, this.config.weapon.maxHp)) continue;
       if ((this.skip.get(e * 4096 + i) ?? -1) > tick) continue;
       const d = Math.hypot(item.pos.x - me.pos.x, item.pos.z - me.pos.z);
       const reach = item.drop ? DROP_REACH : LOOT_REACH;

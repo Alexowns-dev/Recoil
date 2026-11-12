@@ -1,4 +1,5 @@
 import { secondsToTicks, TICK_DT, WeaponId, type GameConfig, type GunConfig } from './config';
+import { refill, reserveOf, selectSlot } from './inventory';
 import { Buttons, requestedWeapon, type EntityState, type InputCmd } from './types';
 
 const DEG = Math.PI / 180;
@@ -106,8 +107,12 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   // A class allows the pistol, its gun and the knife; any other request keeps what is held
   // (and a weapon outside the class goes back to the pistol).
   let want = requestedWeapon(cmd.buttons);
-  if (want >= 0 && !(loadoutAllows(e.loadout, want) && owns(e, want))) want = -1;
-  if (want < 0 && !(loadoutAllows(e.loadout, e.weapon) && owns(e, e.weapon))) {
+  if (e.inventory) {
+    // Battle Royale: the request is a slot; reloads come out of the reserve.
+    selectSlot(e, want, config);
+    want = -1;
+  } else if (want >= 0 && !(loadoutAllows(e.loadout, want) && owns(e, want))) want = -1;
+  if (!e.inventory && want < 0 && !(loadoutAllows(e.loadout, e.weapon) && owns(e, e.weapon))) {
     want = WeaponId.pistol;
   }
   if (want >= 0 && want < guns.length && want !== e.weapon) {
@@ -124,11 +129,15 @@ export function updateGun(e: EntityState, cmd: Readonly<InputCmd>, config: GameC
   const reloadPressed =
     (cmd.buttons & Buttons.reload) !== 0 && (e.prevButtons & Buttons.reload) === 0;
   if (e.reloadTicks > 0) {
-    if (--e.reloadTicks === 0) e.ammo[e.weapon] = magazineOf(e, e.weapon, config);
+    if (--e.reloadTicks === 0) {
+      if (e.inventory) refill(e, magazineOf(e, e.weapon, config));
+      else e.ammo[e.weapon] = magazineOf(e, e.weapon, config);
+    }
   } else if (
     !gun.melee &&
     !config.weapon.infiniteAmmo &&
     e.switchTicks === 0 &&
+    (!e.inventory || reserveOf(e, e.weapon) > 0) &&
     (ammo <= 0 || (reloadPressed && ammo < magazineOf(e, e.weapon, config)))
   ) {
     const t = e.tiers[e.weapon] ?? 0;

@@ -222,6 +222,8 @@ export const Buttons = {
   aim: 16,
   /** Reload (M16; pressing it starts a reload of a partly empty magazine). */
   reload: 32,
+  /** Pick up or swap (Battle Royale, v4 M36). Bits 6-8 are the weapon slot. */
+  use: 512,
 } as const;
 
 /**
@@ -302,6 +304,18 @@ export interface EntityState {
    */
   owned: number;
   tiers: number[];
+  /**
+   * Battle Royale inventory (v4 M36, `inventory.ts`): on or off; per slot (three guns, the
+   * knife) the gun (-1 empty), its tier and its magazine; the held slot; the reserve rounds
+   * per gun kind; a shield that takes damage before health. Not hashed, not sent online.
+   */
+  inventory: boolean;
+  slotWeapons: number[];
+  slotTiers: number[];
+  slotAmmo: number[];
+  slot: number;
+  reserve: number[];
+  shield: number;
   /** Ticks until the newly selected weapon is ready. */
   switchTicks: number;
   /** Aim-down-sights progress in ticks (0 = hip, the gun's ADS ticks = fully aimed). */

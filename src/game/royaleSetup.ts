@@ -7,6 +7,8 @@ import { BrawlHud, type BrawlNames } from '../ui/brawlHud';
 import { EnemyBar } from '../ui/enemyBar';
 import type { Hud } from '../ui/hud';
 import { RoyaleHud } from '../ui/royaleHud';
+import { keyLabel } from '../input/bindings';
+import { loadSettings } from './settings';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
 import { mapNameOf } from './clips';
@@ -62,6 +64,7 @@ export function createRoyaleSetup(
   root.classList.add('duel-mode', 'royale-mode');
   const feed = new BrawlHud(root, names, 1);
   const royaleHud = new RoyaleHud(root);
+  royaleHud.useKey = keyLabel(loadSettings().bindings.use[0] ?? 'KeyF');
   const view = new RoyaleView(scene, mode.loot, mode.zone);
   const bars = Array.from({ length: botCount }, () => new EnemyBar(root));
   const figureColors = new Map<number, number>();

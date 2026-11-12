@@ -64,8 +64,11 @@ export function applyPending(world: World, index: number): void {
     return;
   }
   if (e.pendingDamage > 0) {
-    const dealt = Math.min(e.hp, e.pendingDamage);
-    e.hp -= dealt;
+    // A shield (Battle Royale) takes what it can first; the event counts both.
+    const absorbed = Math.min(e.shield, e.pendingDamage);
+    e.shield -= absorbed;
+    const dealt = Math.min(e.hp, e.pendingDamage - absorbed) + absorbed;
+    e.hp -= dealt - absorbed;
     emitEvent(world, SimEventKind.damage, index, dealt, e.pendingDamageFrom);
     if (e.hp <= 0) {
       e.alive = false;

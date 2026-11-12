@@ -60,6 +60,8 @@ export class WeaponHud {
     magazine: number,
     reload: number,
     allowed: readonly number[] | null = null,
+    /** A full magazine, when the number after the slash is something else (the reserve). */
+    full = magazine,
   ): void {
     const lockKey = allowed ? allowed.join(',') : '';
     if (lockKey !== this.shownLock) {
@@ -78,7 +80,7 @@ export class WeaponHud {
       this.shownAmmo = key;
       this.ammoEl.textContent = text;
       this.magEl.textContent = ammo < 0 ? '' : `/ ${magazine}`;
-      this.panel.classList.toggle('low', ammo >= 0 && ammo <= Math.ceil(magazine / 4));
+      this.panel.classList.toggle('low', ammo >= 0 && ammo <= Math.ceil(full / 4));
     }
     const r = reload < 0 ? -1 : Math.round(reload * 50);
     if (r !== this.shownReload) {

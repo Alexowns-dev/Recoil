@@ -16,6 +16,7 @@ import { Fighter } from './fight';
 import { groundAhead, keepOnGround, moveAxes, safeAround } from './ground';
 import { BotMemory } from './memory';
 import { Navigator } from './navigation';
+import { GUN_SLOTS, slotFor } from '../sim/inventory';
 import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
@@ -23,6 +24,18 @@ import { ClimbPhase, Climber } from './climb';
 import { findPerches } from './perches';
 
 const DEG = Math.PI / 180;
+
+/** Gun kinds a fighter with an inventory can shoot now (rounds loaded or in reserve), and the knife. */
+function armedMask(me: EntityState): number {
+  let mask = 1 << WeaponId.knife;
+  for (let s = 0; s < GUN_SLOTS; s++) {
+    const w = me.slotWeapons[s] as number;
+    if (w < 0) continue;
+    const loaded = s === me.slot ? (me.ammo[w] as number) : (me.slotAmmo[s] as number);
+    if (loaded > 0 || (me.reserve[w] ?? 0) > 0) mask |= 1 << w;
+  }
+  return mask;
+}
 /** m from an errand's spot inside which a bot walks straight at it. */
 const ERRAND_STRAIGHT = 3;
 /** Ticks without progress on an errand before a bot hops (three times that: another way). */
@@ -244,9 +257,11 @@ export class Bot {
 
   /** Picks a gun for the distance to the target, with some patience before switching. */
   private chooseWeapon(distance: number, me: EntityState): void {
-    if (me.owned !== this.ownedMask) {
-      this.ownedMask = me.owned;
-      this.ownedArms = this.arms.filter((w) => ((me.owned >> w) & 1) === 1);
+    // With an inventory (Battle Royale) only the guns with rounds left count.
+    const mask = me.inventory ? armedMask(me) : me.owned;
+    if (mask !== this.ownedMask) {
+      this.ownedMask = mask;
+      this.ownedArms = this.arms.filter((w) => ((mask >> w) & 1) === 1);
     }
     const pick = pickWeapon(this.ownedArms, this.personality.prefer, distance);
     if (pick !== this.wantWeapon) {
@@ -390,7 +405,7 @@ export class Bot {
       const at = visible ? foe.pos : guess;
       this.chooseWeapon(Math.hypot(at.x - me.pos.x, at.z - me.pos.z), me);
     }
-    c.buttons |= selectWeaponBits(this.weapon);
+    c.buttons |= selectWeaponBits(slotFor(me, this.weapon));
     const gun = gunOf(me, config);
     const scoped = me.weapon === WeaponId.sniper;
 

@@ -123,6 +123,13 @@ export function createEntity(
     loadout: -1,
     owned: ALL_GUNS,
     tiers: [0, 0, 0, 0],
+    inventory: false,
+    slotWeapons: [-1, -1, -1, -1],
+    slotTiers: [0, 0, 0, 0],
+    slotAmmo: [0, 0, 0, 0],
+    slot: 0,
+    reserve: [0, 0, 0, 0],
+    shield: 0,
     switchTicks: 0,
     adsTicks: 0,
     reloadTicks: 0,
@@ -197,6 +204,15 @@ export function resetEntity(
   if (guns) for (let i = 0; i < e.ammo.length; i++) e.ammo[i] = guns[i]?.magazine ?? 0;
   e.owned = ALL_GUNS;
   for (let i = 0; i < e.tiers.length; i++) e.tiers[i] = 0;
+  e.inventory = false;
+  for (let i = 0; i < e.slotWeapons.length; i++) {
+    e.slotWeapons[i] = -1;
+    e.slotTiers[i] = 0;
+    e.slotAmmo[i] = 0;
+    e.reserve[i] = 0;
+  }
+  e.slot = 0;
+  e.shield = 0;
   e.punchPitch = 0;
   e.punchYaw = 0;
   e.ticksSinceShot = 0;

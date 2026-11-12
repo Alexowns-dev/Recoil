@@ -1,16 +1,23 @@
-import { secondsToTicks, WeaponId, type GameConfig, type GunConfig } from '../../sim/config';
-import { hash01, magazineOf, owns } from '../../sim/gun';
+import { WeaponId, type GameConfig, type GunConfig, type RulesConfig } from '../../sim/config';
+import { hash01, magazineOf } from '../../sim/gun';
+import { clearSlot, freeSlot, giveGun, GUN_SLOTS, storeHeld } from '../../sim/inventory';
 import type { EntityState, Vec3 } from '../../sim/types';
 
 /** Loot tiers (v4 M34): grey, blue, gold. */
 export const Tier = { grey: 0, blue: 1, gold: 2 } as const;
 export const TIER_NAMES = ['Grey', 'Blue', 'Gold'] as const;
 
-/** One gun lying on the map. */
+/** What lies on the map (v4 M36): a gun, an ammo box, a medkit, a shield cell. */
+export type LootKind = 'gun' | 'ammo' | 'medkit' | 'shield';
+
 export interface LootItem {
+  kind: LootKind;
   pos: Vec3;
+  /** Gun: its `WeaponId`; ammo box: the gun kind it fits. */
   weapon: number;
   tier: number;
+  /** Gun: rounds in its magazine; ammo box: rounds in it; medkit / shield cell: points. */
+  amount: number;
   taken: boolean;
   /** A supply drop (v4 M35): falls from the sky, can be taken from `landTick` on. */
   drop?: boolean;
@@ -24,75 +31,246 @@ const TIER_ODDS: readonly (readonly [number, number])[] = [
   [0.2, 0.45],
 ];
 
-/** m around a body's feet (flat, and up and down) where it picks up what lies there. */
+/** m around a body's feet (flat, and up and down) where it walks over something. */
 const REACH = 1.3;
 const REACH_UP = 1.6;
+/** m within which F picks up or swaps a gun. */
+const USE_REACH = 2.2;
+
+export function maxReserve(rules: RulesConfig, weapon: number): number {
+  return weapon === WeaponId.sniper
+    ? rules.royaleMaxSniper
+    : weapon === WeaponId.smg
+      ? rules.royaleMaxSmg
+      : rules.royaleMaxPistol;
+}
+
+export function boxRounds(rules: RulesConfig, weapon: number): number {
+  return weapon === WeaponId.sniper
+    ? rules.royaleBoxSniper
+    : weapon === WeaponId.smg
+      ? rules.royaleBoxSmg
+      : rules.royaleBoxPistol;
+}
+
+/** How good a gun is for keeping: tier first, a rifle or SMG over the pistol. */
+function worth(weapon: number, tier: number): number {
+  return tier * 10 + (weapon === WeaponId.pistol ? 0 : 3);
+}
 
 /**
- * The guns on the map (v4 M34): one per loot spot of the level, gun and tier rolled from
- * the seed (pistol 25 %, SMG 40 %, sniper 35 %; the tier by the spot's rank). Walking
- * over a gun takes it if it is new or better than the one carried. Deterministic.
+ * Everything on the map (v4 M34, M36): per loot spot of the level a gun (55 %), an ammo box
+ * (25 %), a medkit (10 %) or a shield cell (10 %), rolled from the seed; a gun's tier by
+ * the spot's rank; most guns come with an ammo box beside them. Ammo, medkits and shield
+ * cells are taken by walking over them when they help; guns go into a free slot the same
+ * way, and F swaps the held gun for one on the floor (bots swap when it is better).
+ * Fallen fighters drop what they carried. Deterministic.
  */
 export class RoyaleLoot {
   readonly items: LootItem[] = [];
-  /** Goes up whenever an item is taken (the renderer hides it then). */
+  /** Goes up whenever the items change (the renderer places them again then). */
   version = 0;
-  /** Goes up with every new roll (a restart): tiers changed. */
+  /** Goes up with every new roll (a restart). */
   round = 0;
 
-  reset(spots: readonly Vec3[], seed: number, ranks: readonly number[] = []): void {
+  reset(
+    spots: readonly Vec3[],
+    seed: number,
+    ranks: readonly number[],
+    rules: RulesConfig,
+    config: GameConfig,
+  ): void {
     this.items.length = 0;
     spots.forEach((pos, i) => {
+      const k = hash01(seed, i, 10);
       const g = hash01(seed, i, 11);
-      const t = hash01(seed, i, 12);
       const weapon = g < 0.25 ? WeaponId.pistol : g < 0.65 ? WeaponId.smg : WeaponId.sniper;
-      // Better guns where they are harder to find (v4 M35 playtest: "more hidden in houses").
-      const [grey, blue] = TIER_ODDS[ranks[i] ?? 0] ?? ([0.8, 0.18] as const);
-      const tier = t < grey ? Tier.grey : t < grey + blue ? Tier.blue : Tier.gold;
-      this.items.push({ pos, weapon, tier, taken: false });
+      if (k < 0.55) {
+        // Better guns where they are harder to find (v4 M35 playtest: "more hidden in houses").
+        const t = hash01(seed, i, 12);
+        const [grey, blue] = TIER_ODDS[ranks[i] ?? 0] ?? ([0.8, 0.18] as const);
+        const tier = t < grey ? Tier.grey : t < grey + blue ? Tier.blue : Tier.gold;
+        const mag = (config.guns[weapon] as GunConfig).magazine;
+        this.add('gun', pos, weapon, tier, mag);
+        if (hash01(seed, i, 13) < 0.7) {
+          const a = hash01(seed, i, 14) * Math.PI * 2;
+          const beside = { x: pos.x + Math.cos(a) * 0.8, y: pos.y, z: pos.z + Math.sin(a) * 0.8 };
+          this.add('ammo', beside, weapon, 0, boxRounds(rules, weapon));
+        }
+      } else if (k < 0.8) this.add('ammo', pos, weapon, 0, boxRounds(rules, weapon));
+      else if (k < 0.9) this.add('medkit', pos, -1, 0, rules.royaleMedkit);
+      else this.add('shield', pos, -1, 0, rules.royaleShieldCell);
     });
     this.version++;
     this.round++;
   }
 
-  /** A supply drop: a gold gun falling onto `pos`, there from `landTick` on. */
-  drop(pos: Vec3, weapon: number, landTick: number): LootItem {
-    const item: LootItem = { pos, weapon, tier: Tier.gold, taken: false, drop: true, landTick };
+  add(kind: LootKind, pos: Vec3, weapon: number, tier: number, amount: number): LootItem {
+    const item: LootItem = { kind, pos: { ...pos }, weapon, tier, amount, taken: false };
     this.items.push(item);
     this.version++;
     return item;
   }
 
-  /** `e` would take this gun: one it does not carry, or a better tier of one it does. */
-  wants(e: EntityState, item: LootItem): boolean {
-    return !item.taken && (!owns(e, item.weapon) || item.tier > (e.tiers[item.weapon] ?? 0));
+  /** A supply drop: a gold gun (and its ammo) falling onto `pos`, there from `landTick` on. */
+  drop(pos: Vec3, weapon: number, landTick: number, config: GameConfig): LootItem {
+    const mag = (config.guns[weapon] as GunConfig).magazine * 2;
+    const item = this.add('gun', pos, weapon, Tier.gold, mag);
+    item.drop = true;
+    item.landTick = landTick;
+    const box = this.add(
+      'ammo',
+      { x: pos.x + 0.9, y: pos.y, z: pos.z },
+      weapon,
+      0,
+      boxRounds(config.rules, weapon) * 2,
+    );
+    box.landTick = landTick;
+    return item;
+  }
+
+  /** What a fallen fighter carried: its guns and its reserve, in a ring where it fell. */
+  dropAll(e: EntityState, at: Vec3, rules: RulesConfig): void {
+    const things: [LootKind, number, number, number][] = [];
+    for (let s = 0; s < GUN_SLOTS; s++) {
+      const w = e.slotWeapons[s] as number;
+      if (w < 0) continue;
+      const ammo = s === e.slot ? (e.ammo[w] as number) : (e.slotAmmo[s] as number);
+      things.push(['gun', w, e.slotTiers[s] as number, ammo]);
+    }
+    for (const w of [WeaponId.pistol, WeaponId.smg, WeaponId.sniper]) {
+      const r = e.reserve[w] ?? 0;
+      if (r > 0) things.push(['ammo', w, 0, Math.min(r, maxReserve(rules, w))]);
+    }
+    if (e.shield > 0) things.push(['shield', -1, 0, rules.royaleShieldCell]);
+    things.forEach(([kind, w, tier, amount], i) => {
+      const a = (i / Math.max(1, things.length)) * Math.PI * 2;
+      this.add(
+        kind,
+        { x: at.x + Math.cos(a) * 1.1, y: at.y, z: at.z + Math.sin(a) * 1.1 },
+        w,
+        tier,
+        amount,
+      );
+    });
+  }
+
+  /** `item` would help `e`: a gun better than its worst, ammo it can use, health or shield it lacks. */
+  wants(e: EntityState, item: LootItem, rules: RulesConfig, maxHp: number): boolean {
+    if (item.taken) return false;
+    if (item.kind === 'gun') {
+      if (freeSlot(e) >= 0) return true;
+      return worth(item.weapon, item.tier) > worth(...this.worst(e));
+    }
+    if (item.kind === 'ammo') {
+      return (
+        (e.reserve[item.weapon] ?? 0) < maxReserve(rules, item.weapon) && carries(e, item.weapon)
+      );
+    }
+    if (item.kind === 'medkit') return e.hp < maxHp;
+    return e.shield < rules.royaleMaxShield;
+  }
+
+  /** The gun slot worth least: [weapon, tier] (and its index via `worstSlot`). */
+  private worst(e: EntityState): [number, number] {
+    const s = this.worstSlot(e);
+    return [e.slotWeapons[s] as number, e.slotTiers[s] as number];
+  }
+
+  worstSlot(e: EntityState): number {
+    let best = 0;
+    for (let s = 1; s < GUN_SLOTS; s++) {
+      if (
+        worth(e.slotWeapons[s] as number, e.slotTiers[s] as number) <
+        worth(e.slotWeapons[best] as number, e.slotTiers[best] as number)
+      )
+        best = s;
+    }
+    return best;
   }
 
   /**
-   * Lets `e` pick up whatever it stands on. Returns the item taken (or null). A new gun is
-   * drawn at once when the pistol is in hand; the magazine is full.
+   * Walking over things: ammo, medkits and shield cells it can use, a gun into a free slot.
+   * Returns what it took (one per tick), or null.
    */
-  pickUp(e: EntityState, config: GameConfig, tick = 0): LootItem | null {
+  walkOver(e: EntityState, config: GameConfig, tick: number): LootItem | null {
+    const rules = config.rules;
     for (const item of this.items) {
       if (item.taken || (item.landTick ?? 0) > tick) continue;
       if (Math.abs(item.pos.x - e.pos.x) > REACH || Math.abs(item.pos.z - e.pos.z) > REACH)
         continue;
-      if (Math.abs(item.pos.y - e.pos.y) > REACH_UP || !this.wants(e, item)) continue;
-      const fresh = !owns(e, item.weapon);
-      item.taken = true;
-      this.version++;
-      e.owned |= 1 << item.weapon;
-      e.tiers[item.weapon] = item.tier;
-      e.ammo[item.weapon] = magazineOf(e, item.weapon, config);
-      if (fresh && e.weapon === WeaponId.pistol && item.weapon !== WeaponId.pistol) {
-        e.weapon = item.weapon;
-        e.switchTicks = secondsToTicks((config.guns[item.weapon] as GunConfig).switchTime);
-        e.adsTicks = 0;
-        e.reloadTicks = 0;
-        e.spray = 0;
+      if (Math.abs(item.pos.y - e.pos.y) > REACH_UP) continue;
+      if (item.kind === 'gun') {
+        const s = freeSlot(e);
+        if (s < 0) continue;
+        this.take(item);
+        giveGun(e, s, item.weapon, item.tier, item.amount, config);
+        return item;
       }
+      if (!this.wants(e, item, rules, config.weapon.maxHp)) continue;
+      this.take(item);
+      if (item.kind === 'ammo') {
+        const max = maxReserve(rules, item.weapon);
+        const have = e.reserve[item.weapon] ?? 0;
+        const room = max - have;
+        e.reserve[item.weapon] = have + Math.min(room, item.amount);
+        // What did not fit stays on the floor.
+        if (item.amount > room) this.add('ammo', item.pos, item.weapon, 0, item.amount - room);
+      } else if (item.kind === 'medkit') {
+        e.hp = Math.min(config.weapon.maxHp, e.hp + item.amount);
+      } else e.shield = Math.min(rules.royaleMaxShield, e.shield + item.amount);
       return item;
     }
     return null;
   }
+
+  /** The gun F would take for `e`: the nearest within reach. */
+  nearestGun(e: EntityState, tick: number): LootItem | null {
+    let best: LootItem | null = null;
+    let bestD = USE_REACH;
+    for (const item of this.items) {
+      if (item.kind !== 'gun' || item.taken || (item.landTick ?? 0) > tick) continue;
+      if (Math.abs(item.pos.y - e.pos.y) > REACH_UP) continue;
+      const d = Math.hypot(item.pos.x - e.pos.x, item.pos.z - e.pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = item;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * F: the gun goes into a free slot, else in place of the held gun (with the knife in hand,
+   * in place of the worst), which drops where the new one lay.
+   */
+  swap(e: EntityState, item: LootItem, config: GameConfig, slot = -1): void {
+    let s = slot >= 0 ? slot : freeSlot(e);
+    if (s < 0) s = e.slot < GUN_SLOTS ? e.slot : this.worstSlot(e);
+    this.take(item);
+    const old = e.slotWeapons[s] as number;
+    if (old >= 0) {
+      if (s === e.slot) storeHeld(e);
+      this.add('gun', item.pos, old, e.slotTiers[s] as number, e.slotAmmo[s] as number);
+      clearSlot(e, s);
+    }
+    giveGun(e, s, item.weapon, item.tier, item.amount, config);
+  }
+
+  private take(item: LootItem): void {
+    item.taken = true;
+    this.version++;
+  }
+}
+
+/** `e` carries a gun of kind `weapon`. */
+function carries(e: EntityState, weapon: number): boolean {
+  for (let s = 0; s < GUN_SLOTS; s++) if (e.slotWeapons[s] === weapon) return true;
+  return false;
+}
+
+/** Rounds in a full magazine of `weapon` at `tier` (for dropped guns and the HUD). */
+export function fullMagazine(config: GameConfig, weapon: number, tier: number): number {
+  const probe = { tiers: [tier, tier, tier, tier] } as unknown as EntityState;
+  return magazineOf(probe, weapon, config);
 }

@@ -9,7 +9,7 @@ import type { KillCamShot } from './killCam';
 import { DynamicView } from '../render/dynamicView';
 import { Vector3, type Camera, type WebGLRenderer } from 'three';
 import { cloneConfig, defaultConfig, secondsToTicks, TICK_DT, WeaponId } from '../sim/config';
-import { adsFraction, gunOf, gunSpread } from '../sim/gun';
+import { adsFraction, gunOf, gunSpread, magazineOf } from '../sim/gun';
 import { Buttons, SimEventKind, type InputCmd, type LevelDef } from '../sim/types';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
@@ -91,6 +91,15 @@ const VOID_FALL_SPEED = 12;
 const VOID_FADE = 10;
 
 /** `?mode=`: a duel arena played as a Brawl or a Team Deathmatch (else a duel). */
+/** Slots a Battle Royale fighter can switch to (filled gun slots and the knife). */
+const slotList: number[] = [];
+function filledSlots(p: { slotWeapons: readonly number[] }): readonly number[] {
+  slotList.length = 0;
+  for (let s = 0; s < 3; s++) if ((p.slotWeapons[s] ?? -1) >= 0) slotList.push(s);
+  slotList.push(3);
+  return slotList;
+}
+
 function fightParam(mode: string | null): 'duel' | 'brawl' | 'tdm' | 'royale' {
   return mode === 'brawl' || mode === 'tdm' || mode === 'royale' ? mode : 'duel';
 }
@@ -901,9 +910,11 @@ export function startApp(
     weaponMotion.sprintSpeed = mv.sprintMaxSpeed;
     weaponMotion.weapon = p.weapon;
     // A one-gun round (M22): the wheel and Q switch between that gun and the knife.
-    const allowed = p.loadout >= 0 ? roundSlots(p.loadout) : null;
+    // Battle Royale: only the filled slots (and the knife's) can be chosen.
+    const allowed = p.inventory ? filledSlots(p) : p.loadout >= 0 ? roundSlots(p.loadout) : null;
     sampler.allowed = allowed;
-    if (allowed && !allowed.includes(sampler.weapon)) sampler.select(p.weapon);
+    if (allowed && !allowed.includes(sampler.weapon))
+      sampler.select(p.inventory ? p.slot : p.weapon);
     weaponMotion.ads = adsView;
     // The scope shows exactly when the sniper is precise: what you see is what you hit.
     // A clip seen from behind (chase camera) shows no scope.
@@ -950,9 +961,11 @@ export function startApp(
     weaponHud.update(
       p.weapon,
       gun.melee ? -2 : simConfig.weapon.infiniteAmmo ? -1 : (p.ammo[p.weapon] ?? 0),
-      gun.magazine,
+      // With an inventory the number after the slash is the reserve, not the magazine.
+      p.inventory ? (p.reserve[p.weapon] ?? 0) : gun.magazine,
       p.reloadTicks > 0 ? 1 - weaponMotion.reloading : -1,
       allowed,
+      magazineOf(p, p.weapon, simConfig),
     );
     // Spread ticks: the cone's edge in screen pixels (vertical FOV against the window height).
     const vHalf = (camera.fov * DEG) / 2;

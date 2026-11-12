@@ -22,7 +22,8 @@ export class MouseLook {
   constructor(target: Document) {
     target.addEventListener('mousemove', (e) => {
       if (!this.enabled) return;
-      const radPerCount = DEGREES_PER_COUNT * this.sensitivity * this.zoomScale * this.gunScale * DEG;
+      const radPerCount =
+        DEGREES_PER_COUNT * this.sensitivity * this.zoomScale * this.gunScale * DEG;
       this.yaw -= e.movementX * radPerCount;
       this.pitch -= e.movementY * radPerCount;
       if (this.pitch > MAX_PITCH) this.pitch = MAX_PITCH;

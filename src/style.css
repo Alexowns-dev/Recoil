@@ -7568,3 +7568,89 @@ body {
     opacity: 0;
   }
 }
+
+/* Battle Royale inventory (v4 M36): slots, rounds, shield, the F prompt. */
+.royale-guns {
+  flex-direction: column;
+  align-items: flex-end;
+  bottom: 168px;
+}
+
+.rg-gun {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 150px;
+  justify-content: space-between;
+}
+
+.rg-gun i {
+  font-style: normal;
+  opacity: 0.55;
+}
+
+.rg-gun small {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+.rg-gun.empty {
+  opacity: 0.35;
+  box-shadow: none;
+}
+
+.rg-shield-bar {
+  position: relative;
+  min-width: 150px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(74, 163, 255, 0.55) var(--fill),
+    rgba(20, 16, 12, 0.6) var(--fill)
+  );
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+}
+
+.rg-shield-bar i {
+  font-style: normal;
+  font-weight: 800;
+}
+
+.rg-ammo,
+.rg-shield {
+  color: #8cc8ff;
+}
+
+.rg-heal {
+  color: #ff7a6a;
+}
+
+.royale-prompt {
+  position: absolute;
+  top: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(20, 16, 12, 0.7);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.royale-prompt kbd {
+  display: inline-block;
+  min-width: 18px;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: #f3e6c8;
+  color: #1a140e;
+  font-weight: 800;
+  text-align: center;
+}

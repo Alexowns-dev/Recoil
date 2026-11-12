@@ -1,4 +1,12 @@
-import { secondsToTicks, WeaponId, type RulesConfig } from '../../sim/config';
+import {
+  defaultConfig,
+  secondsToTicks,
+  WeaponId,
+  type GameConfig,
+  type RulesConfig,
+} from '../../sim/config';
+import { startInventory } from '../../sim/inventory';
+import { raycastLevel, rayHit } from '../../sim/raycast';
 import { hash01 } from '../../sim/gun';
 import {
   Buttons,
@@ -27,6 +35,9 @@ const DIVE_NEAR = 30;
 const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
+const down = { x: 0, y: -1, z: 0 };
+const from = { x: 0, y: 0, z: 0 };
+
 /** m beyond which bots do not notice an opponent (no duels across the island's fields). */
 const SIGHT_RANGE = 75;
 /** s a supply drop takes to fall. */
@@ -58,6 +69,9 @@ export class RoyaleMode extends BrawlMode {
   /** Fighters left at which the HUD calls it out (once each). */
   onMilestone: ((alive: number) => void) | null = null;
   private bots: RoyaleBots | null = null;
+  private config: GameConfig = defaultConfig;
+  /** Per fighter: the use key (F) was down last tick. */
+  private readonly usePrev: boolean[] = [];
   private dropsDone = 0;
   private readonly leaveAt: number[] = [];
   private readonly targetX: number[] = [];
@@ -88,6 +102,7 @@ export class RoyaleMode extends BrawlMode {
 
   override reset(session: Session): void {
     const { world, level } = session;
+    this.config = world.config;
     this.finished = false;
     this.endTick = world.tick + secondsToTicks(3600);
     this.startTick = world.tick;
@@ -114,9 +129,10 @@ export class RoyaleMode extends BrawlMode {
       const yaw = Math.atan2(-(x - sky.x), -(z - sky.z));
       session.respawnAt(e, { x, y: sky.y, z }, Number.isFinite(yaw) ? yaw : 0);
       const ent = world.entities[e] as EntityState;
-      ent.owned = (1 << WeaponId.pistol) | (1 << WeaponId.knife);
-      ent.weapon = WeaponId.pistol;
+      // A grey pistol, a magazine and a little reserve: everything else is found (v4 M36).
+      startInventory(ent, world.config, world.config.rules.royaleStartReserve);
       ent.invulnerable = true;
+      this.usePrev[e] = false;
       // Bots jump at rolled times toward a rolled place; the player when it walks off.
       const place = places[Math.floor(hash01(this.seed, e, 21) * places.length)];
       const a = hash01(this.seed, e, 22) * Math.PI * 2;
@@ -131,9 +147,17 @@ export class RoyaleMode extends BrawlMode {
             Math.floor(hash01(this.seed, e, 24) * Math.max(1, drop - secondsToTicks(4)));
       this.onRespawn?.(e, ent.yaw);
     });
-    this.loot.reset(level.loot ?? [], this.seed, level.lootRank);
+    // Medkits and shield cells heal here: no health back for a kill (the Brawl's rule).
+    world.config.rules.killHeal = 0;
+    this.loot.reset(
+      level.loot ?? [],
+      this.seed,
+      level.lootRank ?? [],
+      world.config.rules,
+      world.config,
+    );
     this.dropsDone = 0;
-    this.bots = new RoyaleBots(this.loot, this.zone, this.arena.waypoints, this.seed);
+    this.bots = new RoyaleBots(this.loot, this.zone, this.arena.waypoints, this.seed, world.config);
     this.zone.reset(
       world.tick,
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
@@ -191,8 +215,9 @@ export class RoyaleMode extends BrawlMode {
           ent.invulnerable = false;
         } else this.glide(session, ent, e);
       } else {
-        const item = this.loot.pickUp(ent, config, world.tick);
+        const item = this.loot.walkOver(ent, config, world.tick);
         if (item) this.onLoot?.(e, item);
+        this.useKey(session, ent, e);
         if (zoneTick && this.zone.outside(ent.pos.x, ent.pos.z)) {
           ent.pendingDamage += Math.round(this.zone.damage() * ZONE_EVERY);
           ent.pendingDamageFrom = -1;
@@ -200,6 +225,28 @@ export class RoyaleMode extends BrawlMode {
       }
     }
     if (this.alive <= 1 || (this.endOnPlayerDeath && this.place[0] !== 0)) this.finish();
+  }
+
+  /**
+   * F (the player) picks up or swaps the nearest gun; a bot swaps by itself when it stands
+   * on a gun better than its worst (it cannot press keys for that).
+   */
+  private useKey(session: Session, ent: EntityState, e: number): void {
+    const { world } = session;
+    const human = e === 0 && this.endOnPlayerDeath;
+    const cmd = session.command(e);
+    const use = human && cmd !== null && (cmd.buttons & Buttons.use) !== 0;
+    const pressed = use && !this.usePrev[e];
+    this.usePrev[e] = use;
+    const gun = pressed || !human ? this.loot.nearestGun(ent, world.tick) : null;
+    if (!gun) return;
+    if (!human) {
+      const near = Math.hypot(gun.pos.x - ent.pos.x, gun.pos.z - ent.pos.z) < 1.2;
+      if (!near || !this.loot.wants(ent, gun, world.config.rules, world.config.weapon.maxHp))
+        return;
+      this.loot.swap(ent, gun, world.config, this.loot.worstSlot(ent));
+    } else this.loot.swap(ent, gun, world.config);
+    this.onLoot?.(e, gun);
   }
 
   /** Off the edge of the sky island toward its landing spot (bots; everyone at the end). */
@@ -294,7 +341,7 @@ export class RoyaleMode extends BrawlMode {
       break;
     }
     const weapon = hash01(this.seed, zone.phase, 39) < 0.5 ? WeaponId.smg : WeaponId.sniper;
-    const item = this.loot.drop(spot, weapon, tick + secondsToTicks(DROP_FALL));
+    const item = this.loot.drop(spot, weapon, tick + secondsToTicks(DROP_FALL), this.config);
     this.onDrop?.(item);
   }
 
@@ -305,6 +352,20 @@ export class RoyaleMode extends BrawlMode {
     reason: 'kill' | 'ringOut' | 'fall' | 'zone',
   ): void {
     if (this.place[e] !== 0) return;
+    // Everything it carried falls where it fell (onto the floor under it).
+    const ent = session.world.entities[e] as EntityState;
+    if (ent.pos.y > session.level.killY + 1) {
+      down.x = 0;
+      down.y = -1;
+      down.z = 0;
+      from.x = ent.pos.x;
+      from.y = ent.pos.y + 0.5;
+      from.z = ent.pos.z;
+      const floor = raycastLevel(from, down, session.level.boxes, 60)
+        ? from.y - rayHit.t
+        : ent.pos.y;
+      this.loot.dropAll(ent, { x: ent.pos.x, y: floor, z: ent.pos.z }, session.world.config.rules);
+    }
     this.place[e] = this.alive;
     this.alive--;
     this.score(session.world, killer, e, reason);

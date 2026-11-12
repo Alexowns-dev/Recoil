@@ -252,6 +252,18 @@ export interface RulesConfig {
   royaleZoneShrink: number;
   royaleZoneHold: number;
   royaleZonePhases: number;
+  /** Battle Royale reserve rounds (v4 M36): at the start (pistol) and at most per gun kind. */
+  royaleStartReserve: number;
+  royaleMaxPistol: number;
+  royaleMaxSniper: number;
+  royaleMaxSmg: number;
+  /** Rounds in an ammo box per gun kind, HP of a medkit, shield of a shield cell, max shield. */
+  royaleBoxPistol: number;
+  royaleBoxSniper: number;
+  royaleBoxSmg: number;
+  royaleMedkit: number;
+  royaleShieldCell: number;
+  royaleMaxShield: number;
   /** HP per second outside the zone in the first phase, and added per later phase. */
   royaleZoneDamage: number;
   royaleZoneDamageStep: number;
@@ -511,6 +523,16 @@ export const defaultConfig: GameConfig = {
     royaleZoneShrink: 45,
     royaleZoneHold: 35,
     royaleZonePhases: 6,
+    royaleStartReserve: 16,
+    royaleMaxPistol: 64,
+    royaleMaxSniper: 20,
+    royaleMaxSmg: 150,
+    royaleBoxPistol: 16,
+    royaleBoxSniper: 5,
+    royaleBoxSmg: 36,
+    royaleMedkit: 40,
+    royaleShieldCell: 50,
+    royaleMaxShield: 100,
     royaleZoneDamage: 2,
     royaleZoneDamageStep: 3,
   },

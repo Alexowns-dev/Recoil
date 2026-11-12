@@ -146,6 +146,7 @@ export class InputSampler {
     if (this.aimHeld || (this.aimLatched && this.weapon === WeaponId.knife)) buttons |= Buttons.aim;
     // The restart key reloads; it only restarts where magazines never empty (practice).
     if (this.heldOrTapped('restart')) buttons |= Buttons.reload;
+    if (this.heldOrTapped('use')) buttons |= Buttons.use;
     this.fireLatched = false;
     this.aimLatched = false;
     c.buttons = buttons | selectWeaponBits(this.weapon);

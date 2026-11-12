@@ -7,6 +7,8 @@ import type { EntityState } from '../../sim/types';
 import { BrawlMatch } from '../brawlMatch';
 import { RoyaleMode, Stage } from './royale';
 import { RoyaleLoot } from './royaleLoot';
+import { giveGun, refill, selectSlot, startInventory } from '../../sim/inventory';
+import { createScenario } from '../../sim/scenario';
 import { RoyaleZone } from './royaleZone';
 
 const level = royale();
@@ -61,12 +63,12 @@ describe('Battle Royale (v4 M34)', () => {
     for (const e of match.session.world.entities) {
       expect(e.pos.y).toBeCloseTo(level.sky?.y ?? 0, 3);
       expect(e.invulnerable).toBe(true);
-      expect(owns(e, WeaponId.pistol)).toBe(true);
+      expect(e.slotWeapons).toEqual([WeaponId.pistol, -1, -1, -1]);
       expect(owns(e, WeaponId.smg)).toBe(false);
       expect(owns(e, WeaponId.sniper)).toBe(false);
     }
     expect(m.alive).toBe(9);
-    expect(m.loot.items.length).toBe(level.loot?.length);
+    expect(m.loot.items.length).toBeGreaterThanOrEqual(level.loot?.length ?? 0);
   });
 
   it('plays out: everyone jumps and lands, one winner, every place given once', () => {
@@ -88,42 +90,83 @@ describe('Battle Royale (v4 M34)', () => {
   }, 60_000);
 });
 
-describe('picking up guns', () => {
-  it('takes a new gun and draws it, a better tier, never a worse one', () => {
-    const config = cloneConfig(defaultConfig);
+describe('inventory and loot (v4 M36)', () => {
+  const config = cloneConfig(defaultConfig);
+  const rules = config.rules;
+  const fighter = (): EntityState => {
+    const level0 = { ...level, duel: undefined } as unknown as typeof level;
+    const s = createScenario(level0, config);
+    startInventory(s.player, config, rules.royaleStartReserve);
+    s.player.pos.x = 0;
+    s.player.pos.y = 0;
+    s.player.pos.z = 0;
+    return s.player;
+  };
+  const at = { x: 0.3, y: 0, z: 0.3 };
+
+  it('starts with a grey pistol, its magazine and a small reserve', () => {
+    const e = fighter();
+    expect(e.slotWeapons).toEqual([WeaponId.pistol, -1, -1, -1]);
+    expect(e.weapon).toBe(WeaponId.pistol);
+    expect(e.reserve[WeaponId.pistol]).toBe(rules.royaleStartReserve);
+  });
+
+  it('walks a gun into a free slot; F swaps the held one, which drops; two snipers fit', () => {
+    const e = fighter();
     const loot = new RoyaleLoot();
-    loot.reset(
-      [
-        { x: 0, y: 0, z: 0 },
-        { x: 0, y: 0, z: 0 },
-        { x: 0, y: 0, z: 0 },
-      ],
-      1,
-    );
-    loot.items[0]!.weapon = WeaponId.smg;
-    loot.items[0]!.tier = 1;
-    loot.items[1]!.weapon = WeaponId.smg;
-    loot.items[1]!.tier = 0;
-    loot.items[2]!.weapon = WeaponId.smg;
-    loot.items[2]!.tier = 2;
-    const e = {
-      pos: { x: 0.5, y: 0, z: -0.5 },
-      weapon: WeaponId.pistol,
-      owned: (1 << WeaponId.pistol) | (1 << WeaponId.knife),
-      tiers: [0, 0, 0, 0],
-      ammo: [0, 0, 0, 0],
-    } as unknown as EntityState;
-    expect(loot.pickUp(e, config)).toBe(loot.items[0]);
-    expect(e.weapon).toBe(WeaponId.smg);
-    expect(e.tiers[WeaponId.smg]).toBe(1);
-    expect(e.ammo[WeaponId.smg]).toBe(magazineOf(e, WeaponId.smg, config));
-    // The grey one is worse: it stays; the gold one is better.
-    expect(loot.pickUp(e, config)).toBe(loot.items[2]);
-    expect(loot.items[1]!.taken).toBe(false);
-    expect(loot.pickUp(e, config)).toBeNull();
+    loot.add('gun', at, WeaponId.sniper, 1, 5);
+    loot.add('gun', { x: 5, y: 0, z: 0 }, WeaponId.sniper, 2, 5);
+    expect(loot.walkOver(e, config, 0)?.weapon).toBe(WeaponId.sniper);
+    expect(e.slotWeapons[1]).toBe(WeaponId.sniper);
+    // Fill the last slot, then swap: the held gun drops where the new one lay.
+    giveGun(e, 2, WeaponId.smg, 0, 30, config);
     e.pos.x = 5;
-    loot.items[1]!.tier = 2;
-    expect(loot.pickUp(e, config)).toBeNull();
+    selectSlot(e, 2, config);
+    const gold = loot.nearestGun(e, 0);
+    expect(gold?.tier).toBe(2);
+    loot.swap(e, gold!, config);
+    expect(e.slotWeapons).toEqual([WeaponId.pistol, WeaponId.sniper, WeaponId.sniper, -1]);
+    expect(e.weapon).toBe(WeaponId.sniper);
+    expect(e.tiers[WeaponId.sniper]).toBe(2);
+    const dropped = loot.items.find((i) => !i.taken && i.weapon === WeaponId.smg);
+    expect(dropped?.amount).toBe(30);
+    // Switching between the two snipers keeps each one's tier and magazine.
+    e.ammo[WeaponId.sniper] = 1;
+    selectSlot(e, 1, config);
+    expect(e.tiers[WeaponId.sniper]).toBe(1);
+    expect(e.ammo[WeaponId.sniper]).toBe(5);
+    selectSlot(e, 2, config);
+    expect(e.tiers[WeaponId.sniper]).toBe(2);
+    expect(e.ammo[WeaponId.sniper]).toBe(1);
+  });
+
+  it('reloads only from the reserve; ammo boxes fill it up to the cap', () => {
+    const e = fighter();
+    e.ammo[WeaponId.pistol] = 0;
+    e.reserve[WeaponId.pistol] = 3;
+    refill(e, magazineOf(e, WeaponId.pistol, config));
+    expect(e.ammo[WeaponId.pistol]).toBe(3);
+    expect(e.reserve[WeaponId.pistol]).toBe(0);
+    const loot = new RoyaleLoot();
+    loot.add('ammo', at, WeaponId.pistol, 0, rules.royaleMaxPistol + 10);
+    loot.walkOver(e, config, 0);
+    expect(e.reserve[WeaponId.pistol]).toBe(rules.royaleMaxPistol);
+    // The rest stays on the floor; ammo for a gun it does not carry is left alone.
+    expect(loot.items.some((i) => !i.taken && i.amount === 10)).toBe(true);
+    loot.add('ammo', at, WeaponId.sniper, 0, 5);
+    expect(loot.walkOver(e, config, 0)).toBeNull();
+  });
+
+  it('medkits heal, shield cells shield', () => {
+    const e = fighter();
+    e.hp = 50;
+    const loot = new RoyaleLoot();
+    loot.add('medkit', at, -1, 0, rules.royaleMedkit);
+    loot.add('shield', at, -1, 0, rules.royaleShieldCell);
+    loot.walkOver(e, config, 0);
+    loot.walkOver(e, config, 0);
+    expect(e.hp).toBe(50 + rules.royaleMedkit);
+    expect(e.shield).toBe(rules.royaleShieldCell);
   });
 });
 
