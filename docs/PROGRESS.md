@@ -3,7 +3,7 @@
 Current state, decisions, known issues, next step. The full story milestone by milestone is in
 `docs/HISTORY.md` (read it only when the reason behind old code matters).
 
-## State (2026-11-12)
+## State (2026-11-13)
 
 - **Game:** desktop browser FPS, every shot moves you. Modes: playground, time trial with ghost
   (4 courses incl. Spire Run, Rooftops), aim training, duel vs bot, Brawl (free for all),
@@ -20,7 +20,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
   zone, the mode; M35 BR bots; M36 victory screen; M37 online latency. One at a time.
 - **M32 (performance):** box grid for collision and rays, shared bot visibility table, shader
   checks only in dev. `npm run perf`: 11 bot matches with fingerprints that must stay equal
-  (brawl duel-1 `a3bd69fc k18` ... tdm skyline-hotel `8ea95f5d k13`), sum of means 0.39 ms.
+  (brawl duel-1 `36aa6b58 k22` ... tdm skyline-hotel `d3b6e92 k17` since the bot milestone),
+  sum of means 0.36 ms.
 - **M33 (island):** Halcyon Isle (`src/levels/royale/`, id `royale`), about 650 m across,
   21 places, 77 lift pads, 315 loot spots, built on first use. Chunked rendering
   (`src/render/chunks.ts`), bot graph of 2439 waypoints, lazy sight and heap paths above 512
@@ -41,8 +42,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
   supplies carried and used over time (5/X heal, 6/V shield, with first-person animations),
   more shields, a harsher late zone, a smooth throw off the sky island, a smooth spectator
   camera, far islands and clouds on the horizon (camera reach 2400 m on the island), ammo and
-  supply models, ground-colored dust, a chiptune victory jingle. `npm run royales`: 41 hard
-  bots finish in 4-5.3 min, 0.32-0.58 ms per tick. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
+  supply models, ground-colored dust, a chiptune victory jingle. `npm run royales`: 45 hard
+  bots finish in about 5.6 min, 0.37-0.56 ms per tick. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
   `src/game/modes/royale*.ts`, `royaleSetup.ts`, `royaleCamera.ts`, `ui/royaleHud.ts`,
   `ui/royaleEnd.ts`, `render/royaleView.ts`, `audio/hearing.ts`.
 - **Graphics modernization (branch `graphics-modernization`, 2026-11-13):** plan in
@@ -59,9 +60,16 @@ Current state, decisions, known issues, next step. The full story milestone by m
   Ultra gets bloom on the finished frame (colored light only, `post.ts`, +0.5-0.8 ms); env map
   256 px. At most 16 live shadow casters in their own scene; `tools/spotperf.ts` measures spots. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
+- **Bot milestone (branch `bots-balance`, 2026-11-13):** bots aim like a hand (the error
+  wanders; moving, strafing and jumping targets are hit less; a change of direction fools them),
+  play each gunfight by a rolled plan (trade, push, peek, flank, heal, leave; `src/bot/engage.ts`),
+  heal in cover, join fights they hear, run into the zone while fighting. Battle Royale only:
+  guns fire 8 % slower, SMG 7 % less damage, gold half as common. `npm run botfight` (bot vs a
+  standing/strafing/moving target) and fight statistics in `npm run royales`. Details and
+  before/after numbers in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 714 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 718 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
@@ -186,6 +194,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
+- Bot milestone: bots hit each other less while moving, so Battle Royale matches on easy and
+  medium run longer (medium 4.6 -> 6.4 min) and more end in the zone (medium 5.8 -> 7.5 per
+  match). e2e `guidance` (3 tests) fails on `main` too (route sign not found), not looked into.
 
 - Friends: `presence.ts` (~380 lines) and `server.ts` (~320) are over the 300-line guideline. Below
   about 12 FPS an online client cannot keep up (old issue): the friends e2e shrinks its windows.
@@ -301,6 +312,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 - Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
   after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
+- Bot milestone: user playtest of Battle Royale on Hard and Medium (questions in the report).
+  Bots and graphics are merged into `main` (2026-11-13): deploy client and server together.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.

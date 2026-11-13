@@ -49,10 +49,31 @@ export const STYLE_SIGHT: Record<RoyaleStyle, number> = {
   rat: 60,
 };
 
+/**
+ * 0..1: how careful each style fights (bot milestone): a careful bot peeks more, pushes
+ * less and breaks off a fight it is losing (see src/bot/engage.ts).
+ */
+export const STYLE_CAUTION: Record<RoyaleStyle, number> = {
+  looter: 0.45,
+  hunter: 0.05,
+  sniper: 0.5,
+  camper: 0.35,
+  rat: 0.9,
+};
+
 /** s a heard shot stays worth a hunter's walk. */
 const NOISE_LIFE = 15;
 /** m: shots further away than this are not heard (a hunter's lead). */
 const NOISE_REACH = 200;
+/**
+ * Third parties (bot milestone): an armed looter goes after a fight it hears this often per
+ * choice, from this close; it stops this far short of the shots (a hunter closer) and
+ * joins from the edge of the fight.
+ */
+const LOOTER_JOINS = 0.35;
+const LOOTER_REACH = 90;
+const STANDOFF_LOOTER = 22;
+const STANDOFF_HUNTER = 12;
 /** s a sniper or camper holds its spot before it picks another (the zone may move it sooner). */
 const HOLD = 40;
 
@@ -135,6 +156,7 @@ export class RoyaleBots {
   steer(bot: Bot, e: number, me: EntityState, grounded: boolean, tick: number): void {
     if (!grounded || !me.alive) {
       bot.errand = null;
+      bot.errandUrgent = false;
       return;
     }
     const err = (this.errands[e] ??= {
@@ -148,6 +170,7 @@ export class RoyaleBots {
     const lost = err.kind === 'loot' && (this.loot.items[err.item]?.taken ?? true);
     if (!lost && (tick + e * 7) % THINK !== 0) {
       bot.errand = err.kind === 'none' ? null : err.spot;
+      bot.errandUrgent = this.urgent(err, me);
       return;
     }
     if (err.kind === 'loot' && !lost && tick - err.since > GIVE_UP * 60) {
@@ -155,6 +178,16 @@ export class RoyaleBots {
     }
     this.choose(err, e, me, tick);
     bot.errand = err.kind === 'none' ? null : err.spot;
+    bot.errandUrgent = this.urgent(err, me);
+  }
+
+  /** A zone run that cannot wait for a fight: outside the zone, or the next while it shrinks. */
+  private urgent(err: Errand, me: EntityState): boolean {
+    if (err.kind !== 'zone') return false;
+    const zone = this.zone;
+    if (zone.outside(me.pos.x, me.pos.z)) return true;
+    const next = zone.next();
+    return zone.shrinking && Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r;
   }
 
   private choose(err: Errand, e: number, me: EntityState, tick: number): void {
@@ -179,9 +212,19 @@ export class RoyaleBots {
     }
     const armed = this.armed(me);
     // Hunters, once armed, go where it is loud (and to drops, below).
-    if (style === 'hunter' && armed >= 2) {
-      const lead = this.lead(me, tick);
+    // ...and armed looters now and then, from nearer (bot milestone: third parties).
+    const hunter = style === 'hunter' && armed >= 2;
+    const joins =
+      style === 'looter' && armed >= 2 && hash01(this.seed + tick, e, 91) < LOOTER_JOINS;
+    if (hunter || joins) {
+      const lead = this.lead(me, tick, hunter ? NOISE_REACH : LOOTER_REACH);
       if (lead) {
+        // Stop short of the shots: it arrives at the edge of the fight, not in its middle.
+        const d = Math.hypot(lead.x - me.pos.x, lead.z - me.pos.z);
+        const standoff = hunter ? STANDOFF_HUNTER : STANDOFF_LOOTER;
+        const k = d > standoff ? standoff / d : 0;
+        lead.x += (me.pos.x - lead.x) * k;
+        lead.z += (me.pos.z - lead.z) * k;
         err.kind = 'noise';
         err.since = tick;
         Object.assign(err.spot, lead);
@@ -258,9 +301,9 @@ export class RoyaleBots {
   }
 
   /** The nearest fresh shot it heard, inside the zone. */
-  private lead(me: EntityState, tick: number): Vec3 | null {
+  private lead(me: EntityState, tick: number, reach: number): Vec3 | null {
     let best = -1;
-    let bestD = NOISE_REACH;
+    let bestD = reach;
     for (let i = 0; i < this.noiseAt.length; i++) {
       if (tick - (this.noiseAt[i] as number) > NOISE_LIFE * 60) continue;
       const d = Math.hypot(

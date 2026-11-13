@@ -8,7 +8,8 @@ import { BrawlMatch } from '../brawlMatch';
 import { RoyaleMode, Stage } from './royale';
 import { RoyaleLoot } from './royaleLoot';
 import { giveGun, refill, selectSlot, startInventory } from '../../sim/inventory';
-import { createScenario } from '../../sim/scenario';
+import { createScenario, run } from '../../sim/scenario';
+import { Buttons } from '../../sim/types';
 import { RoyaleZone } from './royaleZone';
 import { cancelUse, pickSupply, startUse, Supply, tickUse, useTicksOf } from './royaleSupplies';
 
@@ -216,6 +217,31 @@ describe('loot tiers', () => {
     expect(magazineOf(e, WeaponId.smg, config)).toBe(
       Math.round(mag * config.rules.royaleGoldMagazine),
     );
+  });
+
+  it('a Battle Royale gun fires a little slower and its SMG hits a little softer', () => {
+    const config = cloneConfig(defaultConfig);
+    const level0 = { ...level, duel: undefined } as unknown as typeof level;
+    const s = createScenario(level0, config);
+    const pistolTicks = Math.round(config.guns[WeaponId.pistol]!.fireInterval * 60);
+    s.cmd.buttons = Buttons.fire;
+    run(s, 2);
+    // Outside a Battle Royale: the pistol's own interval.
+    expect(s.player.fireCooldownTicks).toBe(pistolTicks - 1);
+    startInventory(s.player, config, config.rules.royaleStartReserve);
+    s.player.fireCooldownTicks = 0;
+    run(s, 2);
+    const slow = Math.round(
+      config.guns[WeaponId.pistol]!.fireInterval * config.rules.royaleFireInterval * 60,
+    );
+    expect(slow).toBeGreaterThan(pistolTicks);
+    expect(s.player.fireCooldownTicks).toBe(slow - 1);
+    const smg = { weapon: WeaponId.smg, inventory: true, tiers: [0, 0, 0, 0] };
+    expect(tierDamage(smg as unknown as EntityState, config)).toBe(config.rules.royaleSmgDamage);
+    // The same hits to kill a full-health player with the pistol; the SMG needs one more.
+    expect(Math.ceil(100 / config.guns[WeaponId.pistol]!.damage)).toBe(3);
+    const smgHit = Math.round(config.guns[WeaponId.smg]!.damage * config.rules.royaleSmgDamage);
+    expect(Math.ceil(100 / smgHit)).toBe(8);
   });
 });
 

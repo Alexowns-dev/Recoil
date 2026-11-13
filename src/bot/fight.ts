@@ -5,12 +5,19 @@ import type { Personality } from './personality';
 
 const DEG = Math.PI / 180;
 /**
- * Share of the first aim error left once the aim has settled (v3 M30 playtest: 0.18 ->
- * 0.26, a settled bot at range aimed "like a god").
+ * Share of the first aim error left once the aim has settled, up close and at range (bot
+ * milestone: the error now drifts all the time instead of being rolled in windows, so a
+ * settled bot no longer hits every shot of a window and misses every shot of the next).
  */
-const SETTLED = 0.26;
-/** m: the target's half width for the trigger check (the hit box is 0.8 m). */
-const TARGET_HALF = 0.4;
+const SETTLED_NEAR = 1;
+const SETTLED_FAR = 0.35;
+/** s: how fast the aim error wanders (a hand drifting around the target). */
+const DRIFT_TAU = 0.3;
+/** The share of the drift kept per tick, and the fresh share (unit variance kept). */
+const DRIFT_KEEP = Math.exp(-TICK_DT / DRIFT_TAU);
+const DRIFT_NEW = Math.sqrt(1 - DRIFT_KEEP * DRIFT_KEEP);
+/** Factor on the error when only part of the target shows (its head over cover). */
+const COVER_ERROR = 1.3;
 /** m: closer than this the bot shoots hastily, from `CARE_FULL` on it takes its time. */
 const CARE_FROM = 12;
 const CARE_FULL = 22;
@@ -18,6 +25,8 @@ const CARE_FULL = 22;
 const SMG_REACH = 22;
 /** m: beyond this the bot aims down sights with the pistol and the SMG too. */
 const ADS_RANGE = 14;
+/** m: beyond this it aims down sights with the SMG (its hip spray is wide; bot milestone). */
+const SMG_ADS_RANGE = 6;
 
 /** What the fight wants this tick, besides the view and the move wish. */
 export interface FightIntent {
@@ -25,25 +34,31 @@ export interface FightIntent {
   far: boolean;
   /** Aim down sights. */
   ads: boolean;
-  /** The crosshair (without the aim error) is on the target: a shot can hit. */
+  /**
+   * It is ready to shoot: up close at once, at range once its aim had time to settle
+   * (it never peeks at whether the shot would really hit).
+   */
   onTarget: boolean;
 }
 
 /**
- * How a bot fights once it has reacted (M7, rebuilt in v2 M22): where it wants to aim and
- * how it moves. Up close it shoots hastily as soon as its aim arrives. At range, like a
- * human, it takes its time: the aim settles (the error shrinks to `SETTLED` of itself with
- * the difficulty's `settle` time) and it pulls the trigger only when the crosshair is on
- * the target (a sloppy bot accepts a wider miss); it aims down sights and stands still to
- * shoot; with the SMG it walks in. Its own running and stress widen the error, its view kick is pulled down.
+ * How a bot fights once it has reacted (M7, rebuilt in v2 M22 and in the bot milestone):
+ * where it wants to aim and how it moves. Its aim error wanders smoothly around the target
+ * (each shot hits or misses on its own, no streaks of certain hits), larger right after it
+ * spots the target and settling with the difficulty's `settle` time. A target that moves
+ * across its view widens the error by its angular speed times `trackJitter`; a target
+ * that shows only its head over cover too; so do the bot's own running and stress. Up close
+ * it shoots as soon as its aim arrives; at range it waits for the aim to settle first (less
+ * with pressure); it aims down sights and stands still to shoot; with the SMG it walks in.
+ * Its view kick is pulled down.
  */
 export class Fighter {
   /** Standing still to shoot, it crouches (careful players). */
   crouchShoot = false;
-  private errYaw = 0;
-  private errPitch = 0;
-  private errTicks = 0;
-  /** Ticks since the error was rolled (it settles with time). */
+  /** The wandering aim error, in units of its spread (unit variance). */
+  private driftYaw = 0;
+  private driftPitch = 0;
+  /** Ticks since it spotted the target (the aim settles with time). */
   private settleTicks = 0;
   private strafeDir = 1;
   private strafeTicks = 0;
@@ -57,20 +72,19 @@ export class Fighter {
   }
 
   /** A new target acquisition: a fresh, unsettled error. */
-  acquire(): void {
-    this.errTicks = 0;
+  acquire(rng: Prng): void {
+    this.settleTicks = 0;
+    this.driftYaw = rng.spread(1);
+    this.driftPitch = rng.spread(1);
   }
 
   /**
    * Writes the wanted view into `view` and changes the move wish `wish` (world x/z).
-   * `aimYaw`/`aimPitch` is where the bot's view points now.
    */
   update(
     me: EntityState,
     aimAt: Readonly<Vec3>,
     eye: Readonly<Vec3>,
-    aimYaw: number,
-    aimPitch: number,
     s: BotDifficulty,
     p: Personality,
     stress: number,
@@ -81,6 +95,10 @@ export class Fighter {
     aimHeight = s.aimHeight,
     /** Factor on the aim error (a target in the air is harder to hit). */
     hardness = 1,
+    /** rad/s the target moves across its view (strafing, jumping, sliding). */
+    motion = 0,
+    /** This fight's plan is a push: it closes in while it shoots. */
+    push = false,
   ): FightIntent {
     // Aim where the target was a moment ago: moving targets are harder to hit.
     const dx = aimAt.x - eye.x;
@@ -90,45 +108,37 @@ export class Fighter {
     // Up close a player shoots hastily (the error is re-rolled often and never settles,
     // like the M7 bots); at range it takes its time. `care` blends between the two.
     const care = Math.max(0, Math.min(1, (dist - CARE_FROM) / (CARE_FULL - CARE_FROM)));
-    if (--this.errTicks <= 0) {
-      // A fresh acquisition now and then (the hand re-adjusts): unsettled again.
-      const hasty = rng.range(0.35, 0.8);
-      const careful = rng.range(1.2, 2.2);
-      this.errTicks = secondsToTicks(hasty + (careful - hasty) * care);
-      this.settleTicks = 0;
-      this.errYaw = rng.spread(s.aimError * DEG);
-      this.errPitch = rng.spread(s.aimError * DEG * 0.6);
-    }
+    // The error wanders: most of the last tick's, a little fresh (unit variance kept).
+    this.driftYaw = this.driftYaw * DRIFT_KEEP + rng.spread(1) * DRIFT_NEW;
+    this.driftPitch = this.driftPitch * DRIFT_KEEP + rng.spread(1) * DRIFT_NEW;
     this.settleTicks++;
-    const settled = SETTLED + (1 - SETTLED) * Math.exp(-(this.settleTicks * TICK_DT) / s.settle);
-    const settle = 1 + (settled - 1) * care;
-    // Running and gunning is less accurate, so is a stressed hand.
+    const floor = SETTLED_NEAR + (SETTLED_FAR - SETTLED_NEAR) * care;
+    const settle = floor + (1 - floor) * Math.exp(-(this.settleTicks * TICK_DT) / s.settle);
+    // Running and gunning is less accurate, so is a stressed hand; cover hides the body.
     const own = Math.min(1, Math.hypot(me.vel.x, me.vel.z) / 8);
-    const spread = settle * (1 + s.moveSpread * own) * (1 + stress * 0.5) * hardness;
+    const cover = aimHeight !== s.aimHeight ? COVER_ERROR : 1;
+    const base = s.aimError * DEG * settle * (1 + s.moveSpread * own) * (1 + stress * 0.5);
+    // A target moving across the view: tracking it is off by its angular speed times a
+    // timing error (rewards strafing, jumps and slides at every distance alike).
+    const track = motion * s.trackJitter;
+    const spread = Math.sqrt(base * base + track * track) * hardness * cover;
     const trueYaw = Math.atan2(-dx, -dz);
     const truePitch = Math.atan2(dy, dist);
     // The shot goes where the view kick points: pull part of it back down.
-    view.yaw = trueYaw + this.errYaw * spread - me.punchYaw * s.recoilControl;
-    view.pitch = truePitch + this.errPitch * spread - me.punchPitch * s.recoilControl;
+    view.yaw = trueYaw + this.driftYaw * spread - me.punchYaw * s.recoilControl;
+    view.pitch = truePitch + this.driftPitch * spread * 0.6 - me.punchPitch * s.recoilControl;
 
-    // Trigger discipline: the crosshair (plus what is left of the kick) must be on the
-    // target; a sloppy bot accepts a miss of up to ~2.5 target widths.
-    const half = Math.atan(TARGET_HALF / Math.max(dist, 0.5));
-    // Up close it fires as soon as its (erroneous) aim arrives, like the M7 bots.
-    // With pressure it also fires at range before its aim has settled (v3 M31).
-    const slack = 1 + 1.6 * (1 - s.tactics) + (1 - care) * 20 + s.pressure * 2.5 * care;
-    const offYaw = Math.atan2(
-      Math.sin(aimYaw + me.punchYaw - trueYaw),
-      Math.cos(aimYaw + me.punchYaw - trueYaw),
-    );
-    const offPitch = aimPitch + me.punchPitch - truePitch;
+    // Trigger discipline: up close it fires as soon as its aim arrives, at range once the
+    // aim had time to settle (with pressure sooner). It does not know where the shot lands.
+    const wait = s.settle * care * (1 - s.pressure) * 1.5;
     const intent = this.intent;
-    intent.onTarget = Math.abs(offYaw) < half * slack && Math.abs(offPitch) < half * 2 * slack;
+    intent.onTarget = this.settleTicks * TICK_DT >= wait;
 
     const smg = me.weapon === WeaponId.smg;
     intent.far = dist > Math.max(22, s.rangeMax * p.rangeScale * 1.8) || (smg && dist > SMG_REACH);
     intent.ads =
-      me.weapon === WeaponId.sniper || (dist > ADS_RANGE && me.weapon !== WeaponId.knife);
+      me.weapon === WeaponId.sniper ||
+      (dist > (smg ? SMG_ADS_RANGE : ADS_RANGE) && me.weapon !== WeaponId.knife);
     if (!s.strafe || intent.far) return intent;
     if (--this.strafeTicks <= 0) {
       this.strafeTicks = secondsToTicks(rng.range(0.3, 0.9));
@@ -140,9 +150,9 @@ export class Fighter {
       this.crouchShoot = this.strafeDir === 0 && p.aggression < 0.5 && rng.next() < s.tactics;
       // v3 M31 playtest (teams shot at each other across the middle, each standing in its
       // own half): beyond its range a driven bot walks in instead of standing still.
-      this.advance = rng.next() < p.aggression;
+      this.advance = push || rng.next() < p.aggression;
     }
-    const beyond = dist > s.rangeMax * p.rangeScale;
+    const beyond = push || dist > s.rangeMax * p.rangeScale;
     if (this.strafeDir === 0 && !(beyond && this.advance)) {
       wish.x = 0;
       wish.z = 0;

@@ -238,6 +238,13 @@ export interface RulesConfig {
   royaleGoldDamage: number;
   /** Sniper damage factor in a Battle Royale (with the tier's). */
   royaleSniperDamage: number;
+  /**
+   * Battle Royale only (bot milestone, user 2026-11-13: "weapons a little weaker"): factor on
+   * every gun's fire interval, and the SMG's damage factor (its interval is already 5 ticks).
+   * Absent in older configurations (1).
+   */
+  royaleFireInterval: number;
+  royaleSmgDamage: number;
   royaleBlueMagazine: number;
   royaleGoldMagazine: number;
   /** Reload time factors of blue and gold loot (v4 M35). */
@@ -535,6 +542,11 @@ export const defaultConfig: GameConfig = {
     // v4 M37 playtest ("snipers not quite so strong"): 1 -> 0.8. Head grey 150 -> 120, gold
     // 225 -> 180: full shield and health (200) survive one headshot.
     royaleSniperDamage: 0.8,
+    // Bot milestone (user: "weapons a little weaker, Battle Royale only"): the same hits to
+    // kill, a little slower. Fire interval 1 -> 1.08 (pistol 25 -> 27 ticks, sniper 69 -> 75);
+    // SMG damage 1 -> 0.93 (body 15 -> 14: 7 -> 8 hits for 100 HP).
+    royaleFireInterval: 1.08,
+    royaleSmgDamage: 0.93,
     royaleBlueMagazine: 1.5,
     royaleGoldMagazine: 2,
     royaleBlueReload: 0.85,
@@ -609,6 +621,17 @@ export interface BotDifficulty {
   rangeMax: number;
   /** s: it aims where the target was this long ago (a human tracks with a lag). */
   trackLag: number;
+  /**
+   * s: how old its read of the target's velocity is (bot milestone). It leads a moving target
+   * by that velocity, so it tracks a steady run well, but after a change of direction it aims
+   * the wrong way this long (rewards strafing).
+   */
+  readTime: number;
+  /**
+   * s: timing error of tracking a moving target (bot milestone): the target's angular speed
+   * across its view times this widens the aim error.
+   */
+  trackJitter: number;
   /** Extra aim error while the bot itself runs (fraction of aimError at full speed). */
   moveSpread: number;
   /** Chance per tick to slide while sprinting along its way (0..1, rare). */
@@ -650,7 +673,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   // easy 0.45 s / 6 deg / 180 deg/s, medium 0.35 / 4.5 / 300, hard 0.22 / 1.8 / 600.
   easy: {
     reaction: 0.6,
-    aimError: 8,
+    // Bot milestone: 8 -> 7.5 deg (see medium).
+    aimError: 7.5,
     turnRate: 150,
     fireCone: 4,
     aimHeight: 1.0,
@@ -660,6 +684,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 6,
     rangeMax: 16,
     trackLag: 0.2,
+    readTime: 0.3,
+    trackJitter: 0.14,
     moveSpread: 0.6,
     slideChance: 0,
     weapons: [WeaponId.pistol],
@@ -675,7 +701,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   },
   medium: {
     reaction: 0.48,
-    aimError: 5.5,
+    // Bot milestone (moving targets now cost bots real accuracy): 5.5 -> 4.8 deg.
+    aimError: 4.8,
     turnRate: 230,
     fireCone: 3,
     aimHeight: 1.15,
@@ -685,6 +712,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 7,
     rangeMax: 14,
     trackLag: 0.12,
+    readTime: 0.24,
+    trackJitter: 0.12,
     moveSpread: 0.3,
     slideChance: 0.002,
     weapons: [WeaponId.pistol, WeaponId.smg],
@@ -710,6 +739,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 8,
     rangeMax: 13,
     trackLag: 0.08,
+    readTime: 0.18,
+    trackJitter: 0.1,
     moveSpread: 0.25,
     slideChance: 0.004,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
@@ -740,6 +771,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 8,
     rangeMax: 14,
     trackLag: 0.05,
+    readTime: 0.13,
+    trackJitter: 0.08,
     moveSpread: 0.15,
     slideChance: 0.01,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],

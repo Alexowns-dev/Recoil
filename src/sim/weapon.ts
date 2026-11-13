@@ -128,7 +128,9 @@ export function tryFire(
     if ((e.ammo[e.weapon] as number) <= 0) return;
     e.ammo[e.weapon] = (e.ammo[e.weapon] as number) - 1;
   }
-  e.fireCooldownTicks = secondsToTicks(gun.fireInterval);
+  // Battle Royale fires a little slower (bot milestone; absent in older configurations).
+  const slower = e.inventory ? (config.rules.royaleFireInterval ?? 1) : 1;
+  e.fireCooldownTicks = secondsToTicks(gun.fireInterval * slower);
 
   origin.x = e.pos.x;
   origin.y = e.pos.y + (e.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight);

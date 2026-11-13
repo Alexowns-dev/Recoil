@@ -2080,3 +2080,47 @@ here when the reason behind old code matters.
   survive one headshot. Arena fingerprints unchanged. `npm run royales`: 4.1-5.9 min.
 - Menu: "Halcyon Isle · 45 players · Medium bots" under Drop in (one line, ellipsis if ever
   too long); the mode card "Last one of 45 standing · about 5 min" (matches last ~5 min).
+
+### Bot milestone: human aim, a plan per gunfight, Battle Royale guns a little weaker (2026-11-13)
+
+User: "bots clearly more human, cleverer, more varied; every gunfight different; on Hard you
+sometimes die too fast while bots sometimes miss unrealistically; reward movement, cover and
+skill; fairer levels, not too easy" and "weapons a little weaker" (Battle Royale only, gold the
+best but rarer; decided 2026-11-13). Branch `bots-balance`.
+
+- Diagnosis (`npm run botfight`, new): the aim error was rolled per 0.35-2.2 s window, so a bot
+  hit almost every shot of one window and none of the next (Hard 25 m: 48 % hit, 63 % right after
+  a hit); at range it fired only when the shot would truly hit. Strafing barely helped (Hard 25 m
+  pistol: standing 48 %, strafing 51 %, sprint-jumping 46 %).
+- Aim (`src/bot/fight.ts`, `bot.ts`): the error wanders smoothly (0.3 s), larger right after
+  spotting the target, settling at range only. A target moving across the view widens it by its
+  angular speed times `trackJitter`; the bot leads a target by a velocity read `readTime` ago, so
+  a change of direction fools it; head over cover x1.3; air factor 2 -> 1.3 (the motion term
+  covers jumps). At range it fires once its aim had time to settle. SMG aims down sights from 6 m.
+  New difficulty fields: `readTime` 0.3 / 0.24 / 0.18 / 0.13 s, `trackJitter` 0.14 / 0.12 /
+  0.1 / 0.08 s (easy..insane); `aimError` easy 8 -> 7.5, medium 5.5 -> 4.8.
+- Gunfight plans (`src/bot/engage.ts`, `tactics.ts`): each fight rolls trade, push (weak target,
+  SMG close: closes in, slides and hops more), peek (shoots 0.6-1.5 s, ducks into cover 0.3-0.7 s,
+  holds, comes back), flank (breaks sight, hunts on a flank route), heal (breaks sight, uses
+  supplies), leave (a careful bot outgunned). Weighted by style, level, health, distance, guns,
+  cover. Battle Royale styles get a caution (rat 0.9, sniper 0.5, looter 0.45, camper 0.35,
+  hunter 0.05). Hard: trade 44 %, push 18 %, peek 21 %, flank 5 %, heal 7 %, leave 5 %.
+- Battle Royale (`royale.ts`, `royaleBots.ts`): a bot that broke sight to heal starts a supply
+  after 1.2 s without a hit; the general wait 4 -> 2.5 s; never outside the zone. Armed looters
+  join fights they hear (35 % per choice, 90 m), joiners stop 12-22 m short. A zone run goes on
+  while the bot fights (it died in long fights before).
+- Guns, Battle Royale only (`rules.royaleFireInterval` 1.08, `royaleSmgDamage` 0.93): pistol
+  25 -> 27 ticks, sniper 69 -> 75, SMG body 15 -> 14 (7 -> 8 hits for 100 HP); the same hits to
+  kill otherwise. Gold loot odds 1/6/15 -> 0.5/3/8 %, chest tier-ups 30 -> 20 % and 20 -> 12 %;
+  gold damage stays 1.5x.
+- Measured, before -> after. `botfight` Hard pistol 25 m standing/strafing/moving 47/45/37 ->
+  47/37/30 % (16 seeds); hit right after a hit: +15..+38 points over the hit rate -> about 0.
+  `royales` 10 hard matches: full-health victims dead within 1 s of the first hit 26 -> 12 %,
+  median first hit -> kill 2.1 -> 2.7 s; all victims shot back 51 -> 54 %; 2+ attackers 20 ->
+  24 %; zone deaths 2.7 -> 5.1 per match; length 5.0 -> 5.6 min; kills pistol 77 -> 73 %, SMG
+  9 -> 15 %. Medium 4 matches: zone deaths 5.8 -> 7.5, length 4.6 -> 6.4 min (bots hit each
+  other less while moving). `duels` mean exchange 7.4 -> 6.8 s, 52 % in the 5-15 s target (same).
+  `perf` sum of means 0.356 ms (same), island 0.66 -> 0.67 ms; all fingerprints changed.
+- Tests: `src/game/botAim.test.ts` (a strafing target is hit < 85 % as often, never hopeless;
+  no streaks), BR gun factors in `royale.test.ts`. e2e green except `guidance` (3 tests), which
+  fails on `main` too.

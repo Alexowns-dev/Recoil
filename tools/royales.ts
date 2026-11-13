@@ -11,6 +11,7 @@ import { RoyaleMode } from '../src/game/modes/royale';
 import { royale } from '../src/levels/royale';
 import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
+import { FightStats } from './fightStats';
 
 /** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
 const BOTS = 44;
@@ -22,6 +23,7 @@ const idle = createInputCmd();
 const rows: string[] = [];
 let totalSeconds = 0;
 let totalZone = 0;
+const fights = new FightStats();
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
   let mode: RoyaleMode | null = null;
@@ -32,6 +34,10 @@ for (let m = 0; m < matches; m++) {
     return mode;
   });
   const r = mode as unknown as RoyaleMode;
+  const bots = Array.from({ length: BOTS + 1 }, (_, e) => match.botFor(e));
+  r.onSupplyStart = () => {
+    fights.supplies++;
+  };
   const outs: Record<string, number> = {};
   let picked = 0;
   let drops = 0;
@@ -44,14 +50,18 @@ for (let m = 0; m < matches; m++) {
   };
   let ticks = 0;
   let worst = 0;
-  const start = performance.now();
+  let ms = 0;
   while (!r.finished && ticks < 60 * 60 * 15) {
     const t = performance.now();
     match.tick(idle);
-    worst = Math.max(worst, performance.now() - t);
+    const took = performance.now() - t;
+    ms += took;
+    worst = Math.max(worst, took);
+    // The statistics are not part of the time per tick.
+    fights.observe(match.session.world);
+    fights.observePlans(bots);
     ticks++;
   }
-  const ms = performance.now() - start;
   const seconds = ticks / 60;
   totalSeconds += seconds;
   totalZone += outs.zone ?? 0;
@@ -78,3 +88,5 @@ for (const row of rows) console.log(row);
 console.log(
   `mean length ${(totalSeconds / matches / 60).toFixed(1)} min, zone deaths per match ${(totalZone / matches).toFixed(1)}`,
 );
+console.log(fights.report());
+console.log(fights.plans());

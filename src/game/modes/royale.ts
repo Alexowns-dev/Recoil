@@ -21,7 +21,7 @@ import type { Session } from '../session';
 import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
 import { RoyaleZone } from './royaleZone';
-import { RoyaleBots, STYLE_SIGHT } from './royaleBots';
+import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
 
 /** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
@@ -38,7 +38,10 @@ const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
 /** s without being hit before a bot heals or shields up (half of it without firing). */
-const BOT_SAFE = 4;
+// Bot milestone: 4 -> 2.5 s (they went into the next fight hurt: 29 % died to its first hit).
+const BOT_SAFE = 2.5;
+/** s without a hit before a bot that broke line of sight to heal starts (bot milestone). */
+const BOT_COVER_SAFE = 1.2;
 /** m/s up, at least m/s out, and m past the sky island's half size of the throw off it. */
 const LAUNCH_UP = 9;
 const LAUNCH_MIN = 9;
@@ -84,6 +87,8 @@ export class RoyaleMode extends BrawlMode {
   /** Per fighter: the use key (F) was down last tick; its buttons last tick (supplies). */
   private readonly usePrev: boolean[] = [];
   private readonly buttonsPrev: number[] = [];
+  /** Per entity: its bot broke line of sight to heal (it may start a supply sooner). */
+  private readonly wantHeal: boolean[] = [];
   private dropsDone = 0;
   private readonly leaveAt: number[] = [];
   private readonly targetX: number[] = [];
@@ -314,9 +319,14 @@ export class RoyaleMode extends BrawlMode {
       if (pressed & Buttons.heal) k = pickSupply(ent, false, config.rules, maxHp);
       else if (pressed & Buttons.shieldUp) k = pickSupply(ent, true, config.rules, maxHp);
     } else if (
-      world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_SAFE) &&
-      ent.ticksSinceShot > secondsToTicks(BOT_SAFE) / 2 &&
-      (buttons & Buttons.fire) === 0
+      (buttons & Buttons.fire) === 0 &&
+      // Not outside the zone: it runs in first (bot milestone: healing out there cost lives).
+      !this.zone.outside(ent.pos.x, ent.pos.z) &&
+      // In cover to heal (bot milestone), or nobody has hit it for a while.
+      ((this.wantHeal[e] === true &&
+        world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_COVER_SAFE)) ||
+        (world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_SAFE) &&
+          ent.ticksSinceShot > secondsToTicks(BOT_SAFE) / 2))
     ) {
       k = ent.hp < maxHp * 0.75 ? pickSupply(ent, false, config.rules, maxHp) : -1;
       if (k < 0) k = pickSupply(ent, true, config.rules, maxHp);
@@ -421,6 +431,8 @@ export class RoyaleMode extends BrawlMode {
       bot.sightRange = STYLE_SIGHT[this.bots.styleOf(s.entity)];
       bot.holdFireRushing = false;
       bot.alertWhenHit = true;
+      bot.caution = STYLE_CAUTION[this.bots.styleOf(s.entity)];
+      this.wantHeal[s.entity] = bot.wantsHeal;
       this.bots.steer(bot, s.entity, me, this.stage[s.entity] === Stage.ground, world.tick);
     }
   }

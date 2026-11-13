@@ -20,6 +20,7 @@ import { GUN_SLOTS, slotFor } from '../sim/inventory';
 import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
+import { Plan } from './engage';
 import { ClimbPhase, Climber } from './climb';
 import { findPerches } from './perches';
 
@@ -40,8 +41,10 @@ function armedMask(me: EntityState): number {
 const ERRAND_STRAIGHT = 3;
 /** Ticks without progress on an errand before a bot hops (three times that: another way). */
 const ERRAND_STUCK = 40;
-/** Ticks of target positions kept for the tracking lag. */
+/** Ticks of target positions kept for the tracking lag and the read of its velocity. */
 const HISTORY = 40;
+/** Ticks over which it reads the target's velocity. */
+const READ_SPAN = 6;
 /** Ticks a bot holds crouch for one of its rare slides. */
 const SLIDE_HOLD = 24;
 /** m/s it needs before it slides (slides start at 6.6 m/s, sprint is 7.4). */
@@ -55,7 +58,7 @@ const REACT_PER_M = 1 / 60;
 /** m/s: a target faster than this (or in the air) is hard to track. */
 const FAST_TARGET = 9;
 /** Aim error and tracking lag against a target in the air or flying fast. */
-const AIR_AIM_ERROR = 2;
+const AIR_AIM_ERROR = 1.3;
 const AIR_TRACK_LAG = 1.5;
 /** Ticks of a recoil boost: jump, look down, fire once in the air. */
 const BOOST_TICKS = 42;
@@ -71,6 +74,23 @@ const JIGGLE_TICKS = 24;
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** rad/s the target moves across the view from `eye` (its speed along the line not counted). */
+function crossSpeed(foe: EntityState, eye: { x: number; y: number; z: number }): number {
+  const dx = foe.pos.x - eye.x;
+  const dy = foe.pos.y + 1 - eye.y;
+  const dz = foe.pos.z - eye.z;
+  const d = Math.hypot(dx, dy, dz);
+  if (d < 0.5) return 0;
+  const along = (foe.vel.x * dx + foe.vel.y * dy + foe.vel.z * dz) / d;
+  const across = Math.sqrt(
+    Math.max(
+      0,
+      foe.vel.x * foe.vel.x + foe.vel.y * foe.vel.y + foe.vel.z * foe.vel.z - along * along,
+    ),
+  );
+  return across / d;
 }
 
 /**
@@ -89,6 +109,11 @@ export class Bot {
    * supply drop); null leaves the walk to its tactics. Set by the match before `think`.
    */
   errand: { x: number; y: number; z: number } | null = null;
+  /**
+   * The errand is a run into the zone from outside it (bot milestone): it goes on even while
+   * fighting (it shoots on the way), or it dies to the zone in long fights.
+   */
+  errandUrgent = false;
   /** m beyond which it does not notice an opponent (Battle Royale: no duels across fields). */
   sightRange = Infinity;
   /** An aggressive bot closing in from far holds its fire (Battle Royale: it shoots). */
@@ -98,6 +123,13 @@ export class Bot {
    * playtest: "bots should shoot back more often"). Off elsewhere.
    */
   alertWhenHit = false;
+  /**
+   * 0..1: how careful its Battle Royale style is (bot milestone): a careful bot breaks off
+   * fights it is losing, peeks more and pushes less. Set by the match.
+   */
+  caution = 0;
+  /** It saw its target last tick. */
+  private lastVisible = false;
   /** Its own route planner for errands (the tactics replan theirs every half second). */
   private errandNav: Navigator | null = null;
   /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
@@ -195,6 +227,21 @@ export class Bot {
   /** What it is doing now (for tests and tools). */
   get mode(): Mode {
     return this.tactics?.mode ?? Mode.roam;
+  }
+
+  /** This gunfight's plan (bot milestone; tests and tools). */
+  get fightPlan(): Plan {
+    return this.tactics?.fightPlan ?? Plan.trade;
+  }
+
+  /** Counts its gunfights (tools count the plans by it). */
+  get engageId(): number {
+    return this.tactics?.engageId ?? 0;
+  }
+
+  /** Out of sight in a retreat to heal: the match lets it use a supply now (Battle Royale). */
+  get wantsHeal(): boolean {
+    return !this.lastVisible && (this.tactics?.healing ?? false);
   }
 
   /** A fixed role (Team Deathmatch): kept over rounds until set again. */
@@ -305,8 +352,16 @@ export class Bot {
     return to;
   }
 
-  /** Where the target was `lag` ticks ago (or now, without enough history). */
-  private lagged(foe: EntityState, lag: number, out: { x: number; y: number; z: number }): void {
+  /**
+   * Where it believes the target is: where it was `lag` ticks ago, led on by the velocity it
+   * read `read` ticks ago (a steady run is tracked, a change of direction fools it a moment).
+   */
+  private lagged(
+    foe: EntityState,
+    lag: number,
+    read: number,
+    out: { x: number; y: number; z: number },
+  ): void {
     const o = this.historyNext * 3;
     this.history[o] = foe.pos.x;
     this.history[o + 1] = foe.pos.y;
@@ -318,6 +373,15 @@ export class Bot {
     out.x = this.history[i * 3] as number;
     out.y = this.history[i * 3 + 1] as number;
     out.z = this.history[i * 3 + 2] as number;
+    // Its read of the velocity: over READ_SPAN ticks, `read` ticks old.
+    const r0 = Math.min(read, this.historyCount - 1);
+    const r1 = Math.min(read + READ_SPAN, this.historyCount - 1);
+    if (r1 <= r0 || lag <= 0) return;
+    const a = (((this.historyNext - 1 - r0) % HISTORY) + HISTORY) % HISTORY;
+    const b = (((this.historyNext - 1 - r1) % HISTORY) + HISTORY) % HISTORY;
+    const k = Math.min(back, lag) / (r1 - r0);
+    out.x += ((this.history[a * 3] as number) - (this.history[b * 3] as number)) * k;
+    out.z += ((this.history[a * 3 + 2] as number) - (this.history[b * 3 + 2] as number)) * k;
   }
 
   /**
@@ -339,6 +403,7 @@ export class Bot {
     // A new target (Brawl): what it knew about the old one does not apply.
     if (target !== this.target) {
       this.target = target;
+      this.tactics?.newTarget();
       this.seenTicks = 0;
       this.memory.reset();
       this.historyCount = 0;
@@ -402,14 +467,19 @@ export class Bot {
         this.reactTicks = secondsToTicks(
           s.reaction * attention * (1 + far) * (0.75 + this.rng.next() * 0.5),
         );
-        this.fighter.acquire();
+        this.fighter.acquire(this.rng);
       }
       this.seenTicks++;
     } else this.seenTicks = 0;
     const reacting = visible && this.seenTicks > this.reactTicks;
     // A target in the air or flying fast (a recoil jump) is much harder to track and hit.
     const flying = !foe.onGround || Math.hypot(foe.vel.x, foe.vel.y, foe.vel.z) > FAST_TARGET;
-    this.lagged(foe, secondsToTicks(s.trackLag * (flying ? AIR_TRACK_LAG : 1)), this.aimAt);
+    this.lagged(
+      foe,
+      secondsToTicks(s.trackLag * (flying ? AIR_TRACK_LAG : 1)),
+      secondsToTicks(s.readTime),
+      this.aimAt,
+    );
     const mem = this.memory;
     mem.estimate(tick, this.guess);
     const guess = this.guess;
@@ -421,14 +491,18 @@ export class Bot {
     const gun = gunOf(me, config);
     const scoped = me.weapon === WeaponId.sniper;
 
-    tactics.decide(reacting, visible, me, maxHp, gun.magazine);
+    this.lastVisible = visible;
+    tactics.caution = this.caution;
+    const maxHealth = maxHp + (me.inventory ? config.rules.royaleMaxShield : 0);
+    tactics.decide(reacting, visible, me, foe, maxHp, maxHealth, gun.magazine);
+    const push = tactics.fightPlan === Plan.push;
     // Movement goal per mode; replanned on news, a mode change or every half second.
     const meNode = nav.nearest(me.pos);
     tactics.look(meNode, tick);
     tactics.update(me, foe, meNode, guess, visible);
     const mode = tactics.mode;
     // An errand (Battle Royale) takes over the walk whenever it is not fighting.
-    const errand = !reacting ? this.errand : null;
+    const errand = !reacting || this.errandUrgent ? this.errand : null;
     const holding = mode === Mode.hold && !errand;
     const waypoint = errand
       ? this.errandStep(me, errand, world)
@@ -451,8 +525,6 @@ export class Bot {
         me,
         this.aimAt,
         eye,
-        this.aim.yaw,
-        this.aim.pitch,
         s,
         p,
         stress,
@@ -461,6 +533,8 @@ export class Bot {
         view,
         seenAt,
         flying ? AIR_AIM_ERROR : 1,
+        crossSpeed(foe, eye),
+        push,
       );
       wantYaw = view.yaw;
       wantPitch = view.pitch;
@@ -477,7 +551,8 @@ export class Bot {
         s.pressure < 0.2;
       if (rushing) c.buttons |= Buttons.sprint;
       else if (fight.ads) c.buttons |= Buttons.aim;
-      if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;
+      // A push hops and slides in more (harder to hit on the way in).
+      if (this.rng.next() < s.hopChance * p.jumpy * (push ? 2 : 1)) c.buttons |= Buttons.jump;
     } else if (mem.known && mem.age(tick) < 5) {
       // Check the angle it expects the opponent from (pre-aim at chest height).
       const dx = guess.x - eye.x;
@@ -603,7 +678,8 @@ export class Bot {
     // Side-stepping in a fight, a mobile bot now and then slides sideways (out of a walk,
     // in its keys' direction) and jumps out of it like the slides on its way (v3 M31).
     if (reacting && me.onGround && this.slideHold === 0 && (c.moveX !== 0 || c.moveZ !== 0)) {
-      if (this.rng.next() < s.fightSlide * (0.5 + p.jumpy * 0.5)) this.slideHold = SLIDE_HOLD;
+      const slide = s.fightSlide * (0.5 + p.jumpy * 0.5) * (push ? 3 : 1);
+      if (this.rng.next() < slide) this.slideHold = SLIDE_HOLD;
     }
     if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);
