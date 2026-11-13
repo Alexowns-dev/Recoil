@@ -67,15 +67,32 @@ Current state, decisions, known issues, next step. The full story milestone by m
   guns fire 8 % slower, SMG 7 % less damage, gold half as common. `npm run botfight` (bot vs a
   standing/strafing/moving target) and fight statistics in `npm run royales`. Details and
   before/after numbers in HISTORY.
+- **Battle Royale HUD (branch `claude/br-hud-tips-8b1b12`, 2026-11-13):** one vitals card
+  bottom left (shield in four segments of one cell each over the health bar; the heal and
+  shield keys as two groups with their counts and what they would use now, or Full / Max /
+  None); hits on a shield mark blue and split, spark blue, show blue damage numbers and have
+  their own glassy sounds; a broken shield bursts into shards (own cue); your own shield has
+  its own hit and break sounds. Key tips on the loading screen and the start card, off with
+  "Don't show again" (setting `royaleTips`, back on in Settings > Controls). Code:
+  `ui/royaleVitals.ts`, `ui/royaleTips.ts`, `ui/shieldHits.css`, `audio/shieldSounds.ts`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 718 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 737 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
   `artifacts/maustest.html`; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **BR HUD (2026-11-13):** the sim reports `shieldHit` (what the shield absorbed) and
+  `shieldBreak` before the `damage` event. Deterministic, hashes and `perf` fingerprints
+  unchanged; the online protocol is unchanged too (events go over the wire as generic tuples,
+  and shields only exist in the offline Battle Royale). The own-shot marker and sound decide
+  "shield" at shot time from the target's shield (one tick before the damage applies). The
+  tips stay on the start card instead of a "Click to play" on the loading screen: the
+  Battle Royale already waits for Fight there, so no second click. "Don't show again" is a
+  setting (stored with the others, safe when storage is blocked).
 
 - **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()` (`?gfx=next`),
   classic stays the default until the user switches it. Surfaces: photo layers only where they
@@ -190,6 +207,10 @@ Current state, decisions, known issues, next step. The full story milestone by m
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
+  me). e2e against a dev server on another port than 5173 cannot reach the game server
+  (`serverUrl.ts` maps only 5173/4173): online and friends tests need 5173.
 
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
@@ -309,6 +330,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
   round start would be cleaner.
 
 ## Next step
+
+- Battle Royale HUD milestone: the user listens (`?sounds=1`, "Shields" and "Shield fight")
+  and plays; merge `claude/br-hud-tips-8b1b12` only on the user's word.
 
 - Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
   after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
