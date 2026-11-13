@@ -128,7 +128,9 @@ export function skyIsland(kit: Kit): void {
   // Two waterfalls off the meadow's edge, fading into the haze far below.
   for (const s of [-1, 1]) {
     const wx = s * (h - arm - 1);
-    f.slab(wx - 1.2, y - 70, s * h - 0.05, wx + 1.2, y - 0.2, s * h + 0.05, 0x9fd8ff, 1.15);
+    // One sheet, no thickness: a 10 cm box drew two coincident faces that flickered while
+    // gliding past it (render only: scenery, no collider).
+    f.slab(wx - 1.2, y - 70, s * h, wx + 1.2, y - 0.2, s * h, 0x9fd8ff, 1.15);
     f.lump(wx - 1.6, y - 1.2, s * h - 1, wx + 1.6, y + 0.4, s * h + 0.6, 0x9fd8ff);
   }
   // Small rocks drifting beside the island, each with a tuft of grass.

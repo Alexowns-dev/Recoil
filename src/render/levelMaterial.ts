@@ -100,6 +100,8 @@ const fragmentShader = /* glsl */ `
   ${FIGURE_SHADOW_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
+    // Thin lines (grid, face edges) shimmer once smaller than a pixel: gone beyond 160 m.
+    float farLines = smoothstep(70.0, 160.0, vDepth);
     // Faces are axis-aligned: the plane's two axes are the tangent frame.
     vec3 tu = abs(n.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : (abs(n.x) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0));
     vec3 tv = abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
@@ -142,7 +144,11 @@ const fragmentShader = /* glsl */ `
     vec3 N = n;
     #else
     vec3 tn = texture(uNormalTex, vec3(tuv, layer)).xyz * 2.0 - 1.0;
-    vec3 N = normalize(n + (tu * tn.x + tv * tn.y) * uDetail);
+    // Far away (seen from the sky island, the glide down) the fine detail is smaller than a
+    // pixel and only shimmers while the view moves: it fades out between 70 and 160 m
+    // (normal detail to 40 %, bevels, grid and edge lines fully). Up close nothing changes.
+    float far = smoothstep(70.0, 160.0, vDepth);
+    vec3 N = normalize(n + (tu * tn.x + tv * tn.y) * uDetail * (1.0 - 0.6 * far));
 
     // Rounded edges: near a face border the normal leans outward (a soft bevel).
     float bevel = 0.045;
@@ -150,7 +156,7 @@ const fragmentShader = /* glsl */ `
       (1.0 - smoothstep(0.0, bevel, toMax.x)) - (1.0 - smoothstep(0.0, bevel, toMin.x)),
       (1.0 - smoothstep(0.0, bevel, toMax.y)) - (1.0 - smoothstep(0.0, bevel, toMin.y))
     );
-    N = normalize(N + (tu * lean.x + tv * lean.y) * 0.8 * uDetail * notGround);
+    N = normalize(N + (tu * lean.x + tv * lean.y) * 0.8 * uDetail * notGround * (1.0 - far));
     #endif
 
     vec3 base = surfaceColor * mix(1.0, detail.r * 2.0, uDetail);
@@ -191,11 +197,11 @@ const fragmentShader = /* glsl */ `
     #endif
 
     // Lines blend toward the style's grid and edge colors (dark outlines or glow lines).
-    float lines = uGrid.x * grid(plane, 1.0) + uGrid.y * grid(plane, 4.0);
+    float lines = (uGrid.x * grid(plane, 1.0) + uGrid.y * grid(plane, 4.0)) * (1.0 - farLines);
     color = mix(color, uGridColor * (ambient + direct), lines);
 
     float d = min(min(toMin.x, toMax.x), min(toMin.y, toMax.y));
-    float edge = 1.0 - smoothstep(uEdgeWidth, uEdgeWidth + 1.5 * fwidth(d), d);
+    float edge = (1.0 - smoothstep(uEdgeWidth, uEdgeWidth + 1.5 * fwidth(d), d)) * (1.0 - farLines);
     // No seams between the strips the ground is laid in.
     color = mix(color, uEdgeColor * (ambient + direct + 0.25), uEdgeAmount * edge * notGround);
 

@@ -116,6 +116,12 @@ export function createRenderContext(
     // The browser's MSAA on the screen: sharp and cheap (no post-processing pass).
     antialias: true,
     powerPreference: 'high-performance',
+    // Reversed depth (where the GPU offers EXT_clip_control; else three keeps the normal
+    // one): even depth precision over the whole range. With the near plane at 5 cm and the
+    // island's 2400 m reach, the normal buffer resolved only ~8 cm at 250 m, so surfaces a
+    // few cm apart (road paint, rugs, boards) flickered in stripes seen from the sky island.
+    // `?depth=standard` turns it off (comparisons, tools/flicker checks).
+    reversedDepthBuffer: new URLSearchParams(window.location.search).get('depth') !== 'standard',
   });
   // Reading a shader's log makes the browser finish compiling it right there: only worth it
   // while developing. Without it programs build in parallel, and a broken one draws nothing.
@@ -148,6 +154,7 @@ export function createRenderContext(
     ? new FigureShadows(
         quality.id === 'medium' ? 1024 : 2048,
         activeStyle().world?.sunDir ?? [0.45, 1, 0.3],
+        renderer.capabilities.reversedDepthBuffer,
       )
     : null;
   // Bloom on Ultra with the new graphics (post.ts): an HDR target, a halo, the output pass.

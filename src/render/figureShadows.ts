@@ -38,7 +38,9 @@ export function figureShadowsOn(): boolean {
   return gfxMode() === 'next' && !surfaceSetup().lite;
 }
 
+/** Clip space to texture space; depth to 0..1 (reversed depth: clip depth is already 0..1). */
 const BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+const BIAS_REVERSED = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1);
 
 export class FigureShadows {
   private readonly target: WebGLRenderTarget;
@@ -52,6 +54,8 @@ export class FigureShadows {
   constructor(
     private readonly size: number,
     sunDir: readonly [number, number, number],
+    /** The renderer uses reversed depth: near is 1, far 0 in the depth texture. */
+    private readonly reversed = false,
   ) {
     this.target = new WebGLRenderTarget(size, size, {
       depthTexture: new DepthTexture(size, size),
@@ -67,6 +71,7 @@ export class FigureShadows {
     figureShadowUniforms.uFigShadow.value = this.target.depthTexture;
     figureShadowUniforms.uFigShadowTexel.value = 1 / size;
     figureShadowUniforms.uFigShadowOn.value = 1;
+    figureShadowUniforms.uFigShadowReversed.value = reversed ? 1 : 0;
   }
 
   /** Draws the figures' depth from the sun around `view` (before the frame). */
@@ -83,7 +88,7 @@ export class FigureShadows {
     renderer.render(casterScene, this.camera);
     renderer.setRenderTarget(null);
     figureShadowUniforms.uFigShadowMatrix.value
-      .copy(BIAS)
+      .copy(this.reversed ? BIAS_REVERSED : BIAS)
       .multiply(this.camera.projectionMatrix)
       .multiply(this.camera.matrixWorldInverse);
   }
