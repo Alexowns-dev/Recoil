@@ -59,6 +59,8 @@ export interface Settings {
   damageNumbers: boolean;
   /** Radar top left in duels, Brawl and TDM (v2 M27). */
   minimap: boolean;
+  /** Battle Royale: the key tips on the loading screen and the start card (HUD milestone). */
+  royaleTips: boolean;
   bindings: Bindings;
 }
 
@@ -101,6 +103,7 @@ export const defaultSettings: Settings = {
   fullscreen: true,
   damageNumbers: true,
   minimap: true,
+  royaleTips: true,
   bindings: defaultBindings,
 };
 
@@ -156,6 +159,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     fullscreen: bool(r.fullscreen, d.fullscreen),
     damageNumbers: bool(r.damageNumbers, d.damageNumbers),
     minimap: bool(r.minimap, d.minimap),
+    royaleTips: bool(r.royaleTips, d.royaleTips),
     bindings: r.bindings === undefined ? cloneBindings(d.bindings) : sanitizeBindings(r.bindings),
   };
 }

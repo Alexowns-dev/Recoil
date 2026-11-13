@@ -36,6 +36,7 @@ import { speedFovDeg, sprintFovExtraDeg } from '../render/fov';
 import { HitBurst } from '../render/hitBurst';
 import { createGameRenderContext, FrameMonitor } from './graphics';
 import { bootDone } from '../ui/boot';
+import { royaleTips, tipsHtml, tipsWanted, watchTipsBox } from '../ui/royaleTips';
 import { SpeedLines } from '../render/speedLines';
 import { VelocityArrow } from '../render/velocityArrow';
 import { WeaponView, type WeaponMotion } from '../render/weaponView';
@@ -382,7 +383,14 @@ export function startApp(
           ...(modes.royale
             ? {
                 title: 'Battle Royale',
-                intro: `Everyone starts on the sky island: walk off the edge, glide down with the keys, crouch to dive. You land with the pistol only: walk over guns to pick them up (<b style="color:#4aa3ff">blue</b> and <b style="color:#ffc94a">gold</b> hit harder and hold more). One life. The zone shrinks and hurts outside. Be the last one standing.`,
+                // The tips card from the loading screen stays up until the fight starts.
+                introHtml: () => {
+                  if (!tipsWanted()) {
+                    return '<p class="flow-intro">Drop from the sky island, loot, outlast the zone. One life: be the last one standing.</p>';
+                  }
+                  watchTipsBox();
+                  return tipsHtml(royaleTips(settings.bindings, config.rules));
+                },
               }
             : {}),
           kills: config.rules.brawlKills,

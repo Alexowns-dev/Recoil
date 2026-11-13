@@ -1,0 +1,151 @@
+/* Battle Royale tips (HUD milestone): the mode's keys on the loading screen and the start
+   card. One row per thing to know: keys, a word, one sentence. */
+.royale-tips {
+  width: min(600px, calc(100vw - 32px));
+  margin-top: 6px;
+  padding: 14px 16px 12px;
+  border-radius: 12px;
+  background: rgba(18, 14, 11, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 220, 160, 0.12),
+    0 10px 30px rgba(0, 0, 0, 0.35);
+  color: #f4e6cf;
+  font-family: system-ui, sans-serif;
+  text-align: left;
+  animation: tips-in 0.4s 0.15s ease-out both;
+}
+
+.rt-head {
+  margin-bottom: 8px;
+  color: #ffc94a;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.royale-tips ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.royale-tips li {
+  display: grid;
+  grid-template-columns: 104px 64px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 6px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.royale-tips li:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.rt-keys {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+}
+
+.rt-keys kbd {
+  box-sizing: border-box;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: #f3e6c8;
+  box-shadow: 0 2px 0 #b9a37a;
+  color: #1a140e;
+  font:
+    800 12px/20px system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+.rt-keys i {
+  font-style: normal;
+  opacity: 0.45;
+}
+
+.rt-pic svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.royale-tips li b {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.royale-tips li.heal b {
+  color: #ff9a7a;
+}
+
+.royale-tips li.shield b {
+  color: #7fd0ff;
+}
+
+.rt-text {
+  color: rgba(244, 230, 207, 0.82);
+}
+
+.rt-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 10px;
+  padding-left: 6px;
+  font-size: 12px;
+  color: rgba(244, 230, 207, 0.7);
+  cursor: pointer;
+  user-select: none;
+}
+
+.rt-off input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: #ffc94a;
+  cursor: pointer;
+}
+
+/* The loading screen makes room for the card. */
+#boot.with-tips {
+  gap: 10px;
+}
+
+#boot.with-tips .boot-logo {
+  font-size: 40px;
+}
+
+/* On the start card it sits between the title and the Fight button. */
+.flow-panel .royale-tips {
+  margin: 4px auto 14px;
+  background: rgba(10, 10, 12, 0.5);
+}
+
+@keyframes tips-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 560px) {
+  .royale-tips li {
+    grid-template-columns: 80px 1fr;
+  }
+
+  .royale-tips li .rt-text {
+    grid-column: 2;
+  }
+}

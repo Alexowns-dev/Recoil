@@ -16,6 +16,8 @@ import { QUALITY } from './render/quality';
 import { pickQuality } from './game/graphics';
 import { loadSettings } from './game/settings';
 import { bootDone, bootProgress, bootTitle } from './ui/boot';
+import { royaleTips, showTips, tipsWanted } from './ui/royaleTips';
+import { defaultConfig } from './sim/config';
 import { startSoundTest } from './ui/soundTest';
 import { ARENAS } from './levels/arenas';
 import { roomLevel } from './net/client/roomLevel';
@@ -42,6 +44,13 @@ blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
 async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<void> {
   useLevelTheme(level);
   bootTitle(ARENAS.find((a) => a.level.id === level.id)?.name ?? level.name ?? '');
+  // Battle Royale: the keys that matter, to read while the island loads (HUD milestone).
+  // Tests see them only when they ask (`&tips=1`).
+  const boot = document.getElementById('boot');
+  const tipsAsked = !isTestMode() || params.get('tips') === '1';
+  if (boot && params.get('mode') === 'royale' && tipsAsked && tipsWanted()) {
+    showTips(boot, royaleTips(loadSettings().bindings, defaultConfig.rules));
+  }
   const quality = QUALITY[pickQuality(loadSettings().quality, isTestMode())];
   const texel = quality.lightTexel;
   bootProgress(0.2, 'Loading map');
