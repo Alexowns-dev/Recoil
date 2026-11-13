@@ -238,6 +238,13 @@ export interface RulesConfig {
   royaleGoldDamage: number;
   /** Sniper damage factor in a Battle Royale (with the tier's). */
   royaleSniperDamage: number;
+  /**
+   * Battle Royale only (bot milestone, user 2026-11-13: "weapons a little weaker"): factor on
+   * every gun's fire interval, and the SMG's damage factor (its interval is already 5 ticks).
+   * Absent in older configurations (1).
+   */
+  royaleFireInterval: number;
+  royaleSmgDamage: number;
   royaleBlueMagazine: number;
   royaleGoldMagazine: number;
   /** Reload time factors of blue and gold loot (v4 M35). */
@@ -535,6 +542,11 @@ export const defaultConfig: GameConfig = {
     // v4 M37 playtest ("snipers not quite so strong"): 1 -> 0.8. Head grey 150 -> 120, gold
     // 225 -> 180: full shield and health (200) survive one headshot.
     royaleSniperDamage: 0.8,
+    // Bot milestone (user: "weapons a little weaker, Battle Royale only"): the same hits to
+    // kill, a little slower. Fire interval 1 -> 1.08 (pistol 25 -> 27 ticks, sniper 69 -> 75);
+    // SMG damage 1 -> 0.93 (body 15 -> 14: 7 -> 8 hits for 100 HP).
+    royaleFireInterval: 1.08,
+    royaleSmgDamage: 0.93,
     royaleBlueMagazine: 1.5,
     royaleGoldMagazine: 2,
     royaleBlueReload: 0.85,

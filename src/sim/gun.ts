@@ -90,9 +90,10 @@ export function tierDamage(e: EntityState, config: GameConfig): number {
   const t = e.tiers[e.weapon] ?? 0;
   const tier =
     t === 2 ? config.rules.royaleGoldDamage : t === 1 ? config.rules.royaleBlueDamage : 1;
-  return e.inventory && e.weapon === WeaponId.sniper
-    ? tier * config.rules.royaleSniperDamage
-    : tier;
+  if (!e.inventory) return tier;
+  if (e.weapon === WeaponId.sniper) return tier * config.rules.royaleSniperDamage;
+  if (e.weapon === WeaponId.smg) return tier * (config.rules.royaleSmgDamage ?? 1);
+  return tier;
 }
 
 /** Rounds in a full magazine of `weapon` for `e` (more for blue and gold loot). */
