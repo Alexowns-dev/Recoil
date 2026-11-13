@@ -53,7 +53,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
   `public/surfaces/sets/`, `tools/surfaces.ts`); same shader, arrays and draw calls. Repeat
   visits load 50-300 ms slower (WebP decode), first visits the same. `gpuperf -- --next`.
   Scenery (roofs, stalls, trees, hills, rocks) takes the same textures (triplanar, `sceneryShader.ts`),
-  the island's RECOIL letters are brushed gold; up to ~+0.2 ms GPU on an RTX 3060. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  the island's RECOIL letters are brushed gold; up to ~+0.2 ms GPU on an RTX 3060.
+  Figures cast real-time shadows (sun shadow map of the figures only, depth-only stand-ins,
+  `figureShadows.ts`) and darken in buildings' shade; blobs stay under the player and on Low. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
@@ -179,6 +181,7 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Known issues
 
+- `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
 
@@ -294,8 +297,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- Graphics: next is lighting and shadows (stage 3 in `docs/GRAFIK-MODERNISIERUNG.md`), user
-  approved 2026-11-13; short plan first. The menu backdrop uses noon's sets for every arena.
+- Graphics: lighting part 2 (environment light per mood, bloom on Ultra) or the mech robots in
+  the game, the user decides. The menu backdrop uses noon's sets for every arena.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.

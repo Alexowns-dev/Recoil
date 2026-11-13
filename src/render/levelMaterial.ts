@@ -1,6 +1,7 @@
 import { Color, ShaderMaterial, Vector2, Vector3, type DataTexture, type Texture } from 'three';
 import { activeStyle } from './style';
 import { gfxMode } from './gfxMode';
+import { FIGURE_SHADOW_GLSL, figureShadowUniforms } from './figureShadowGlsl';
 import { surfaceTextures, TEXTURE_METERS } from './textures';
 
 const vertexShader = /* glsl */ `
@@ -96,6 +97,7 @@ const fragmentShader = /* glsl */ `
     );
   }
 
+  ${FIGURE_SHADOW_GLSL}
   void main() {
     vec3 n = normalize(vNormal);
     // Faces are axis-aligned: the plane's two axes are the tangent frame.
@@ -160,6 +162,10 @@ const fragmentShader = /* glsl */ `
     // Baked light: R sun visibility, G ambient occlusion.
     vec2 baked = uBaked > 0.5 && vLightUv.x >= 0.0 ? texture2D(uLightMap, vLightUv).rg : vec2(1.0);
     float sunVis = mix(1.0, baked.r, uBaked);
+    #ifdef FIGURE_SHADOWS
+    // Live shadows of the figures on top of the baked light (gfx=next, figureShadows.ts).
+    sunVis *= figureShadow(vWorld);
+    #endif
     // The bake's occlusion is gentle; a curve makes contact lines and corners read.
     float ao = mix(1.0, pow(baked.g, 1.8), uBaked) * mix(1.0, detail.b, uDetail);
 
@@ -243,16 +249,21 @@ export function createLevelMaterial(
   // The Sky Isles look gets the textures at full strength; the classic look stays flat.
   // Farm surfaces use the same samples at a finer scale, with softer joints and grain.
   const detail = style.world ? 1 : 0;
+  // Live figure shadows with the new graphics, not on Low (figureShadows.ts).
+  const figureShadows = gfxMode() === 'next' && !surface.lite;
   return new ShaderMaterial({
     defines: {
       SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
       ...(surface.lite ? { SURFACE_LITE: '' } : {}),
       ...(ground ? { GROUND_MAP: '' } : {}),
       ...(gfxMode() === 'next' ? { UPRIGHT_GRAIN: '' } : {}),
+      ...(figureShadows ? { FIGURE_SHADOWS: '' } : {}),
     },
     vertexShader,
     fragmentShader,
     uniforms: {
+      // Shared objects: every level material reads the same figure shadow map.
+      ...(figureShadows ? figureShadowUniforms : {}),
       uLightDir: { value: new Vector3(...sun).normalize() },
       uSunColor: {
         value: new Color(style.world ? 0xffffff : 0xffffff).lerp(

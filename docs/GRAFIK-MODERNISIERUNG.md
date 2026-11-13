@@ -359,3 +359,22 @@ wiederholter Besuch 50-300 ms langsamer (Dekodieren der WebP-Dateien). Messen:
   0,39-0,63 ms gemessen), also bis etwa +0,2 ms. Draw Calls gleich.
 - **Noch nicht angeglichen:** Kran und Schiff auf Freighter, Ferninseln am Horizont und das
   Wolkenmeer haben eigene Shader (gewollt stilisiert, weit weg).
+
+## 9. Licht und Schatten, Teil 1 (2026-11-13)
+
+- **Echte Schatten der Figuren** (`gfx=next`, Medium und höher): eine Schattenkarte aus
+  Sonnenrichtung über 40 x 40 m um die Kamera (1024 px auf Medium, 2048 darüber), nur mit den
+  Figuren. Jede Figur hat dafür einen unsichtbaren Zwilling mit gleicher Geometrie und Pose
+  und einem unbeleuchteten Material, das nur Tiefe schreibt (die volle Figur dort zu zeichnen
+  kostete im Hotel +0,47 ms). Level- und Szenerie-Shader vergleichen mit 4 Abtastpunkten
+  (weiche Kanten). Der Ausschnitt springt in ganzen Texeln, damit Schatten beim Drehen
+  nicht flimmern. Blob-Schatten bleiben nur unter dem eigenen Spieler (von innen gesehen,
+  ohne sichtbaren Körper) und auf Low. Code: `figureShadows.ts`, `figureShadowGlsl.ts`.
+- **Figuren im Gebäudeschatten** werden dunkler (Faktor 0,62, weich überblendet): ein
+  Strahl pro Figur und Frame von der Brust zur Sonne über das Box-Raster der Sim (nur lesen).
+- **Kosten** (RTX 3060, Full HD, High, GPU-Timer): Freighter 0,39 -> 0,45 ms, Hotel 0,69 ->
+  0,70 ms, Insel mit 30 Bots 0,60 -> 0,74 ms. Draw Calls gleich (ein Schatten-Draw ersetzt
+  den Blob jeder Figur in Reichweite). `perf` unverändert.
+- **Offen:** Spieler-Schatten in der Ego-Sicht (es gibt keinen sichtbaren Körper), Schatten
+  der Waffe, Umgebungslicht pro Stimmung und Bloom auf Ultra (Teil 2). `entities.ts` hat
+  jetzt 353 Zeilen (Richtwert 300).

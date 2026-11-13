@@ -23,7 +23,11 @@ import { FigureDebris } from './figureDebris';
 import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
 import { robotBlocks, robotInfo, type RobotId } from './robots';
 import { activeStyle } from './style';
+import { FIGURE_LAYER, figureShadowsOn } from './figureShadows';
 
+/** Color factor of a figure in a building's shade, and how far the sun ray looks (m). */
+const SHADE_IN_SHADOW = 0.62;
+const SUN_RAY = 80;
 const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 /** Spawn protection (M22): the figure pulses toward this while it cannot be hurt. */
@@ -107,6 +111,11 @@ export class EntityView {
   private readonly pos = new Vector3();
   private readonly down = new Vector3(0, -1, 0);
   private readonly probe = new Vector3();
+  /** Live figure shadows (gfx=next, figureShadows.ts): blobs only under the hidden entity. */
+  private readonly liveShadows = figureShadowsOn();
+  private readonly toSun = new Vector3();
+  /** Per figure: 1 in the sun .. SHADE_IN_SHADOW behind a building, eased. */
+  private readonly sunShade: number[] = [];
   private last = performance.now();
   /** Reused every frame (no allocations in the render loop). */
   private readonly anim: AnimInput = {
@@ -138,6 +147,7 @@ export class EntityView {
     scene.add(new HemisphereLight(0xfff6e6, 0x7c828c, 0.9));
     const sun = new DirectionalLight(style.world?.sunColor ?? 0xffffff, 1.9);
     sun.position.set(...(style.world?.sunDir ?? [0.45, 1, 0.3]));
+    this.toSun.copy(sun.position).normalize();
     scene.add(sun);
 
     const { width, height } = config.body;
@@ -157,6 +167,7 @@ export class EntityView {
     session.world.entities.forEach((_, i) => {
       this.flashAt.push(-Infinity);
       this.flashHead.push(false);
+      this.sunShade.push(1);
       const shadow = createShadow();
       scene.add(shadow);
       this.shadows.push(shadow);
@@ -174,6 +185,17 @@ export class EntityView {
       const robot = robotOf && style.figure === 'robot' ? robotOf(i) : null;
       const geometry = geometryOf(robot);
       const body = new Mesh(geometry.body, material);
+      if (this.liveShadows) {
+        // Its stand-in for the figure shadow map: same geometry and pose (the shadow
+        // animates), an unlit material that writes only depth, seen only by the shadow
+        // camera. A child, so it follows the body and hides with it.
+        const caster = new Mesh(
+          geometry.body,
+          posable(new MeshBasicMaterial({ colorWrite: false }), pose, height),
+        );
+        caster.layers.set(FIGURE_LAYER);
+        body.add(caster);
+      }
       // Classic dummies stay plain blocks; every other figure shows its glowing parts.
       if (geometry.glow && (bot || style.figure !== 'block')) {
         const glowColor = robot ? robotInfo(robot).glow : style.figureGlow;
@@ -241,7 +263,7 @@ export class EntityView {
       const f = this.figures[i];
       if (f) this.updateFigure(f, i, e, now, dt);
       const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
-      if (e.alive) this.placeShadow(shadow, this.pos);
+      if (e.alive && (!this.liveShadows || i === this.hidden)) this.placeShadow(shadow, this.pos);
       else shadow.visible = false;
     }
     this.debris.update(dt);
@@ -294,6 +316,15 @@ export class EntityView {
       .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, Math.max(k, 1 - grow));
     if (e.invulnerable && (now - f.spawnedAt) / 1000 < SHIELD_SHOW_TIME) {
       body.material.color.lerp(SHIELD_COLOR, 0.35 + 0.25 * Math.sin(now / 70));
+    }
+    if (this.liveShadows && body.visible) {
+      // In a building's shade the figure darkens too (one ray to the sun from the chest).
+      this.probe.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
+      const shaded = raycastLevel(this.probe, this.toSun, this.session.level.boxes, SUN_RAY);
+      const was = this.sunShade[i] as number;
+      const shade = was + ((shaded ? SHADE_IN_SHADOW : 1) - was) * Math.min(1, dt * 8);
+      this.sunShade[i] = shade;
+      body.material.color.multiplyScalar(shade);
     }
 
     const beamAge = (now - f.spawnedAt) / 1000;

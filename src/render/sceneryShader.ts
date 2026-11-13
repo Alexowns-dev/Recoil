@@ -1,3 +1,5 @@
+import { FIGURE_SHADOW_GLSL } from './figureShadowGlsl';
+
 /**
  * Shader of the low-poly scenery and rocks (flat facets, vertex colors). With the new
  * graphics (`SURFACE_DETAIL`, gfx=next and not Low) each facet also takes the map's surface
@@ -29,6 +31,7 @@ export const sceneryVertex = /* glsl */ `
 `;
 
 export const sceneryFragment = /* glsl */ `
+  ${FIGURE_SHADOW_GLSL}
   #ifdef SURFACE_DETAIL
   precision highp sampler2DArray;
   uniform sampler2DArray uDetailTex;
@@ -88,7 +91,11 @@ export const sceneryFragment = /* glsl */ `
       return;
     }
     #endif
-    vec3 light = mix(uShade, vec3(1.0), max(dot(N, uLightDir), 0.0));
+    float ndl = max(dot(N, uLightDir), 0.0);
+    #ifdef FIGURE_SHADOWS
+    ndl *= figureShadow(vWorld);
+    #endif
+    vec3 light = mix(uShade, vec3(1.0), ndl);
     vec3 c = base * light * ao + glow;
     gl_FragColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDepth)), 1.0);
     #include <tonemapping_fragment>

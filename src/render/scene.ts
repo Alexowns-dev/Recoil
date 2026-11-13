@@ -19,6 +19,7 @@ import { createChunkedLevel, type ChunkedLevel } from './chunks';
 import { HORIZON_FAR } from './horizon';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
+import { FigureShadows, figureShadowsOn } from './figureShadows';
 
 export interface RenderContext {
   renderer: WebGLRenderer;
@@ -133,6 +134,14 @@ export function createRenderContext(
     quality,
   );
 
+  // Live figure shadows (gfx=next, Medium and up): 1024 on Medium, 2048 above.
+  const figureShadows = figureShadowsOn()
+    ? new FigureShadows(
+        quality.id === 'medium' ? 1024 : 2048,
+        activeStyle().world?.sunDir ?? [0.45, 1, 0.3],
+      )
+    : null;
+
   // A chunked map sees its horizon far out (depth precision hangs on the near plane, not this).
   const camera = new PerspectiveCamera(70, 1, 0.05, level.chunk ? HORIZON_FAR : 500);
   // Yaw around world Y first, then pitch: standard FPS order, no roll.
@@ -175,12 +184,14 @@ export function createRenderContext(
       if (u.uFogFar) u.uFogFar.value = far;
     },
     render(overlays, view = camera) {
+      figureShadows?.update(renderer, scene, view);
       renderer.setRenderTarget(null);
       renderer.clear();
       renderer.render(scene, view);
       for (const draw of overlays) draw(renderer);
     },
     dispose() {
+      figureShadows?.dispose();
       renderer.dispose();
     },
   };

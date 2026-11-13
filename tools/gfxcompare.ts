@@ -8,6 +8,8 @@ import { mkdirSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const VIEWS: readonly [string, string, number, number, number, number, number][] = [
+  ['dummy', 'playground', 8, 0, -10, 1.57, -0.2],
+  ['dummy-w', 'playground', -5, 0, -10, -1.57, -0.2],
   ['plaza', 'duel-1', 0, 0, 10, 0, -0.08],
   ['spires', 'duel-2', 0, 0, 10, 0, -0.08],
   ['crown', 'duel-3', 0, 0, 10, 0, -0.08],
@@ -41,7 +43,7 @@ try {
         hook.setManual(true);
         hook.setPlayer({ pos: { x: ${x}, y: ${y + 0.05}, z: ${z} }, vel: { x: 0, y: 0, z: 0 } });
         hook.setLook(${yaw}, ${pitch});
-        hook.step({}, 1);
+        hook.step({ yaw: ${yaw}, pitch: ${pitch} }, 1);
       })()`);
       await page.waitForTimeout(500);
       await page.screenshot({ path: `artifacts/gfx/${name}-${gfx}.png` });

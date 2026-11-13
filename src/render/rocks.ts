@@ -15,6 +15,7 @@ import type { StyleDef } from './style';
 import { gfxMode } from './gfxMode';
 import { surfaceSetup } from './levelMaterial';
 import { sceneryFragment, sceneryVertex } from './sceneryShader';
+import { figureShadowUniforms } from './figureShadowGlsl';
 import { SurfaceLayer, surfaceTextures } from './textures';
 
 function overlapsAny(
@@ -166,8 +167,10 @@ export function rockMaterial(style: StyleDef, fog: { near: number; far: number }
     vertexShader: sceneryVertex,
     fragmentShader: sceneryFragment,
     side: DoubleSide,
-    defines: textures ? { SURFACE_DETAIL: '' } : {},
+    // New graphics: the facets also take the figures' live shadows (figureShadows.ts).
+    defines: textures ? { SURFACE_DETAIL: '', FIGURE_SHADOWS: '' } : {},
     uniforms: {
+      ...(textures ? figureShadowUniforms : {}),
       uLightDir: { value: new Vector3(...sun).normalize() },
       uShade: { value: new Vector3(...style.shade) },
       uFogColor: { value: new Color(style.sky) },
