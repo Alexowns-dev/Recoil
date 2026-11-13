@@ -1,0 +1,46 @@
+/**
+ * `npx tsx tools/gfxcompare.ts` (dev server running): the same arena views in the classic
+ * look and with `gfx=next`, on this machine's GPU at Full HD, Preset High. Writes
+ * `artifacts/gfx/<view>-classic.png` and `-next.png`. Views: arena, feet position, yaw,
+ * pitch (the test hook places the player; no bots, so both pictures match).
+ */
+import { mkdirSync } from 'node:fs';
+import { chromium } from '@playwright/test';
+
+const VIEWS: readonly [string, string, number, number, number, number, number][] = [
+  ['plaza', 'duel-1', 0, 0, 10, 0, -0.08],
+  ['foundry', 'foundry', 0, 0, 14, 0.2, -0.1],
+  ['freighter', 'freighter', 0, 0, 20, 0.3, -0.06],
+  ['farm', 'hollow-farm', 0, 0, 16, -0.4, -0.08],
+  ['hotel', 'skyline-hotel', 0, 0, 12, 0.5, -0.1],
+];
+
+mkdirSync('artifacts/gfx', { recursive: true });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  headless: true,
+  args: ['--enable-gpu', '--ignore-gpu-blocklist'],
+});
+try {
+  for (const [name, level, x, y, z, yaw, pitch] of VIEWS) {
+    for (const gfx of ['classic', 'next']) {
+      const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+      page.on('pageerror', (e) => console.log(`  ${name} ${gfx}: ${e.message}`));
+      await page.goto(`http://localhost:5173/?test=1&level=${level}&quality=high&gfx=${gfx}`);
+      await page.waitForFunction('(window.__kickflip?.frame ?? 0) > 5', null, { timeout: 180000 });
+      await page.evaluate(`(() => {
+        const hook = window.__kickflip;
+        hook.setManual(true);
+        hook.setPlayer({ pos: { x: ${x}, y: ${y + 0.05}, z: ${z} }, vel: { x: 0, y: 0, z: 0 } });
+        hook.setLook(${yaw}, ${pitch});
+        hook.step({}, 1);
+      })()`);
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: `artifacts/gfx/${name}-${gfx}.png` });
+      await page.close();
+    }
+    console.log(`${name}: artifacts/gfx/${name}-classic.png / -next.png`);
+  }
+} finally {
+  await browser.close();
+}

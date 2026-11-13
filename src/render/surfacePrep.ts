@@ -1,4 +1,6 @@
 import { loadEntry, saveEntry } from './bakeStore';
+import { gfxMode } from './gfxMode';
+import { withPbrSurfaces } from './pbrSurfaces';
 import type { SurfaceRequest } from './surfaceWorker';
 import {
   providePaintedSurfaces,
@@ -21,16 +23,22 @@ interface SurfaceReply {
  * are painted on first use, as before.
  */
 export async function prepareSurfaces(size: number): Promise<void> {
+  const pixels = await paintedSurfaces(size);
+  if (!pixels) return;
+  // New graphics (`?gfx=next`): the photo-based layers over the painted ones; on any
+  // failure the painted ones, as before.
+  const next = gfxMode() === 'next' ? await withPbrSurfaces(size, pixels) : null;
+  providePaintedSurfaces(size, next ?? pixels);
+}
+
+/** The procedural layers: kept in browser storage, else painted in workers and kept. */
+async function paintedSurfaces(size: number): Promise<SurfacePixels | null> {
   const key = `surfaces:v${SURFACE_VERSION}:${size}`;
   const stored = await loadEntry<SurfacePixels & { saved: number }>(key);
-  if (stored) {
-    providePaintedSurfaces(size, stored);
-    return;
-  }
+  if (stored) return stored;
   const pixels = await paintInWorkers(size);
-  if (!pixels) return;
-  providePaintedSurfaces(size, pixels);
-  void saveEntry(key, { ...pixels, saved: Date.now() });
+  if (pixels) void saveEntry(key, { ...pixels, saved: Date.now() });
+  return pixels;
 }
 
 function paintInWorkers(size: number): Promise<SurfacePixels | null> {
