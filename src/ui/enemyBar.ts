@@ -1,6 +1,7 @@
 import { Vector3, type Camera, type PerspectiveCamera } from 'three';
 import { raycastLevel } from '../sim/raycast';
 import type { Box, Vec3 } from '../sim/types';
+import { behindCamera } from '../render/screenPoint';
 
 /**
  * The bar is as wide as the opponent looks on screen (its body width, times `WIDTH_K`),
@@ -88,9 +89,11 @@ export class EnemyBar {
 
     let visible = alive && this.inSight(feet, height, camera, boxes);
     if (visible) {
-      head.set(feet.x, feet.y + height + ABOVE, feet.z).project(camera);
+      const top = feet.y + height + ABOVE;
       // Behind the camera or off screen: hidden.
-      visible = head.z < 1 && Math.abs(head.x) < 1.1 && Math.abs(head.y) < 1.1;
+      const behind = behindCamera(feet.x, top, feet.z, camera);
+      head.set(feet.x, top, feet.z).project(camera);
+      visible = !behind && Math.abs(head.x) < 1.1 && Math.abs(head.y) < 1.1;
     }
     if (visible !== this.on) {
       this.on = visible;

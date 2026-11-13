@@ -1,5 +1,6 @@
 import { Vector3, type Camera } from 'three';
 import type { Vec3 } from '../sim/types';
+import { behindCamera } from '../render/screenPoint';
 
 const POOL = 10;
 const p = new Vector3();
@@ -25,8 +26,9 @@ export class DamageNumbers {
 
   show(at: Readonly<Vec3>, amount: number, head: boolean, camera: Camera): void {
     if (!this.enabled || amount <= 0) return;
+    if (behindCamera(at.x, at.y, at.z, camera)) return;
     p.set(at.x, at.y, at.z).project(camera);
-    if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return;
+    if (Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return;
     const el = this.els[this.next] as HTMLDivElement;
     this.next = (this.next + 1) % POOL;
     // A little sideways spread so quick hits do not stack on one spot.

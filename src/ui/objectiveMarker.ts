@@ -1,5 +1,6 @@
 import { Vector3, type Camera } from 'three';
 import type { Vec3 } from '../sim/types';
+import { behindCamera } from '../render/screenPoint';
 
 /** m above or below the eye from which the marker shows an up or down arrow. */
 const CLIMB = 2.5;
@@ -55,8 +56,8 @@ export class ObjectiveMarker {
     // Close by the gate itself says enough.
     this.el.style.opacity = meters < 4 ? String(Math.max(0, (meters - 1.5) / 2.5)) : '';
 
+    const behind = behindCamera(target.x, target.y, target.z, camera);
     const p = this.v.set(target.x, target.y, target.z).project(camera);
-    const behind = p.z > 1;
     let x = behind ? -p.x : p.x;
     let y = behind ? -p.y : p.y;
     const outside = behind || Math.abs(x) > EDGE || Math.abs(y) > EDGE;
