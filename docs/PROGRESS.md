@@ -51,7 +51,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
   corner. In the game, behind `?gfx=next` (remembered; `?gfx=classic` back): every map mood has its
   own clean Poly Haven sets for the surface layers its maps use (`pbrSurfaceSets.ts`,
   `public/surfaces/sets/`, `tools/surfaces.ts`); same shader, arrays and draw calls. Repeat
-  visits load 50-300 ms slower (WebP decode), first visits the same. `gpuperf -- --next`. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  visits load 50-300 ms slower (WebP decode), first visits the same. `gpuperf -- --next`.
+  Scenery (roofs, stalls, trees, hills, rocks) takes the same textures (triplanar, `sceneryShader.ts`),
+  the island's RECOIL letters are brushed gold; up to ~+0.2 ms GPU on an RTX 3060. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).

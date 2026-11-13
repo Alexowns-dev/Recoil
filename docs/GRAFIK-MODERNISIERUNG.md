@@ -341,3 +341,21 @@ Kosten: keine zur Laufzeit (gleiche Arrays, gleicher Shader, gleiche Draw Calls;
 unverändert). Download pro Karte 1,5-4 MB (alle zusammen 9,2 MB), erster Besuch gleich schnell,
 wiederholter Besuch 50-300 ms langsamer (Dekodieren der WebP-Dateien). Messen:
 `npm run gpuperf -- --next`, Bilder: `npx tsx tools/gfxcompare.ts` nach `artifacts/gfx/`.
+
+## 8. Alles angeglichen (2026-11-13, vierte Runde)
+
+- **Szenerie mit Textur:** Dächer, Stände, Platten, Säulen, Bäume, Hügel und die Felsen unter
+  den Schwebeinseln waren reine Flachfarbe. Mit `gfx=next` (nicht auf Low) lesen sie jetzt
+  dieselben Textur-Arrays wie die Wände der Karte, projiziert entlang ihrer Hauptachse (2
+  Texturzugriffe pro Pixel, keine UVs nötig): Laub/Hügel Gras, Holz Bretter, Ziegeldächer
+  Ziegelreihen, Säulen Beton, Holzpfosten und Stämme Erde (wirkt wie Rinde), Felsen Erde,
+  helle Platten Putz; leuchtende Details bleiben unverändert (`sceneryLayer.ts`,
+  `sceneryShader.ts`).
+- **Holzpfosten:** Bretter auf hohen, schmalen Flächen laufen senkrecht statt quer.
+- **RECOIL-Schriftzug (Insel):** gebürstetes Gold mit Himmelsreflexion, Sonnenglanz und
+  warmem Kantenlicht (statt Kreideweiß). Erkannt im Renderer, die Kartendaten sind unverändert.
+- **Kosten:** `perf` unverändert; GPU-Zeit (RTX 3060, Full HD, High) Freighter 0,38 -> 0,39 ms,
+  Insel 0,65 -> 0,71 ms, Hotel 0,47 -> 0,70 ms (dort teils Messstreuung; klassisch schon
+  0,39-0,63 ms gemessen), also bis etwa +0,2 ms. Draw Calls gleich.
+- **Noch nicht angeglichen:** Kran und Schiff auf Freighter, Ferninseln am Horizont und das
+  Wolkenmeer haben eigene Shader (gewollt stilisiert, weit weg).

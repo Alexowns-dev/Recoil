@@ -12,40 +12,10 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Prng } from '../sim/prng';
 import type { Box } from '../sim/types';
 import type { StyleDef } from './style';
-
-const rockVertex = /* glsl */ `
-  attribute vec3 color;
-  varying vec3 vWorld;
-  varying vec3 vColor;
-  varying float vDepth;
-  void main() {
-    vec4 world = modelMatrix * vec4(position, 1.0);
-    vec4 view = viewMatrix * world;
-    vWorld = world.xyz;
-    vColor = color;
-    vDepth = -view.z;
-    gl_Position = projectionMatrix * view;
-  }
-`;
-const rockFragment = /* glsl */ `
-  uniform vec3 uLightDir;
-  uniform vec3 uShade;
-  uniform vec3 uFogColor;
-  uniform float uFogNear;
-  uniform float uFogFar;
-  varying vec3 vWorld;
-  varying vec3 vColor;
-  varying float vDepth;
-  void main() {
-    // Flat shading from screen-space derivatives: crisp low-poly facets.
-    vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-    vec3 light = mix(uShade, vec3(1.0), max(dot(n, uLightDir), 0.0));
-    vec3 c = vColor * light;
-    gl_FragColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDepth)), 1.0);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-  }
-`;
+import { gfxMode } from './gfxMode';
+import { surfaceSetup } from './levelMaterial';
+import { sceneryFragment, sceneryVertex } from './sceneryShader';
+import { SurfaceLayer, surfaceTextures } from './textures';
 
 function overlapsAny(
   min: { x: number; y: number; z: number },
@@ -162,6 +132,11 @@ export class RockBuilder {
       colors.set([c.r, c.g, c.b], i * 3);
     }
     cone.setAttribute('color', new BufferAttribute(colors, 3));
+    // Rock faces take the earth layer with the new graphics (sceneryShader.ts).
+    cone.setAttribute(
+      'aLayer',
+      new BufferAttribute(new Float32Array(pos.count).fill(SurfaceLayer.dirt), 1),
+    );
     cone.deleteAttribute('normal');
     cone.deleteAttribute('uv');
     this.parts.push(cone);
@@ -178,19 +153,30 @@ export class RockBuilder {
   }
 }
 
-/** Low-poly shapes with flat facets, seen from both sides (v3 M31: never see-through). */
+/**
+ * Low-poly shapes with flat facets, seen from both sides (v3 M31: never see-through). With the
+ * new graphics (gfx=next, not Low) the facets also take the map's surface textures.
+ */
 export function rockMaterial(style: StyleDef, fog: { near: number; far: number }): ShaderMaterial {
   const sun = style.world?.sunDir ?? [0.45, 1, 0.3];
+  const setup = surfaceSetup();
+  const detail = gfxMode() === 'next' && !setup.lite;
+  const textures = detail ? surfaceTextures(setup.textureSize, setup.anisotropy) : null;
   return new ShaderMaterial({
-    vertexShader: rockVertex,
-    fragmentShader: rockFragment,
+    vertexShader: sceneryVertex,
+    fragmentShader: sceneryFragment,
     side: DoubleSide,
+    defines: textures ? { SURFACE_DETAIL: '' } : {},
     uniforms: {
       uLightDir: { value: new Vector3(...sun).normalize() },
       uShade: { value: new Vector3(...style.shade) },
       uFogColor: { value: new Color(style.sky) },
       uFogNear: { value: fog.near },
       uFogFar: { value: fog.far },
+      uDetailTex: { value: textures?.detail ?? null },
+      uNormalTex: { value: textures?.normal ?? null },
+      // The game's accent orange (the seams of the island's RECOIL letters).
+      uAccent: { value: new Color(0xff8a3d) },
     },
   });
 }

@@ -1,5 +1,6 @@
 import { Color, ShaderMaterial, Vector2, Vector3, type DataTexture, type Texture } from 'three';
 import { activeStyle } from './style';
+import { gfxMode } from './gfxMode';
 import { surfaceTextures, TEXTURE_METERS } from './textures';
 
 const vertexShader = /* glsl */ `
@@ -107,6 +108,15 @@ const fragmentShader = /* glsl */ `
     vec3 surfaceColor = vColor;
     float layer = vLayer;
     float notGround = 1.0;
+    #ifdef UPRIGHT_GRAIN
+    // New graphics: boards on tall, narrow side faces (posts, legs) run upright, not across.
+    if (abs(n.y) < 0.5 && abs(layer - 7.0) < 0.5 && vFaceSize.x < 0.75 && vFaceSize.y > 2.0 * vFaceSize.x) {
+      tuv = tuv.yx;
+      vec3 t = tu;
+      tu = tv;
+      tv = t;
+    }
+    #endif
     #ifdef GROUND_MAP
     // The island's ground (v4 M36 playtest: "blocky like Minecraft, no transitions"): colors
     // from a filtered map, so neighbors blend; the surface texture from a nearest map read
@@ -212,6 +222,11 @@ export function setSurfaceSetup(setup: SurfaceSetup): void {
   surface = setup;
 }
 
+/** The surface setup materials are made with now (scenery shares the level's textures). */
+export function surfaceSetup(): SurfaceSetup {
+  return surface;
+}
+
 /**
  * The level surface shader; `fog` overrides the distance fog (far decorations), `lightMap`
  * is the level's baked light (none: fully lit, no occlusion).
@@ -233,6 +248,7 @@ export function createLevelMaterial(
       SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
       ...(surface.lite ? { SURFACE_LITE: '' } : {}),
       ...(ground ? { GROUND_MAP: '' } : {}),
+      ...(gfxMode() === 'next' ? { UPRIGHT_GRAIN: '' } : {}),
     },
     vertexShader,
     fragmentShader,

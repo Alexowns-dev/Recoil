@@ -16,6 +16,8 @@ const VIEWS: readonly [string, string, number, number, number, number, number][]
   ['farm', 'hollow-farm', 0, 0, 16, -0.4, -0.08],
   ['hotel', 'skyline-hotel', 0, 0, 12, 0.5, -0.1],
   ['island', 'royale', 8, 0, 48, 0.3, 0.02],
+  ['letters', 'royale', -91.5, 0, -54, 0, 0.12],
+  ['roofs', 'royale', 0, 45, 115, 0, -0.4],
 ];
 
 mkdirSync('artifacts/gfx', { recursive: true });
@@ -25,7 +27,10 @@ const browser = await chromium.launch({
   args: ['--enable-gpu', '--ignore-gpu-blocklist'],
 });
 try {
+  // `-- plaza letters`: only these views.
+  const only = process.argv.slice(2);
   for (const [name, level, x, y, z, yaw, pitch] of VIEWS) {
+    if (only.length > 0 && !only.includes(name)) continue;
     for (const gfx of ['classic', 'next']) {
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
       page.on('pageerror', (e) => console.log(`  ${name} ${gfx}: ${e.message}`));

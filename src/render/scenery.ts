@@ -1,7 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, IcosahedronGeometry, Mesh, Vector3 } from 'three';
 import { Prng } from '../sim/prng';
 import type { LevelDef, SceneryDef, Vec3 } from '../sim/types';
+import { gfxMode } from './gfxMode';
 import { rockMaterial } from './rocks';
+import { PLAIN_LAYER, SHOWPIECE_LAYER } from './sceneryShader';
+import { SHOWPIECE_COLOR, sceneryLayer } from './sceneryLayer';
 import type { StyleDef } from './style';
 
 /** m between the corners of the hills' grid, and how far they reach from their foot. */
@@ -13,7 +16,10 @@ const HILL_TREES = 130;
 class Soup {
   private readonly pos: number[] = [];
   private readonly col: number[] = [];
+  private readonly lay: number[] = [];
   private readonly c = new Color();
+  /** Surface layer of what is added now (sceneryShader.ts; render only). */
+  layer = PLAIN_LAYER;
 
   tri(
     ax: number,
@@ -28,7 +34,10 @@ class Soup {
     color: Color,
   ): void {
     this.pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
-    for (let i = 0; i < 3; i++) this.col.push(color.r, color.g, color.b);
+    for (let i = 0; i < 3; i++) {
+      this.col.push(color.r, color.g, color.b);
+      this.lay.push(this.layer);
+    }
   }
 
   quad(a: number[], b: number[], c: number[], d: number[], color: Color): void {
@@ -52,6 +61,7 @@ class Soup {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3));
     geometry.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3));
+    geometry.setAttribute('aLayer', new BufferAttribute(new Float32Array(this.lay), 1));
     geometry.computeBoundingSphere();
     const mesh = new Mesh(geometry, rockMaterial(style, fog));
     mesh.matrixAutoUpdate = false;
@@ -150,7 +160,9 @@ function gable(soup: Soup, s: Extract<SceneryDef, { kind: 'gable' }>): void {
 
 function slab(soup: Soup, s: Extract<SceneryDef, { kind: 'slab' }>): void {
   const { min: a, max: b } = s;
-  const c = soup.tint(s.color, s.glow ?? 1);
+  // The letters turn to metal only with the new graphics (the classic look stays as it was).
+  const showpiece = soup.layer === SHOWPIECE_LAYER && gfxMode() === 'next';
+  const c = soup.tint(showpiece ? SHOWPIECE_COLOR : s.color, s.glow ?? 1);
   // Flush details are single double-sided quads, not two coincident box faces.
   if (a.z === b.z) {
     soup.quad([a.x, a.y, a.z], [b.x, a.y, a.z], [b.x, b.y, a.z], [a.x, b.y, a.z], c);
@@ -300,6 +312,8 @@ export function buildScenery(
   const near = new Soup();
   const far = new Soup();
   (level.scenery ?? []).forEach((s, i) => {
+    near.layer = sceneryLayer(s);
+    far.layer = near.layer;
     if (s.kind === 'lump') {
       const c = center(s.min, s.max);
       lump(
