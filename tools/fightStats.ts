@@ -131,10 +131,17 @@ export class FightStats {
     );
     const dist = k.map((x) => x.distance).sort((a, b) => a - b);
     const d = (p: number): string => (dist[Math.floor(p * (dist.length - 1))] as number).toFixed(0);
+    const full = k.filter((x) => x.health >= 90);
+    const fullTtk = full.map((x) => x.ttk).sort((a, b) => a - b);
+    const fq = (p: number): string =>
+      fullTtk.length ? (fullTtk[Math.floor(p * (fullTtk.length - 1))] as number).toFixed(1) : '-';
+    const fullPct = (f: (x: Kill) => boolean): string =>
+      `${Math.round((100 * full.filter(f).length) / Math.max(1, full.length))} %`;
     const hp = k.map((x) => x.health).sort((a, b) => a - b);
     const h = (p: number): string => (hp[Math.floor(p * (hp.length - 1))] as number).toFixed(0);
     return [
       `health at a fight's first hit: p25 ${h(0.25)}, median ${h(0.5)}, p75 ${h(0.75)}; killed by the first hit ${pct((x) => x.ttk === 0)}`,
+      `full-health victims (90+ at the first hit, ${full.length}): median first hit -> kill ${fq(0.5)} s, dead within 1 s ${fullPct((x) => x.ttk <= 1)}, within 2 s ${fullPct((x) => x.ttk <= 2)}`,
       `${k.length} kills. Time from a fight's first hit to the kill: p25 ${q(0.25)} s, median ${q(0.5)} s, p75 ${q(0.75)} s`,
       `dead within 1 s of the first hit ${pct((x) => x.ttk <= 1)}, within 2 s ${pct((x) => x.ttk <= 2)}; over 100 health at the first hit: ${pct((x) => x.health > 100)}`,
       `victim saw its attacker coming ${pct((x) => x.aware)}, shot back ${pct((x) => x.shotBack)}, hit by 2+ attackers ${pct((x) => x.attackers >= 2)}`,

@@ -38,7 +38,8 @@ const GLIDE_STEER = 0.08;
 /** m under the sky island's top below which a fighter is over the map. */
 const SKY_DEPTH = 10;
 /** s without being hit before a bot heals or shields up (half of it without firing). */
-const BOT_SAFE = 4;
+// Bot milestone: 4 -> 2.5 s (they went into the next fight hurt: 29 % died to its first hit).
+const BOT_SAFE = 2.5;
 /** s without a hit before a bot that broke line of sight to heal starts (bot milestone). */
 const BOT_COVER_SAFE = 1.2;
 /** m/s up, at least m/s out, and m past the sky island's half size of the throw off it. */
@@ -319,6 +320,8 @@ export class RoyaleMode extends BrawlMode {
       else if (pressed & Buttons.shieldUp) k = pickSupply(ent, true, config.rules, maxHp);
     } else if (
       (buttons & Buttons.fire) === 0 &&
+      // Not outside the zone: it runs in first (bot milestone: healing out there cost lives).
+      !this.zone.outside(ent.pos.x, ent.pos.z) &&
       // In cover to heal (bot milestone), or nobody has hit it for a while.
       ((this.wantHeal[e] === true &&
         world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_COVER_SAFE)) ||
