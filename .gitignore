@@ -7,3 +7,5 @@ playwright-report/
 *.log
 .DS_Store
 .env
+# Downloaded source assets (originals; only packed results are committed)
+assets-src/

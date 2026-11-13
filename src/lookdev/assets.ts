@@ -5,6 +5,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  NearestFilter,
   Object3D,
   RepeatWrapping,
   SRGBColorSpace,
@@ -19,6 +20,8 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 /** The lookdev scene's downloaded assets (public/lookdev, CC0, see LICENSES.md there). */
 export interface LookdevAssets {
   pistol: Group;
+  /** Stylized gun (Kenney Blaster Kit, blaster-k): one mesh, one palette texture. */
+  blaster: Group;
   crate: Group;
   robot: Group;
   robotClips: AnimationClip[];
@@ -51,18 +54,31 @@ function castAll(root: Object3D): void {
   });
 }
 
-export async function loadLookdevAssets(anisotropy: number): Promise<LookdevAssets> {
+/** Robots of the scene: Quaternius mechs (CC0, converted from FBX) or the cartoon robot. */
+export type RobotKind = 'george' | 'leela' | 'toy';
+const ROBOT_FILES: Record<RobotKind, string> = {
+  george: 'mech/George.glb',
+  leela: 'mech/Leela.glb',
+  toy: 'RobotExpressive.glb',
+};
+
+export async function loadLookdevAssets(
+  anisotropy: number,
+  robotKind: RobotKind,
+): Promise<LookdevAssets> {
   const gltf = new GLTFLoader();
   const tex = new TextureLoader();
-  const [pistolFile, crateFile, robotFile, sky, color, normal, arm] = await Promise.all([
-    gltf.loadAsync(`${BASE}service_pistol/main.gltf`),
-    gltf.loadAsync(`${BASE}old_military_crate/main.gltf`),
-    gltf.loadAsync(`${BASE}RobotExpressive.glb`),
-    new HDRLoader().loadAsync(`${BASE}sky_1k.hdr`),
-    tex.loadAsync(`${BASE}concrete/diff.jpg`),
-    tex.loadAsync(`${BASE}concrete/nor_gl.jpg`),
-    tex.loadAsync(`${BASE}concrete/arm.jpg`),
-  ]);
+  const [pistolFile, blasterFile, crateFile, robotFile, sky, color, normal, arm] =
+    await Promise.all([
+      gltf.loadAsync(`${BASE}service_pistol/main.gltf`),
+      gltf.loadAsync(`${BASE}blaster/blaster-k.glb`),
+      gltf.loadAsync(`${BASE}old_military_crate/main.gltf`),
+      gltf.loadAsync(`${BASE}${ROBOT_FILES[robotKind]}`),
+      new HDRLoader().loadAsync(`${BASE}sky_1k.hdr`),
+      tex.loadAsync(`${BASE}concrete/diff.jpg`),
+      tex.loadAsync(`${BASE}concrete/nor_gl.jpg`),
+      tex.loadAsync(`${BASE}concrete/arm.jpg`),
+    ]);
   sky.mapping = EquirectangularReflectionMapping;
   color.colorSpace = SRGBColorSpace;
   for (const t of [color, normal, arm]) {
@@ -74,6 +90,22 @@ export async function loadLookdevAssets(anisotropy: number): Promise<LookdevAsse
   // Variant a only; the second set, the spare magazines (laid out beside it) and the round go.
   keepVariant(pistol, (n) => n.endsWith('_a'));
   castAll(pistol);
+
+  const blaster = blasterFile.scene;
+  castAll(blaster);
+  // A palette texture: colors are flat cells, so no filtering across them; a little gloss
+  // on the plastic instead of the file's fully rough default.
+  blaster.traverse((o) => {
+    const m = (o as Mesh).material as MeshStandardMaterial | undefined;
+    if (!m || !(o as Mesh).isMesh) return;
+    m.roughness = 0.42;
+    m.metalness = 0.15;
+    if (m.map) {
+      m.map.magFilter = NearestFilter;
+      m.map.minFilter = NearestFilter;
+      m.map.generateMipmaps = false;
+    }
+  });
 
   const crate = crateFile.scene;
   keepVariant(crate, (n) => n.endsWith('_a'));
@@ -101,6 +133,7 @@ export async function loadLookdevAssets(anisotropy: number): Promise<LookdevAsse
 
   return {
     pistol,
+    blaster,
     crate,
     robot,
     robotClips: robotFile.animations,

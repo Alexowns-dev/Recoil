@@ -24,9 +24,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { loadLookdevAssets } from './assets';
+import { loadLookdevAssets, type RobotKind } from './assets';
 import { buildMapSection } from './mapSection';
-import { FirstPersonGun } from './firstPerson';
+import { FirstPersonGun, gunSetup } from './firstPerson';
+import { fitRobotToHitbox } from './robotFit';
 import { lookdevPreset } from './presets';
 import { GpuTimer, spread } from './gpuTimer';
 import { createLookdevHud } from './hud';
@@ -35,12 +36,24 @@ import { gpuName } from '../render/quality';
 /** Camera shots: position, target. `fp` is the first-person view with the gun pass. */
 const SHOTS = {
   overview: [new Vector3(6.5, 3.4, 7.5), new Vector3(-1, 1, -2.5)],
-  weapon: [new Vector3(-4.93, 0.71, -2.98), new Vector3(-5.1, 0.54, -3.2)],
+  weapon: [new Vector3(-4.8, 0.8, -2.86), new Vector3(-5.1, 0.56, -3.2)],
   robot: [new Vector3(1.9, 1.5, 2.2), new Vector3(0.4, 0.95, -1.4)],
   fp: [new Vector3(0.6, 1.62, 4.2), new Vector3(0.2, 1.2, -1.5)],
 } as const;
 type ShotId = keyof typeof SHOTS;
-const ROBOT_CYCLE = ['Idle', 'Walking', 'Running', 'Punch', 'Jump', 'Wave'];
+/** Clips shown in turn, 4 s each, where the model has them (mech and cartoon names). */
+const ROBOT_CYCLE = [
+  'Idle',
+  'Walk',
+  'Walking',
+  'Run',
+  'Running',
+  'Shoot',
+  'Punch',
+  'Jump',
+  'HitRecieve_1',
+  'Wave',
+];
 const TONES: Record<string, ToneMapping> = {
   aces: ACESFilmicToneMapping,
   agx: AgXToneMapping,
@@ -76,8 +89,11 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
   renderer.autoClear = false;
   renderer.info.autoReset = false;
 
+  const robotKind: RobotKind =
+    (['george', 'leela', 'toy'] as const).find((k) => k === params.get('robot')) ?? 'leela';
   const assets = await loadLookdevAssets(
     Math.min(preset.anisotropy, renderer.capabilities.getMaxAnisotropy()),
+    robotKind,
   );
   const pmrem = new PMREMGenerator(renderer);
   const environment = pmrem.fromEquirectangular(assets.sky).texture;
@@ -107,29 +123,43 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
 
   const map = buildMapSection(assets);
   scene.add(map.group);
-  const pistol = assets.pistol.clone();
-  pistol.position.copy(map.pistolSpot.position);
-  // Lying on its side (model +Z up), turned a little on the crate.
-  pistol.rotation.order = 'YXZ';
-  pistol.rotation.set(-Math.PI / 2, 0.6, 0);
-  pistol.position.y += 0.016;
-  scene.add(pistol);
+  const gunKind = params.get('gun') === 'pistol' ? 'pistol' : 'blaster';
+  const setup = gunSetup(gunKind, assets.blaster, assets.pistol);
+  // On the crate: lying on its side, its grip toward the camera, tilted up a little on a
+  // magazine-sized wedge so it reads as a solid object, not a flat cut-out.
+  const shown = setup.model.clone();
+  shown.scale.setScalar(setup.scale);
+  shown.rotation.order = 'YXZ';
+  if (gunKind === 'pistol') shown.rotation.set(-Math.PI / 2 + 0.35, 0.6, 0);
+  else shown.rotation.set(0, 0.9, Math.PI / 2 - 0.35);
+  shown.updateMatrixWorld(true);
+  const lift = new Box3().setFromObject(shown).min.y;
+  shown.position.copy(map.pistolSpot.position);
+  shown.position.y -= lift;
+  scene.add(shown);
 
   const robot = assets.robot;
-  const height = new Box3().setFromObject(robot).getSize(new Vector3()).y;
-  robot.scale.setScalar(1.85 / height);
-  robot.position.set(0.4, 0, -1.4);
-  robot.rotation.y = 0.35;
   scene.add(robot);
   const mixer = new AnimationMixer(robot);
   const actions = new Map<string, AnimationAction>();
   for (const clip of assets.robotClips) actions.set(clip.name, mixer.clipAction(clip));
+  const cycleClips = ROBOT_CYCLE.filter((n) => actions.has(n));
   const fixedAnim = params.get('anim');
   let current = actions.get(fixedAnim ?? 'Idle') ?? actions.get('Idle');
   current?.play();
+  mixer.update(0);
+  // Fitted to the sim's hit box in the idle pose (`&fit=column|even|height`, see robotFit).
+  const fitMode = (['column', 'even', 'height'] as const).find((f) => f === params.get('fit'));
+  const fit = fitRobotToHitbox(robot, fitMode ?? 'column');
+  robot.position.set(0.4, 0, -1.4);
+  robot.rotation.y = 0.35;
+  // The sim's hit box around the robot (key H toggles, `&hitbox=0` hides it).
+  fit.hitbox.position.copy(robot.position);
+  fit.hitbox.visible = params.get('hitbox') !== '0';
+  scene.add(fit.hitbox);
   let cycle = 0;
 
-  const fp = new FirstPersonGun(assets.pistol, environment);
+  const fp = new FirstPersonGun(setup, environment);
   scene.add(fp.worldLight);
 
   const camera = new PerspectiveCamera(62, 1, 0.05, 400);
@@ -147,6 +177,7 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
   setShot(shot);
   window.addEventListener('keydown', (e) => {
     const ids = Object.keys(SHOTS) as ShotId[];
+    if (e.key === 'h') fit.hitbox.visible = !fit.hitbox.visible;
     const i = Number(e.key) - 1;
     if (ids[i]) setShot(ids[i]);
   });
@@ -199,7 +230,7 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
 
     if (!fixedAnim && Math.floor(seconds / 4) !== cycle) {
       cycle = Math.floor(seconds / 4);
-      const next = actions.get(ROBOT_CYCLE[cycle % ROBOT_CYCLE.length] as string);
+      const next = actions.get(cycleClips[cycle % cycleClips.length] as string);
       if (next && next !== current) {
         next.reset().play();
         if (current) next.crossFadeFrom(current, 0.3, true);
@@ -237,7 +268,10 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
           `frame ${f.med.toFixed(1)} ms (p99 ${f.p99.toFixed(1)})  ` +
           `GPU ${gpu.supported ? `${g.med.toFixed(2)} ms` : 'n/a'}\n` +
           `draw calls ${calls}  triangles ${(triangles / 1000).toFixed(0)}k  ` +
-          `${renderer.domElement.width}x${renderer.domElement.height}`,
+          `${renderer.domElement.width}x${renderer.domElement.height}
+` +
+          `robot ${fit.size.x.toFixed(2)} x ${fit.size.y.toFixed(2)} x ${fit.size.z.toFixed(2)} m, ` +
+          `hit box 0.80 x 1.80 x 0.80  [H]`,
       );
     }
   };
@@ -255,6 +289,7 @@ export async function startLookdev(root: HTMLElement): Promise<void> {
         frame: spread(frameMs),
         gpu: gpu.supported ? spread(gpu.samples) : null,
         gpuName: gpuName(gl),
+        robot: fit.size.toArray(),
         calls,
         triangles,
         width: renderer.domElement.width,
