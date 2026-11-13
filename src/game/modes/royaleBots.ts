@@ -156,6 +156,7 @@ export class RoyaleBots {
   steer(bot: Bot, e: number, me: EntityState, grounded: boolean, tick: number): void {
     if (!grounded || !me.alive) {
       bot.errand = null;
+      bot.errandUrgent = false;
       return;
     }
     const err = (this.errands[e] ??= {
@@ -169,6 +170,7 @@ export class RoyaleBots {
     const lost = err.kind === 'loot' && (this.loot.items[err.item]?.taken ?? true);
     if (!lost && (tick + e * 7) % THINK !== 0) {
       bot.errand = err.kind === 'none' ? null : err.spot;
+      bot.errandUrgent = this.urgent(err, me);
       return;
     }
     if (err.kind === 'loot' && !lost && tick - err.since > GIVE_UP * 60) {
@@ -176,6 +178,16 @@ export class RoyaleBots {
     }
     this.choose(err, e, me, tick);
     bot.errand = err.kind === 'none' ? null : err.spot;
+    bot.errandUrgent = this.urgent(err, me);
+  }
+
+  /** A zone run that cannot wait for a fight: outside the zone, or the next while it shrinks. */
+  private urgent(err: Errand, me: EntityState): boolean {
+    if (err.kind !== 'zone') return false;
+    const zone = this.zone;
+    if (zone.outside(me.pos.x, me.pos.z)) return true;
+    const next = zone.next();
+    return zone.shrinking && Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r;
   }
 
   private choose(err: Errand, e: number, me: EntityState, tick: number): void {

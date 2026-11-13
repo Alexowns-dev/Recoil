@@ -673,7 +673,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   // easy 0.45 s / 6 deg / 180 deg/s, medium 0.35 / 4.5 / 300, hard 0.22 / 1.8 / 600.
   easy: {
     reaction: 0.6,
-    aimError: 8,
+    // Bot milestone: 8 -> 7.5 deg (see medium).
+    aimError: 7.5,
     turnRate: 150,
     fireCone: 4,
     aimHeight: 1.0,
@@ -700,7 +701,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   },
   medium: {
     reaction: 0.48,
-    aimError: 5.5,
+    // Bot milestone (moving targets now cost bots real accuracy): 5.5 -> 4.8 deg.
+    aimError: 4.8,
     turnRate: 230,
     fireCone: 3,
     aimHeight: 1.15,

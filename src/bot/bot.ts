@@ -109,6 +109,11 @@ export class Bot {
    * supply drop); null leaves the walk to its tactics. Set by the match before `think`.
    */
   errand: { x: number; y: number; z: number } | null = null;
+  /**
+   * The errand is a run into the zone from outside it (bot milestone): it goes on even while
+   * fighting (it shoots on the way), or it dies to the zone in long fights.
+   */
+  errandUrgent = false;
   /** m beyond which it does not notice an opponent (Battle Royale: no duels across fields). */
   sightRange = Infinity;
   /** An aggressive bot closing in from far holds its fire (Battle Royale: it shoots). */
@@ -497,7 +502,7 @@ export class Bot {
     tactics.update(me, foe, meNode, guess, visible);
     const mode = tactics.mode;
     // An errand (Battle Royale) takes over the walk whenever it is not fighting.
-    const errand = !reacting ? this.errand : null;
+    const errand = !reacting || this.errandUrgent ? this.errand : null;
     const holding = mode === Mode.hold && !errand;
     const waypoint = errand
       ? this.errandStep(me, errand, world)
