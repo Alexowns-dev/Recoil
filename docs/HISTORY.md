@@ -2129,6 +2129,7 @@ best but rarer; decided 2026-11-13). Branch `bots-balance`.
 
 User's words: medkits and shields with counts clearer in the HUD; shield hits with their own
 sound and marker; a short explanation of the key functions on the loading screen, optional.
+
 - Sim (`weapon.ts`, `types.ts`): `SimEventKind.shieldHit` (value: absorbed, other: attacker)
   and `shieldBreak`, emitted in `applyPending` before `damage`. Only when a shield absorbs, so
   nothing changes outside the Battle Royale; protocol 17 unchanged.
