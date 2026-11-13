@@ -424,3 +424,18 @@ GPU- und CPU-Zeit pro Frame, Spitzen bei der ersten Drehung).
 - **Roboter:** gleiche Form und Hitbox-Füllung, Finish Rauheit 0,5 -> 0,36, Metall 0,15 -> 0,3.
 - High mit `next` liegt im Produktions-Build gleichauf mit klassisch (Plattform: keine
   Spitzen; Stadt: wenige Spitzen um 20 ms wie klassisch).
+
+## 12. Flackern beim Absprung, ein gemeinsamer Stand (2026-11-13)
+
+- Tiefenpuffer umgekehrt (Reversed-Z, wo die GPU `EXT_clip_control` hat; `?depth=standard`
+  schaltet zurück): gleichmäßige Genauigkeit bis 2400 m statt ~8 cm Auflösung auf 250 m.
+- Feine Details (Fasen, Raster- und Kantenlinien, Normalen-Detail) blenden zwischen 70 und
+  160 m aus, statt unter Pixelgröße zu flimmern.
+- Die zwei Wasserfälle der Himmelsinsel (am Absprungrand) waren 10 cm dünne Boxen mit zwei
+  fast deckungsgleichen leuchtenden Flächen; jetzt je eine Fläche (nur Szenerie).
+- HUD-Marker (Zielpfeil, Gegner-Leisten, Schadenszahlen) prüfen "hinter der Kamera" im
+  Kameraraum; mit Reversed-Z stimmte die alte Prüfung nicht mehr.
+- Bots- und Waffen-Meilenstein (`bots-balance`) und Grafik sind in `main` zusammengeführt;
+  `perf`-Fingerabdrücke gleich denen der Bot-Arbeit, check und e2e grün (Teile einzeln
+  ausgeführt). Das genaue Flackern im echten Gleitflug war automatisch nicht nachstellbar:
+  Test durch den Nutzer nach dem Deploy.
