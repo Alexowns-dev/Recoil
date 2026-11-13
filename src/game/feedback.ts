@@ -43,6 +43,9 @@ export class FeedbackController {
   private readonly dir = new Vector3();
   private readonly head = new Vector3();
   private lastOwnHead = false;
+  /** The shield part of the hit being reported (`shieldHit` comes right before `damage`). */
+  private shieldEntity = -1;
+  private shieldPart = 0;
   /** Own shots and whether they hit (and the head): round stats of the duel flow (M21). */
   onOwnShot: ((hit: boolean, head: boolean) => void) | null = null;
 
@@ -79,6 +82,11 @@ export class FeedbackController {
     }
   }
 
+  /** Battle Royale: the hit entity still has shield (its shield takes this hit). */
+  private shielded(entity: number): boolean {
+    return entity >= 0 && (this.d.session.world.entities[entity]?.shield ?? 0) > 0;
+  }
+
   private onShot(shot: Readonly<ShotEvent>): void {
     const { d } = this;
     const own = shot.shooter === 0;
@@ -106,17 +114,18 @@ export class FeedbackController {
     if (shot.hitSomething && shot.hitEntity < 0) {
       d.effects.impact(shot.end, shot.normal, MARK_SIZE[shot.weapon] ?? 0.14);
     }
+    const shield = this.shielded(shot.hitEntity);
     if (shot.hitEntity >= 0) {
-      d.sparks.spawn(shot.end, this.dir, shot.headshot);
+      d.sparks.spawn(shot.end, this.dir, shot.headshot, shield);
       d.entities.flash(shot.hitEntity, shot.headshot);
     }
     if (own) {
       d.weapon.onFire(shot.secondary);
       this.onOwnShot?.(shot.hitEntity >= 0, shot.headshot);
-      if (shot.hitEntity >= 0) d.hud.flashHit(shot.headshot);
+      if (shot.hitEntity >= 0) d.hud.flashHit(shot.headshot, shield);
       this.countHeadshot(shot);
       this.lastOwnHead = shot.headshot;
-      d.audio.onShot(shot);
+      d.audio.onShot(shot, 0, 0, shield);
     } else {
       const { side, distance } = this.relative(shot.origin.x, shot.origin.z);
       d.audio.onShot(shot, Math.sin(side), distance);
@@ -137,26 +146,37 @@ export class FeedbackController {
     if (shot.hitSomething && shot.hitEntity < 0) {
       d.effects.impact(shot.end, shot.normal, MARK_SIZE[shot.weapon] ?? 0.14);
     }
+    const shield = this.shielded(shot.hitEntity);
     if (shot.hitEntity >= 0) {
-      d.sparks.spawn(shot.end, this.dir, shot.headshot);
+      d.sparks.spawn(shot.end, this.dir, shot.headshot, shield);
       d.entities.flash(shot.hitEntity, shot.headshot);
       if (own) {
         this.onOwnShot?.(true, shot.headshot);
-        d.hud.flashHit(shot.headshot);
+        d.hud.flashHit(shot.headshot, shield);
         this.countHeadshot(shot);
         this.lastOwnHead = shot.headshot;
       }
     }
-    d.audio.onShot(shot);
+    d.audio.onShot(shot, 0, 0, shield);
   }
 
   private onEvent(event: Readonly<SimEvent>): void {
     const { d } = this;
+    if (event.kind === SimEventKind.shieldHit) {
+      this.shieldEntity = event.entity;
+      this.shieldPart = event.value;
+    } else if (event.kind === SimEventKind.shieldBreak && event.other === 0 && event.entity !== 0) {
+      d.hud.flashShieldBreak();
+    }
     if (event.kind === SimEventKind.damage && event.other === 0 && event.entity !== 0) {
       const e = d.session.world.entities[event.entity] as EntityState;
       this.head.set(e.pos.x, e.pos.y + 2.05, e.pos.z);
-      d.damage?.show(this.head, event.value, this.lastOwnHead, d.camera);
+      // What the shield took in blue, the rest (into health) as usual.
+      const shield = this.shieldEntity === event.entity ? this.shieldPart : 0;
+      if (shield > 0) d.damage?.show(this.head, shield, false, d.camera, true);
+      d.damage?.show(this.head, event.value - shield, this.lastOwnHead, d.camera);
     }
+    if (event.kind === SimEventKind.damage) this.shieldEntity = -1;
     d.audio.onSimEvent(event, d.session.world.tick);
     if (event.kind === SimEventKind.land && event.entity === 0) d.landing.kick(event.value);
     const e = d.session.world.entities[event.entity];

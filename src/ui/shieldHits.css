@@ -1,0 +1,130 @@
+/* Shield hits (Battle Royale HUD milestone): a hit the target's shield takes marks blue and
+   split, unlike the white ticks of a body hit; a broken shield bursts into blue shards.
+   Loaded after style.css, so these win over the older marker rules of equal weight. */
+.hit-marker.shield {
+  --tick: #6fd0ff;
+  --len: 8px;
+  --gap: 5px;
+  --w: 2px;
+}
+
+.hit-marker.shield i {
+  /* Each tick in two pieces, like plates of a shield. */
+  background: linear-gradient(90deg, var(--tick) 0 42%, transparent 42% 58%, var(--tick) 58% 100%);
+  box-shadow:
+    0 0 0 1px rgba(4, 18, 34, 0.45),
+    0 0 6px rgba(111, 208, 255, 0.85);
+}
+
+.hit-marker.shield.flash {
+  animation: tick-shield 0.26s ease-out;
+}
+
+@keyframes tick-shield {
+  0% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+/* Shield broken: a hexagon flashes out of the crosshair and six shards fly away. */
+.hud-shield-break {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.hud-shield-break::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: -24px;
+  width: 48px;
+  height: 48px;
+  opacity: 0;
+  background: radial-gradient(
+    circle,
+    rgba(111, 208, 255, 0) 52%,
+    rgba(111, 208, 255, 0.95) 56%,
+    rgba(111, 208, 255, 0) 64%
+  );
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+}
+
+.hud-shield-break i {
+  position: absolute;
+  left: -3px;
+  top: -6px;
+  width: 6px;
+  height: 12px;
+  opacity: 0;
+  background: linear-gradient(180deg, #e6f7ff, #58b8ff);
+  clip-path: polygon(50% 0, 100% 35%, 70% 100%, 0 70%);
+  filter: drop-shadow(0 0 3px rgba(111, 208, 255, 0.9));
+  --a: 0deg;
+}
+
+.hud-shield-break i:nth-child(2) {
+  --a: 60deg;
+}
+
+.hud-shield-break i:nth-child(3) {
+  --a: 120deg;
+}
+
+.hud-shield-break i:nth-child(4) {
+  --a: 180deg;
+}
+
+.hud-shield-break i:nth-child(5) {
+  --a: 240deg;
+}
+
+.hud-shield-break i:nth-child(6) {
+  --a: 300deg;
+}
+
+.hud-shield-break.pop::before {
+  animation: shield-hex 0.42s ease-out;
+}
+
+.hud-shield-break.pop i {
+  animation: shield-shard 0.5s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+@keyframes shield-hex {
+  0% {
+    opacity: 1;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+}
+
+@keyframes shield-shard {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(-10px) rotate(0deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(-46px) rotate(70deg);
+  }
+}
+
+.damage-number.shield {
+  color: #7fd6ff;
+}

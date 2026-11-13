@@ -166,4 +166,54 @@ describe('3D sound (v2 M26)', () => {
     ]);
     expect(played).toEqual(['step']);
   });
+
+  it('a hit on a shield sounds like glass, not like a body hit (Battle Royale)', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.onShot(shot({ hitEntity: 1, hitSomething: true, recoil: false }), 0, 0, true);
+    audio.onShot(
+      shot({ hitEntity: 1, hitSomething: true, recoil: false, headshot: true }),
+      0,
+      0,
+      true,
+    );
+    audio.onShot(shot({ hitEntity: 1, hitSomething: true, pierced: true }), 0, 0, true);
+    expect(f.played).toEqual([
+      ['shot', undefined],
+      ['shieldHit', 0.8],
+      ['shot', undefined],
+      ['shieldHit', 1],
+      ['shieldHit', 0.8],
+    ]);
+  });
+
+  it('breaking a shield has its own cue; others breaking shields stay quiet', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    audio.onSimEvent({ kind: SimEventKind.shieldHit, entity: 3, value: 20, other: 0 }, 5);
+    audio.onSimEvent({ kind: SimEventKind.shieldBreak, entity: 3, value: 0, other: 0 }, 5);
+    audio.onSimEvent({ kind: SimEventKind.shieldBreak, entity: 3, value: 0, other: 2 }, 6);
+    expect(f.played.map(([n]) => n)).toEqual(['shieldBreak']);
+  });
+
+  it('own shield: its knock replaces the hurt sound while it takes the whole hit', () => {
+    const f = fake();
+    const audio = new GameAudio(f.player);
+    const hit = (tick: number, shield: number, total: number, broke = false): string[] => {
+      f.played.length = 0;
+      if (shield > 0) {
+        audio.onSimEvent(
+          { kind: SimEventKind.shieldHit, entity: 0, value: shield, other: 1 },
+          tick,
+        );
+      }
+      if (broke)
+        audio.onSimEvent({ kind: SimEventKind.shieldBreak, entity: 0, value: 0, other: 1 }, tick);
+      audio.onSimEvent({ kind: SimEventKind.damage, entity: 0, value: total, other: 1 }, tick);
+      return f.played.map(([n]) => n);
+    };
+    expect(hit(10, 34, 34)).toEqual(['shieldHurt']);
+    expect(hit(30, 16, 34, true)).toEqual(['shieldHurt', 'ownShieldBreak', 'hurt']);
+    expect(hit(50, 0, 34)).toEqual(['hurt']);
+  });
 });

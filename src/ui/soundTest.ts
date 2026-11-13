@@ -5,6 +5,7 @@ import { loadSettings } from '../game/settings';
 const SETS: [string, SoundName[]][] = [
   ['Kill stages', ['kill', 'kill2', 'kill3', 'kill4', 'kill5']],
   ['Hits and guns', ['hit', 'headshot', 'hurt', 'shot', 'sniperShot', 'smgShot', 'heal']],
+  ['Shields', ['shieldHit', 'shieldBreak', 'shieldHurt', 'ownShieldBreak', 'shieldDone']],
 ];
 /** The kill sounds as they come in a streak, 0.7 s apart. */
 const STREAK: SoundName[] = ['kill', 'kill2', 'kill3', 'kill4', 'kill5'];
@@ -35,11 +36,27 @@ export function startSoundTest(root: HTMLElement): void {
     'As in a game',
     STREAK.map((n, i) => button(`+${n}`, `Stage ${i + 1}`)).join('') +
       button('run', 'A whole streak'),
+  )}${row(
+    'Shield fight',
+    button('shields', 'Shield hits, break, body hits') + button('ownShield', 'Your shield breaks'),
   )}`;
   panel.addEventListener('click', (e) => {
     const key = (e.target as HTMLElement).closest<HTMLElement>('[data-sound]')?.dataset.sound;
     if (!key) return;
-    if (key === 'run') {
+    if (key === 'shields') {
+      // Pistol pace: three hits on the shield, the third breaks it, then two body hits.
+      const seq: SoundName[][] = [
+        ['shieldHit'],
+        ['shieldHit'],
+        ['shieldHit', 'shieldBreak'],
+        ['hit'],
+        ['hit'],
+      ];
+      seq.forEach((names, i) => setTimeout(() => play(...names), 380 * i));
+    } else if (key === 'ownShield') {
+      const seq: SoundName[][] = [['shieldHurt'], ['shieldHurt', 'ownShieldBreak'], ['hurt']];
+      seq.forEach((names, i) => setTimeout(() => play(...names), 380 * i));
+    } else if (key === 'run') {
       STREAK.forEach((n, i) => setTimeout(() => play(n, 'shatter', 'hit'), 700 * i));
     } else if (key.startsWith('+')) play(key.slice(1) as SoundName, 'shatter', 'hit');
     else play(key as SoundName);
