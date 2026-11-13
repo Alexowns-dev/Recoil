@@ -166,6 +166,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Known issues
 
+- e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
+  the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
+
 - Friends: `presence.ts` (~380 lines) and `server.ts` (~320) are over the 300-line guideline. Below
   about 12 FPS an online client cannot keep up (old issue): the friends e2e shrinks its windows.
 
