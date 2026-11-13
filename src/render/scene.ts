@@ -40,6 +40,11 @@ export interface RenderContext {
   setRenderScale(scale: number): void;
   /** Per frame before rendering: sky and clouds follow the camera, clouds drift. */
   updateScenery(seconds: number): void;
+  /**
+   * Runs shader compiles (`renderer.compile` calls) for the target frames are drawn into:
+   * with bloom an HDR target needs its own shader variants; plus the figure shadow pass.
+   */
+  precompile(compile: () => void): void;
   /** Clears and draws the world with `camera`, then the overlays (weapon, speed lines). */
   render(overlays: readonly Overlay[], camera?: PerspectiveCamera): void;
   dispose(): void;
@@ -168,7 +173,7 @@ export function createRenderContext(
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
-      bloom?.setSize(w, h);
+      bloom?.setSize();
     },
     setFov(horizontalDeg) {
       ctx.fovHorizontalDeg = horizontalDeg;
@@ -191,7 +196,7 @@ export function createRenderContext(
       if (u.uFogFar) u.uFogFar.value = far;
     },
     render(overlays, view = camera) {
-      figureShadows?.update(renderer, scene, view);
+      figureShadows?.update(renderer, view);
       if (bloom) bloom.begin();
       else {
         renderer.setRenderTarget(null);
@@ -200,6 +205,14 @@ export function createRenderContext(
       renderer.render(scene, view);
       for (const draw of overlays) draw(renderer);
       bloom?.end();
+    },
+    precompile(compile) {
+      if (bloom) bloom.begin();
+      compile();
+      // The post passes' own shaders (bloom, output, SMAA) build here too: one empty run.
+      bloom?.end();
+      renderer.setRenderTarget(null);
+      figureShadows?.precompile(renderer);
     },
     dispose() {
       figureShadows?.dispose();

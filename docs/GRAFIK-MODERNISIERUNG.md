@@ -395,3 +395,32 @@ wiederholter Besuch 50-300 ms langsamer (Dekodieren der WebP-Dateien). Messen:
   und Texturen). Bloom fügt etwa 11 Vollbild-Draws hinzu. Deshalb nur Ultra; auf
   integrierten GPUs ist mit dem 4- bis 8-fachen zu rechnen (Test beim Nutzer).
 - Werkzeuge: `GFX_QUALITY=ultra` für `tools/gfxcompare.ts` und `tools/lookdevperf.ts`.
+
+## 11. Performance und Feinschliff (2026-11-13)
+
+Gemessen mit `npx tsx tools/spotperf.ts [--prod]` (feste Standpunkte, zwei volle Drehungen,
+GPU- und CPU-Zeit pro Frame, Spitzen bei der ersten Drehung).
+
+- **Battle-Royale-Start auf der Plattform (44 Figuren in Schattenreichweite):** Draw Calls
+  117 -> 87 (High). Schattenwerfer stehen in einer eigenen kleinen Szene (der Pass durchläuft
+  nicht mehr die ganze Insel) und höchstens die 16 nächsten Figuren werfen Live-Schatten;
+  weiter entfernte behalten den Blob. Sonnenstrahlen pro Figur nur jeden 3. Frame (weich
+  überblendet). CPU im Median 0,7 -> 0,5 ms.
+- **Ruckler durch Speicher:** Die Foto-Oberflächen wurden über Kopien der 80-MB-Arrays
+  geschrieben; die Originale räumte der Browser später mitten im Spiel auf (50-130-ms-
+  Frames). Jetzt direkt in die Arrays, ohne Kopie.
+- **Ultra:** Das HDR-Ziel mit MSAA blockierte den Hauptthread 10-25 ms pro Frame (auch mit
+  2x). SMAA/FXAA nach der Ausgabe verursachten 30-50-ms-Frames beim Nachladen von
+  Kartenteilen. Bloom liegt jetzt auf dem fertigen Bild: normales Zeichnen mit
+  Browser-MSAA wie auf High, dann eine Kopie, der Schein auf Viertelauflösung, zurück.
+  +0,5-0,8 ms GPU (RTX 3060). Shader der Nachbearbeitung und der Schattenwerfer werden beim
+  Laden vorkompiliert.
+- **Weiße Flächen:** Bloom nur noch für farbiges Licht (Helligkeit mal Sättigung): Weiß,
+  Wolken, Putz und Teppich leuchten nicht; Gold, orange Lampen und Akzentstreifen schon.
+  Dazu eine sanfte Schulter in der Tonwertkurve über 0,8 Luminanz (Weiß ca. 10-15 % weniger
+  grell, Mitten und Schatten unverändert).
+- **Waffen:** glattere Lacke und Metalle für schärfere Glanzlichter, Rauheit 0,55/0,4/0,26 ->
+  0,4/0,3/0,2 (Form, Farben, Skins gleich).
+- **Roboter:** gleiche Form und Hitbox-Füllung, Finish Rauheit 0,5 -> 0,36, Metall 0,15 -> 0,3.
+- High mit `next` liegt im Produktions-Build gleichauf mit klassisch (Plattform: keine
+  Spitzen; Stadt: wenige Spitzen um 20 ms wie klassisch).

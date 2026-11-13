@@ -56,7 +56,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
   the island's RECOIL letters are brushed gold; up to ~+0.2 ms GPU on an RTX 3060.
   Figures cast real-time shadows (sun shadow map of the figures only, depth-only stand-ins,
   `figureShadows.ts`) and darken in buildings' shade; blobs stay under the player and on Low.
-  Ultra gets bloom (HDR target, MSAA, `post.ts`, +0.7-1.3 ms on an RTX 3060); env map 256 px. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  Ultra gets bloom on the finished frame (colored light only, `post.ts`, +0.5-0.8 ms); env map
+  256 px. At most 16 live shadow casters in their own scene; `tools/spotperf.ts` measures spots. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).

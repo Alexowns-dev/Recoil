@@ -16,6 +16,7 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { WeaponId } from '../sim/config';
 import { addKnifeArms, addViewArms } from './viewArms';
+import { gfxMode } from './gfxMode';
 import type { KnifeFingers } from './knifeFingers';
 import type { KnifeSleeve } from './knifeSleeve';
 
@@ -531,11 +532,26 @@ function sized(model: GunModel, scale: number, sightY = 0): GunModel {
 /** Build just the requested weapon (previews do not need the other three). */
 export function createGunModel(id: WeaponId, colors: GunColors, arms = true): GunModel {
   const core = new Color(colors.core);
+  // New graphics: smoother paint and metal, so highlights read sharper (same shapes and
+  // colors). Roughness 0.55/0.4/0.26 -> 0.4/0.3/0.2, the dark trim a little more metal.
+  const crisp = gfxMode() === 'next';
   const parts: Parts = {
     // v2 M26: a smoother painted body and crisper trim (clean, not stony).
-    stone: new MeshStandardMaterial({ color: colors.light, roughness: 0.55, metalness: 0.08 }),
-    dark: new MeshStandardMaterial({ color: colors.dark, roughness: 0.4, metalness: 0.45 }),
-    metal: new MeshStandardMaterial({ color: colors.metal, roughness: 0.26, metalness: 0.95 }),
+    stone: new MeshStandardMaterial({
+      color: colors.light,
+      roughness: crisp ? 0.4 : 0.55,
+      metalness: 0.08,
+    }),
+    dark: new MeshStandardMaterial({
+      color: colors.dark,
+      roughness: crisp ? 0.3 : 0.4,
+      metalness: crisp ? 0.55 : 0.45,
+    }),
+    metal: new MeshStandardMaterial({
+      color: colors.metal,
+      roughness: crisp ? 0.2 : 0.26,
+      metalness: 0.95,
+    }),
     core: new MeshBasicMaterial({ color: core.clone() }),
     arms,
   };

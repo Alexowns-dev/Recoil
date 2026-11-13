@@ -3,10 +3,10 @@ import {
   Matrix4,
   OrthographicCamera,
   Quaternion,
+  Scene,
   Vector3,
   WebGLRenderTarget,
   type Camera,
-  type Scene,
   type WebGLRenderer,
 } from 'three';
 import { figureShadowUniforms } from './figureShadowGlsl';
@@ -17,13 +17,17 @@ import { surfaceSetup } from './levelMaterial';
  * Real-time shadows of the figures (graphics modernization stage 3, `gfx=next`, Medium and
  * up). The static world keeps its baked light; only what moves needs a live shadow. A
  * light camera looks along the sun at a square around the view (`REACH` m each way) and
- * draws only the figures (they are also on `FIGURE_LAYER`, with their own posed materials,
- * so the shadow follows every animation) into a depth texture. The level and scenery
- * shaders compare their own depth from the sun with it (`FIGURE_SHADOW_GLSL` in
- * figureShadowGlsl.ts). The square
- * moves in whole texels, so shadows do not crawl while the camera turns.
+ * draws the figures' depth-only stand-ins (`casterScene`, posed like the figures, so the
+ * shadow follows every animation; at most `MAX_CASTERS`, the nearest) into a depth
+ * texture. Their own small scene: the pass does not walk the whole map. The level and
+ * scenery shaders compare their own depth from the sun with it (`FIGURE_SHADOW_GLSL` in
+ * figureShadowGlsl.ts). The square moves in whole texels, so shadows do not crawl while
+ * the camera turns.
  */
-export const FIGURE_LAYER = 3;
+/** The stand-ins that cast figure shadows (EntityView fills it). */
+export const casterScene = new Scene();
+/** Figures casting a live shadow at once (the nearest); the others keep a blob. */
+export const MAX_CASTERS = 16;
 /** m from the view to the edge of the shadowed square. */
 const REACH = 20;
 /** m the light camera stands back from the square's center along the sun. */
@@ -59,7 +63,6 @@ export class FigureShadows {
     this.camera.lookAt(0, 0, 0);
     this.turn.copy(this.camera.quaternion);
     this.unturn.copy(this.turn).invert();
-    this.camera.layers.set(FIGURE_LAYER);
     this.texel = (2 * REACH) / size;
     figureShadowUniforms.uFigShadow.value = this.target.depthTexture;
     figureShadowUniforms.uFigShadowTexel.value = 1 / size;
@@ -67,7 +70,7 @@ export class FigureShadows {
   }
 
   /** Draws the figures' depth from the sun around `view` (before the frame). */
-  update(renderer: WebGLRenderer, scene: Scene, view: Camera): void {
+  update(renderer: WebGLRenderer, view: Camera): void {
     // The square's center in the light's frame, moved in whole texels.
     const c = this.center.copy(view.position).applyQuaternion(this.unturn);
     c.x = Math.round(c.x / this.texel) * this.texel;
@@ -75,17 +78,21 @@ export class FigureShadows {
     c.applyQuaternion(this.turn);
     this.camera.position.copy(c).addScaledVector(this.sun, BACK);
     this.camera.updateMatrixWorld();
-    const background = scene.background;
-    scene.background = null;
     renderer.setRenderTarget(this.target);
     renderer.clear(true, true, false);
-    renderer.render(scene, this.camera);
+    renderer.render(casterScene, this.camera);
     renderer.setRenderTarget(null);
-    scene.background = background;
     figureShadowUniforms.uFigShadowMatrix.value
       .copy(BIAS)
       .multiply(this.camera.projectionMatrix)
       .multiply(this.camera.matrixWorldInverse);
+  }
+
+  /** Builds the stand-ins' shaders now (not on the first frame with a figure in view). */
+  precompile(renderer: WebGLRenderer): void {
+    renderer.setRenderTarget(this.target);
+    renderer.compile(casterScene, this.camera);
+    renderer.setRenderTarget(null);
   }
 
   dispose(): void {

@@ -1030,7 +1030,9 @@ export function startApp(
     requestAnimationFrame(frame);
   };
   // Build every shader now, not on first use (a stall on the first shot or kill).
-  weaponView.precompile(renderer);
-  renderer.compile(scene, camera);
+  ctx.precompile(() => {
+    weaponView.precompile(renderer);
+    renderer.compile(scene, camera);
+  });
   requestAnimationFrame(frame);
 }

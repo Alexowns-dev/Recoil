@@ -23,11 +23,12 @@ import { FigureDebris } from './figureDebris';
 import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
 import { robotBlocks, robotInfo, type RobotId } from './robots';
 import { activeStyle } from './style';
-import { FIGURE_LAYER, figureShadowsOn } from './figureShadows';
+import { MAX_CASTERS, casterScene, figureShadowsOn } from './figureShadows';
 
 /** Color factor of a figure in a building's shade, and how far the sun ray looks (m). */
 const SHADE_IN_SHADOW = 0.62;
 const SUN_RAY = 80;
+const SUN_EVERY = 3;
 const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 /** Spawn protection (M22): the figure pulses toward this while it cannot be hurt. */
@@ -116,6 +117,14 @@ export class EntityView {
   private readonly toSun = new Vector3();
   /** Per figure: 1 in the sun .. SHADE_IN_SHADOW behind a building, eased. */
   private readonly sunShade: number[] = [];
+  /** Per figure: the sun test's last answer (rays run every `SUN_EVERY`th frame, staggered). */
+  private readonly shadeTarget: number[] = [];
+  /** Per figure: its stand-in in the figure shadow pass, and whether it casts this frame. */
+  private readonly casters: (Mesh | null)[] = [];
+  private readonly casts: boolean[] = [];
+  private readonly reach: number[] = [];
+  private readonly viewer = new Vector3();
+  private frameNo = 0;
   private last = performance.now();
   /** Reused every frame (no allocations in the render loop). */
   private readonly anim: AnimInput = {
@@ -162,12 +171,17 @@ export class EntityView {
       }
       return g;
     };
+    // One view per page owns the shadow stand-ins: none of an earlier view may linger.
+    if (this.liveShadows) casterScene.clear();
     this.debris = new FigureDebris(scene);
     const beamGeometry = new BoxGeometry(width * 0.9, 6, width * 0.9).translate(0, 3, 0);
     session.world.entities.forEach((_, i) => {
       this.flashAt.push(-Infinity);
       this.flashHead.push(false);
       this.sunShade.push(1);
+      this.shadeTarget.push(1);
+      this.casts.push(false);
+      this.reach.push(0);
       const shadow = createShadow();
       scene.add(shadow);
       this.shadows.push(shadow);
@@ -177,7 +191,13 @@ export class EntityView {
       const pose = createPose();
       // Own materials per figure: each flashes and poses on its own.
       const material = posable(
-        new MeshStandardMaterial({ color, vertexColors: true, roughness: 0.5, metalness: 0.15 }),
+        // New graphics: a cleaner, slightly metallic finish (same shape and colors).
+        new MeshStandardMaterial({
+          color,
+          vertexColors: true,
+          roughness: this.liveShadows ? 0.36 : 0.5,
+          metalness: this.liveShadows ? 0.3 : 0.15,
+        }),
         pose,
         height,
       );
@@ -187,15 +207,17 @@ export class EntityView {
       const body = new Mesh(geometry.body, material);
       if (this.liveShadows) {
         // Its stand-in for the figure shadow map: same geometry and pose (the shadow
-        // animates), an unlit material that writes only depth, seen only by the shadow
-        // camera. A child, so it follows the body and hides with it.
+        // animates), an unlit material that writes only depth, in the shadow pass's own
+        // small scene; it takes the body's transform every frame.
         const caster = new Mesh(
           geometry.body,
           posable(new MeshBasicMaterial({ colorWrite: false }), pose, height),
         );
-        caster.layers.set(FIGURE_LAYER);
-        body.add(caster);
-      }
+        caster.matrixAutoUpdate = false;
+        caster.visible = false;
+        casterScene.add(caster);
+        this.casters.push(caster);
+      } else this.casters.push(null);
       // Classic dummies stay plain blocks; every other figure shows its glowing parts.
       if (geometry.glow && (bot || style.figure !== 'block')) {
         const glowColor = robot ? robotInfo(robot).glow : style.figureGlow;
@@ -257,16 +279,43 @@ export class EntityView {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
+    this.frameNo++;
+    if (this.liveShadows) this.pickCasters(alpha);
     for (let i = 0; i < entities.length; i++) {
       const e = entities[i] as EntityState;
       this.session.interpolatedPosition(i, alpha, this.pos);
       const f = this.figures[i];
       if (f) this.updateFigure(f, i, e, now, dt);
       const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
-      if (e.alive && (!this.liveShadows || i === this.hidden)) this.placeShadow(shadow, this.pos);
+      // Live shadows for the nearest figures; a blob for the rest and for the hidden one.
+      if (e.alive && !this.casts[i]) this.placeShadow(shadow, this.pos);
       else shadow.visible = false;
     }
     this.debris.update(dt);
+  }
+
+  /** The `MAX_CASTERS` living figures nearest the viewer cast live shadows this frame. */
+  private pickCasters(alpha: number): void {
+    const { entities } = this.session.world;
+    this.session.interpolatedPosition(this.hidden, alpha, this.viewer);
+    for (let i = 0; i < entities.length; i++) {
+      const alive = (entities[i] as EntityState).alive && i !== this.hidden;
+      if (!alive) {
+        this.reach[i] = Infinity;
+        continue;
+      }
+      this.session.interpolatedPosition(i, alpha, this.pos);
+      this.reach[i] = this.pos.distanceToSquared(this.viewer);
+    }
+    for (let i = 0; i < entities.length; i++) {
+      const d = this.reach[i] as number;
+      let nearer = 0;
+      for (let j = 0; j < entities.length && nearer < MAX_CASTERS; j++) {
+        const o = this.reach[j] as number;
+        if (o < d || (o === d && j < i)) nearer++;
+      }
+      this.casts[i] = d !== Infinity && nearer < MAX_CASTERS;
+    }
   }
 
   private updateFigure(f: Figure, i: number, e: EntityState, now: number, dt: number): void {
@@ -318,13 +367,25 @@ export class EntityView {
       body.material.color.lerp(SHIELD_COLOR, 0.35 + 0.25 * Math.sin(now / 70));
     }
     if (this.liveShadows && body.visible) {
-      // In a building's shade the figure darkens too (one ray to the sun from the chest).
-      this.probe.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
-      const shaded = raycastLevel(this.probe, this.toSun, this.session.level.boxes, SUN_RAY);
+      // In a building's shade the figure darkens too: one ray to the sun from the chest,
+      // each figure every SUN_EVERY frames (staggered); the eased shade hides the gaps.
+      if ((this.frameNo + i) % SUN_EVERY === 0) {
+        this.probe.set(this.pos.x, this.pos.y + 1.2, this.pos.z);
+        const shaded = raycastLevel(this.probe, this.toSun, this.session.level.boxes, SUN_RAY);
+        this.shadeTarget[i] = shaded ? SHADE_IN_SHADOW : 1;
+      }
       const was = this.sunShade[i] as number;
-      const shade = was + ((shaded ? SHADE_IN_SHADOW : 1) - was) * Math.min(1, dt * 8);
+      const shade = was + ((this.shadeTarget[i] as number) - was) * Math.min(1, dt * 8);
       this.sunShade[i] = shade;
       body.material.color.multiplyScalar(shade);
+    }
+    const caster = this.casters[i];
+    if (caster) {
+      caster.visible = body.visible && (this.casts[i] as boolean);
+      if (caster.visible) {
+        body.updateMatrixWorld();
+        caster.matrix.copy(body.matrixWorld);
+      }
     }
 
     const beamAge = (now - f.spawnedAt) / 1000;

@@ -1,5 +1,6 @@
 import { CustomToneMapping, ShaderChunk, type WebGLRenderer } from 'three';
 import type { LevelTheme } from '../sim/types';
+import { gfxMode } from './gfxMode';
 
 /** Color grading per arena mood: gain (per channel), saturation, contrast around mid gray. */
 interface Grade {
@@ -41,7 +42,15 @@ export function useGrading(renderer: WebGLRenderer, theme: LevelTheme): void {
       float l = dot(color, vec3(0.2126, 0.7152, 0.0722));
       color = max(mix(vec3(l), color, ${f(g.saturation)}), 0.0);
       // Contrast in a perceptual-ish space, pivoting on mid gray (0.18 linear).
-      color = 0.18 * pow(color / 0.18 + 1e-5, vec3(${f(g.contrast)}));
+      color = 0.18 * pow(color / 0.18 + 1e-5, vec3(${f(g.contrast)}));${
+        gfxMode() === 'next'
+          ? `
+      // New graphics (user 2026-11-13: white things too bright): a soft shoulder above
+      // 0.8 luminance; darks and mid tones stay exactly as they were.
+      float b = dot(color, vec3(0.2126, 0.7152, 0.0722));
+      if (b > 0.8) color *= (0.8 + (b - 0.8) * 0.55) / b;`
+          : ''
+      }
       return NeutralToneMapping(color);
     }`,
   );

@@ -38,7 +38,11 @@ async function paintedSurfaces(size: number): Promise<SurfacePixels | null> {
   const stored = await loadEntry<SurfacePixels & { saved: number }>(key);
   if (stored) return stored;
   const pixels = await paintInWorkers(size);
-  if (pixels) void saveEntry(key, { ...pixels, saved: Date.now() });
+  if (!pixels) return null;
+  const saving = saveEntry(key, { ...pixels, saved: Date.now() });
+  // The photo layers are written into these very arrays: keep the painted ones first
+  // (the store writes after it opened). Only on a first visit.
+  if (gfxMode() === 'next') await saving;
   return pixels;
 }
 
