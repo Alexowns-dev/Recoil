@@ -26,8 +26,8 @@ import { addXp, XP } from './xp';
 /** s the end card shows over the winner's orbit before the results. */
 const END_CARD = 6;
 
-/** Bots in a Battle Royale (the player makes 31). */
-export const ROYALE_BOTS = 40;
+/** Bots in a Battle Royale (the player makes 45). */
+export const ROYALE_BOTS = 44;
 const COLORS = [0xd8423f, 0x3f7fd8, 0x4caf50, 0x9b59d8, 0xe08a2e, 0x2ec4c4, 0xe05aa0, 0xd8c23f];
 /** Health bars only over bots this close (30 bars over the whole island help nobody). */
 const BAR_RANGE = 70;

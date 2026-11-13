@@ -236,6 +236,8 @@ export interface RulesConfig {
   /** Battle Royale (v4 M34): damage and magazine factors of blue (1) and gold (2) loot. */
   royaleBlueDamage: number;
   royaleGoldDamage: number;
+  /** Sniper damage factor in a Battle Royale (with the tier's). */
+  royaleSniperDamage: number;
   royaleBlueMagazine: number;
   royaleGoldMagazine: number;
   /** Reload time factors of blue and gold loot (v4 M35). */
@@ -530,6 +532,9 @@ export const defaultConfig: GameConfig = {
     // 1.25 / 1.5 -> 1.5 / 2 magazine, new: faster reloads. A gold sniper kills with a body shot.
     royaleBlueDamage: 1.25,
     royaleGoldDamage: 1.5,
+    // v4 M37 playtest ("snipers not quite so strong"): 1 -> 0.8. Head grey 150 -> 120, gold
+    // 225 -> 180: full shield and health (200) survive one headshot.
+    royaleSniperDamage: 0.8,
     royaleBlueMagazine: 1.5,
     royaleGoldMagazine: 2,
     royaleBlueReload: 0.85,

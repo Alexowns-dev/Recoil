@@ -13,7 +13,7 @@ import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../s
 import { createInputCmd } from '../src/sim/input';
 
 /** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
-const BOTS = 40;
+const BOTS = 44;
 const matches = Number(process.argv[2] ?? 4);
 const level = (process.argv[3] ?? 'hard') as BotLevel;
 const skill = botDifficulties[level];

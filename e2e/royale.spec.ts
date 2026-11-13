@@ -101,7 +101,7 @@ test('main menu: Battle Royale card starts the island (v4 M34)', async ({ page }
   await page.goto('/');
   await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="royale"]').click();
-  await expect(page.locator('.play-sub')).toContainText('you + 40');
+  await expect(page.locator('.play-sub')).toContainText('you + 44');
   await page.screenshot({ path: 'artifacts/m34-menu.png' });
   await page.locator('[data-click="play"]').click();
   await page.waitForURL(/level=royale.*mode=royale/);

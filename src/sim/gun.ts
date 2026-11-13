@@ -82,10 +82,17 @@ export function owns(e: EntityState, weapon: number): boolean {
   return ((e.owned >> weapon) & 1) === 1;
 }
 
-/** Damage factor of the held gun's loot tier (v4 M34; 1 for grey and outside Battle Royale). */
+/**
+ * Damage factor of the held gun's loot tier (v4 M34; 1 for grey and outside Battle Royale),
+ * and the Battle Royale's sniper factor (v4 M37 playtest: "snipers a little weaker").
+ */
 export function tierDamage(e: EntityState, config: GameConfig): number {
   const t = e.tiers[e.weapon] ?? 0;
-  return t === 2 ? config.rules.royaleGoldDamage : t === 1 ? config.rules.royaleBlueDamage : 1;
+  const tier =
+    t === 2 ? config.rules.royaleGoldDamage : t === 1 ? config.rules.royaleBlueDamage : 1;
+  return e.inventory && e.weapon === WeaponId.sniper
+    ? tier * config.rules.royaleSniperDamage
+    : tier;
 }
 
 /** Rounds in a full magazine of `weapon` for `e` (more for blue and gold loot). */

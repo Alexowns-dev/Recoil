@@ -29,10 +29,11 @@ export interface LootItem {
 }
 
 /** Chance of grey and blue per loot spot rank (open, indoors, hidden); the rest is gold. */
+// v4 M37 playtest ("gold rarer"): gold 2 / 12 / 35 % -> 1 / 6 / 15 % (open, indoors, hidden).
 const TIER_ODDS: readonly (readonly [number, number])[] = [
-  [0.8, 0.18],
-  [0.5, 0.38],
-  [0.2, 0.45],
+  [0.82, 0.17],
+  [0.58, 0.36],
+  [0.35, 0.5],
 ];
 
 /** m around a body's feet (flat, and up and down) where it walks over something. */
@@ -95,7 +96,8 @@ export class RoyaleLoot {
           'chest',
           pos,
           -1,
-          Math.min(2, (ranks[i] ?? 0) - 1 + (hash01(seed, i, 16) < 0.5 ? 1 : 0)),
+          // A chest a tier above its spot 50 -> 30 % (gold rarer, v4 M37 playtest).
+          Math.min(2, (ranks[i] ?? 0) - 1 + (hash01(seed, i, 16) < 0.3 ? 1 : 0)),
           0,
         );
         return;
@@ -268,7 +270,8 @@ export class RoyaleLoot {
     const i = this.items.length;
     const g = hash01(seed, i, 31);
     const weapon = g < 0.2 ? WeaponId.pistol : g < 0.6 ? WeaponId.smg : WeaponId.sniper;
-    const tier = Math.min(2, chest.tier + (hash01(seed, i, 32) < 0.35 ? 1 : 0));
+    // A tier up now and then (35 -> 20 %, v4 M37 playtest: gold rarer).
+    const tier = Math.min(2, chest.tier + (hash01(seed, i, 32) < 0.2 ? 1 : 0));
     const at = (a: number): Vec3 => ({
       x: chest.pos.x + Math.cos(a) * 0.9,
       y: chest.pos.y,
