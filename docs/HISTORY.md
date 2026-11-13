@@ -2060,3 +2060,23 @@ here when the reason behind old code matters.
   and slides it (GPU), the arrow and rim stay.
 - gpuperf: frame medians 7.0 ms everywhere, the same for the old build on this machine today
   (a 144 Hz display); draw calls unchanged.
+
+### Battle Royale playtest 4: load time, 44 bots, rarer gold, weaker snipers, menu text
+
+- User (2026-11-13): the island loads long (first load, and switching to Battle Royale in the
+  menu until its 3D picture shows); 3-4 more players; snipers not quite so strong or gold
+  rarer; the line under "Drop in" broke one word onto a second line.
+- Load (CPU profile of the first load): the main thread waited ~2.7 s for the light bake and
+  spent ~1.2 s on the trims' neighbour checks (every box against all 9000). Now: trims look up
+  neighbours in an 8 m grid (same output, hash checked; 1225 -> 42 ms for the island), chunk
+  parts are built once per map (they were built for the bake and again for the meshes), up to
+  8 bake workers (was 4), biggest chunks first, and the menu bakes the island in the
+  background once it is calm (one shared bake if the player clicks meanwhile). First load
+  4.7 -> 3.2 s, later loads 1.35 -> 1.0 s; menu switch to Battle Royale 1.9 s -> 0.3 s after
+  the background bake.
+- Bots 40 -> 44 (45 players). Gold: per spot rank 2 / 12 / 35 % -> 1 / 6 / 15 %, a chest a
+  tier above its spot 50 -> 30 %, a chest's gun a tier up 35 -> 20 %. `royaleSniperDamage`
+  0.8 (Battle Royale only): head grey 150 -> 120, gold 225 -> 180, so full health and shield
+  survive one headshot. Arena fingerprints unchanged. `npm run royales`: 4.1-5.9 min.
+- Menu: "Halcyon Isle · 45 players · Medium bots" under Drop in (one line, ellipsis if ever
+  too long); the mode card "Last one of 45 standing · about 5 min" (matches last ~5 min).

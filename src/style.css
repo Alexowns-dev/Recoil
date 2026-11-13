@@ -8329,3 +8329,13 @@ body {
   margin-top: 8px;
   margin-bottom: 8px;
 }
+
+/* The play button's line under its title stays one line (v4 M37 playtest: a word broke onto a
+   second line on wide screens): shorter Battle Royale text, an ellipsis if ever too long. */
+.play-button .play-sub {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

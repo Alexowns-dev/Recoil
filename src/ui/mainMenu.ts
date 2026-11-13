@@ -273,14 +273,17 @@ export function startMainMenu(root: HTMLElement): void {
     const where = pickRandom ? 'Random arena' : a.name;
     const times = ARENA_ROUND_SECONDS[a.level.id];
     const duration = royaleMode
-      ? 'about 10 min'
+      ? 'about 5 min'
       : pickRandom
         ? 'time by arena'
         : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
     swapText(q('.lobby-mode'), card?.name ?? mode);
     swapText(
       q('.lobby-mode-text'),
-      `${card?.text ?? ''}${mode === 'practice' ? '' : ` · ${duration}`}`,
+      // Battle Royale: one short line (v4 M37 playtest: a word broke onto a second line).
+      royaleMode
+        ? `Last one of ${a.brawlBots + 1} standing · ${duration}`
+        : `${card?.text ?? ''}${mode === 'practice' ? '' : ` · ${duration}`}`,
     );
     q('.mode-pick').style.setProperty('--mode', card?.color ?? '#ffc94a');
     swapText(q('.lobby-map'), where);
@@ -305,7 +308,7 @@ export function startMainMenu(root: HTMLElement): void {
     swapText(
       playSub,
       royaleMode
-        ? `Battle Royale · ${where} · you + ${a.brawlBots} ${title(bot)} bots`
+        ? `${where} · ${a.brawlBots + 1} players · ${title(bot)} bots`
         : brawl
           ? `${where} · ${pickRandom ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
           : tdm
