@@ -65,6 +65,15 @@ export const STYLE_CAUTION: Record<RoyaleStyle, number> = {
 const NOISE_LIFE = 15;
 /** m: shots further away than this are not heard (a hunter's lead). */
 const NOISE_REACH = 200;
+/**
+ * Third parties (bot milestone): an armed looter goes after a fight it hears this often per
+ * choice, from this close; it stops this far short of the shots (a hunter closer) and
+ * joins from the edge of the fight.
+ */
+const LOOTER_JOINS = 0.35;
+const LOOTER_REACH = 90;
+const STANDOFF_LOOTER = 22;
+const STANDOFF_HUNTER = 12;
 /** s a sniper or camper holds its spot before it picks another (the zone may move it sooner). */
 const HOLD = 40;
 
@@ -191,9 +200,19 @@ export class RoyaleBots {
     }
     const armed = this.armed(me);
     // Hunters, once armed, go where it is loud (and to drops, below).
-    if (style === 'hunter' && armed >= 2) {
-      const lead = this.lead(me, tick);
+    // ...and armed looters now and then, from nearer (bot milestone: third parties).
+    const hunter = style === 'hunter' && armed >= 2;
+    const joins =
+      style === 'looter' && armed >= 2 && hash01(this.seed + tick, e, 91) < LOOTER_JOINS;
+    if (hunter || joins) {
+      const lead = this.lead(me, tick, hunter ? NOISE_REACH : LOOTER_REACH);
       if (lead) {
+        // Stop short of the shots: it arrives at the edge of the fight, not in its middle.
+        const d = Math.hypot(lead.x - me.pos.x, lead.z - me.pos.z);
+        const standoff = hunter ? STANDOFF_HUNTER : STANDOFF_LOOTER;
+        const k = d > standoff ? standoff / d : 0;
+        lead.x += (me.pos.x - lead.x) * k;
+        lead.z += (me.pos.z - lead.z) * k;
         err.kind = 'noise';
         err.since = tick;
         Object.assign(err.spot, lead);
@@ -270,9 +289,9 @@ export class RoyaleBots {
   }
 
   /** The nearest fresh shot it heard, inside the zone. */
-  private lead(me: EntityState, tick: number): Vec3 | null {
+  private lead(me: EntityState, tick: number, reach: number): Vec3 | null {
     let best = -1;
-    let bestD = NOISE_REACH;
+    let bestD = reach;
     for (let i = 0; i < this.noiseAt.length; i++) {
       if (tick - (this.noiseAt[i] as number) > NOISE_LIFE * 60) continue;
       const d = Math.hypot(
