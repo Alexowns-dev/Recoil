@@ -37,6 +37,14 @@ const TOUR: readonly [string, number, number, number, number, number][] = [
   ['roost', -150, 0, 92, 0, 0.3],
   ['lighthouse', 20, 0, 250, -0.6, 0.45],
   ['farm', 12, 0, 256, 0, 0.1],
+  // The cover over the open land and the four small places (2026-11-13).
+  ['shepherds', -196, 0, -60, 0, 0.05],
+  ['wreck', 172, 0, 226, -1.57, 0.05],
+  ['caravan', -82, 0, 248, 3.14, 0.05],
+  ['frostcamp', 92, 0, -188, 0, 0.05],
+  ['meadow', -150, 0, -20, 0.6, 0.02],
+  ['snowfield', 40, 0, -160, 0.4, 0.02],
+  ['dunes', -150, 0, 300, 0.9, 0.02],
 ];
 
 // Strings, not functions: tsx would wrap a function in helpers the page lacks.
@@ -135,7 +143,8 @@ async function tour(page: Page): Promise<void> {
       hook.setManual(true);
       hook.setPlayer({ pos: { x: ${x}, y: ${y + 0.05}, z: ${z} }, vel: { x: 0, y: 0, z: 0 } });
       hook.setLook(${yaw}, ${pitch});
-      hook.step({}, 1);
+      // The step's input sets the look too (an empty one faced every stop north).
+      hook.step({ yaw: ${yaw}, pitch: ${pitch} }, 1);
       hook.sampleDistinctColors();
       return hook.drawCalls;
     })()`);
