@@ -9,7 +9,8 @@ History per milestone: `docs/HISTORY.md` (only when the reason behind old code m
 ## Tech stack
 
 TypeScript (strict), Vite, Three.js (no engine), own kinematic AABB physics (no physics engine),
-Vitest, Playwright, lil-gui, ESLint, Prettier. No external assets (procedural geometry, WebAudio synth).
+Vitest, Playwright, lil-gui, ESLint, Prettier. Procedural geometry, WebAudio synth; since 2026-11-13
+glTF/GLB and PBR assets are allowed (user decision, licences and rules in docs/PROGRESS.md).
 Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 
 ## npm scripts
@@ -37,6 +38,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Island: `?level=royale`, `&at=<place id>` starts at a place, `&mode=brawl&bots=30` adds bots
 - Battle Royale: `?level=royale&mode=royale&bot=hard` (v4 M34; `&bots=<n>` changes the 30 bots,
   `&seed=<n>` replays a match); F picks up, swaps and opens chests; 5/X heals, 6/V shields
+- Lookdev (graphics test scene, branch `graphics-modernization`): `?lookdev=1`; GPU time per
+  frame for it and the game: `npx tsx tools/lookdevperf.ts`; plan in `docs/GRAFIK-MODERNISIERUNG.md`
 - `npm run royales`: whole Battle Royale matches without a player (length, outs, pickups, ms/tick)
 - `npm run roomcost`: CPU and bandwidth per online room, per arena
 - `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it

@@ -1,0 +1,294 @@
+# Grafik-Modernisierung: Analyse und Plan
+
+Stand 2026-11-13, Branch `graphics-modernization`. `main` ist unverändert.
+Status: **Analyse, Plan und Testszene fertig. Der große Umbau beginnt erst nach deinem OK.**
+
+Testszene: `?lookdev=1` (lokal `http://localhost:5173/?lookdev=1`). Optionen:
+`&preset=low|medium|high|ultra`, `&shot=overview|weapon|robot|fp`, `&tone=aces|agx|neutral`,
+`&hud=0`. Tasten 1-4 wechseln die Kamera, mit der Maus drehen (außer in der Ego-Ansicht).
+Messwerkzeug: `npx tsx tools/lookdevperf.ts` (GPU-Zeit pro Frame, Draw Calls, Screenshots nach
+`artifacts/lookdev/`).
+
+Grundsatz für alles Folgende: **Die Grafik ist reine Darstellung.** `src/sim`, `src/bot`,
+`config.ts`, Hitboxen, Netzcode, Server und Karten-Boxen bleiben unangetastet. Jede Stufe muss
+`npm run perf` mit denselben 11 Fingerabdrücken bestehen. Der Server lädt nie Grafik-Assets.
+
+---
+
+## 1. Was der Renderer heute kann (Analyse)
+
+| Bereich           | Heute                                                                                                                                                                                                                                                                                                                                                                 | Dateien                                                                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Renderer          | Ein `WebGLRenderer` (WebGL 2), manuelles Löschen, Welt-Pass plus Overlays (Waffe, Speed-Lines). MSAA vom Browser (`antialias: true`), keine Post-Processing-Kette (in M23 wegen 40-50 FPS auf Ultra entfernt). Optionale dynamische Auflösung 75-100 %.                                                                                                               | `render/scene.ts`, `game/app.ts` (Render-Loop Z. 620-730)                                           |
+| Farbe             | Ein Farbpfad: Level-Shader gibt lineares Licht aus, dann `colorspace_fragment`. Neutral Tone Mapping, davor das Color Grading pro Arena-Stimmung, eingebaut in die Tone-Mapping-Funktion (kein extra Pass). Gilt automatisch für jedes Material, auch künftige PBR-Materialien.                                                                                       | `render/grading.ts`, `render/scene.ts`                                                              |
+| Level-Oberflächen | Eigener `ShaderMaterial` für alle Level-Boxen in einem Mesh (bzw. ein Mesh pro Chunk): Vertexfarbe pro Box mal prozedurale Detailtextur (Textur-Array mit 10 Schichten: R Albedo-Modulation, G Rauheit, B Kavität, plus Normal-Array), 4 m pro Kachel, Sonnenglanz, Fresnel, Kantenrundung, Distanznebel. Texturen werden in Workern gemalt und in IndexedDB gecacht. | `levelMaterial.ts`, `levelMesh.ts`, `textures.ts`, `surfacePrep.ts`, `surfaceWorker.ts`, `style.ts` |
+| Licht             | **Komplett gebacken**: Lightmap pro Fläche (R Sonnensicht mit weichen Schatten, G Ambient Occlusion), auf der CPU mit den Strahlen der Sim berechnet, in Workern, gecacht. Laufzeit: ein Texturzugriff. Keine Echtzeit-Schatten; Figuren haben Blob-Schatten.                                                                                                         | `lightmap.ts`, `prebake.ts`, `bakeWorker.ts`, `bakeStore.ts`, `entities.ts`                         |
+| Umgebungslicht    | Prozeduraler Himmel (Verlauf, Sonne, Bodenreflex) pro Arena, einmal mit PMREM vorgefiltert (64 px auf Low, sonst 128). Nur für Standard-Materialien (Roboter, Waffe).                                                                                                                                                                                                 | `environment.ts`                                                                                    |
+| Große Karte       | Insel in Chunks: eigenes Mesh, Szenerie und Bake pro Chunk, Culling hinter der Kamera und im Dunst. 42 Draw Calls auf der Insel.                                                                                                                                                                                                                                      | `chunks.ts`, `horizon.ts`, `skyIsles.ts`, `scenery.ts`, `rocks.ts`                                  |
+| Waffen            | Aus Code-Geometrie (Boxen, Zylinder, Extrusionen) zusammengesetzt, `MeshStandardMaterial`, Skins als Farbsätze. Eigene Szene und Kamera (60° FOV), nach der Welt gezeichnet. Rückstoß, Ladungskristalle, Messer-Finger, Ärmel.                                                                                                                                        | `gunModels.ts` (559 Zeilen), `weaponView.ts`, `viewArms.ts`, `knife*.ts`, `switchPose.ts`           |
+| Roboter           | Aus Code-Blöcken pro Robotertyp (6 Skins), ein Mesh pro Figur; Animation per Shader: Teile drehen sich um ihre Gelenke über ein Pose-Uniform (`onBeforeCompile`). Zerfall in Trümmer beim Tod. Hitbox ist unabhängig (0,8 x 1,8 m Säule).                                                                                                                             | `figures.ts`, `figureAnimator.ts`, `robots.ts`, `entities.ts`, `figureDebris.ts`                    |
+| Effekte           | Partikel als instanzierte Billboards (ein Draw Call), Funken, Einschlag-Decals (instanziert), Strahlen, Hülsen, Speed-Lines. Keine weichen Partikel (kein Tiefenpuffer verfügbar).                                                                                                                                                                                    | `particles.ts`, `effects.ts`, `hitBurst.ts`, `decals.ts`, `beams.ts`, `casings.ts`, `speedLines.ts` |
+| Presets           | Low/Medium/High/Ultra steuern Pixelverhältnis, Lightmap-Texelgröße, Texturgröße, Anisotropie und `lite` (ohne Normal Maps und Glanz). `auto` rät nach GPU-Namen und stuft einmal ab.                                                                                                                                                                                  | `quality.ts`, `game/graphics.ts`                                                                    |
+
+**Stärken, die bleiben sollen:** sehr wenige Draw Calls (25-53), gebackenes Licht (billig und
+weich), ein einziger Farbpfad mit Grading ohne Extra-Pass, kein Download, schnelle Ladezeit.
+
+**Was fehlt für einen "professionellen" Look:**
+
+1. Keine echten Modelle: Waffen und Roboter wirken wie Baukasten, weil sie aus Grundkörpern bestehen.
+2. Keine echten PBR-Materialien: Level-Oberflächen sind Farbe mal prozedurales Rauschen, ohne Metall-Anteil und ohne handgemachte Details.
+3. Dynamische Objekte werfen keine echten Schatten auf die Welt (nur Blob-Schatten).
+4. Keine Bloom- oder Glüh-Wirkung bei Mündungsfeuer, Kernen und Leuchtstreifen.
+5. Effekte (Mündungsfeuer, Funken) sind einfach; Tracer sind 1-px-Linien.
+
+**Was three.js 0.186 ohne neue Pakete mitbringt** (in der Testszene geprüft): `GLTFLoader`,
+`HDRLoader`, `KTX2Loader` (komprimierte Texturen, braucht die Basis-Transcoder-Dateien aus
+`three/examples/jsm/libs/basis`), `MeshoptDecoder`, `AnimationMixer` mit Überblendung,
+`SkinnedMesh`, Schattenkarten (PCF), `PMREMGenerator.fromEquirectangular`, `EffectComposer`
+mit `RenderPass`, `UnrealBloomPass`, `OutputPass`, MSAA in Render-Targets
+(`samples: 4`), WebGL-Timer-Queries zum Messen der GPU-Zeit.
+
+---
+
+## 2. Messungen
+
+Gerät: NVIDIA GeForce RTX 3060 (D3D11 über ANGLE), Chrome headless, 1920 x 1080, Pixelverhältnis 1.
+"GPU" ist die echte GPU-Zeit pro Frame (WebGL-Timer-Query), Median/99. Perzentil.
+
+**Spiel heute, vor jeder Änderung (`npm run gpuperf`, Preset High):**
+
+| Szenario            | erster Frame | erneut  | JS-Heap | Frame med/p99    | Draw Calls |
+| ------------------- | ------------ | ------- | ------- | ---------------- | ---------- |
+| Freighter TDM       | 2326 ms      | 404 ms  | 210 MB  | 5,0/5,3 ms (Cap) | 39         |
+| Skyline Hotel Brawl | 1556 ms      | 428 ms  | 107 MB  | 5,0/5,4 ms (Cap) | 53         |
+| Insel               | 2673 ms      | 1014 ms | 189 MB  | 5,0/5,3 ms (Cap) | 42         |
+| Insel Brawl 30 Bots | 2691 ms      | 868 ms  | 223 MB  | 5,0/5,3 ms (Cap) | 25         |
+
+Headless Chrome begrenzt auf 200 FPS (5,0 ms): "am Cap" heißt "schneller als messbar".
+Deshalb misst `tools/lookdevperf.ts` zusätzlich die echte GPU-Zeit, auch fürs Spiel:
+
+| Spiel (High, Full HD) | GPU med/p99               |
+| --------------------- | ------------------------- |
+| Freighter TDM         | 0,38/0,42 ms              |
+| Skyline Hotel Brawl   | 0,39-0,63 ms (zwei Läufe) |
+| Insel Brawl 30 Bots   | 0,57-0,64 ms (zwei Läufe) |
+
+**Testszene (`?lookdev=1`), gleiche Messung:**
+
+| Preset                               | Ansicht   | GPU med/p99  | Draw Calls | Dreiecke |
+| ------------------------------------ | --------- | ------------ | ---------- | -------- |
+| Low (keine Schatten)                 | Übersicht | 0,40/0,44 ms | 50         | 53k      |
+| Low                                  | Ego-Waffe | 0,54/0,59 ms | 54         | 60k      |
+| Medium (Schatten 1024)               | Übersicht | 0,53/0,56 ms | 97         | 106k     |
+| Medium                               | Ego-Waffe | 0,71/0,74 ms | 101        | 113k     |
+| High (Schatten 2048)                 | Übersicht | 0,61/0,66 ms | 97         | 106k     |
+| High                                 | Ego-Waffe | 0,81/0,85 ms | 101        | 113k     |
+| Ultra (4096, Bloom, MSAA-HDR-Target) | Übersicht | 1,35/1,43 ms | 111        | 106k     |
+| Ultra                                | Ego-Waffe | 1,73/1,79 ms | 115        | 113k     |
+
+**Was daraus folgt:**
+
+- Die Testszene auf High kostet auf dieser GPU so viel wie eine ganze Arena heute
+  (0,6-0,8 ms). Das ist bei 16,7 ms Budget für 60 FPS viel Luft, **aber** auf integrierten
+  GPUs (Intel Iris/UHD, AMD Vega) ist mit etwa dem 4- bis 8-fachen zu rechnen. Ein Laptop-Test
+  bei dir ist vor jeder Entscheidung über Ultra nötig.
+- **Draw Calls sind der eigentliche Engpass**: Die Szene hat ohne Schatten 50 Draw Calls, mit
+  Schattenkarte fast doppelt so viele (jedes schattenwerfende Mesh wird zweimal gezeichnet).
+  Die Kisten bestehen aus je 5 Meshes, der Roboter aus 14, die Pistole aus 5. Für das Spiel
+  heißt das: Modelle beim Import zusammenführen (ein Mesh, ein Material pro Modell) und Props
+  instanzieren, sonst sprengen 10-44 Roboter das Budget von < 100 Draw Calls.
+- Bloom mit HDR-Render-Target (Ultra) kostet hier +0,75-0,95 ms. Auf schwachen GPUs ist das
+  der teuerste Einzelposten, deshalb nur auf Ultra.
+- Der Ego-Waffen-Pass kostet +0,15-0,2 ms (eigene Szene, 4 Meshes, Mündungslicht).
+- Ladezeit: die Assets der Testszene sind 7,8 MB (1k-Texturen als JPG). Unkomprimierte
+  JPG-Texturen belegen in der GPU je ca. 5,6 MB (1024², mit Mipmaps). Für das Spiel deshalb
+  KTX2/Basis (Faktor 4-6 weniger Grafikspeicher) und pro Modell ein Texturatlas.
+
+---
+
+## 3. Plan in Stufen
+
+Jede Stufe ist ein eigener Meilenstein mit Plan, deinem OK, Umsetzung, Messung und Bericht.
+Bis du eine Stufe freigibst, läuft die neue Grafik nur hinter einem Schalter (`?gfx=next`,
+später Einstellung), die heutige bleibt Standard. Dadurch kann jede Stufe ohne Risiko für
+Online-Spiele, Modi und Spielgefühl ausprobiert werden.
+
+Kostenangaben: GPU-Zeit auf der RTX 3060 in Full HD (gemessen oder aus der Testszene
+abgeleitet), in Klammern geschätzt für eine integrierte GPU. Draw Calls pro Frame.
+
+### Stufe 0: Asset-Pipeline (Grundlage)
+
+- **Was:** Ordner `public/assets/` mit Lizenzliste; Ladeschicht mit `GLTFLoader`,
+  `KTX2Loader`, `MeshoptDecoder`, Cache und Fallback auf die heutige Code-Geometrie, falls ein
+  Asset fehlt oder nicht lädt. Import-Skript (`tools/assets.ts`), das Modelle zusammenführt
+  (ein Mesh/Material pro Modell), Texturen zu KTX2 komprimiert und Größen prüft. Ladebalken
+  zeigt den Download. Laden parallel zum vorhandenen Licht-Bake.
+- **Dateien:** neu `src/render/assets/*.ts`, `tools/assets.ts`, `public/assets/`; `main.ts`
+  (Vorladen), `ui/boot.ts`.
+- **Neue Abhängigkeit (Vorschlag):** `@gltf-transform/cli` als devDependency, weil es
+  Modelle zuverlässig zusammenführt und zu KTX2/Meshopt komprimiert (sonst Handarbeit in Blender).
+- **Risiko:** niedrig. Ladezeit steigt (geschätzt +1-3 MB pro Waffe, +1-2 MB pro Roboter);
+  ein Asset-Fehler darf nie das Spiel blockieren (Fallback).
+- **Kosten:** 0 ms, 0 Draw Calls zur Laufzeit.
+
+### Stufe 1: Echte glTF-Waffen mit Animationen
+
+- **Was:** Pistole, Sniper, SMG und Messer als glTF mit Animationen (Ziehen, Schuss, Nachladen
+  bzw. Ladung, Inspizieren, Messer-Hieb). Die Animationen werden von den vorhandenen
+  Ereignissen in `weaponView.ts` ausgelöst; Zeiten kommen weiter aus `config.ts`, nie aus der
+  Animation. Mündung, Visier und Griffpunkte als benannte Knoten im Modell (ersetzen `muzzle`,
+  `adsOffset`, `frontSightY`). Skins als Material-Varianten. Arme als glTF-Rig oder vorerst die
+  heutigen Code-Arme.
+- **Dateien:** `gunModels.ts` (wird Lader statt Baukasten), `weaponView.ts`, `viewArms.ts`,
+  `knife*.ts`, `switchPose.ts`, `game/skins.ts` (nur Zuordnung).
+- **Risiko:** mittel. Spielgefühl hängt an Größe, Position und Rückstoß des Modells im Bild;
+  Zielhilfen (Visier beim Zielen) müssen exakt passen. Darum: gleiche Bildposition wie heute als
+  Startwert, Messung der Visierlinie per Test, und du spielst vorher A/B mit `?gfx=next`.
+  Quelle: es gibt kaum CC0-Waffen mit fertigen Ego-Animationen; realistisch ist ein Paket wie
+  Quaternius "Ultimate Guns" (CC0, ohne Animationen, Animation dann per Code wie heute) oder
+  ein gekauftes Paket mit klarer Lizenz (zu klären mit dir).
+- **Kosten:** +0,1-0,2 ms (+0,5-1 ms), +2-4 Draw Calls (Waffe und Arme, nach Zusammenführen).
+
+### Stufe 2: Animierte Kampfroboter
+
+- **Was:** Roboter als `SkinnedMesh` mit Clips (Stehen, Gehen, Sprinten, Springen, Gleiten,
+  Ducken, Schießen, Treffer, Tod), gesteuert vom vorhandenen `figureAnimator` (der weiter aus
+  dem Sim-Zustand liest). Überblendung mit `AnimationMixer`. Die 6 Skins als Material- oder
+  Teile-Varianten. Tod: Wechsel auf zerlegte Teile (wie heute `figureDebris`). Hitbox bleibt
+  die Säule aus der Sim; Fairness-Check wie in M10 (nichts ragt sichtbar über die Hitbox hinaus).
+- **Dateien:** `figures.ts`, `figureAnimator.ts`, `robots.ts`, `entities.ts`, `figureDebris.ts`,
+  `ghostView.ts`, `deathCamera.ts`, Menü-Vorschau (`ui/`).
+- **Risiko:** mittel bis hoch. Battle Royale hat bis 45 Figuren: Skinning kostet GPU, der
+  `AnimationMixer` kostet CPU (geschätzt 0,01-0,03 ms pro Roboter, also bis ~1 ms bei 45).
+  Gegenmittel: Animation nur für sichtbare und nahe Figuren voll, ferne mit 15-30 Hz,
+  Detailstufen (LOD) mit weniger Knochen und Dreiecken, sehr ferne als heutiges Block-Modell.
+  Lesbarkeit (Silhouette, Teamfarbe, Leuchtteile) muss mindestens so gut bleiben wie heute.
+- **Kosten:** +1 Draw Call pro sichtbarem Roboter (wie heute) bei zusammengeführtem Modell;
+  GPU +0,05 ms pro Roboter nah (+0,2 ms); CPU wie oben.
+
+### Stufe 3: Licht, Schatten, Umgebung, Color Grading
+
+- **Was:** Das gebackene Licht bleibt (billig, weich, sieht gut aus). Neu:
+  1. **Echtzeit-Schatten nur für bewegliche Dinge** (Roboter, ggf. Waffe beim Laufen): eine
+     Schattenkarte, die der Kamera folgt, mit nur den Figuren als Werfer; der Level-Shader
+     liest sie zusätzlich zur Lightmap. Ersetzt die Blob-Schatten auf Medium und höher.
+  2. **HDRI- oder Himmels-Umgebung** pro Stimmung: die heutige prozedurale PMREM bleibt als
+     Basis, optional ein kleines HDRI (1k) pro Thema für Reflexionen auf Metall.
+  3. **Grading** bleibt in der Tone-Mapping-Funktion; Test von ACES/AgX gegen Neutral per
+     A/B (die Testszene kann `&tone=` umschalten).
+- **Dateien:** `levelMaterial.ts` (Schattenkarte lesen), `scene.ts`, `environment.ts`,
+  `grading.ts`, `entities.ts` (Blob-Schatten nur noch auf Low), `quality.ts`.
+- **Risiko:** mittel. Der Level-Shader ist eigener Code: three's Schatten-Chunks müssen
+  sauber eingebunden werden. Gefahr von Schatten-Akne und Flimmern bei schneller Bewegung.
+- **Kosten:** Schattenpass nur mit Figuren: +1 Draw Call pro Roboter in Reichweite
+  (Brawl ~10, Battle Royale nur die nächsten ~8), GPU +0,1-0,2 ms (+0,5-1 ms). Zum Vergleich:
+  volle Szenenschatten haben in der Testszene die Draw Calls verdoppelt.
+
+### Stufe 4: Karten-Assets und Oberflächen
+
+- **Was:** Die prozeduralen Detail-Schichten werden durch echte PBR-Sätze ersetzt (Albedo,
+  Normal, ARM = AO/Rauheit/Metall), CC0 von Poly Haven/ambientCG, als KTX2-Textur-Arrays pro
+  Thema. Der Level-Shader nimmt Rauheit und Metall aus ARM statt aus dem Rauschen; Lightmap,
+  Kantenrundung, Nebel und Box-UVs (`aFaceUv`) bleiben. Dazu glTF-Props (Kisten, Fässer,
+  Rohre, Barrieren) als **reine Deko** außerhalb der Kollisionsboxen, instanziert. Die
+  Karten-Boxen der Sim ändern sich nicht.
+- **Dateien:** `levelMaterial.ts`, `textures.ts`/`surfacePrep.ts` (werden Lader), `style.ts`
+  (Schicht-Zuordnung), `decor.ts`/`decorProps.ts` (Props), `chunks.ts` (Props pro Chunk),
+  neu `public/assets/surfaces/`.
+- **Risiko:** mittel. Lesbarkeit von Kanten und begehbaren Flächen darf nicht leiden;
+  Grafikspeicher auf schwachen Geräten (10 Schichten x 3 Karten x 1k = ~50 MB unkomprimiert,
+  ~10 MB als KTX2). Props dürfen nie Sichtlinien verdecken, die die Sim nicht kennt (Bots sehen
+  nur Boxen): darum nur flach am Boden oder an Wänden.
+- **Kosten:** +1 Texturzugriff pro Pixel (+0,05-0,1 ms, +0,3 ms), +1 Draw Call pro Prop-Art
+  (Instanzierung), Ziel +5-10 Draw Calls.
+
+### Stufe 5: Full-HD-Antialiasing
+
+- **Was:** MSAA 4x (heute) bleibt die Grundlage: scharf, billig, ohne Nachzieheffekt. Auf
+  Ultra rendert die Welt in ein HDR-Target mit MSAA 4x (nötig für Bloom). Kein TAA: es
+  verschmiert bei den schnellen Drehungen dieses Spiels (Nachziehen, Ghosting). Optional SMAA
+  als Ergänzung für Kanten in Texturen (Alpha-Kanten). Dynamische Auflösung bleibt.
+- **Dateien:** `scene.ts`, `quality.ts`, neu `render/post.ts`.
+- **Risiko:** niedrig.
+- **Kosten:** MSAA-Target plus Auflösen ca. +0,2-0,3 ms (gemessen als Teil des Ultra-Aufschlags),
+  SMAA +0,2 ms (+1 ms), 0-2 zusätzliche Draw Calls (Vollbild-Pässe).
+
+### Stufe 6: Partikel, Treffer- und Mündungseffekte
+
+- **Was:** Mündungsfeuer als animierte Sprite-Sterne plus kurzes Licht (die Testszene zeigt
+  es); für den Level-Shader als "Blitz-Uniform" statt echter Punktlichter, damit keine
+  Shader neu kompilieren. Funken mit Bewegungsunschärfe, Einschlag-Decals mit PBR (Normal,
+  Rauheit), Tracer als kameragerichtete Bänder statt 1-px-Linien (alte offene Stelle), weiche
+  Partikel (Tiefen-Ausblendung) nur im Post-Pfad (Ultra), wo der Tiefenpuffer vorliegt.
+  Bloom macht Kerne, Leuchtstreifen und Mündungsfeuer erst wirklich hell.
+- **Dateien:** `effects.ts`, `particles.ts`, `hitBurst.ts`, `decals.ts`, `beams.ts`,
+  `weaponView.ts`, `levelMaterial.ts` (Blitz-Uniform).
+- **Risiko:** niedrig bis mittel. Effekte dürfen Gegner nicht verdecken (Lesbarkeit); alles
+  bleibt in den vorhandenen Pools ohne Allokationen pro Frame.
+- **Kosten:** +0,05-0,15 ms (+0,5 ms), +1-3 Draw Calls (eine Instanz-Gruppe pro Effektart).
+
+### Stufe 7: Presets Low, Medium, High, Ultra
+
+Vorschlag (die Testszene nutzt bereits diese Werte, `src/lookdev/presets.ts`):
+
+|                                        | Low                  | Medium     | High       | Ultra                 |
+| -------------------------------------- | -------------------- | ---------- | ---------- | --------------------- |
+| Pixelverhältnis max.                   | 1                    | 1          | 1,25       | 2                     |
+| Oberflächen                            | 512, ohne Normal/ARM | 1k KTX2    | 1k KTX2    | 2k KTX2               |
+| Licht-Bake Texel                       | 0,4 m                | 0,25 m     | 0,2 m      | 0,15 m                |
+| Figuren-Schatten                       | Blob                 | Karte 1024 | Karte 2048 | Karte 2048, weicher   |
+| Roboter-LOD-Abstand                    | kurz                 | mittel     | weit       | weit                  |
+| Ferne Roboter-Animation                | 15 Hz                | 30 Hz      | 60 Hz      | 60 Hz                 |
+| AA                                     | MSAA 4x              | MSAA 4x    | MSAA 4x    | MSAA 4x im HDR-Target |
+| Bloom, weiche Partikel                 | aus                  | aus        | aus        | an                    |
+| Erwartete GPU-Zeit (RTX 3060, Full HD) | ~0,4 ms              | ~0,6 ms    | ~0,8 ms    | ~1,6 ms               |
+
+`auto` bleibt: rät aus dem GPU-Namen und stuft nach langsamem Start einmal ab.
+
+- **Dateien:** `quality.ts`, `game/graphics.ts`, Einstellungsmenü.
+- **Risiko:** niedrig. **Kosten:** keine eigenen.
+
+### Stufe 8: Stabile 60 FPS als Ziel
+
+- **Budget pro Frame (16,7 ms):** Sim ≤ 1 ms (heute 0,02-0,7 ms), Render-CPU ≤ 4 ms,
+  GPU ≤ 10 ms auf einer integrierten Referenz-GPU in Full HD mit Medium, < 100 Draw Calls in
+  jeder Szene, keine Allokationen pro Frame, kein Shader-Kompilieren mitten im Spiel
+  (Shader vorab beim Laden kompilieren, `renderer.compileAsync`).
+- **Messen:** `gpuperf` bekommt die GPU-Timer-Spalte aus `tools/lookdevperf.ts`; jede Stufe
+  berichtet vorher/nachher; `perf`-Fingerabdrücke müssen gleich bleiben; zusätzlich ein Test
+  bei dir auf dem 144-Hz-Bildschirm und, wenn möglich, auf einem Laptop mit integrierter GPU.
+- **Dateien:** `tools/gpuperf.ts`, `quality.ts` (`DynamicResolution`), `game/app.ts` (nur Messpunkte).
+- **Risiko:** niedrig.
+
+### Reihenfolge und Aufwand
+
+Empfohlen: 0 → 1 → 2 → 3 → 6 → 4 → 5/7 → 8 (Messung läuft bei jeder Stufe mit).
+Die größte sichtbare Wirkung pro Aufwand haben Waffen (immer im Bild) und Roboter (das, worauf
+man schießt). Oberflächen kommen später, weil die Karten heute schon stimmig gebacken sind.
+
+---
+
+## 4. Testszene: was sie zeigt und was nicht
+
+- **Zeigt:** echte glTF-Pistole mit PBR-Texturen (auf einer Kiste und als Ego-Waffe mit
+  Schusszyklus: Schlitten, Rückstoß, Mündungsfeuer, Licht), animierten glTF-Roboter (wechselt
+  alle 4 s zwischen Idle, Walking, Running, Punch, Jump, Wave mit Überblendung), PBR-Beton auf
+  Boden und Wänden, HDRI-Himmel als Licht und Reflexion, Sonne mit Schattenkarte, Nebel, ACES
+  Tone Mapping, auf Ultra Bloom und MSAA im HDR-Target.
+- **Zeigt nicht:** den Spiel-Stil. Der Roboter ist ein freundlicher Comic-Roboter (CC0,
+  Quaternius), kein Kampfroboter; er beweist Laden, Skinning und Animation. Für das Spiel
+  braucht es passende Kampfroboter (eigene Auswahl oder Auftrag, mit dir zu klären). Die
+  Wände sind bewusst schlichte Blöcke wie die Spielkarten, nur mit PBR-Material.
+- Code: `src/lookdev/` (eigener Ordner, nichts vom Spiel-Renderer wird benutzt oder
+  verändert), Einstieg per dynamischem Import in `src/main.ts`, nur bei `?lookdev=1`.
+  Assets: `public/lookdev/` mit `LICENSES.md` (alles CC0).
+- Hinweis zum Ausliefern: Vite kopiert `public/` in den Build, die 7,8 MB landen also beim
+  nächsten Deploy mit auf dem Server, werden aber nur bei `?lookdev=1` geladen.
+
+## 5. Offene Fragen an dich
+
+1. Waffen: CC0-Modelle ohne fertige Animationen (Animation per Code wie heute) oder ein
+   gekauftes Paket mit Ego-Animationen? Das entscheidet Aufwand und Look von Stufe 1.
+2. Kampfroboter: welcher Stil (näher am heutigen Stein-und-Glüh-Look oder realistischer
+   Mech)? Quelle CC0 (z. B. Quaternius-Mechs) oder Auftrag?
+3. Darf Ultra Bloom bekommen, wenn es auf deinem Laptop zu langsam ist (dann nur Ultra)?

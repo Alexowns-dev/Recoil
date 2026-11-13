@@ -45,6 +45,10 @@ Current state, decisions, known issues, next step. The full story milestone by m
   bots finish in 4-5.3 min, 0.32-0.58 ms per tick. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
   `src/game/modes/royale*.ts`, `royaleSetup.ts`, `royaleCamera.ts`, `ui/royaleHud.ts`,
   `ui/royaleEnd.ts`, `render/royaleView.ts`, `audio/hearing.ts`.
+- **Graphics modernization (branch `graphics-modernization`, 2026-11-13):** analysis and staged
+  plan in `docs/GRAFIK-MODERNISIERUNG.md` (German); glTF/PBR test scene at `?lookdev=1`
+  (`src/lookdev/`, CC0 assets in `public/lookdev/`), GPU timing via `npx tsx tools/lookdevperf.ts`.
+  No game code changed; waiting for the user's OK before the rebuild.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 714 tests). Full e2e: about 13 min, run it in the foreground
@@ -55,6 +59,11 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Decisions
 
+- **External assets (user decision 2026-11-13):** real glTF/GLB models and PBR textures are now
+  allowed, overriding SPEC/CLAUDE.md "no external assets". Only reputable sources with clear
+  licences (CC0 preferred: Poly Haven, Kenney, Quaternius), each listed in a `LICENSES.md` next
+  to the files; every download is approved by the user first (name, source, size). The game must
+  keep working if an asset fails to load (fallback to code geometry). The server never loads them.
 - Project root is the existing folder `BrowserGame/` instead of a `kickflip/` subfolder (the layout in
   SPEC section 4 applies relative to this root). Reason: avoids an extra nesting level.
 - Default branch `main`; `.gitattributes` forces LF (matches Prettier, avoids CRLF churn on Windows).
@@ -269,6 +278,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
+- Graphics: the user looks at `?lookdev=1` and the plan (`docs/GRAFIK-MODERNISIERUNG.md`), answers
+  its open questions and approves stage 0 (asset pipeline) before anything in the game changes.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.
