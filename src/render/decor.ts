@@ -15,6 +15,49 @@ const EPS = 0.02;
 
 type Side = 0 | 1 | 2 | 3; // +x, -x, +z, -z
 
+/** m: cells of the lookup grid for the trims' neighbour checks on big maps. */
+const CELL = 8;
+
+/**
+ * The boxes whose ground plan comes within 0.1 m of `b`'s (v4 M37 playtest: on the island
+ * the checks below went through all 9000 boxes for every box). Small maps: all of them.
+ */
+type Near = (b: Box) => readonly Box[];
+
+function nearIndex(boxes: readonly Box[]): Near {
+  if (boxes.length < 400) return () => boxes;
+  const grid = new Map<number, Box[]>();
+  const key = (cx: number, cz: number): number => cx * 65536 + cz;
+  const span = (b: Box, f: (cx: number, cz: number) => void): void => {
+    for (
+      let cx = Math.floor((b.min.x - 0.1) / CELL);
+      cx <= Math.floor((b.max.x + 0.1) / CELL);
+      cx++
+    )
+      for (
+        let cz = Math.floor((b.min.z - 0.1) / CELL);
+        cz <= Math.floor((b.max.z + 0.1) / CELL);
+        cz++
+      )
+        f(cx, cz);
+  };
+  boxes.forEach((b) =>
+    span(b, (cx, cz) => {
+      const k = key(cx, cz);
+      const list = grid.get(k);
+      if (list) list.push(b);
+      else grid.set(k, [b]);
+    }),
+  );
+  return (b) => {
+    const seen = new Set<Box>();
+    span(b, (cx, cz) => {
+      for (const o of grid.get(key(cx, cz)) ?? []) seen.add(o);
+    });
+    return [...seen];
+  };
+}
+
 /** Does another box cover this side of `b` between heights y0 and y1? */
 function covered(boxes: readonly Box[], b: Box, side: Side, y0: number, y1: number): boolean {
   for (const o of boxes) {
@@ -89,8 +132,8 @@ export function levelTrims(
   only?: ReadonlySet<Box>,
 ): ColoredBox[] {
   const out: ColoredBox[] = [];
-  const boxes = level.boxes;
-  for (const b of boxes) {
+  const index = nearIndex(level.boxes);
+  for (const b of level.boxes) {
     // Earth, leaves and boards have no stone trim (v3 M31), nor what is not drawn.
     if (only && !only.has(b)) continue;
     if (b.hidden || b.look === 'grass' || b.look === 'dirt' || b.look === 'wood') continue;
@@ -99,6 +142,7 @@ export function levelTrims(
     const dark = base.clone().multiplyScalar(0.72);
     const top = b.max.y;
     const tall = top - b.min.y;
+    const boxes = index(b);
     for (const side of [0, 1, 2, 3] as const) {
       if (tall > CORNICE_H + CORNICE_GAP + 0.1) {
         const y1 = top - CORNICE_GAP;

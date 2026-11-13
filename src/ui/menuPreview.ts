@@ -201,6 +201,18 @@ export class MenuPreview {
   }
 
   /**
+   * Bakes a big map's light in the background once the menu is calm (v4 M37 playtest: the
+   * island took long to show, in the menu and on its first load). Only the bake, in workers,
+   * saved for later visits; its scene is built when it is chosen.
+   */
+  warmBake(level: () => LevelDef): void {
+    void (async () => {
+      await this.calm();
+      await prebakeLevel(level(), this.quality.lightTexel);
+    })();
+  }
+
+  /**
    * Gets `levels` ready now, whatever the menu does (a picker is open: the player is about
    * to switch to one of them). Each waits for its bake in the worker first.
    */

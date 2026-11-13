@@ -362,6 +362,7 @@ export function startMainMenu(root: HTMLElement): void {
     ).filter((l): l is LevelDef => l !== undefined);
   const order = [...pool().map((a) => a.level), ...firstOfModes(), ...ARENAS.map((a) => a.level)];
   preview.warm([...new Set(order)]);
+  preview.warmBake(() => ROYALE_INFO.level);
 
   const settingsMenu = new SettingsMenu(root, loadSettings(), saveSettings, () => {
     settingsMenu.setVisible(false);

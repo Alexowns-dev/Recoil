@@ -110,8 +110,25 @@ function part(
   };
 }
 
-/** What each chunk draws (boxes and their trims) and the name of its bake. */
+const partsCache = new WeakMap<LevelDef, Map<string, ChunkParts[]>>();
+
+/**
+ * What each chunk draws (boxes and their trims) and the name of its bake. Worked out once
+ * per map, look and texel: the bake and the meshes both need it (v4 M37 playtest: the
+ * island loaded slowly; this was done twice per load, the trims' checks the main cost).
+ */
 function partsOf(level: LevelDef, style: StyleDef, texel: number): ChunkParts[] {
+  const sig = `${texel}|${style.sky}|${style.edgeColor}|${style.world ? 1 : 0}|${level.theme ?? ''}`;
+  let byLevel = partsCache.get(level);
+  if (!byLevel) partsCache.set(level, (byLevel = new Map()));
+  const known = byLevel.get(sig);
+  if (known) return known;
+  const parts = buildParts(level, style, texel);
+  byLevel.set(sig, parts);
+  return parts;
+}
+
+function buildParts(level: LevelDef, style: StyleDef, texel: number): ChunkParts[] {
   return chunksOf(level).map((chunk, i) => {
     const sub = part(level, `${level.id}#${i}`, chunk.near);
     const trims = style.world ? levelTrims(sub, style, new Set(chunk.drawn)) : [];
@@ -155,10 +172,26 @@ function keep(r: Reply): void {
  * the browser's storage if an earlier visit kept it (one entry for the whole map), else
  * baked in a few workers at once. `progress` gets the share done (0..1).
  */
-export async function prebakeChunks(
+/** Bakes under way, by map and texel: the menu's background bake and a click share one. */
+const baking = new Map<string, Promise<void>>();
+
+export function prebakeChunks(
   level: LevelDef,
   lightTexel: number,
   progress: (share: number) => void = () => {},
+): Promise<void> {
+  const id = `${level.id}:${lightTexel}`;
+  const running = baking.get(id);
+  if (running) return running;
+  const job = bakeChunks(level, lightTexel, progress).finally(() => baking.delete(id));
+  baking.set(id, job);
+  return job;
+}
+
+async function bakeChunks(
+  level: LevelDef,
+  lightTexel: number,
+  progress: (share: number) => void,
 ): Promise<void> {
   const style = themedStyle(level);
   const texel = chunkTexel(lightTexel);
@@ -181,10 +214,13 @@ export async function prebakeChunks(
   });
   const sun = style.world.sunDir ?? DEFAULT_SUN;
   const queue = parts.filter((p) => !bakeCache.has(p.key));
+  // The biggest chunks first (pop takes from the end): no long one left alone at the end.
+  queue.sort((x, y) => x.boxes.length - y.boxes.length);
   // Nearest to the spawn first does not matter here: all are done before the game starts.
   const total = queue.length;
   const replies: Reply[] = [];
-  const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1, total));
+  // Up to 8 workers (was 4): the island's first bake is the wait before its first frame.
+  const workers = Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1, total));
   await new Promise<void>((resolve) => {
     let left = total;
     for (let w = 0; w < workers; w++) {
