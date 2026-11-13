@@ -72,7 +72,11 @@ if (online || levelParam !== null || params.get('clip')) startFriends('busy');
 
 // ?online=create or ?online=<code>: online duel. No level chosen: main menu.
 // Test mode always starts a level (default: playground).
-if (params.get('sounds')) {
+if (params.get('lookdev')) {
+  // Graphics test scene (glTF/PBR lookdev), loaded only on this URL: not part of any mode.
+  bootDone();
+  void import('./lookdev/main').then((m) => m.startLookdev(root));
+} else if (params.get('sounds')) {
   bootDone();
   startSoundTest(root);
 } else if (online) {
