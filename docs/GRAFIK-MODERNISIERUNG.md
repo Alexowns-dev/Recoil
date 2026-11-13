@@ -315,3 +315,29 @@ man schießt). Oberflächen kommen später, weil die Karten heute schon stimmig 
 - **Nächste Schritte zur Auswahl:** (a) echte Schatten der Figuren auf die Welt und eine
   Umgebungsbeleuchtung pro Stimmung (Stufe 3), (b) Deko-Props aus glTF (Kisten, Fässer) auf
   den Karten (Stufe 4, Teil 2), (c) die Mechs als Gegner im Spiel (Stufe 2).
+
+## 7. Eigene Texturen pro Karte (2026-11-13, dritte Runde)
+
+Vorher teilten alle Karten dieselben Oberflächen; Plaza, Twin Spires und Sky Crown bestehen zu
+über 85 % aus Steinblöcken und Fliesen und sahen deshalb gleich aus. Jetzt hat jede Stimmung
+eigene, saubere Sätze (`src/render/pbrSurfaceSets.ts`), nur für die Schichten, die ihre
+Karten wirklich nutzen:
+
+| Stimmung (Karten)                       | Boden                  | Wände / Blöcke            | Sonstiges                             |
+| --------------------------------------- | ---------------------- | ------------------------- | ------------------------------------- |
+| Mittag (Plaza, Playground, Kurse)       | große Sandsteinplatten | glatte Sandsteinblöcke    | Betonplatten, Gras                    |
+| Sonnenuntergang (Twin Spires, Rooftops) | Terrakotta-Fliesen     | geschichteter Sandstein   | glatter Putz, Gras                    |
+| Dämmerung (Sky Crown, Spire Run)        | große graue Platten    | geschnittene Steinwand    | Betonpaneele, Gras                    |
+| Industrie (Foundry)                     | Riffelblech            | gebürsteter Beton         | gerippte Container                    |
+| Abend (Freighter)                       | große Kaiplatten       | große Quader              | breit gerippte Container, Riffelblech |
+| Wiese (Hollow Farm, Insel)              | Terrassenplatten       | Steinblöcke, Ziegel, Putz | Holz, Erde, Gras, Paneele             |
+| Skyline Hotel                           | große Lobby-Fliesen    | glatter Putz              | Parkett                               |
+
+Verworfen nach den Vergleichsbildern: feine waagerechte Verkleidung (flimmerte auf
+Containern), glatter Beton als Boden (kein Raster mehr), weißer Rauputz und Eiche (fleckig,
+ohne Brettfugen).
+
+Kosten: keine zur Laufzeit (gleiche Arrays, gleicher Shader, gleiche Draw Calls; `perf`
+unverändert). Download pro Karte 1,5-4 MB (alle zusammen 9,2 MB), erster Besuch gleich schnell,
+wiederholter Besuch 50-300 ms langsamer (Dekodieren der WebP-Dateien). Messen:
+`npm run gpuperf -- --next`, Bilder: `npx tsx tools/gfxcompare.ts` nach `artifacts/gfx/`.

@@ -13,6 +13,8 @@ import { chromium, type Page } from '@playwright/test';
 const PORT = 4174;
 const base = `http://localhost:${PORT}/`;
 const island = process.argv.includes('--island');
+// `-- --next`: the new graphics (`gfx=next`, graphics modernization) instead of the classic look.
+const gfx = process.argv.includes('--next') ? 'next' : 'classic';
 const SCENARIOS = [
   'level=freighter&mode=tdm&bot=hard',
   'level=skyline-hotel&mode=brawl&bot=hard',
@@ -91,7 +93,7 @@ try {
   );
   for (const s of SCENARIOS) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-    const url = `${base}?${s}&quality=high&flow=0`;
+    const url = `${base}?${s}&quality=high&flow=0&gfx=${gfx}`;
     await page.goto(url);
     const first = await page.evaluate<number>(FIRST_FRAME);
     await page.waitForTimeout(1500);

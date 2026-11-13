@@ -9,10 +9,13 @@ import { chromium } from '@playwright/test';
 
 const VIEWS: readonly [string, string, number, number, number, number, number][] = [
   ['plaza', 'duel-1', 0, 0, 10, 0, -0.08],
+  ['spires', 'duel-2', 0, 0, 10, 0, -0.08],
+  ['crown', 'duel-3', 0, 0, 10, 0, -0.08],
   ['foundry', 'foundry', 0, 0, 14, 0.2, -0.1],
   ['freighter', 'freighter', 0, 0, 20, 0.3, -0.06],
   ['farm', 'hollow-farm', 0, 0, 16, -0.4, -0.08],
   ['hotel', 'skyline-hotel', 0, 0, 12, 0.5, -0.1],
+  ['island', 'royale', 8, 0, 48, 0.3, 0.02],
 ];
 
 mkdirSync('artifacts/gfx', { recursive: true });

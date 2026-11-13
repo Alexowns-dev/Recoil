@@ -48,9 +48,10 @@ Current state, decisions, known issues, next step. The full story milestone by m
 - **Graphics modernization (branch `graphics-modernization`, 2026-11-13):** plan in
   `docs/GRAFIK-MODERNISIERUNG.md` (German). Test scene `?lookdev=1` (`src/lookdev/`): Kenney
   blaster, Quaternius mech fitted to the hit box (`&robot=leela|george|toy`, key H), PBR map
-  corner. In the game, behind `?gfx=next` (remembered; `?gfx=classic` back): 7 of 10 surface
-  layers from Poly Haven photos (`public/surfaces/`, `tools/surfaces.ts`), same shader and
-  draw calls. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  corner. In the game, behind `?gfx=next` (remembered; `?gfx=classic` back): every map mood has its
+  own clean Poly Haven sets for the surface layers its maps use (`pbrSurfaceSets.ts`,
+  `public/surfaces/sets/`, `tools/surfaces.ts`); same shader, arrays and draw calls. Repeat
+  visits load 50-300 ms slower (WebP decode), first visits the same. `gpuperf -- --next`. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
@@ -291,9 +292,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- Graphics: the user compares `?gfx=next` with the classic look (menu, arenas, island) and
-  `?lookdev=1`; then the next environment step (lighting/shadows for robots, props) or the mech
-  robots in the game, the user decides.
+- Graphics: next is lighting and shadows (stage 3 in `docs/GRAFIK-MODERNISIERUNG.md`), user
+  approved 2026-11-13; short plan first. The menu backdrop uses noon's sets for every arena.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.

@@ -2,21 +2,21 @@
  * `npx tsx tools/surfaces.ts` (dev server running): packs the downloaded PBR texture sets in
  * `assets-src/surfaces/<set>/{diff,nor_gl,arm}.jpg` (Poly Haven, CC0, see
  * public/surfaces/LICENSES.md) into the level shader's two layer formats, one pair of WebP
- * files per surface layer in `public/surfaces/`:
- * - `<layer>-detail.webp`: R albedo as a modulation around 0.5 (the box's own color stays
+ * files per distinct set of `SURFACE_THEMES` (pbrSurfaceSets.ts) in `public/surfaces/sets/`:
+ * - `<set key>-detail.webp`: R albedo as a modulation around 0.5 (the box's own color stays
  *   the map's palette color), G roughness, B ambient occlusion (the shader's "cavity").
- * - `<layer>-normal.webp`: the tangent-space normal (OpenGL convention).
+ * - `<set key>-normal.webp`: the tangent-space normal (OpenGL convention).
  * Each layer covers `TEXTURE_METERS` (4 m), so a set that covers 2 m repeats twice. Rows
  * are stored bottom-up (texture V up), so the game copies them without flipping. Runs in
  * Chrome (canvas decoding and WebP encoding), no extra packages.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
-import { SURFACE_SETS } from '../src/render/pbrSurfaceSets';
+import { allSets, setKey } from '../src/render/pbrSurfaceSets';
 
 const SIZE = 1024;
 const SRC = 'assets-src/surfaces';
-const OUT = 'public/surfaces';
+const OUT = 'public/surfaces/sets';
 mkdirSync(OUT, { recursive: true });
 
 const PACK = `async ([diff, nor, arm, repeat, contrast, size]) => {
@@ -77,8 +77,7 @@ try {
   const page = await browser.newPage();
   await page.goto('http://localhost:5173/?sounds=1');
   let total = 0;
-  for (const set of SURFACE_SETS) {
-    if (!set.source) continue;
+  for (const set of allSets()) {
     const dir = `${SRC}/${set.source}`;
     if (!existsSync(`${dir}/diff.jpg`)) throw new Error(`missing ${dir} (download it first)`);
     const files = ['diff', 'nor_gl', 'arm'].map((m) =>
@@ -93,11 +92,9 @@ try {
     for (const kind of ['detail', 'normal'] as const) {
       const buf = Buffer.from(r[kind], 'base64');
       total += buf.length;
-      writeFileSync(`${OUT}/${set.layer}-${kind}.webp`, buf);
+      writeFileSync(`${OUT}/${setKey(set)}-${kind}.webp`, buf);
     }
-    console.log(
-      `${set.layer.padEnd(9)} <- ${set.source.padEnd(22)} mean albedo ${r.mean.toFixed(3)}`,
-    );
+    console.log(`${setKey(set).padEnd(34)} mean albedo ${r.mean.toFixed(3)}`);
   }
   console.log(`total ${(total / 1048576).toFixed(2)} MB in ${OUT}`);
 } finally {

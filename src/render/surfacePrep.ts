@@ -1,3 +1,4 @@
+import type { LevelTheme } from '../sim/types';
 import { loadEntry, saveEntry } from './bakeStore';
 import { gfxMode } from './gfxMode';
 import { withPbrSurfaces } from './pbrSurfaces';
@@ -22,12 +23,12 @@ interface SurfaceReply {
  * kept. Resolves when `surfaceTextures(size)` can use them; when all of that fails they
  * are painted on first use, as before.
  */
-export async function prepareSurfaces(size: number): Promise<void> {
+export async function prepareSurfaces(size: number, theme: LevelTheme = 'noon'): Promise<void> {
   const pixels = await paintedSurfaces(size);
   if (!pixels) return;
-  // New graphics (`?gfx=next`): the photo-based layers over the painted ones; on any
-  // failure the painted ones, as before.
-  const next = gfxMode() === 'next' ? await withPbrSurfaces(size, pixels) : null;
+  // New graphics (`?gfx=next`): the map mood's photo-based layers over the painted ones
+  // (the menu, which shows several arenas, takes noon's); on any failure the painted ones.
+  const next = gfxMode() === 'next' ? await withPbrSurfaces(size, pixels, theme) : null;
   providePaintedSurfaces(size, next ?? pixels);
 }
 
