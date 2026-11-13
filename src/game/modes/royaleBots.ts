@@ -49,6 +49,18 @@ export const STYLE_SIGHT: Record<RoyaleStyle, number> = {
   rat: 60,
 };
 
+/**
+ * 0..1: how careful each style fights (bot milestone): a careful bot peeks more, pushes
+ * less and breaks off a fight it is losing (see src/bot/engage.ts).
+ */
+export const STYLE_CAUTION: Record<RoyaleStyle, number> = {
+  looter: 0.45,
+  hunter: 0.05,
+  sniper: 0.5,
+  camper: 0.35,
+  rat: 0.9,
+};
+
 /** s a heard shot stays worth a hunter's walk. */
 const NOISE_LIFE = 15;
 /** m: shots further away than this are not heard (a hunter's lead). */

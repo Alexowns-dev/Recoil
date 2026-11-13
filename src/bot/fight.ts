@@ -97,6 +97,8 @@ export class Fighter {
     hardness = 1,
     /** rad/s the target moves across its view (strafing, jumping, sliding). */
     motion = 0,
+    /** This fight's plan is a push: it closes in while it shoots. */
+    push = false,
   ): FightIntent {
     // Aim where the target was a moment ago: moving targets are harder to hit.
     const dx = aimAt.x - eye.x;
@@ -148,9 +150,9 @@ export class Fighter {
       this.crouchShoot = this.strafeDir === 0 && p.aggression < 0.5 && rng.next() < s.tactics;
       // v3 M31 playtest (teams shot at each other across the middle, each standing in its
       // own half): beyond its range a driven bot walks in instead of standing still.
-      this.advance = rng.next() < p.aggression;
+      this.advance = push || rng.next() < p.aggression;
     }
-    const beyond = dist > s.rangeMax * p.rangeScale;
+    const beyond = push || dist > s.rangeMax * p.rangeScale;
     if (this.strafeDir === 0 && !(beyond && this.advance)) {
       wish.x = 0;
       wish.z = 0;

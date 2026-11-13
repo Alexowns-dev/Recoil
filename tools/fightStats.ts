@@ -4,6 +4,8 @@
  * how many attackers hit it in that time (third parties), whether it saw its first attacker
  * coming and shot back, the killer's gun and tier and the distance.
  */
+import type { Bot } from '../src/bot/bot';
+import { PLAN_NAMES } from '../src/bot/engage';
 import { visibleHeight } from '../src/bot/perception';
 import { SimEventKind, type EntityState } from '../src/sim/types';
 import type { World } from '../src/sim/world';
@@ -38,6 +40,29 @@ export interface Kill {
 export class FightStats {
   readonly kills: Kill[] = [];
   private readonly open = new Map<number, Exposure>();
+  /** Gunfight plans the bots chose (src/bot/engage.ts), and each bot's last fight count. */
+  private readonly planCount = PLAN_NAMES.map(() => 0);
+  private readonly seen = new Map<Bot, number>();
+  /** Heals and shields started. */
+  supplies = 0;
+
+  /** After each tick: which bots started a new gunfight, and with which plan. */
+  observePlans(bots: readonly (Bot | null)[]): void {
+    for (const b of bots) {
+      if (!b) continue;
+      const id = b.engageId;
+      if (id !== (this.seen.get(b) ?? 0)) {
+        this.seen.set(b, id);
+        this.planCount[b.fightPlan] = (this.planCount[b.fightPlan] ?? 0) + 1;
+      }
+    }
+  }
+
+  /** The plans' shares. */
+  plans(): string {
+    const total = this.planCount.reduce((a, b) => a + b, 0) || 1;
+    return `${total} gunfights; plans: ${PLAN_NAMES.map((n, i) => `${n} ${Math.round((100 * (this.planCount[i] ?? 0)) / total)} %`).join(', ')}; supplies used ${this.supplies}`;
+  }
 
   /** After each tick: the tick's shots, damage and kills. */
   observe(world: World): void {

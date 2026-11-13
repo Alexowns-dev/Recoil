@@ -1,6 +1,7 @@
 import { secondsToTicks, type BotDifficulty } from '../sim/config';
 import type { Prng } from '../sim/prng';
 import type { EntityState, Vec3 } from '../sim/types';
+import { choosePlan, Plan, type FightStart } from './engage';
 import type { BotMemory } from './memory';
 import type { Navigator } from './navigation';
 import type { Personality } from './personality';
@@ -8,6 +9,21 @@ import type { Personality } from './personality';
 const REPLAN_TICKS = 30;
 /** m around a guessed position it searches hidden spots. */
 const SEARCH_RADIUS = 14;
+/** Ticks without a fight after which the next one is a new gunfight (a new plan). */
+const NEW_FIGHT = 6 * 60;
+/** m within which a peek or flank finds cover to duck behind; further for a real retreat. */
+const DUCK_COVER = 12;
+const RETREAT_COVER = 16;
+/** Ticks hidden before a flanker goes around, and before a leaving bot forgets the fight. */
+const FLANK_HIDDEN = 20;
+const LEAVE_HIDDEN = 60;
+/** Ticks of shooting before a flanker or a leaving bot breaks off. */
+const FLANK_AFTER = 30;
+const LEAVE_AFTER = 18;
+
+/** Why it is in retreat: hurt (the old fall-back), a peek's duck, a flank, healing, leaving. */
+const Back = { hurt: 0, duck: 1, flank: 2, heal: 3, leave: 4 } as const;
+type Back = (typeof Back)[keyof typeof Back];
 
 /** What the bot is doing (M22). */
 export const Mode = {
@@ -54,6 +70,32 @@ export class Tactics {
   pushing = false;
   /** A push began: the next roam plan drops the goal it walks to. */
   private repick = false;
+  /** This gunfight's plan (bot milestone), rolled when it starts. */
+  fightPlan: Plan = Plan.trade;
+  /** Counts gunfights (tools count the plans by it). */
+  engageId = 0;
+  /** 0..1, set by the match: how careful its Battle Royale style is. */
+  caution = 0;
+  /** Why it is in retreat now. */
+  back: Back = Back.hurt;
+  private lastFight = -1e9;
+  private fightTicks = 0;
+  private hiddenTicks = 0;
+  private peekTicks = 0;
+  private duckTicks = 0;
+  private pushRange = 5;
+  /** The next hunt takes a flank route (after a flank's duck). */
+  private forceFlank = false;
+  private readonly start: FightStart = {
+    me: null as unknown as EntityState,
+    foe: null as unknown as EntityState,
+    distance: 0,
+    health: 0,
+    foeHealth: 0,
+    maxHealth: 1,
+    cover: false,
+    caution: 0,
+  };
 
   constructor(
     private readonly nav: Navigator,
@@ -73,6 +115,9 @@ export class Tactics {
     this.replanTicks = 0;
     this.holdTicks = 0;
     this.retreatRolled = false;
+    this.fightPlan = Plan.trade;
+    this.lastFight = -1e9;
+    this.forceFlank = false;
     this.searched.fill(0);
     this.viewed.fill(-1e9);
     this.nav.reroll(this.rng, this.personality.variety);
@@ -114,12 +159,26 @@ export class Tactics {
     }
   }
 
-  /** The mode for this tick. */
+  /** A new target (Brawl, Battle Royale): the next fight is a new one. */
+  newTarget(): void {
+    this.lastFight = -1e9;
+  }
+
+  /** It is breaking line of sight to heal or shield up (Battle Royale supplies). */
+  get healing(): boolean {
+    return this.mode === Mode.retreat && this.back === Back.heal;
+  }
+
+  /**
+   * The mode for this tick. `maxHealth`: health plus the most shield it can carry.
+   */
   decide(
     reacting: boolean,
     visible: boolean,
     me: EntityState,
+    foe: EntityState,
     maxHp: number,
+    maxHealth: number,
     magazine: number,
   ): void {
     const s = this.skill;
@@ -127,19 +186,30 @@ export class Tactics {
     const mem = this.memory;
     const empty = (me.ammo[me.weapon] as number) === 0 && magazine > 0;
     if (reacting) {
-      // Hurt (or dry): a smart bot breaks line of sight, decided once per life.
+      if (this.tick - this.lastFight > NEW_FIGHT) this.startFight(me, foe, maxHealth);
+      this.lastFight = this.tick;
+      this.fightTicks++;
+      this.hiddenTicks = 0;
+      // Hurt (or dry): a smart bot breaks line of sight and heals, decided once per fight.
       if (!this.retreatRolled && (me.hp < maxHp * 0.4 || empty)) {
         this.retreatRolled = true;
-        if (this.rng.next() < s.tactics * (1 - p.aggression * 0.5)) this.mode = Mode.retreat;
+        if (this.rng.next() < s.tactics * (1 - p.aggression * 0.5)) this.toRetreat(Back.heal);
       }
-      if (this.mode !== Mode.retreat) this.mode = Mode.fight;
+      if (this.mode === Mode.retreat) return;
+      this.mode = Mode.fight;
+      const plan = this.fightPlan;
+      if (plan === Plan.peek && this.fightTicks > this.peekTicks) this.toRetreat(Back.duck);
+      else if (plan === Plan.flank && this.fightTicks > FLANK_AFTER) this.toRetreat(Back.flank);
+      else if (plan === Plan.leave && this.fightTicks > LEAVE_AFTER) this.toRetreat(Back.leave);
+      else if (plan === Plan.heal && me.hp + me.shield < maxHealth * 0.5) this.toRetreat(Back.heal);
       return;
     }
-    if (this.mode === Mode.retreat && !visible && (me.ammo[me.weapon] as number) >= magazine) {
-      this.startHold(1);
+    if (this.mode === Mode.retreat) {
+      this.hiddenTicks = visible ? 0 : this.hiddenTicks + 1;
+      if (visible) return;
+      this.endRetreat(me, maxHp, magazine);
       return;
     }
-    if (this.mode === Mode.retreat) return;
     if (!mem.known) {
       if (this.mode !== Mode.roam) this.searched.fill(0);
       this.mode = Mode.roam;
@@ -158,6 +228,79 @@ export class Tactics {
       // Heard something: a patient bot waits for it to come, an aggressive one goes.
       if (this.rng.next() < s.tactics * (1 - p.aggression)) this.startHold(0.6);
       else this.mode = Mode.hunt;
+    }
+  }
+
+  /** A gunfight starts: its plan (see engage.ts). */
+  private startFight(me: EntityState, foe: EntityState, maxHealth: number): void {
+    const nav = this.nav;
+    const rng = this.rng;
+    this.engageId++;
+    this.fightTicks = 0;
+    this.retreatRolled = false;
+    this.forceFlank = false;
+    const f = this.start;
+    f.me = me;
+    f.foe = foe;
+    f.distance = Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z);
+    f.health = me.hp + me.shield;
+    f.foeHealth = foe.hp + foe.shield;
+    f.maxHealth = maxHealth;
+    f.cover = nav.coverFrom(nav.nearest(foe.pos), me.pos, DUCK_COVER) >= 0;
+    f.caution = this.caution;
+    this.fightPlan = choosePlan(f, this.skill, this.personality, rng);
+    this.peekTicks = secondsToTicks(rng.range(0.6, 1.5));
+    this.pushRange = rng.range(3, 6);
+  }
+
+  private toRetreat(back: Back): void {
+    this.mode = Mode.retreat;
+    this.back = back;
+    this.hiddenTicks = 0;
+    this.duckTicks = secondsToTicks(this.rng.range(0.3, 0.7));
+  }
+
+  /** Out of sight in retreat: whether (and how) it comes back. */
+  private endRetreat(me: EntityState, maxHp: number, magazine: number): void {
+    const hidden = this.hiddenTicks;
+    const full = (me.ammo[me.weapon] as number) >= magazine;
+    switch (this.back) {
+      case Back.duck:
+        // A peek: back out after a moment, from a spot near (the hold, then the hunt).
+        if (hidden >= this.duckTicks) {
+          this.fightTicks = 0;
+          this.peekTicks = secondsToTicks(this.rng.range(0.6, 1.5));
+          this.startHold(this.rng.range(0.3, 0.7));
+        }
+        return;
+      case Back.flank:
+        if (hidden >= FLANK_HIDDEN) {
+          // Around it goes; the next contact is fought out.
+          this.fightPlan = Plan.trade;
+          this.forceFlank = true;
+          this.mode = Mode.hunt;
+        }
+        return;
+      case Back.leave:
+        if (hidden >= LEAVE_HIDDEN) {
+          this.fightPlan = Plan.trade;
+          this.memory.reset();
+          this.mode = Mode.roam;
+        }
+        return;
+      case Back.heal: {
+        // Until healed, or nothing left to use (outside a Battle Royale: reloaded).
+        let left = 0;
+        for (const n of me.supplies) left += n;
+        const healed = me.hp >= maxHp * 0.9 || left === 0 || !me.inventory;
+        if (healed && me.useItem < 0 && full) {
+          this.fightPlan = Plan.trade;
+          this.startHold(1);
+        }
+        return;
+      }
+      default:
+        if (full) this.startHold(1);
     }
   }
 
@@ -185,17 +328,22 @@ export class Tactics {
     if (fresh) {
       this.fightRange =
         this.rng.range(s.rangeMin, s.rangeMax) * p.rangeScale * (1 - s.aggression * 0.25);
-      this.flank = this.rng.next() < p.flank * s.tactics;
+      this.flank = this.forceFlank || this.rng.next() < p.flank * s.tactics;
+      this.forceFlank = false;
     }
     switch (this.mode) {
       case Mode.fight: {
-        // A spot at its range from the target, on its own side (not around the target).
-        nav.setGoal(me.pos, nav.atRange(foe.pos, this.fightRange, me.pos));
+        // A spot at its range from the target, on its own side (not around the target); a
+        // push goes in close.
+        const range = this.fightPlan === Plan.push ? this.pushRange : this.fightRange;
+        nav.setGoal(me.pos, nav.atRange(foe.pos, range, me.pos));
         break;
       }
       case Mode.retreat: {
         const threat = nav.nearest(mem.known ? guess : foe.pos);
-        const cover = nav.coverFrom(threat, me.pos, 16);
+        const reach =
+          this.back === Back.duck || this.back === Back.flank ? DUCK_COVER : RETREAT_COVER;
+        const cover = nav.coverFrom(threat, me.pos, reach);
         nav.setGoal(me.pos, cover >= 0 ? cover : nav.atRange(guess, 24, me.pos), threat);
         break;
       }

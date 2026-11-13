@@ -20,6 +20,7 @@ import { GUN_SLOTS, slotFor } from '../sim/inventory';
 import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
 import { Mode, Tactics } from './tactics';
+import { Plan } from './engage';
 import { ClimbPhase, Climber } from './climb';
 import { findPerches } from './perches';
 
@@ -117,6 +118,13 @@ export class Bot {
    * playtest: "bots should shoot back more often"). Off elsewhere.
    */
   alertWhenHit = false;
+  /**
+   * 0..1: how careful its Battle Royale style is (bot milestone): a careful bot breaks off
+   * fights it is losing, peeks more and pushes less. Set by the match.
+   */
+  caution = 0;
+  /** It saw its target last tick. */
+  private lastVisible = false;
   /** Its own route planner for errands (the tactics replan theirs every half second). */
   private errandNav: Navigator | null = null;
   /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
@@ -214,6 +222,21 @@ export class Bot {
   /** What it is doing now (for tests and tools). */
   get mode(): Mode {
     return this.tactics?.mode ?? Mode.roam;
+  }
+
+  /** This gunfight's plan (bot milestone; tests and tools). */
+  get fightPlan(): Plan {
+    return this.tactics?.fightPlan ?? Plan.trade;
+  }
+
+  /** Counts its gunfights (tools count the plans by it). */
+  get engageId(): number {
+    return this.tactics?.engageId ?? 0;
+  }
+
+  /** Out of sight in a retreat to heal: the match lets it use a supply now (Battle Royale). */
+  get wantsHeal(): boolean {
+    return !this.lastVisible && (this.tactics?.healing ?? false);
   }
 
   /** A fixed role (Team Deathmatch): kept over rounds until set again. */
@@ -375,6 +398,7 @@ export class Bot {
     // A new target (Brawl): what it knew about the old one does not apply.
     if (target !== this.target) {
       this.target = target;
+      this.tactics?.newTarget();
       this.seenTicks = 0;
       this.memory.reset();
       this.historyCount = 0;
@@ -462,7 +486,11 @@ export class Bot {
     const gun = gunOf(me, config);
     const scoped = me.weapon === WeaponId.sniper;
 
-    tactics.decide(reacting, visible, me, maxHp, gun.magazine);
+    this.lastVisible = visible;
+    tactics.caution = this.caution;
+    const maxHealth = maxHp + (me.inventory ? config.rules.royaleMaxShield : 0);
+    tactics.decide(reacting, visible, me, foe, maxHp, maxHealth, gun.magazine);
+    const push = tactics.fightPlan === Plan.push;
     // Movement goal per mode; replanned on news, a mode change or every half second.
     const meNode = nav.nearest(me.pos);
     tactics.look(meNode, tick);
@@ -501,6 +529,7 @@ export class Bot {
         seenAt,
         flying ? AIR_AIM_ERROR : 1,
         crossSpeed(foe, eye),
+        push,
       );
       wantYaw = view.yaw;
       wantPitch = view.pitch;
@@ -517,7 +546,8 @@ export class Bot {
         s.pressure < 0.2;
       if (rushing) c.buttons |= Buttons.sprint;
       else if (fight.ads) c.buttons |= Buttons.aim;
-      if (this.rng.next() < s.hopChance * p.jumpy) c.buttons |= Buttons.jump;
+      // A push hops and slides in more (harder to hit on the way in).
+      if (this.rng.next() < s.hopChance * p.jumpy * (push ? 2 : 1)) c.buttons |= Buttons.jump;
     } else if (mem.known && mem.age(tick) < 5) {
       // Check the angle it expects the opponent from (pre-aim at chest height).
       const dx = guess.x - eye.x;
@@ -643,7 +673,8 @@ export class Bot {
     // Side-stepping in a fight, a mobile bot now and then slides sideways (out of a walk,
     // in its keys' direction) and jumps out of it like the slides on its way (v3 M31).
     if (reacting && me.onGround && this.slideHold === 0 && (c.moveX !== 0 || c.moveZ !== 0)) {
-      if (this.rng.next() < s.fightSlide * (0.5 + p.jumpy * 0.5)) this.slideHold = SLIDE_HOLD;
+      const slide = s.fightSlide * (0.5 + p.jumpy * 0.5) * (push ? 3 : 1);
+      if (this.rng.next() < slide) this.slideHold = SLIDE_HOLD;
     }
     if (!reacting && c.buttons & Buttons.sprint) {
       const speed = Math.hypot(me.vel.x, me.vel.z);

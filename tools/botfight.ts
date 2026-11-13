@@ -200,7 +200,7 @@ for (const level of LEVELS) {
     }
   }
   console.log(
-    `\n${level}: hit %, first shot (s), time to 100 / 200 damage (s; (Nx) = N of ${SEEDS} runs never got there in 10 s), b = fastest 100 damage (s)`,
+    `\n${level}: hit % (after a hit %), first shot (s), time to 100 / 200 damage (s; (Nx) = N of ${SEEDS} runs never got there in 10 s), b = fastest 100 damage (s)`,
   );
   console.table(rows);
 }
