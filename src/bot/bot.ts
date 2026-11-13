@@ -40,8 +40,10 @@ function armedMask(me: EntityState): number {
 const ERRAND_STRAIGHT = 3;
 /** Ticks without progress on an errand before a bot hops (three times that: another way). */
 const ERRAND_STUCK = 40;
-/** Ticks of target positions kept for the tracking lag. */
+/** Ticks of target positions kept for the tracking lag and the read of its velocity. */
 const HISTORY = 40;
+/** Ticks over which it reads the target's velocity. */
+const READ_SPAN = 6;
 /** Ticks a bot holds crouch for one of its rare slides. */
 const SLIDE_HOLD = 24;
 /** m/s it needs before it slides (slides start at 6.6 m/s, sprint is 7.4). */
@@ -55,7 +57,7 @@ const REACT_PER_M = 1 / 60;
 /** m/s: a target faster than this (or in the air) is hard to track. */
 const FAST_TARGET = 9;
 /** Aim error and tracking lag against a target in the air or flying fast. */
-const AIR_AIM_ERROR = 2;
+const AIR_AIM_ERROR = 1.3;
 const AIR_TRACK_LAG = 1.5;
 /** Ticks of a recoil boost: jump, look down, fire once in the air. */
 const BOOST_TICKS = 42;
@@ -71,6 +73,23 @@ const JIGGLE_TICKS = 24;
 
 function wrapAngle(a: number): number {
   return Math.atan2(Math.sin(a), Math.cos(a));
+}
+
+/** rad/s the target moves across the view from `eye` (its speed along the line not counted). */
+function crossSpeed(foe: EntityState, eye: { x: number; y: number; z: number }): number {
+  const dx = foe.pos.x - eye.x;
+  const dy = foe.pos.y + 1 - eye.y;
+  const dz = foe.pos.z - eye.z;
+  const d = Math.hypot(dx, dy, dz);
+  if (d < 0.5) return 0;
+  const along = (foe.vel.x * dx + foe.vel.y * dy + foe.vel.z * dz) / d;
+  const across = Math.sqrt(
+    Math.max(
+      0,
+      foe.vel.x * foe.vel.x + foe.vel.y * foe.vel.y + foe.vel.z * foe.vel.z - along * along,
+    ),
+  );
+  return across / d;
 }
 
 /**
@@ -305,8 +324,16 @@ export class Bot {
     return to;
   }
 
-  /** Where the target was `lag` ticks ago (or now, without enough history). */
-  private lagged(foe: EntityState, lag: number, out: { x: number; y: number; z: number }): void {
+  /**
+   * Where it believes the target is: where it was `lag` ticks ago, led on by the velocity it
+   * read `read` ticks ago (a steady run is tracked, a change of direction fools it a moment).
+   */
+  private lagged(
+    foe: EntityState,
+    lag: number,
+    read: number,
+    out: { x: number; y: number; z: number },
+  ): void {
     const o = this.historyNext * 3;
     this.history[o] = foe.pos.x;
     this.history[o + 1] = foe.pos.y;
@@ -318,6 +345,15 @@ export class Bot {
     out.x = this.history[i * 3] as number;
     out.y = this.history[i * 3 + 1] as number;
     out.z = this.history[i * 3 + 2] as number;
+    // Its read of the velocity: over READ_SPAN ticks, `read` ticks old.
+    const r0 = Math.min(read, this.historyCount - 1);
+    const r1 = Math.min(read + READ_SPAN, this.historyCount - 1);
+    if (r1 <= r0 || lag <= 0) return;
+    const a = (((this.historyNext - 1 - r0) % HISTORY) + HISTORY) % HISTORY;
+    const b = (((this.historyNext - 1 - r1) % HISTORY) + HISTORY) % HISTORY;
+    const k = Math.min(back, lag) / (r1 - r0);
+    out.x += ((this.history[a * 3] as number) - (this.history[b * 3] as number)) * k;
+    out.z += ((this.history[a * 3 + 2] as number) - (this.history[b * 3 + 2] as number)) * k;
   }
 
   /**
@@ -402,14 +438,19 @@ export class Bot {
         this.reactTicks = secondsToTicks(
           s.reaction * attention * (1 + far) * (0.75 + this.rng.next() * 0.5),
         );
-        this.fighter.acquire();
+        this.fighter.acquire(this.rng);
       }
       this.seenTicks++;
     } else this.seenTicks = 0;
     const reacting = visible && this.seenTicks > this.reactTicks;
     // A target in the air or flying fast (a recoil jump) is much harder to track and hit.
     const flying = !foe.onGround || Math.hypot(foe.vel.x, foe.vel.y, foe.vel.z) > FAST_TARGET;
-    this.lagged(foe, secondsToTicks(s.trackLag * (flying ? AIR_TRACK_LAG : 1)), this.aimAt);
+    this.lagged(
+      foe,
+      secondsToTicks(s.trackLag * (flying ? AIR_TRACK_LAG : 1)),
+      secondsToTicks(s.readTime),
+      this.aimAt,
+    );
     const mem = this.memory;
     mem.estimate(tick, this.guess);
     const guess = this.guess;
@@ -451,8 +492,6 @@ export class Bot {
         me,
         this.aimAt,
         eye,
-        this.aim.yaw,
-        this.aim.pitch,
         s,
         p,
         stress,
@@ -461,6 +500,7 @@ export class Bot {
         view,
         seenAt,
         flying ? AIR_AIM_ERROR : 1,
+        crossSpeed(foe, eye),
       );
       wantYaw = view.yaw;
       wantPitch = view.pitch;

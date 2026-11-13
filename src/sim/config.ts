@@ -621,6 +621,17 @@ export interface BotDifficulty {
   rangeMax: number;
   /** s: it aims where the target was this long ago (a human tracks with a lag). */
   trackLag: number;
+  /**
+   * s: how old its read of the target's velocity is (bot milestone). It leads a moving target
+   * by that velocity, so it tracks a steady run well, but after a change of direction it aims
+   * the wrong way this long (rewards strafing).
+   */
+  readTime: number;
+  /**
+   * s: timing error of tracking a moving target (bot milestone): the target's angular speed
+   * across its view times this widens the aim error.
+   */
+  trackJitter: number;
   /** Extra aim error while the bot itself runs (fraction of aimError at full speed). */
   moveSpread: number;
   /** Chance per tick to slide while sprinting along its way (0..1, rare). */
@@ -672,6 +683,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 6,
     rangeMax: 16,
     trackLag: 0.2,
+    readTime: 0.3,
+    trackJitter: 0.14,
     moveSpread: 0.6,
     slideChance: 0,
     weapons: [WeaponId.pistol],
@@ -697,6 +710,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 7,
     rangeMax: 14,
     trackLag: 0.12,
+    readTime: 0.24,
+    trackJitter: 0.12,
     moveSpread: 0.3,
     slideChance: 0.002,
     weapons: [WeaponId.pistol, WeaponId.smg],
@@ -722,6 +737,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 8,
     rangeMax: 13,
     trackLag: 0.08,
+    readTime: 0.18,
+    trackJitter: 0.1,
     moveSpread: 0.25,
     slideChance: 0.004,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
@@ -752,6 +769,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMin: 8,
     rangeMax: 14,
     trackLag: 0.05,
+    readTime: 0.13,
+    trackJitter: 0.08,
     moveSpread: 0.15,
     slideChance: 0.01,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
