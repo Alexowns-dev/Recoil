@@ -45,10 +45,13 @@ Current state, decisions, known issues, next step. The full story milestone by m
   bots finish in 4-5.3 min, 0.32-0.58 ms per tick. `&seed=<n>` replays a match. Code: `src/sim/inventory.ts`,
   `src/game/modes/royale*.ts`, `royaleSetup.ts`, `royaleCamera.ts`, `ui/royaleHud.ts`,
   `ui/royaleEnd.ts`, `render/royaleView.ts`, `audio/hearing.ts`.
-- **Graphics modernization (branch `graphics-modernization`, 2026-11-13):** analysis and staged
-  plan in `docs/GRAFIK-MODERNISIERUNG.md` (German); glTF/PBR test scene at `?lookdev=1`
-  (`src/lookdev/`, CC0 assets in `public/lookdev/`), GPU timing via `npx tsx tools/lookdevperf.ts`.
-  No game code changed; waiting for the user's OK before the rebuild.
+- **Graphics modernization (branch `graphics-modernization`, 2026-11-13):** plan in
+  `docs/GRAFIK-MODERNISIERUNG.md` (German). Test scene `?lookdev=1` (`src/lookdev/`): Kenney
+  blaster, Quaternius mech fitted to the hit box (`&robot=leela|george|toy`, key H), PBR map
+  corner. In the game, behind `?gfx=next` (remembered; `?gfx=classic` back): 7 of 10 surface
+  layers from Poly Haven photos (`public/surfaces/`, `tools/surfaces.ts`), same shader and
+  draw calls. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 714 tests). Full e2e: about 13 min, run it in the foreground
@@ -59,6 +62,13 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Decisions
 
+- **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()` (`?gfx=next`),
+  classic stays the default until the user switches it. Surfaces: photo layers only where they
+  read at least as well as the painted ones; floor tiles, tread plates and cladding stay painted
+  (the tile grid helps judge speed and distance). Robots must fill the 0.8 x 1.8 m hit box with
+  nothing outside it (M10 rule): wide models are narrowed (`fit=column`), never reshaped part
+  by part (the cartoon robot's rigid parts broke when resized). Online play (no worker
+  preparation) uses the painted surfaces even with `gfx=next`.
 - **External assets (user decision 2026-11-13):** real glTF/GLB models and PBR textures are now
   allowed, overriding SPEC/CLAUDE.md "no external assets". Only reputable sources with clear
   licences (CC0 preferred: Poly Haven, Kenney, Quaternius), each listed in a `LICENSES.md` next
@@ -281,8 +291,9 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- Graphics: the user looks at `?lookdev=1` and the plan (`docs/GRAFIK-MODERNISIERUNG.md`), answers
-  its open questions and approves stage 0 (asset pipeline) before anything in the game changes.
+- Graphics: the user compares `?gfx=next` with the classic look (menu, arenas, island) and
+  `?lookdev=1`; then the next environment step (lighting/shadows for robots, props) or the mech
+  robots in the game, the user decides.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.

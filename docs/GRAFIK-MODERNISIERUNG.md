@@ -1,7 +1,8 @@
 # Grafik-Modernisierung: Analyse und Plan
 
 Stand 2026-11-13, Branch `graphics-modernization`. `main` ist unverändert.
-Status: **Analyse, Plan und Testszene fertig. Der große Umbau beginnt erst nach deinem OK.**
+Status: **Analyse, Plan und Testszene fertig. Erste Umgebungsstufe im Spiel hinter `?gfx=next`
+(siehe Abschnitt 6).**
 
 Testszene: `?lookdev=1` (lokal `http://localhost:5173/?lookdev=1`). Optionen:
 `&preset=low|medium|high|ultra`, `&shot=overview|weapon|robot|fp`, `&tone=aces|agx|neutral`,
@@ -292,3 +293,25 @@ man schießt). Oberflächen kommen später, weil die Karten heute schon stimmig 
 2. Kampfroboter: welcher Stil (näher am heutigen Stein-und-Glüh-Look oder realistischer
    Mech)? Quelle CC0 (z. B. Quaternius-Mechs) oder Auftrag?
 3. Darf Ultra Bloom bekommen, wenn es auf deinem Laptop zu langsam ist (dann nur Ultra)?
+
+## 6. Stand nach deinem Feedback (2026-11-13, zweite Runde)
+
+- **Umgebung im Spiel (`?gfx=next`, einmal aufrufen, dann gemerkt; `?gfx=classic` zurück):**
+  7 der 10 Oberflächen kommen aus Poly-Haven-Fotos (Beton, Steinblöcke, Gras, Erde, Bretter,
+  Ziegel, Putz). Sie füllen dieselben Textur-Arrays, die der Level-Shader schon liest:
+  gleicher Shader, gleiches Licht-Bake, gleiche Draw Calls, gleiche Kartenfarben.
+  Fliesenboden, Riffelblech und Wellblech bleiben gemalt, weil die Fotos dort das Raster und
+  die Struktur verloren haben (Vergleichsbilder: `npx tsx tools/gfxcompare.ts`, nach
+  `artifacts/gfx/`). Download zusätzlich 4,2 MB (WebP), Aufbereiten ~0,2 s beim Laden.
+  GPU-Zeit (RTX 3060, Full HD, High): Freighter 0,38 -> 0,39 ms, Hotel und Insel innerhalb der
+  Streuung zwischen Läufen (0,39-0,65 ms). Online-Duelle nutzen vorerst die gemalten Oberflächen.
+- **Waffe:** Kenney "Blaster Kit" (CC0, stilisiert) statt der realistischen Pistole, ein Mesh,
+  ein Material (1 Draw Call statt 5). Liegt schräg auf der Kiste, damit sie plastisch wirkt.
+  Mündungsfeuer 0,05 -> 0,035 s, 0,12 -> 0,07 m, Licht 30 -> 8.
+- **Roboter:** Quaternius "Animated Mech Pack" (CC0, FBX, mit `tools/fbx2glb.ts` zu GLB). Leela
+  füllt die Hitbox-Säule 0,80 x 1,80 x 0,75 m (Höhe exakt, Breite um ~22 % gestaucht, nichts
+  ragt hinaus). Der Comic-Roboter ließ sich nicht umformen (starre Teile mit versetzten
+  Drehpunkten). Ein Mesh pro Mech: Testszene High 97 -> 56 Draw Calls.
+- **Nächste Schritte zur Auswahl:** (a) echte Schatten der Figuren auf die Welt und eine
+  Umgebungsbeleuchtung pro Stimmung (Stufe 3), (b) Deko-Props aus glTF (Kisten, Fässer) auf
+  den Karten (Stufe 4, Teil 2), (c) die Mechs als Gegner im Spiel (Stufe 2).

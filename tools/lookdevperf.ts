@@ -18,6 +18,9 @@ const GAME = [
   'level=freighter&mode=tdm&bot=hard',
   'level=skyline-hotel&mode=brawl&bot=hard',
   'level=royale&mode=brawl&bot=hard&bots=30',
+  'level=freighter&mode=tdm&bot=hard&gfx=next',
+  'level=skyline-hotel&mode=brawl&bot=hard&gfx=next',
+  'level=royale&mode=brawl&bot=hard&bots=30&gfx=next',
 ];
 /**
  * Injected before the game loads: a GPU timer query around every animation-frame callback
