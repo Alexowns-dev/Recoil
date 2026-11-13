@@ -9,7 +9,7 @@ const DEG = Math.PI / 180;
  * milestone: the error now drifts all the time instead of being rolled in windows, so a
  * settled bot no longer hits every shot of a window and misses every shot of the next).
  */
-const SETTLED_NEAR = 0.8;
+const SETTLED_NEAR = 1;
 const SETTLED_FAR = 0.35;
 /** s: how fast the aim error wanders (a hand drifting around the target). */
 const DRIFT_TAU = 0.3;
