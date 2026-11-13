@@ -23,6 +23,9 @@ const VIEWS: readonly [string, string, number, number, number, number, number][]
 ];
 
 mkdirSync('artifacts/gfx', { recursive: true });
+// `GFX_QUALITY=ultra npx tsx tools/gfxcompare.ts`: another preset (pictures get its name).
+const QUALITY = process.env.GFX_QUALITY ?? 'high';
+const tag = QUALITY === 'high' ? '' : `-${QUALITY}`;
 const browser = await chromium.launch({
   channel: 'chrome',
   headless: true,
@@ -36,7 +39,7 @@ try {
     for (const gfx of ['classic', 'next']) {
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
       page.on('pageerror', (e) => console.log(`  ${name} ${gfx}: ${e.message}`));
-      await page.goto(`http://localhost:5173/?test=1&level=${level}&quality=high&gfx=${gfx}`);
+      await page.goto(`http://localhost:5173/?test=1&level=${level}&quality=${QUALITY}&gfx=${gfx}`);
       await page.waitForFunction('(window.__kickflip?.frame ?? 0) > 5', null, { timeout: 180000 });
       await page.evaluate(`(() => {
         const hook = window.__kickflip;
@@ -46,7 +49,7 @@ try {
         hook.step({ yaw: ${yaw}, pitch: ${pitch} }, 1);
       })()`);
       await page.waitForTimeout(500);
-      await page.screenshot({ path: `artifacts/gfx/${name}-${gfx}.png` });
+      await page.screenshot({ path: `artifacts/gfx/${name}-${gfx}${tag}.png` });
       await page.close();
     }
     console.log(`${name}: artifacts/gfx/${name}-classic.png / -next.png`);

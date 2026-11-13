@@ -117,11 +117,14 @@ try {
       await page.close();
     }
   }
-  console.log('\ngame (quality=high, 1920x1080)             GPU timer med/p99 ms');
+  // `GFX_QUALITY=ultra`: the game rows at another preset.
+  const gameQuality = process.env.GFX_QUALITY ?? 'high';
+  console.log(`
+game (quality=${gameQuality}, 1920x1080)             GPU timer med/p99 ms`);
   for (const g of GAME) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     await page.addInitScript(GPU_PROBE);
-    await page.goto(`http://localhost:${PORT}/?${g}&quality=high&flow=0`);
+    await page.goto(`http://localhost:${PORT}/?${g}&quality=${gameQuality}&flow=0`);
     await page.waitForFunction(
       'performance.getEntriesByName("recoil-first-frame").length > 0',
       null,

@@ -20,6 +20,8 @@ import { HORIZON_FAR } from './horizon';
 import { QUALITY, type QualityPreset } from './quality';
 import { activeStyle } from './style';
 import { FigureShadows, figureShadowsOn } from './figureShadows';
+import { BloomPost } from './post';
+import { gfxMode } from './gfxMode';
 
 export interface RenderContext {
   renderer: WebGLRenderer;
@@ -70,7 +72,9 @@ export function buildWorldScene(
   quality: QualityPreset,
 ): WorldScene {
   const scene = new Scene();
-  const environment = createEnvironment(renderer, quality.lite ? 64 : 128);
+  // New graphics: a sharper sky reflection on metal (guns, robots); the same sky per mood.
+  const envSize = quality.lite ? 64 : gfxMode() === 'next' ? 256 : 128;
+  const environment = createEnvironment(renderer, envSize);
   scene.environment = environment;
   const style = activeStyle();
   scene.background = new Color(style.sky);
@@ -141,6 +145,8 @@ export function createRenderContext(
         activeStyle().world?.sunDir ?? [0.45, 1, 0.3],
       )
     : null;
+  // Bloom on Ultra with the new graphics (post.ts): an HDR target, a halo, the output pass.
+  const bloom = gfxMode() === 'next' && quality.id === 'ultra' ? new BloomPost(renderer) : null;
 
   // A chunked map sees its horizon far out (depth precision hangs on the near plane, not this).
   const camera = new PerspectiveCamera(70, 1, 0.05, level.chunk ? HORIZON_FAR : 500);
@@ -162,6 +168,7 @@ export function createRenderContext(
       camera.aspect = w / h;
       camera.fov = horizontalToVerticalFovDeg(ctx.fovHorizontalDeg, camera.aspect);
       camera.updateProjectionMatrix();
+      bloom?.setSize(w, h);
     },
     setFov(horizontalDeg) {
       ctx.fovHorizontalDeg = horizontalDeg;
@@ -185,13 +192,18 @@ export function createRenderContext(
     },
     render(overlays, view = camera) {
       figureShadows?.update(renderer, scene, view);
-      renderer.setRenderTarget(null);
-      renderer.clear();
+      if (bloom) bloom.begin();
+      else {
+        renderer.setRenderTarget(null);
+        renderer.clear();
+      }
       renderer.render(scene, view);
       for (const draw of overlays) draw(renderer);
+      bloom?.end();
     },
     dispose() {
       figureShadows?.dispose();
+      bloom?.dispose();
       renderer.dispose();
     },
   };

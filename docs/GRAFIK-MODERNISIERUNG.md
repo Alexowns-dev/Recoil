@@ -378,3 +378,20 @@ wiederholter Besuch 50-300 ms langsamer (Dekodieren der WebP-Dateien). Messen:
 - **Offen:** Spieler-Schatten in der Ego-Sicht (es gibt keinen sichtbaren Körper), Schatten
   der Waffe, Umgebungslicht pro Stimmung und Bloom auf Ultra (Teil 2). `entities.ts` hat
   jetzt 353 Zeilen (Richtwert 300).
+
+## 10. Licht und Schatten, Teil 2 (2026-11-13)
+
+- **Bloom auf Ultra** (`gfx=next`, `post.ts`): Welt, Waffe und Speed-Lines zeichnen in ein
+  HDR-Ziel mit MSAA 4x; Licht über der Schwelle 0,72 bekommt einen weichen Schein (halbe
+  Auflösung, Stärke 0,35, Radius 0,35); danach dieselbe Tonwertkurve und dasselbe Grading pro
+  Karte wie auf dem direkten Weg (three's OutputPass unterstützt die eigene Kurve), also
+  keine Farbverschiebung. Die Werte sind bewusst dezent: Das Spiel ist für normale
+  Helligkeiten gestaltet, Lampen und Leuchtteile liegen knapp unter 1; mit Schwelle 0 und
+  Stärke 2 (Test) wirkt der Pass, sieht aber verwaschen aus.
+- **Umgebungslicht:** kommt weiter aus dem Himmel jeder Stimmung, jetzt mit 256 statt 128 px
+  (schärfere Spiegelung auf Metall von Waffen und Robotern), nur beim Laden teurer.
+- **Kosten Ultra** (RTX 3060, Full HD, GPU-Timer, klassisch -> `gfx=next`): Freighter 0,39 ->
+  1,19 ms, Hotel 0,47 -> 1,80 ms, Insel mit 30 Bots 0,78 -> 1,47 ms (enthält auch Schatten
+  und Texturen). Bloom fügt etwa 11 Vollbild-Draws hinzu. Deshalb nur Ultra; auf
+  integrierten GPUs ist mit dem 4- bis 8-fachen zu rechnen (Test beim Nutzer).
+- Werkzeuge: `GFX_QUALITY=ultra` für `tools/gfxcompare.ts` und `tools/lookdevperf.ts`.

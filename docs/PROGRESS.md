@@ -55,7 +55,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
   Scenery (roofs, stalls, trees, hills, rocks) takes the same textures (triplanar, `sceneryShader.ts`),
   the island's RECOIL letters are brushed gold; up to ~+0.2 ms GPU on an RTX 3060.
   Figures cast real-time shadows (sun shadow map of the figures only, depth-only stand-ins,
-  `figureShadows.ts`) and darken in buildings' shade; blobs stay under the player and on Low. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
+  `figureShadows.ts`) and darken in buildings' shade; blobs stay under the player and on Low.
+  Ultra gets bloom (HDR target, MSAA, `post.ts`, +0.7-1.3 ms on an RTX 3060); env map 256 px. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
   pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
@@ -297,8 +298,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
-- Graphics: lighting part 2 (environment light per mood, bloom on Ultra) or the mech robots in
-  the game, the user decides. The menu backdrop uses noon's sets for every arena.
+- Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
+  after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their
   animations, 40 bots, shields, the horizon, the throw off the sky island, spectating). Then M37 (online latency) or more Battle
   Royale, the user decides.
