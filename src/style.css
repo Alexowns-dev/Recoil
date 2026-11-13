@@ -7600,28 +7600,6 @@ body {
   box-shadow: none;
 }
 
-.rg-shield-bar {
-  position: relative;
-  min-width: 150px;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    rgba(74, 163, 255, 0.55) var(--fill),
-    rgba(20, 16, 12, 0.6) var(--fill)
-  );
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  display: flex;
-  justify-content: space-between;
-}
-
-.rg-shield-bar i {
-  font-style: normal;
-  font-weight: 800;
-}
-
 .rg-ammo,
 .rg-shield {
   color: #8cc8ff;
@@ -8034,9 +8012,7 @@ body {
   backdrop-filter: blur(4px);
   font-size: 13.5px;
 }
-
-.rg-gun,
-.rg-shield-bar {
+.rg-gun {
   border-radius: 8px;
   background: rgba(12, 14, 18, 0.5);
   backdrop-filter: blur(4px);
@@ -8047,67 +8023,8 @@ body {
 }
 
 /* Battle Royale supplies (v4 M37 playtest): the pack and the use in progress. */
-.rg-shield-bar {
-  background: linear-gradient(
-    90deg,
-    rgba(74, 163, 255, 0.55) var(--fill),
-    rgba(12, 14, 18, 0.5) var(--fill)
-  );
-}
-
-.royale-supplies {
-  position: absolute;
-  left: 22px;
-  bottom: 96px;
-  display: flex;
-  gap: 6px;
-}
-
-.royale-supplies[hidden],
 .royale-use[hidden] {
   display: none;
-}
-
-.rs-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px 4px 5px;
-  border-radius: 8px;
-  background: rgba(12, 14, 18, 0.5);
-  backdrop-filter: blur(4px);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  font-variant-numeric: tabular-nums;
-  font-size: 13px;
-}
-
-.rs-item svg {
-  width: 22px;
-  height: 22px;
-}
-
-.rs-item.none {
-  opacity: 0.38;
-}
-
-.rs-item.using {
-  box-shadow: inset 0 0 0 1.5px #ff8a6a;
-}
-
-.rs-item.blue.using {
-  box-shadow: inset 0 0 0 1.5px #6fc3ff;
-}
-
-.rs-item kbd {
-  position: absolute;
-  top: -8px;
-  left: -4px;
-  padding: 0 4px;
-  border-radius: 3px;
-  background: #f3e6c8;
-  color: #1a140e;
-  font: 800 10px/14px inherit;
 }
 
 .royale-use {
@@ -8169,8 +8086,6 @@ body {
   font-size: 11px;
   opacity: 0.75;
 }
-
-.spectating .royale-supplies,
 .spectating .royale-use {
   display: none;
 }
@@ -8183,47 +8098,7 @@ body {
 }
 
 .royale-mode .hud-hp {
-  bottom: 34px;
-}
-
-.royale-supplies {
-  bottom: 104px;
-}
-
-.royale-shield {
-  position: absolute;
-  left: 22px;
-  bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #9fd2ff;
-  font:
-    700 12px/1 ui-monospace,
-    'Cascadia Mono',
-    Consolas,
-    monospace;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
-}
-
-.rsh-bar {
-  width: 180px;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(16, 20, 26, 0.6);
-  overflow: hidden;
-}
-
-.rsh-bar i {
-  display: block;
-  width: var(--fill, 0%);
-  height: 100%;
-  background: linear-gradient(90deg, #3f8fe0, #7fd0ff);
-  transition: width 0.15s;
-}
-
-.royale-shield.empty b {
-  opacity: 0.45;
+  display: none;
 }
 
 .royale-guns {
@@ -8251,10 +8126,6 @@ body {
 
 .royale-guns .rg-gun.empty {
   box-shadow: none;
-}
-
-.spectating .royale-shield {
-  display: none;
 }
 
 /* Boards never run over their edges (v4 M37 playtest): long names end in an ellipsis, a gap

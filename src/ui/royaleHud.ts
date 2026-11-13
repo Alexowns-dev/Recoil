@@ -5,25 +5,10 @@ import { Stage, type RoyaleMode } from '../game/modes/royale';
 import { TIER_NAMES, type LootItem } from '../game/modes/royaleLoot';
 import { TIER_COLORS } from '../render/royaleView';
 import { GUN_NAMES } from './weaponHud';
-import {
-  Supply,
-  SUPPLY_KINDS,
-  SUPPLY_NAMES,
-  supplyOf,
-  useTicksOf,
-} from '../game/modes/royaleSupplies';
+import { RoyaleVitals } from './royaleVitals';
+import { SUPPLY_ICONS } from './supplyIcons';
+import { Supply, SUPPLY_NAMES, supplyOf, useTicksOf } from '../game/modes/royaleSupplies';
 
-/** Small pictures of the supplies (inline SVG, 24 x 24). */
-const SUPPLY_ICONS = [
-  // Bandage: a rolled strip with a red stripe.
-  '<svg viewBox="0 0 24 24"><rect x="4" y="7" width="13" height="10" rx="2" fill="#efe4cc"/><rect x="15" y="9" width="6" height="6" rx="1" fill="#d9ccb0"/><rect x="9" y="7" width="2.4" height="10" fill="#d8524a"/></svg>',
-  // Medkit: a white case with a red cross.
-  '<svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="3" rx="1" fill="none" stroke="#e8e2d4" stroke-width="1.6"/><rect x="3" y="6" width="18" height="14" rx="2.5" fill="#f2efe8"/><path d="M10.4 9h3.2v3.4H17v3.2h-3.4V19h-3.2v-3.4H7v-3.2h3.4z" fill="#d8423f"/></svg>',
-  // Shield cell: a small canister with a blue core.
-  '<svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="3" rx="1" fill="#9aa4ad"/><rect x="7" y="6" width="10" height="14" rx="2.5" fill="#2c3540"/><rect x="9.2" y="8" width="5.6" height="10" rx="1.5" fill="#55b4ff"/></svg>',
-  // Shield battery: a bigger pack with a bolt.
-  '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="2.5" rx="1" fill="#9aa4ad"/><rect x="4" y="4.5" width="16" height="17" rx="3" fill="#24303c"/><rect x="6" y="6.5" width="12" height="13" rx="2" fill="#3f8fe0"/><path d="M13 7.5 8.6 14h3l-1 5 4.8-6.8h-3.1z" fill="#e8f6ff"/></svg>',
-] as const;
 /** Stores `v` at `i`; true when it was there already. */
 function same0(state: number[], i: number, v: number): boolean {
   if (state[i] === v) return true;
@@ -55,22 +40,21 @@ export class RoyaleHud {
   private shownPrompt = '';
   /** The key bound to "use" (shown in the prompt), and to the heal and shield keys. */
   useKey = 'F';
-  healKey = '5';
-  shieldKey = '6';
-  private readonly supplies: HTMLDivElement;
+  /** Health, shield and the supply keys (bottom left). */
+  readonly vitals: RoyaleVitals;
+  /** Full health (the config's), for the health bar. */
+  maxHp = 100;
   private readonly use: HTMLDivElement;
   private readonly useArc: SVGCircleElement;
   private readonly useText: HTMLElement;
   private readonly useLeft: HTMLElement;
-  private readonly shield: HTMLDivElement;
-  private shownShield = -1;
   private shownUse = -1;
   private bannerUntil = 0;
   private wasShrinking = false;
   private topKey = NaN;
   private readonly gunState: number[] = new Array<number>(1 + GUN_SLOTS * 4).fill(NaN);
-  private readonly supplyState: number[] = new Array<number>(2 + SUPPLY_KINDS).fill(NaN);
-  private shownHint = '';
+  /** Not a real hint, so the first update always sets (or hides) the line. */
+  private shownHint = '-';
 
   private toastUntil = 0;
 
@@ -81,8 +65,6 @@ export class RoyaleHud {
       <div class="royale-top"></div>
       <div class="royale-hint"></div>
       <div class="royale-guns"></div>
-      <div class="royale-supplies"></div>
-      <div class="royale-shield"><div class="rsh-bar"><i></i></div><b>0</b></div>
       <div class="royale-use" hidden>
         <svg viewBox="0 0 64 64"><circle class="ru-track" cx="32" cy="32" r="26"/><circle class="ru-arc" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="163.36"/></svg>
         <div class="ru-icon"></div>
@@ -99,12 +81,11 @@ export class RoyaleHud {
     this.toast = q('.royale-toast');
     this.banner = q('.royale-banner');
     this.prompt = q('.royale-prompt');
-    this.supplies = q('.royale-supplies');
-    this.shield = q('.royale-shield');
     this.use = q('.royale-use');
     this.useArc = this.use.querySelector('.ru-arc') as SVGCircleElement;
     this.useText = this.use.querySelector('.ru-text') as HTMLElement;
     this.useLeft = this.use.querySelector('.ru-left') as HTMLElement;
+    this.vitals = new RoyaleVitals(this.root);
   }
 
   /** A big line across the top for a moment (fighters left, the zone, a supply drop). */
@@ -130,29 +111,6 @@ export class RoyaleHud {
     void this.toast.offsetWidth;
     this.toast.classList.add('pop');
     this.toastUntil = now + 2500;
-  }
-
-  /** The pack (bandages, medkits, cells, batteries with the keys) and the use in progress. */
-  private updateSupplies(me: Readonly<EntityState>, on: boolean, rules: RulesConfig): void {
-    // Built only when a number in it changed (no strings per frame for the garbage collector).
-    const st = this.supplyState;
-    let same = same0(st, 0, on ? 1 : 0) && same0(st, 1, me.useItem);
-    for (let k = 0; k < SUPPLY_KINDS; k++) same = same0(st, 2 + k, me.supplies[k] ?? 0) && same;
-    if (same) {
-      this.updateUse(me, on, rules);
-      return;
-    }
-    let html = '';
-    if (on) {
-      for (let k = 0; k < SUPPLY_KINDS; k++) {
-        const n = me.supplies[k] ?? 0;
-        const key = k === Supply.bandage ? this.healKey : k === Supply.cell ? this.shieldKey : '';
-        html += `<span class="rs-item${n > 0 ? '' : ' none'}${k >= Supply.cell ? ' blue' : ''}${me.useItem === k ? ' using' : ''}" title="${SUPPLY_NAMES[k]}">${SUPPLY_ICONS[k]}<b>${n}</b>${key ? `<kbd>${key}</kbd>` : ''}</span>`;
-      }
-    }
-    this.supplies.innerHTML = html;
-    this.supplies.hidden = html === '';
-    this.updateUse(me, on, rules);
   }
 
   private updateUse(me: Readonly<EntityState>, on: boolean, rules: RulesConfig): void {
@@ -266,18 +224,9 @@ export class RoyaleHud {
     stage: number,
   ): void {
     const zone = mode.zone;
-    this.updateSupplies(me, stage === Stage.ground && me.alive, mode.zone.rules);
-    // The shield: a blue bar under the health bar (v4 M37 playtest: one clean panel per side).
-    const shield = me.alive ? Math.round(me.shield) : 0;
-    if (shield !== this.shownShield) {
-      this.shownShield = shield;
-      this.shield.style.setProperty(
-        '--fill',
-        `${Math.min(100, (shield / mode.zone.rules.royaleMaxShield) * 100)}%`,
-      );
-      (this.shield.querySelector('b') as HTMLElement).textContent = String(shield);
-      this.shield.classList.toggle('empty', shield <= 0);
-    }
+    const on = stage === Stage.ground && me.alive;
+    this.vitals.update(me, on, mode.zone.rules, this.maxHp);
+    this.updateUse(me, on, mode.zone.rules);
     // Near a gun on the floor: what F does.
     const gun = me.alive && stage === Stage.ground ? mode.loot.nearestUse(me, tick) : null;
     let prompt = '';
