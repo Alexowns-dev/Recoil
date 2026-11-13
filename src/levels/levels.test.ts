@@ -23,7 +23,8 @@ describe.each(Object.values(levels))('level $id', (level) => {
     expect(validateLevel(level, defaultConfig.body)).toEqual([]);
   });
 
-  it('has every surface reachable from the spawn', () => {
+  // The island takes about 3 s since its cover (2026-11-13): more under a loaded suite.
+  it('has every surface reachable from the spawn', { timeout: 20_000 }, () => {
     expect(findUnreachable(level, limits)).toEqual([]);
   });
 });

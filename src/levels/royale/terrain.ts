@@ -1,3 +1,4 @@
+import type { Box } from '../../sim/types';
 import { CELL, CELLS, Ground, GROUND_LOOK, HALF, type Kit } from './kit';
 import { rocks, tree, type TreeKind } from './prefabs';
 
@@ -104,6 +105,8 @@ export function scatter(kit: Kit): void {
   const f = kit.frame(0, 0);
   const r = kit.rng;
   const STEP = 6;
+  // Soft: a landmark may take a tree or boulder out again (see Kit.unscatter).
+  kit.softly = true;
   for (let z = -HALF + 4; z < HALF; z += STEP) {
     for (let x = -HALF + 4; x < HALF; x += STEP) {
       const px = x + r.spread(1.6);
@@ -132,6 +135,8 @@ export function scatter(kit: Kit): void {
       } else if (roll < 0.03 + 0.5 * w * w) {
         kind = pick < 0.55 ? 'oak' : pick < 0.8 ? 'birch' : 'pine';
       }
+      const b0 = kit.boxes.length;
+      const s0 = kit.scenery.length;
       if (kind) {
         tree(f, px, pz, kind);
         kit.reserve(px - 1, pz - 1, px + 1, pz + 1);
@@ -145,12 +150,21 @@ export function scatter(kit: Kit): void {
         rocks(f, px, pz, 0.8 + r.next() * 0.9, tint);
         kit.reserve(px - 4, pz - 4, px + 4, pz + 4);
       }
+      if (kit.boxes.length > b0 || kit.scenery.length > s0) {
+        kit.scattered.push({
+          x: px,
+          z: pz,
+          boxes: [b0, kit.boxes.length],
+          scenery: [s0, kit.scenery.length],
+        });
+      }
     }
   }
+  kit.softly = false;
 }
 
 /** The ground as boxes: per chunk and row, runs of cells with the same surface. */
-export function groundBoxes(kit: Kit): void {
+export function groundBoxes(kit: Kit, out: Box[] = kit.boxes): void {
   const per = CHUNK / CELL;
   for (let cz = 0; cz < CELLS; cz++) {
     let run = -1;
@@ -160,7 +174,7 @@ export function groundBoxes(kit: Kit): void {
       if (run >= 0 && (s !== prev || cx % per === 0)) {
         if (prev !== Ground.water) {
           const look = GROUND_LOOK[prev] as (typeof GROUND_LOOK)[number];
-          kit.boxes.push({
+          out.push({
             min: { x: -HALF + run * CELL, y: -1.6, z: -HALF + cz * CELL },
             max: { x: -HALF + cx * CELL, y: 0, z: -HALF + (cz + 1) * CELL },
             material: 'floor',

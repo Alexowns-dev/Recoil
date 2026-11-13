@@ -1,7 +1,9 @@
 import { findGround, fitsAt } from '../../sim/collision';
 import { indexBoxes } from '../../sim/grid';
 import type { DuelDef, LevelDef, SpawnPoint } from '../../sim/types';
+import { cover } from './cover';
 import { CELL, CELLS, GROUND_LOOK, HALF, Kit } from './kit';
+import { landmarks } from './landmarks';
 import { buildWaypoints } from './nav';
 import { depot, port, stadium, town } from './placesA';
 import { castle, farm, henge, mesa, northwatch } from './placesB';
@@ -109,6 +111,9 @@ const ROADS: readonly (readonly (readonly [number, number])[])[] = [
   ],
 ];
 
+/** Where the bot graph starts (open ground by the town). */
+const SPAWN = { x: 9, y: 0, z: 31 };
+
 let made: LevelDef | null = null;
 
 /**
@@ -147,6 +152,8 @@ export function royale(): LevelDef {
   for (const r of ROADS) road(kit, r);
   oddities(kit);
   scatter(kit);
+  landmarks(kit);
+  cover(kit);
   groundBoxes(kit);
   skyIsland(kit);
 
@@ -157,7 +164,7 @@ export function royale(): LevelDef {
   const loot = kit.loot.filter((_, i) => keep[i]);
   const lootRank = kit.lootRank.filter((_, i) => keep[i]);
 
-  const spawn = { x: 9, y: 0, z: 31 };
+  const spawn = SPAWN;
   let duel: DuelDef | null = null;
   const makeDuel = (): DuelDef => {
     const waypoints = buildWaypoints(kit.boxes, kit.nodes, spawn);

@@ -12,6 +12,10 @@ const RES_N = (2 * HALF) / RES;
 /** m/s^2, as in `defaultConfig.movement.gravity` (pads are checked by a sim test). */
 const GRAVITY = 22;
 
+/** Marks in the "something stands here" raster. */
+const HARD = 1;
+const SOFT = 2;
+
 /** Ground surfaces, by index in `Kit.ground` (0: water). */
 export const Ground = {
   water: 0,
@@ -104,26 +108,46 @@ export class Kit {
     }
   }
 
-  /** Marks a rectangle as built on. */
+  /** Marks a rectangle as built on (while `softly`: by scattered trees and boulders). */
   reserve(x0: number, z0: number, x1: number, z1: number): void {
     const a = Math.max(0, Math.floor((x0 + HALF) / RES));
     const b = Math.min(RES_N - 1, Math.floor((x1 + HALF) / RES));
     const c = Math.max(0, Math.floor((z0 + HALF) / RES));
     const d = Math.min(RES_N - 1, Math.floor((z1 + HALF) / RES));
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) this.taken[j * RES_N + i] = 1;
+    const mark = this.softly ? SOFT : HARD;
+    for (let j = c; j <= d; j++) {
+      for (let i = a; i <= b; i++) {
+        const k = j * RES_N + i;
+        if (!this.taken[k] || mark === HARD) this.taken[k] = mark;
+      }
+    }
   }
 
-  /** Nothing is built within `r` m of the point. */
-  free(x: number, z: number, r = 1): boolean {
+  /** Nothing is built within `r` m of the point (`overScatter`: trees and boulders aside). */
+  free(x: number, z: number, r = 1, overScatter = false): boolean {
     const a = Math.floor((x - r + HALF) / RES);
     const b = Math.floor((x + r + HALF) / RES);
     const c = Math.floor((z - r + HALF) / RES);
     const d = Math.floor((z + r + HALF) / RES);
     if (a < 0 || c < 0 || b >= RES_N || d >= RES_N) return false;
-    for (let j = c; j <= d; j++)
-      for (let i = a; i <= b; i++) if (this.taken[j * RES_N + i]) return false;
+    for (let j = c; j <= d; j++) {
+      for (let i = a; i <= b; i++) {
+        const t = this.taken[j * RES_N + i];
+        if (t === HARD || (t === SOFT && !overScatter)) return false;
+      }
+    }
     return true;
   }
+
+  /** Reservations count as scattered (trees, boulders) while true. */
+  softly = false;
+  /** What the scatter put where: its boxes and scenery by index range (see clearing.ts). */
+  readonly scattered: {
+    x: number;
+    z: number;
+    boxes: [number, number];
+    scenery: [number, number];
+  }[] = [];
 
   place(id: string, name: string, x: number, z: number, radius: number, y = 0): void {
     this.places.push({ id, name, pos: { x, y, z }, radius });

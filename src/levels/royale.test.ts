@@ -26,7 +26,8 @@ describe('the island (v4 M33)', () => {
     expect(maxX - minX).toBeGreaterThan(600);
     expect(level.places?.length).toBeGreaterThanOrEqual(20);
     expect(level.loot?.length).toBeGreaterThan(250);
-    expect(level.boxes.length).toBeLessThan(9000);
+    // 9000 before the cover pass (2026-11-13), about 10500 with it.
+    expect(level.boxes.length).toBeLessThan(11000);
     // Built once and kept: a second call hands out the same level.
     expect(royale()).toBe(level);
   });
