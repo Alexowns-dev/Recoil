@@ -20,6 +20,7 @@ import {
 import type { Session } from '../session';
 import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
+import { dealSkySpots } from './royaleStart';
 import { RoyaleZone } from './royaleZone';
 import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
@@ -134,18 +135,21 @@ export class RoyaleMode extends BrawlMode {
     const places = level.places ?? [];
     const drop = secondsToTicks(world.config.rules.royaleDropTime);
     const cols = Math.ceil(Math.sqrt(fighters.length));
+    const starts = dealSkySpots(level, fighters.length, this.seed);
     fighters.forEach((e, i) => {
       this.scores.push({ entity: e, kills: 0, deaths: 0 });
       this.lastHitBy[e] = -1;
       this.lastHitAt[e] = -1e9;
       this.place[e] = 0;
       this.stage[e] = Stage.sky;
-      // A grid on the island's top, everyone facing outward from its middle.
+      // Spread over the island's top, dealt out anew each match (a grid on levels without
+      // free spots up there), everyone facing outward from its middle.
+      const start = starts[i];
       const gx = (i % cols) / Math.max(1, cols - 1) - 0.5;
       const gz = Math.floor(i / cols) / Math.max(1, cols - 1) - 0.5;
       const span = (sky.half - 3) * 2;
-      const x = sky.x + gx * span;
-      const z = sky.z + gz * span;
+      const x = start ? start.x : sky.x + gx * span;
+      const z = start ? start.z : sky.z + gz * span;
       const yaw = Math.atan2(-(x - sky.x), -(z - sky.z));
       session.respawnAt(e, { x, y: sky.y, z }, Number.isFinite(yaw) ? yaw : 0);
       const ent = world.entities[e] as EntityState;

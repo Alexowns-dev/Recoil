@@ -2,9 +2,8 @@
  * `npm run royalemap`: builds the Battle Royale island, prints what it is made of and draws
  * it from above into `artifacts/royale-map.png` (`-- --nav` adds the bot graph).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import { royale } from '../src/levels/royale';
+import { writePng } from './png';
 
 const SIZE = 1536;
 const SPAN = 800;
@@ -66,41 +65,7 @@ if (process.argv.includes('--nav')) {
   );
 }
 
-// PNG: 8-bit RGB, no filter.
-function crc(buf: Uint8Array): number {
-  let c = ~0;
-  for (const b of buf) {
-    c ^= b;
-    for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
-  }
-  return ~c >>> 0;
-}
-function chunk(type: string, data: Uint8Array): Buffer {
-  const head = Buffer.alloc(8);
-  head.writeUInt32BE(data.length, 0);
-  head.write(type, 4, 'ascii');
-  const tail = Buffer.alloc(4);
-  tail.writeUInt32BE(crc(Buffer.concat([head.subarray(4), data])), 0);
-  return Buffer.concat([head, data, tail]);
-}
-const raw = Buffer.alloc((SIZE * 3 + 1) * SIZE);
-for (let j = 0; j < SIZE; j++) {
-  Buffer.from(img.buffer, j * SIZE * 3, SIZE * 3).copy(raw, j * (SIZE * 3 + 1) + 1);
-}
-const ihdr = Buffer.alloc(13);
-ihdr.writeUInt32BE(SIZE, 0);
-ihdr.writeUInt32BE(SIZE, 4);
-ihdr.set([8, 2, 0, 0, 0], 8);
-mkdirSync('artifacts', { recursive: true });
-writeFileSync(
-  'artifacts/royale-map.png',
-  Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', deflateSync(raw)),
-    chunk('IEND', new Uint8Array(0)),
-  ]),
-);
+writePng('artifacts/royale-map.png', img, SIZE);
 
 const drawn = level.boxes.filter((b) => !b.hidden).length;
 const kinds = new Map<string, number>();
