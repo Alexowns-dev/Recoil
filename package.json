@@ -32,7 +32,8 @@
     "accuracy": "tsx tools/accuracy.ts",
     "royalemap": "tsx tools/royalemap.ts",
     "gpuperf": "tsx tools/gpuperf.ts",
-    "royales": "tsx tools/royales.ts"
+    "royales": "tsx tools/royales.ts",
+    "botfight": "tsx tools/botfight.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

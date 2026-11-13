@@ -11,6 +11,7 @@ import { RoyaleMode } from '../src/game/modes/royale';
 import { royale } from '../src/levels/royale';
 import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
+import { FightStats } from './fightStats';
 
 /** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
 const BOTS = 44;
@@ -22,6 +23,7 @@ const idle = createInputCmd();
 const rows: string[] = [];
 let totalSeconds = 0;
 let totalZone = 0;
+const fights = new FightStats();
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
   let mode: RoyaleMode | null = null;
@@ -48,6 +50,7 @@ for (let m = 0; m < matches; m++) {
   while (!r.finished && ticks < 60 * 60 * 15) {
     const t = performance.now();
     match.tick(idle);
+    fights.observe(match.session.world);
     worst = Math.max(worst, performance.now() - t);
     ticks++;
   }
@@ -78,3 +81,4 @@ for (const row of rows) console.log(row);
 console.log(
   `mean length ${(totalSeconds / matches / 60).toFixed(1)} min, zone deaths per match ${(totalZone / matches).toFixed(1)}`,
 );
+console.log(fights.report());
