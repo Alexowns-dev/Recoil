@@ -65,8 +65,9 @@ export function helps(e: EntityState, k: number, rules: RulesConfig, maxHp: numb
 }
 
 /**
- * The heal (or shield) to use for `e`: the big one when much is missing or the small one
- * cannot help, else the small one. -1 when none it carries would help.
+ * The heal (or shield) to use for `e`: the big one when 50 or more is missing or the small
+ * one cannot help, else the small one. -1 when none it carries would help. The player's
+ * quick heal and quick shield keys and the bots use this; the HUD tags the slot it picks.
  */
 export function pickSupply(
   e: EntityState,
@@ -81,6 +82,35 @@ export function pickSupply(
   if (has(big) && (missing >= Math.min(bigGives, 50) || !has(small))) return big;
   if (has(small)) return small;
   return -1;
+}
+
+/** Why a supply key does nothing (br-supplies: say it instead of nothing happening). */
+export const Refusal = { none: 0, hpFull: 1, capped: 2, shieldFull: 3 } as const;
+
+/**
+ * Why supply `k` would not start for `e`: none carried, health full, health at the bandage
+ * cap, shield full. -1: it would start.
+ */
+export function refusalOf(e: EntityState, k: number, rules: RulesConfig, maxHp: number): number {
+  if ((e.supplies[k] ?? 0) <= 0) return Refusal.none;
+  if (k === Supply.cell || k === Supply.battery)
+    return e.shield >= rules.royaleMaxShield ? Refusal.shieldFull : -1;
+  if (e.hp >= maxHp) return Refusal.hpFull;
+  return k === Supply.bandage && e.hp >= rules.royaleBandageCap ? Refusal.capped : -1;
+}
+
+/** Why the quick heal (or quick shield) key would not start anything; -1: it would. */
+export function quickRefusal(
+  e: EntityState,
+  shield: boolean,
+  rules: RulesConfig,
+  maxHp: number,
+): number {
+  if (pickSupply(e, shield, rules, maxHp) >= 0) return -1;
+  const [small, big] = shield ? [Supply.cell, Supply.battery] : [Supply.bandage, Supply.medkit];
+  if ((e.supplies[small] ?? 0) + (e.supplies[big] ?? 0) <= 0) return Refusal.none;
+  if (shield) return Refusal.shieldFull;
+  return e.hp >= maxHp ? Refusal.hpFull : Refusal.capped;
 }
 
 /** Starts using supply `k` (it must be carried and help): the gun goes down. */

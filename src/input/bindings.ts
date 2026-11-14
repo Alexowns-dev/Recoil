@@ -19,6 +19,10 @@ export const ACTIONS = [
   'debug',
   'clip',
   'use',
+  'bandage',
+  'medkit',
+  'shieldCell',
+  'battery',
   'heal',
   'shieldUp',
   'map',
@@ -47,8 +51,12 @@ export const ACTION_LABELS: Record<Action, string> = {
   debug: 'Debug overlay',
   clip: 'Save clip (last 30 s)',
   use: 'Pick up / swap (Battle Royale)',
-  heal: 'Heal: bandage / medkit (Battle Royale)',
-  shieldUp: 'Shield up: cell / battery (Battle Royale)',
+  bandage: 'Bandage (Battle Royale)',
+  medkit: 'Medkit (Battle Royale)',
+  shieldCell: 'Shield cell (Battle Royale)',
+  battery: 'Shield battery (Battle Royale)',
+  heal: 'Quick heal: picks bandage / medkit (Battle Royale)',
+  shieldUp: 'Quick shield: picks cell / battery (Battle Royale)',
   map: 'Map (Battle Royale)',
 };
 
@@ -70,8 +78,12 @@ export const defaultBindings: Bindings = {
   debug: ['KeyH'],
   clip: ['KeyK'],
   use: ['KeyF'],
-  heal: ['Digit5', 'KeyX'],
-  shieldUp: ['Digit6', 'KeyV'],
+  bandage: ['Digit5'],
+  medkit: ['Digit6'],
+  shieldCell: ['Digit7'],
+  battery: ['Digit8'],
+  heal: ['KeyX'],
+  shieldUp: ['KeyV'],
   map: ['KeyM'],
 };
 
@@ -129,13 +141,52 @@ export function clearKey(b: Bindings, action: Action, slot: number): Bindings {
   return out;
 }
 
+/** The item keys of br-supplies (one key per supply). */
+const SUPPLY_ACTIONS: ReadonlySet<Action> = new Set<Action>([
+  'bandage',
+  'medkit',
+  'shieldCell',
+  'battery',
+]);
+
+/**
+ * Settings from before br-supplies: 5 and 6 were the heal and shield keys, now they are the
+ * bandage and medkit keys (X and V stay the quick keys). Leaves other choices alone.
+ */
+function migrateSupplyKeys(raw: Record<string, unknown>): Record<string, unknown> {
+  if ('bandage' in raw) return raw;
+  const out = { ...raw };
+  const drop = (a: string, code: string): void => {
+    const v = out[a];
+    if (Array.isArray(v)) out[a] = v.filter((c) => c !== code);
+  };
+  drop('heal', 'Digit5');
+  drop('shieldUp', 'Digit6');
+  return out;
+}
+
+/** Every code some stored action has. */
+function storedCodes(stored: Record<string, unknown>): Set<string> {
+  const codes = new Set<string>();
+  for (const v of Object.values(stored))
+    if (Array.isArray(v)) for (const c of v) if (typeof c === 'string') codes.add(c);
+  return codes;
+}
+
 /** Turns stored data into valid bindings; anything unusable falls back to the default. */
 export function sanitizeBindings(raw: unknown): Bindings {
   const out = cloneBindings(defaultBindings);
   if (typeof raw !== 'object' || raw === null) return out;
+  const stored = migrateSupplyKeys(raw as Record<string, unknown>);
   const seen = new Set<string>();
   for (const a of ACTIONS) {
-    const value = (raw as Record<string, unknown>)[a];
+    const value = stored[a];
+    if (!Array.isArray(value) && SUPPLY_ACTIONS.has(a)) {
+      // New since br-supplies: its default only where no stored action has that key.
+      out[a] = out[a].filter((c) => !seen.has(c) && !storedCodes(stored).has(c));
+      out[a].forEach((c) => seen.add(c));
+      continue;
+    }
     if (!Array.isArray(value)) {
       // Missing (e.g. sprint in pre-M10 settings): the default, minus keys taken already.
       // Sprint comes before crouch, so the old crouch key Shift moves over to sprint.

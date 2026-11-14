@@ -78,6 +78,31 @@ describe('key bindings', () => {
     expect(b.crouch).toEqual(['ShiftLeft', 'KeyC']);
   });
 
+  it('settings from before br-supplies: 5 and 6 become bandage and medkit, X and V stay quick', () => {
+    const old = {
+      ...defaultBindings,
+      heal: ['Digit5', 'KeyX'],
+      shieldUp: ['Digit6', 'KeyV'],
+      map: ['Digit7'],
+    } as Record<string, unknown>;
+    delete old.bandage;
+    delete old.medkit;
+    delete old.shieldCell;
+    delete old.battery;
+    const b = sanitizeBindings(old);
+    expect(b.bandage).toEqual(['Digit5']);
+    expect(b.medkit).toEqual(['Digit6']);
+    // An own key elsewhere stays there; the new action goes without.
+    expect(b.shieldCell).toEqual([]);
+    expect(b.map).toEqual(['Digit7']);
+    expect(b.battery).toEqual(['Digit8']);
+    expect(b.heal).toEqual(['KeyX']);
+    expect(b.shieldUp).toEqual(['KeyV']);
+    // Own heal keys are kept.
+    const own = { ...old, heal: ['KeyG'] };
+    expect(sanitizeBindings(own).heal).toEqual(['KeyG']);
+  });
+
   it('refuse reserved keys', () => {
     expect(isBindable('Escape')).toBe(false);
     expect(isBindable('ControlLeft')).toBe(false);

@@ -1,12 +1,15 @@
 import { createInputCmd, quantizePitch, quantizeYaw } from '../sim/input';
 import { WEAPON_COUNT, WeaponId } from '../sim/config';
-import { Buttons, selectWeaponBits, type InputCmd } from '../sim/types';
+import { Buttons, selectSupplyBits, selectWeaponBits, type InputCmd } from '../sim/types';
 import { defaultBindings, mouseCode, type Action, type Bindings } from './bindings';
 import type { Keyboard } from './keyboard';
 import type { MouseLook } from './mouseLook';
 
 /** Two forward presses within this time start a sprint. */
 const DOUBLE_TAP_MS = 300;
+
+/** The item keys in supply order: bandage, medkit, shield cell, battery. */
+const SUPPLY_ACTIONS: readonly Action[] = ['bandage', 'medkit', 'shieldCell', 'battery'];
 
 /**
  * The slot the wheel selects: up goes to the lower number, down to the higher one, and past
@@ -149,6 +152,11 @@ export class InputSampler {
     if (this.heldOrTapped('use')) buttons |= Buttons.use;
     if (this.heldOrTapped('heal')) buttons |= Buttons.heal;
     if (this.heldOrTapped('shieldUp')) buttons |= Buttons.shieldUp;
+    // One key per supply (br-supplies): the first one held or tapped; all taps are used up.
+    let supply = -1;
+    for (let k = 0; k < SUPPLY_ACTIONS.length; k++)
+      if (this.heldOrTapped(SUPPLY_ACTIONS[k] as Action) && supply < 0) supply = k;
+    if (supply >= 0) buttons |= selectSupplyBits(supply);
     this.fireLatched = false;
     this.aimLatched = false;
     c.buttons = buttons | selectWeaponBits(this.weapon);

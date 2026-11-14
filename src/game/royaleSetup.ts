@@ -92,8 +92,10 @@ export function createRoyaleSetup(
   const royaleHud = new RoyaleHud(root);
   const keys = loadSettings().bindings;
   royaleHud.useKey = keyLabel(keys.use[0] ?? 'KeyF');
-  royaleHud.vitals.healKey = keyLabel(keys.heal[0] ?? 'Digit5');
-  royaleHud.vitals.shieldKey = keyLabel(keys.shieldUp[0] ?? 'Digit6');
+  const label = (codes: readonly string[]): string => (codes[0] ? keyLabel(codes[0]) : '');
+  royaleHud.vitals.itemKeys = [keys.bandage, keys.medkit, keys.shieldCell, keys.battery].map(label);
+  royaleHud.vitals.healKey = label(keys.heal);
+  royaleHud.vitals.shieldKey = label(keys.shieldUp);
   royaleHud.maxHp = config.weapon.maxHp;
   const view = new RoyaleView(scene, mode.loot, mode.zone);
   const end = new RoyaleEnd(root);
@@ -168,6 +170,9 @@ export function createRoyaleSetup(
   };
   mode.onSupplyDone = (entity, kind) => {
     if (entity === 0) audio.supplyDone(kind);
+  };
+  mode.onSupplyRefused = (kind, pair, reason) => {
+    royaleHud.vitals.refuse(kind, pair, reason, config.rules);
   };
   mode.onLoot = (entity, item) => {
     if (entity !== 0) return;
