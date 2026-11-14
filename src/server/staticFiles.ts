@@ -11,6 +11,9 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.webm': 'video/webm',
+  '.glb': 'model/gltf-binary',
 };
 
 function isFile(path: string): boolean {

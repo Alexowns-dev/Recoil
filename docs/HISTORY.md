@@ -2297,3 +2297,8 @@ there too (turn, or a clean camera flight) without lags, it looks sterile otherw
 - check 746 green, build green (the loop is its own 3.77 MB file); e2e menus, sweep,
   arenaPool, duel, brawl, tdm, royale, online, legal: 57 green; the menu test checks that the
   video loads only with Battle Royale.
+- Before deploying: the game server's static files had no type for `.webm` (sent as
+  `application/octet-stream`, with Caddy's `nosniff`); `staticFiles.ts` now knows `.webm`,
+  `.webp` (the surface sets were affected too) and `.glb`. Checked with the built game on the
+  real server (`main.ts --static dist`): the loop plays 64 ms after the click, also across the
+  seam.
