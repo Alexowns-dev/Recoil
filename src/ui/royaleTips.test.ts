@@ -17,9 +17,9 @@ describe('Battle Royale tips', () => {
     const byTitle = (t: string) => tips.find((x) => x.title === t)!;
     // The item keys (the first of each), and the quick key in the sentence.
     expect(byTitle('Heal').keys).toEqual(['5', 'T']);
-    expect(byTitle('Heal').text).toContain('G picks the right one');
+    expect(byTitle('Heal').text).toContain('G picks for you');
     expect(byTitle('Shield').keys).toEqual(['7', '8']);
-    expect(byTitle('Shield').text).toContain('V picks the right one');
+    expect(byTitle('Shield').text).toContain('V picks for you');
     expect(byTitle('Loot').keys).toEqual(['F']);
     expect(byTitle('Map').keys).toEqual(['Tab']);
     expect(byTitle('Guns').keys).toEqual(['1', '2', '3']);

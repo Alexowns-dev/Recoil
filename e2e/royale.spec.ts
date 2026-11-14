@@ -125,7 +125,7 @@ test('battle royale: tips while loading, vitals card, shield hits (HUD milestone
   await card.locator('[data-tips-off]').check();
   await page.locator('[data-flow="go"]').click();
 
-  // The vitals card: shield in four segments, health, the two supply keys.
+  // The vitals card: shield in four segments, health, the four supply slots (br-supplies).
   const hud = await page.evaluate(async () => {
     const hook = window.__kickflip!;
     hook.setManual(true);
@@ -138,17 +138,46 @@ test('battle royale: tips while loading, vitals card, shield hits (HUD milestone
     return {
       landed: p.onGround,
       segs: document.querySelectorAll('.rv-segs i').length,
-      next: [...document.querySelectorAll('.rv-item.next')].map((e) => e.getAttribute('title')),
+      slots: [...document.querySelectorAll('.rv-slot')].map((e) => ({
+        title: e.getAttribute('title'),
+        key: e.querySelector('kbd')!.textContent,
+        quick: e.querySelector('.rv-quick')?.textContent ?? '',
+        state: ['ready', 'idle', 'out'].find((c) => e.classList.contains(c)),
+      })),
       text: document.querySelector('.royale-vitals')!.textContent,
     };
   });
   expect(hud.landed).toBe(true);
   expect(hud.segs).toBe(4);
-  // 36 missing: the bandage first; 40 shield missing: a cell.
-  expect(hud.next).toEqual(['Bandage', 'Shield cell']);
+  expect(hud.slots.map((s) => s.title)).toEqual([
+    'Bandage',
+    'Medkit',
+    'Shield cell',
+    'Shield battery',
+  ]);
+  expect(hud.slots.map((s) => s.key)).toEqual(['5', '6', '7', '8']);
+  // 36 missing: quick heal (X) takes a bandage; 40 shield missing: quick shield (V) a cell.
+  expect(hud.slots.map((s) => s.quick)).toEqual(['X', '', 'V', '']);
+  expect(hud.slots.map((s) => s.state)).toEqual(['ready', 'ready', 'ready', 'out']);
   expect(hud.text).toContain('64');
   expect(hud.text).toContain('60');
   await page.screenshot({ path: 'artifacts/br-hud-vitals.png' });
+
+  // The battery key with none carried: its slot shakes and a line says why.
+  const said = await page.evaluate(async () => {
+    const hook = window.__kickflip!;
+    hook.step({ buttons: 4 << 12 }, 1);
+    hook.step({}, 1);
+    for (let f = 0; f < 3; f++) await new Promise((r) => requestAnimationFrame(r));
+    return {
+      say: document.querySelector('.rv-say')!.textContent,
+      shakes: document.querySelectorAll('.rv-slot.nope').length,
+    };
+  });
+  expect(said).toEqual({ say: 'No batteries', shakes: 1 });
+  await page.waitForTimeout(150);
+  await page.screenshot({ path: 'artifacts/br-supplies-refused.png' });
+
 
   // A bot with 60 shield in front: hits mark blue until one breaks the shield.
   const hits = await page.evaluate(() => {
@@ -184,10 +213,41 @@ test('battle royale: tips while loading, vitals card, shield hits (HUD milestone
   expect(hits.map((h) => h.broke)).toEqual([...hits.slice(1).map(() => false), true]);
   await page.screenshot({ path: 'artifacts/br-hud-shield-break.png' });
 
+  // The real key 6 starts the medkit (not the bandage the quick key would take).
+  await page.evaluate(() => {
+    window.__kickflip!.setPlayer({ hp: 64, supplies: [2, 1, 3, 0] });
+  });
+  await page.evaluate(() => window.__kickflip!.setManual(false));
+  await page.keyboard.press('Digit6');
+  await expect(page.locator('.rv-slot.using')).toHaveAttribute('title', 'Medkit');
+  await page.screenshot({ path: 'artifacts/br-supplies-using.png' });
+  // Firing cancels it.
+  await page.evaluate(() => window.__kickflip!.setManual(true));
+  await page.evaluate(() => window.__kickflip!.step({ buttons: 4 }, 2));
+  await expect(page.locator('.rv-slot.using')).toHaveCount(0);
+
   // "Don't show again" holds after a reload: no tips, a short line on the start card.
   await page.goto(url);
   await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5, null, { timeout: 90_000 });
   await expect(page.locator('.flow-panel .flow-intro')).toContainText('last one standing');
   await expect(page.locator('.royale-tips')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('settings: a key per supply and the two quick keys, rebindable (br-supplies)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Controls' }).click();
+  const slot = (action: string) =>
+    page.locator(`[data-click="bind"][data-action="${action}"][data-slot="0"]`);
+  await expect(slot('bandage')).toContainText('5');
+  await expect(slot('medkit')).toContainText('6');
+  await expect(slot('shieldCell')).toContainText('7');
+  await expect(slot('battery')).toContainText('8');
+  await expect(slot('heal')).toContainText('X');
+  await expect(slot('shieldUp')).toContainText('V');
+  await slot('battery').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'artifacts/br-supplies-settings.png' });
 });

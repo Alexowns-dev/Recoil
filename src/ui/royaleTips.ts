@@ -33,10 +33,10 @@ function firstKeys(b: Bindings, actions: readonly Action[]): string[] {
   return out;
 }
 
-/** " X picks the right one." for a quick key, empty when it has no key. */
+/** " X picks for you." for a quick key, empty when it has no key. */
 function quick(b: Bindings, action: 'heal' | 'shieldUp'): string {
   const keys = keysOf(b, action);
-  return keys.length > 0 ? ` ${keys.join(' / ')} picks the right one.` : '';
+  return keys.length > 0 ? ` ${keys.join(' / ')} picks for you.` : '';
 }
 
 /**
@@ -65,7 +65,7 @@ export function royaleTips(b: Bindings, rules: RulesConfig): Tip[] {
       icon: SUPPLY_ICONS[1],
       tone: 'heal',
       title: 'Heal',
-      text: `Bandage +${rules.royaleBandage} (up to ${rules.royaleBandageCap}), medkit +${rules.royaleMedkit}.${quick(b, 'heal')} Hold to keep going, firing cancels.`,
+      text: `Bandage +${rules.royaleBandage} (up to ${rules.royaleBandageCap}), medkit +${rules.royaleMedkit}.${quick(b, 'heal')}`,
     },
     {
       keys: firstKeys(b, ['shieldCell', 'battery']),
@@ -73,7 +73,7 @@ export function royaleTips(b: Bindings, rules: RulesConfig): Tip[] {
       icon: SUPPLY_ICONS[2],
       tone: 'shield',
       title: 'Shield',
-      text: `Cell +${rules.royaleShieldCell}, battery +${rules.royaleBattery}, up to ${rules.royaleMaxShield}; it takes hits first.${quick(b, 'shieldUp')}`,
+      text: `Cell +${rules.royaleShieldCell}, battery +${rules.royaleBattery}, up to ${rules.royaleMaxShield}.${quick(b, 'shieldUp')}`,
     },
     {
       keys: guns,
