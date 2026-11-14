@@ -187,96 +187,116 @@
   }
 }
 
-/* The two supply keys. */
-.rv-keys {
+/* The four supply slots (br-supplies): bandage, medkit | shield cell, battery. Each shows
+   its own key, a tag for the quick key that would use it, its count and what it gives. */
+.rv-slots {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 5px;
   margin-top: 2px;
   padding-top: 8px;
   border-top: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.rv-g {
+/* A little more room between the heal pair and the shield pair. */
+.rv-slot:nth-child(3) {
+  margin-left: 4px;
+}
+
+.rv-slot {
+  --tone: 255, 138, 106;
+  position: relative;
   display: grid;
-  gap: 5px;
-}
-
-.rv-head {
-  display: flex;
+  grid-template-columns: auto auto;
+  justify-content: center;
   align-items: center;
-  gap: 6px;
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: rgba(238, 242, 244, 0.8);
+  column-gap: 3px;
+  row-gap: 1px;
+  padding: 19px 3px 4px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
-.rv-head kbd {
-  min-width: 17px;
-  padding: 0 4px;
+.rv-slot.blue {
+  --tone: 111, 195, 255;
+}
+
+.rv-slot svg {
+  width: 22px;
+  height: 22px;
+}
+
+.rv-slot kbd {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  min-width: 13px;
+  padding: 0 3px;
   border-radius: 3px;
   background: #f3e6c8;
   color: #1a140e;
-  font: 800 10px/16px inherit;
-  letter-spacing: 0;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 13px;
   text-align: center;
   text-shadow: none;
 }
 
-.rv-head em {
-  margin-left: auto;
-  font-style: normal;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  color: rgba(238, 242, 244, 0.5);
+.rv-slot b {
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
 }
 
-.rv-g.full kbd,
-.rv-g.capped kbd,
-.rv-g.none kbd,
-.rv-g.off kbd {
+.rv-slot small {
+  grid-column: 1 / -1;
+  justify-self: center;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 12px;
+  white-space: nowrap;
+  color: rgb(var(--tone));
+}
+
+/* The quick key (X / V) uses this one now. */
+.rv-quick {
+  position: absolute;
+  right: 3px;
+  top: 3px;
+  min-width: 13px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: rgb(var(--tone));
+  color: #10141a;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 13px;
+  font-style: normal;
+  text-align: center;
+  text-shadow: none;
+}
+
+.rv-slot.ready {
+  background: rgba(var(--tone), 0.1);
+  box-shadow: inset 0 0 0 1px rgba(var(--tone), 0.45);
+}
+
+/* Carried, but it would do nothing now (health or shield full, bandage cap). */
+.rv-slot.idle svg,
+.rv-slot.idle small {
   opacity: 0.45;
 }
 
-.rv-items {
-  display: flex;
-  gap: 5px;
+/* None carried, or not on the ground yet. */
+.rv-slot.out,
+.rv-slot.off {
+  opacity: 0.35;
 }
 
-.rv-item {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 2px 7px 2px 3px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.rv-item svg {
-  width: 20px;
-  height: 20px;
-}
-
-.rv-item.out {
-  opacity: 0.3;
-}
-
-/* What the key would use now. */
-.rv-item.next {
-  background: rgba(255, 138, 106, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(255, 138, 106, 0.75);
-}
-
-.rv-g.blue .rv-item.next {
-  background: rgba(111, 195, 255, 0.15);
-  box-shadow: inset 0 0 0 1px rgba(111, 195, 255, 0.8);
-}
-
-.rv-item.using {
+.rv-slot.using {
+  background: rgba(var(--tone), 0.22);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--tone));
   animation: rv-using 0.7s ease-in-out infinite alternate;
 }
 
@@ -285,6 +305,58 @@
     filter: brightness(1);
   }
   to {
-    filter: brightness(1.5);
+    filter: brightness(1.4);
+  }
+}
+
+/* A key that did nothing: its slot shakes, the line above the card says why. */
+.rv-slot.nope {
+  animation: rv-nope 0.35s ease-out;
+}
+
+@keyframes rv-nope {
+  20% {
+    transform: translateX(-3px);
+  }
+  40% {
+    transform: translateX(3px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+.rv-say {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: rgba(12, 14, 18, 0.7);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+}
+
+.rv-say.show {
+  animation: rv-say 1.8s ease-out forwards;
+}
+
+@keyframes rv-say {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  10%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
   }
 }

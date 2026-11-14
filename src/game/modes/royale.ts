@@ -10,6 +10,7 @@ import { startInventory } from '../../sim/inventory';
 import { raycastLevel, rayHit } from '../../sim/raycast';
 import { hash01 } from '../../sim/gun';
 import { cancelUse, pickSupply, startUse, tickUse } from './royaleSupplies';
+import { KeyOutcome, SupplyKeys } from './royaleSupplyKeys';
 import {
   Buttons,
   SimEventKind,
@@ -85,6 +86,10 @@ export class RoyaleMode extends BrawlMode {
   /** A fighter started using a supply, and finished it (v4 M37 playtest). */
   onSupplyStart: ((entity: number, kind: number) => void) | null = null;
   onSupplyDone: ((entity: number, kind: number) => void) | null = null;
+  /** The player's supply key did nothing: which supply (pair), and why (`Refusal`). */
+  onSupplyRefused: ((kind: number, pair: boolean, reason: number) => void) | null = null;
+  /** The player's supply keys (br-supplies). */
+  private readonly supplyKeys = new SupplyKeys();
   /** Fighters left at which the HUD calls it out (once each). */
   onMilestone: ((alive: number) => void) | null = null;
   private bots: RoyaleBots | null = null;
@@ -138,6 +143,7 @@ export class RoyaleMode extends BrawlMode {
     this.endTick = world.tick + secondsToTicks(3600);
     this.startTick = world.tick;
     this.scores.length = 0;
+    this.supplyKeys.reset();
     this.version++;
     const fighters = this.fighters(session);
     this.alive = fighters.length;
@@ -167,6 +173,7 @@ export class RoyaleMode extends BrawlMode {
       startInventory(ent, world.config, world.config.rules.royaleStartReserve);
       ent.invulnerable = true;
       this.usePrev[e] = false;
+      this.buttonsPrev[e] = 0;
       // Bots jump at rolled times toward a rolled place; the player when it walks off.
       const place = places[Math.floor(hash01(this.seed, e, 21) * places.length)];
       const a = hash01(this.seed, e, 22) * Math.PI * 2;
@@ -299,9 +306,10 @@ export class RoyaleMode extends BrawlMode {
   }
 
   /**
-   * Bandages, medkits, shield cells and batteries (v4 M37 playtest): the player's heal and
-   * shield keys start one; a bot uses one once nobody has hit it for a while and it has not
-   * fired. Firing, switching weapons or another supply key cancels a use.
+   * Bandages, medkits, shield cells and batteries (v4 M37 playtest): the player's keys start
+   * one (br-supplies: one key per supply plus quick heal / quick shield, see SupplyKeys); a bot
+   * uses one once nobody has hit it for a while and it has not fired. Firing or switching
+   * weapons cancels a use.
    */
   private useSupplies(session: Session, ent: EntityState, e: number): void {
     const { world } = session;
@@ -312,27 +320,35 @@ export class RoyaleMode extends BrawlMode {
     const before = this.buttonsPrev[e] ?? 0;
     const pressed = buttons & ~before;
     this.buttonsPrev[e] = buttons;
+    const human = e === 0 && this.humanSeat;
     if (ent.useItem >= 0) {
       // The weapon bits ride on every command: a new choice is a change of them.
       const asked = ((buttons & WEAPON_SELECT_MASK) >> 6) - 1;
       const switched = (buttons & WEAPON_SELECT_MASK) !== (before & WEAPON_SELECT_MASK);
       const cancel =
         (buttons & Buttons.fire) !== 0 ||
-        (pressed & (Buttons.heal | Buttons.shieldUp)) !== 0 ||
+        (!human && (pressed & (Buttons.heal | Buttons.shieldUp)) !== 0) ||
         (switched && asked >= 0 && asked !== ent.slot);
       if (cancel) {
         cancelUse(ent, config);
+        if (human) this.supplyKeys.cancelled();
         return;
       }
+      if (human && this.playerKeys(ent, e, this.supplyKeys.during(ent, buttons, before, config)))
+        return;
       const done = tickUse(ent, config);
-      if (done >= 0) this.onSupplyDone?.(e, done);
+      if (done >= 0) {
+        if (human) this.supplyKeys.finished();
+        this.onSupplyDone?.(e, done);
+      }
+      return;
+    }
+    if (human) {
+      this.playerKeys(ent, e, this.supplyKeys.idle(ent, buttons, before, config));
       return;
     }
     let k = -1;
-    if (e === 0 && this.humanSeat) {
-      if (pressed & Buttons.heal) k = pickSupply(ent, false, config.rules, maxHp);
-      else if (pressed & Buttons.shieldUp) k = pickSupply(ent, true, config.rules, maxHp);
-    } else if (
+    if (
       (buttons & Buttons.fire) === 0 &&
       // Not outside the zone: it runs in first (bot milestone: healing out there cost lives).
       !this.zone.outside(ent.pos.x, ent.pos.z) &&
@@ -346,6 +362,15 @@ export class RoyaleMode extends BrawlMode {
       if (k < 0) k = pickSupply(ent, true, config.rules, maxHp);
     }
     if (startUse(ent, k, config.rules, maxHp)) this.onSupplyStart?.(e, k);
+  }
+
+  /** Reports what the player's supply keys did; true when the use running changed. */
+  private playerKeys(ent: EntityState, e: number, outcome: number): boolean {
+    const keys = this.supplyKeys;
+    if (outcome === KeyOutcome.start) this.onSupplyStart?.(e, keys.kind);
+    else if (outcome === KeyOutcome.refuse)
+      this.onSupplyRefused?.(keys.kind, keys.group, keys.reason);
+    return outcome === KeyOutcome.start || outcome === KeyOutcome.cancel || ent.useItem < 0;
   }
 
   /**

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { defaultConfig } from '../sim/config';
 import type { EntityState } from '../sim/types';
-import { Supply } from '../game/modes/royaleSupplies';
-import { segmentFill, supplyGroup } from './royaleVitals';
+import { Refusal, Supply } from '../game/modes/royaleSupplies';
+import { refusalText, segmentFill, supplyGain, supplySlots } from './royaleVitals';
 
 const rules = defaultConfig.rules;
 const maxHp = defaultConfig.weapon.maxHp;
@@ -12,30 +12,51 @@ function fighter(hp: number, shield: number, supplies: number[]): EntityState {
 }
 
 describe('Battle Royale vitals card', () => {
-  it('each key shows its two supplies and the one it would use now', () => {
-    const e = fighter(40, 30, [2, 1, 3, 1]);
-    const heal = supplyGroup(e, false, rules, maxHp);
-    expect(heal.kinds).toEqual([Supply.bandage, Supply.medkit]);
-    expect(heal.counts).toEqual([2, 1]);
-    // 60 missing: the medkit.
-    expect(heal).toMatchObject({ picks: Supply.medkit, state: 'ready' });
-    const shield = supplyGroup(e, true, rules, maxHp);
-    expect(shield.counts).toEqual([3, 1]);
-    // 70 missing: the battery.
-    expect(shield).toMatchObject({ picks: Supply.battery, state: 'ready' });
+  it('shows four slots with their counts and tags the ones the quick keys would use', () => {
+    const slots = supplySlots(fighter(40, 30, [2, 1, 3, 1]), rules, maxHp);
+    expect(slots.map((s) => s.kind)).toEqual([
+      Supply.bandage,
+      Supply.medkit,
+      Supply.cell,
+      Supply.battery,
+    ]);
+    expect(slots.map((s) => s.count)).toEqual([2, 1, 3, 1]);
+    expect(slots.every((s) => s.state === 'ready')).toBe(true);
+    // 60 health missing: quick heal takes the medkit; 70 shield missing: the battery.
+    expect(slots.map((s) => s.quick)).toEqual([false, true, false, true]);
     // A little missing: the small shield cell; above the bandage cap only the medkit helps.
-    const near = fighter(maxHp - 10, rules.royaleMaxShield - 10, [2, 1, 3, 1]);
-    expect(supplyGroup(near, false, rules, maxHp).picks).toBe(Supply.medkit);
-    expect(supplyGroup(near, true, rules, maxHp).picks).toBe(Supply.cell);
+    const near = supplySlots(
+      fighter(maxHp - 10, rules.royaleMaxShield - 10, [2, 1, 3, 1]),
+      rules,
+      maxHp,
+    );
+    expect(near.map((s) => s.quick)).toEqual([false, true, true, false]);
+    expect(near[0]!.state).toBe('idle');
   });
 
-  it('says why a key does nothing: full, only bandages at their cap, nothing carried', () => {
-    expect(supplyGroup(fighter(maxHp, 0, [2, 1, 0, 0]), false, rules, maxHp).state).toBe('full');
-    expect(supplyGroup(fighter(maxHp, 0, [2, 1, 0, 0]), true, rules, maxHp).state).toBe('none');
-    const capped = fighter(rules.royaleBandageCap, 0, [3, 0, 0, 0]);
-    expect(supplyGroup(capped, false, rules, maxHp)).toMatchObject({ picks: -1, state: 'capped' });
-    const full = fighter(50, rules.royaleMaxShield, [0, 0, 2, 0]);
-    expect(supplyGroup(full, true, rules, maxHp).state).toBe('full');
+  it('dims a slot that would do nothing and greys one that is not carried', () => {
+    const full = supplySlots(fighter(maxHp, rules.royaleMaxShield, [2, 0, 1, 0]), rules, maxHp);
+    expect(full.map((s) => s.state)).toEqual(['idle', 'out', 'idle', 'out']);
+    expect(full.some((s) => s.quick)).toBe(false);
+    const capped = supplySlots(fighter(rules.royaleBandageCap, 0, [3, 0, 0, 0]), rules, maxHp);
+    expect(capped[0]).toMatchObject({ state: 'idle', quick: false });
+  });
+
+  it('says what each supply gives and why a key did nothing', () => {
+    expect([0, 1, 2, 3].map((k) => supplyGain(k, rules))).toEqual([
+      `+${rules.royaleBandage} to ${rules.royaleBandageCap}`,
+      `+${rules.royaleMedkit}`,
+      `+${rules.royaleShieldCell}`,
+      `+${rules.royaleBattery}`,
+    ]);
+    expect(refusalText(Supply.medkit, false, Refusal.none, rules)).toBe('No medkits');
+    expect(refusalText(Supply.cell, true, Refusal.none, rules)).toBe('No shields');
+    expect(refusalText(Supply.bandage, true, Refusal.none, rules)).toBe('No heals');
+    expect(refusalText(Supply.bandage, false, Refusal.hpFull, rules)).toBe('Health is full');
+    expect(refusalText(Supply.bandage, false, Refusal.capped, rules)).toContain(
+      `up to ${rules.royaleBandageCap}`,
+    );
+    expect(refusalText(Supply.battery, false, Refusal.shieldFull, rules)).toBe('Shield is full');
   });
 
   it('fills the shield segment by segment, one cell each', () => {

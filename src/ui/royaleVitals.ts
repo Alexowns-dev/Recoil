@@ -1,39 +1,65 @@
 import './royaleVitals.css';
 import type { RulesConfig } from '../sim/config';
 import type { EntityState } from '../sim/types';
-import { pickSupply, Supply, SUPPLY_NAMES } from '../game/modes/royaleSupplies';
+import {
+  pickSupply,
+  refusalOf,
+  Refusal,
+  Supply,
+  SUPPLY_KINDS,
+  SUPPLY_NAMES,
+} from '../game/modes/royaleSupplies';
 import { SUPPLY_ICONS } from './supplyIcons';
 
-/** What one supply key (heal or shield) does right now. */
-export interface SupplyGroup {
-  /** The small and the big supply of the group, and how many of each are carried. */
-  kinds: readonly [number, number];
-  counts: readonly [number, number];
-  /** The supply the key would use now (-1: none). */
-  picks: number;
-  /**
-   * ready: the key uses `picks`; full: health or shield is full; capped: only bandages are
-   * left and health is at their cap; none: nothing of the group carried.
-   */
-  state: 'ready' | 'full' | 'capped' | 'none';
+/** One supply slot as the HUD shows it (br-supplies: one key per supply). */
+export interface SupplySlot {
+  kind: number;
+  count: number;
+  /** ready: its key uses it now; idle: carried but it would do nothing; out: none carried. */
+  state: 'ready' | 'idle' | 'out';
+  /** The quick heal (or quick shield) key would use this one now. */
+  quick: boolean;
 }
 
-/** The heal group (`shield` false) or the shield group of `e`, as the HUD shows it. */
-export function supplyGroup(
+/** The four supply slots of `e`: bandage, medkit, shield cell, battery. */
+export function supplySlots(
   e: Readonly<EntityState>,
-  shield: boolean,
   rules: RulesConfig,
   maxHp: number,
-): SupplyGroup {
-  const kinds = shield
-    ? ([Supply.cell, Supply.battery] as const)
-    : ([Supply.bandage, Supply.medkit] as const);
-  const counts = [e.supplies[kinds[0]] ?? 0, e.supplies[kinds[1]] ?? 0] as const;
-  const picks = pickSupply(e as EntityState, shield, rules, maxHp);
-  const full = shield ? e.shield >= rules.royaleMaxShield : e.hp >= maxHp;
-  const state =
-    counts[0] + counts[1] === 0 ? 'none' : picks >= 0 ? 'ready' : full ? 'full' : 'capped';
-  return { kinds, counts, picks, state };
+): SupplySlot[] {
+  const me = e as EntityState;
+  const heal = pickSupply(me, false, rules, maxHp);
+  const shield = pickSupply(me, true, rules, maxHp);
+  const slots: SupplySlot[] = [];
+  for (let kind = 0; kind < SUPPLY_KINDS; kind++) {
+    const count = e.supplies[kind] ?? 0;
+    const state = count <= 0 ? 'out' : refusalOf(me, kind, rules, maxHp) < 0 ? 'ready' : 'idle';
+    slots.push({ kind, count, state, quick: kind === heal || kind === shield });
+  }
+  return slots;
+}
+
+/** What a supply gives, short: "+20 to 75", "+100", "+25", "+50". */
+export function supplyGain(kind: number, rules: RulesConfig): string {
+  if (kind === Supply.bandage) return `+${rules.royaleBandage} to ${rules.royaleBandageCap}`;
+  if (kind === Supply.medkit) return `+${rules.royaleMedkit}`;
+  return `+${kind === Supply.cell ? rules.royaleShieldCell : rules.royaleBattery}`;
+}
+
+const NONE_OF = ['No bandages', 'No medkits', 'No shield cells', 'No batteries'] as const;
+
+/** Why a supply key did nothing, in words (`pair`: a quick key, for its whole pair). */
+export function refusalText(
+  kind: number,
+  pair: boolean,
+  reason: number,
+  rules: RulesConfig,
+): string {
+  if (reason === Refusal.none)
+    return pair ? (kind >= Supply.cell ? 'No shields' : 'No heals') : (NONE_OF[kind] ?? '');
+  if (reason === Refusal.hpFull) return 'Health is full';
+  if (reason === Refusal.capped) return `Bandages heal only up to ${rules.royaleBandageCap}`;
+  return 'Shield is full';
 }
 
 /** Share 0..1 of shield segment `i` (each holds one shield cell's worth). */
@@ -50,13 +76,16 @@ function same(state: number[], i: number, v: number): boolean {
 
 /**
  * The Battle Royale vitals card (HUD milestone, bottom left): the shield in segments of one
- * cell each over the health bar, then the two supply keys, each with what it carries and
- * what it would use now. Hits flash the bar they hit; a broken shield cracks. The DOM is
- * touched only when a shown number changed.
+ * cell each over the health bar, then the four supply slots (br-supplies), each with its
+ * key, count and what it gives; the quick heal and quick shield keys tag the slot they would
+ * use. Hits flash the bar they hit; a broken shield cracks; a refused key shakes its slot
+ * and says why. The DOM is touched only when a shown number changed.
  */
 export class RoyaleVitals {
-  healKey = '5';
-  shieldKey = '6';
+  /** Key labels: one per supply, then the quick heal and quick shield keys. */
+  itemKeys: string[] = ['5', '6', '7', '8'];
+  healKey = 'X';
+  shieldKey = 'V';
   private readonly root: HTMLDivElement;
   private readonly shieldRow: HTMLElement;
   private readonly hpRow: HTMLElement;
@@ -66,8 +95,8 @@ export class RoyaleVitals {
   private readonly hpGhost: HTMLElement;
   private readonly shieldValue: HTMLElement;
   private readonly hpValue: HTMLElement;
-  private readonly heal: HTMLElement;
-  private readonly shield: HTMLElement;
+  private readonly slotBox: HTMLElement;
+  private readonly say: HTMLElement;
   private readonly state: number[] = new Array<number>(12).fill(NaN);
   private shownHp = -1;
   private shownShield = -1;
@@ -78,7 +107,7 @@ export class RoyaleVitals {
     this.root.innerHTML = `
       <div class="rv-row rv-shield"><span class="rv-icon"><svg viewBox="0 0 24 24"><path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/></svg></span><div class="rv-segs"></div><b class="rv-num">0</b></div>
       <div class="rv-row rv-hp"><span class="rv-icon"><svg viewBox="0 0 24 24"><path d="M9.5 3h5v6.5H21v5h-6.5V21h-5v-6.5H3v-5h6.5z"/></svg></span><div class="rv-bar"><i class="rv-ghost"></i><i class="rv-fill"></i></div><b class="rv-num">100</b></div>
-      <div class="rv-keys"><div class="rv-g"></div><div class="rv-g"></div></div>`;
+      <div class="rv-slots"></div><div class="rv-say"></div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLElement => this.root.querySelector(c) as HTMLElement;
     this.shieldRow = q('.rv-shield');
@@ -88,10 +117,8 @@ export class RoyaleVitals {
     this.hpGhost = q('.rv-ghost');
     this.shieldValue = q('.rv-shield .rv-num');
     this.hpValue = q('.rv-hp .rv-num');
-    [this.heal, this.shield] = this.root.querySelectorAll<HTMLElement>('.rv-g') as unknown as [
-      HTMLElement,
-      HTMLElement,
-    ];
+    this.slotBox = q('.rv-slots');
+    this.say = q('.rv-say');
   }
 
   /** `on`: alive and on the ground (supplies only count there; hidden while out). */
@@ -107,8 +134,19 @@ export class RoyaleVitals {
     unchanged = same(st, 3, shield) && unchanged;
     for (let k = 0; k < 4; k++) unchanged = same(st, 4 + k, me.supplies[k] ?? 0) && unchanged;
     if (unchanged) return;
-    this.group(this.heal, supplyGroup(me, false, rules, maxHp), this.healKey, 'Heal', me, on);
-    this.group(this.shield, supplyGroup(me, true, rules, maxHp), this.shieldKey, 'Shield', me, on);
+    this.slots(supplySlots(me, rules, maxHp), me, on, rules);
+  }
+
+  /** A supply key did nothing: its slot (or both of its pair) shakes and a line says why. */
+  refuse(kind: number, pair: boolean, reason: number, rules: RulesConfig): void {
+    this.say.textContent = refusalText(kind, pair, reason, rules);
+    restart(this.say, 'show');
+    const first = pair ? (kind >= Supply.cell ? Supply.cell : Supply.bandage) : kind;
+    const last = pair ? first + 1 : kind;
+    for (let k = first; k <= last; k++) {
+      const el = this.slotBox.children[k] as HTMLElement | undefined;
+      if (el) restart(el, 'nope');
+    }
   }
 
   private updateBars(
@@ -160,31 +198,28 @@ export class RoyaleVitals {
     this.state[8] = k;
   }
 
-  private group(
-    el: HTMLElement,
-    g: SupplyGroup,
-    key: string,
-    label: string,
+  /** The four slots: key, quick-key tag, icon, count, what it gives; dim when it would not help. */
+  private slots(
+    slots: readonly SupplySlot[],
     me: Readonly<EntityState>,
     on: boolean,
+    rules: RulesConfig,
   ): void {
-    const using = on && (me.useItem === g.kinds[0] || me.useItem === g.kinds[1]);
-    const note =
-      g.state === 'full' ? 'Full' : g.state === 'capped' ? 'Max' : g.state === 'none' ? 'None' : '';
-    let items = '';
-    for (let i = 0; i < 2; i++) {
-      const kind = g.kinds[i] as number;
-      const n = g.counts[i] as number;
-      const cls = `rv-item${n > 0 ? '' : ' out'}${on && g.picks === kind ? ' next' : ''}${me.useItem === kind ? ' using' : ''}`;
-      items += `<span class="${cls}" title="${SUPPLY_NAMES[kind] ?? ''}">${SUPPLY_ICONS[kind] ?? ''}<b>${n}</b></span>`;
+    let html = '';
+    for (const slot of slots) {
+      const k = slot.kind;
+      const blue = k >= Supply.cell;
+      const quick = on && slot.quick ? (blue ? this.shieldKey : this.healKey) : '';
+      const tag = quick ? `<i class="rv-quick">${quick}</i>` : '';
+      const cls = `rv-slot${blue ? ' blue' : ''} ${on ? slot.state : 'off'}${me.useItem === k ? ' using' : ''}`;
+      html += `<span class="${cls}" title="${SUPPLY_NAMES[k] ?? ''}"><kbd>${this.itemKeys[k] ?? ''}</kbd>${tag}${SUPPLY_ICONS[k] ?? ''}<b>${slot.count}</b><small>${supplyGain(k, rules)}</small></span>`;
     }
-    el.className = `rv-g ${g.kinds[0] === Supply.cell ? 'blue ' : ''}${g.state}${using ? ' using' : ''}${on ? '' : ' off'}`;
-    el.innerHTML = `<span class="rv-head"><kbd>${key}</kbd>${label}${note ? `<em>${note}</em>` : ''}</span><span class="rv-items">${items}</span>`;
+    this.slotBox.innerHTML = html;
   }
 }
 
 function restart(el: HTMLElement, cls: string): void {
-  el.classList.remove('hurt', 'broke', 'gain');
+  el.classList.remove('hurt', 'broke', 'gain', 'nope', 'show');
   void el.offsetWidth;
   el.classList.add(cls);
 }

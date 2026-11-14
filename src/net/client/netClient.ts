@@ -10,6 +10,7 @@ import { EMPTY_CMD } from '../../sim/input';
 import { ENTITY_FIELDS, readEntity } from '../../sim/serialize';
 import { stepWorld } from '../../sim/step';
 import {
+  ONLINE_BUTTONS,
   SimEventKind,
   type EntityState,
   type InputCmd,
@@ -238,7 +239,8 @@ export class NetClient {
     this.prevPos.x = me.pos.x;
     this.prevPos.y = me.pos.y;
     this.prevPos.z = me.pos.z;
-    const copy = { ...cmd, tick };
+    // Battle Royale keys (pick up, supplies) mean nothing online and the server refuses them.
+    const copy = { ...cmd, tick, buttons: cmd.buttons & ONLINE_BUTTONS };
     this.pending.set(tick, copy);
     const viewTick = Math.max(-1, Math.floor(this.clock.tickAt(this.now()) - INTERP_TICKS));
     this.outbox.push([tick, copy.moveX, copy.moveZ, copy.yaw, copy.pitch, copy.buttons, viewTick]);

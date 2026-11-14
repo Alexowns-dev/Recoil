@@ -260,6 +260,24 @@ export function requestedWeapon(buttons: number): number {
 }
 
 /**
+ * Bits 12-14 of `buttons`: the Battle Royale supply whose own key is held + 1 (0: none),
+ * bandage, medkit, shield cell, battery (br-supplies: one key per item). Offline only.
+ */
+export const SUPPLY_SELECT_MASK = 7 << 12;
+
+export function selectSupplyBits(kind: number): number {
+  return ((kind + 1) & 7) << 12;
+}
+
+/** The supply a command's own item key asks for, or -1. */
+export function requestedSupply(buttons: number): number {
+  return ((buttons >> 12) & 7) - 1;
+}
+
+/** The buttons an online match knows (the Battle Royale ones stay offline). */
+export const ONLINE_BUTTONS = 511;
+
+/**
  * One tick of player input. All fields are integers so recordings are exact.
  * `moveX`: -1 left .. 1 right, `moveZ`: -1 back .. 1 forward.
  * `yaw`/`pitch`: quantized angles, see `input.ts`.

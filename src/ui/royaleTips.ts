@@ -26,6 +26,19 @@ function keysOf(b: Bindings, action: Action): string[] {
   return b[action].map(keyLabel);
 }
 
+/** The first bound key of each action, in order (an action without a key is left out). */
+function firstKeys(b: Bindings, actions: readonly Action[]): string[] {
+  const out: string[] = [];
+  for (const a of actions) if (b[a][0]) out.push(keyLabel(b[a][0]));
+  return out;
+}
+
+/** " X picks for you." for a quick key, empty when it has no key. */
+function quick(b: Bindings, action: 'heal' | 'shieldUp'): string {
+  const keys = keysOf(b, action);
+  return keys.length > 0 ? ` ${keys.join(' / ')} picks for you.` : '';
+}
+
 /**
  * The Battle Royale tips (HUD milestone): the keys that matter in this mode only, read from
  * the player's own bindings, with the numbers from the rules. Short enough to read while
@@ -47,18 +60,20 @@ export function royaleTips(b: Bindings, rules: RulesConfig): Tip[] {
       text: 'Walk over guns to take them. Swap your gun or open a chest.',
     },
     {
-      keys: keysOf(b, 'heal'),
+      keys: firstKeys(b, ['bandage', 'medkit']),
+      sep: ' ',
       icon: SUPPLY_ICONS[1],
       tone: 'heal',
       title: 'Heal',
-      text: `Bandage +${rules.royaleBandage} (up to ${rules.royaleBandageCap}), medkit +${rules.royaleMedkit}. Firing cancels.`,
+      text: `Bandage +${rules.royaleBandage} (up to ${rules.royaleBandageCap}), medkit +${rules.royaleMedkit}.${quick(b, 'heal')}`,
     },
     {
-      keys: keysOf(b, 'shieldUp'),
+      keys: firstKeys(b, ['shieldCell', 'battery']),
+      sep: ' ',
       icon: SUPPLY_ICONS[2],
       tone: 'shield',
       title: 'Shield',
-      text: `Cell +${rules.royaleShieldCell}, battery +${rules.royaleBattery}, up to ${rules.royaleMaxShield}. It takes hits first.`,
+      text: `Cell +${rules.royaleShieldCell}, battery +${rules.royaleBattery}, up to ${rules.royaleMaxShield}.${quick(b, 'shieldUp')}`,
     },
     {
       keys: guns,

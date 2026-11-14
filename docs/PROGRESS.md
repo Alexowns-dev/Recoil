@@ -39,7 +39,7 @@ Current state, decisions, known issues, next step. The full story milestone by m
   60-230 m sight, firing while closing in), Skyhaven (the new sky island), the map on M,
   furniture in every storey and props in the streets, a glide that banks and widens the view,
   a glass-panel HUD; glows no longer blow out to white. Since the second playtest: 40 bots,
-  supplies carried and used over time (5/X heal, 6/V shield, with first-person animations),
+  supplies carried and used over time (one key each, X/V pick for you; first-person animations),
   more shields, a harsher late zone, a smooth throw off the sky island, a smooth spectator
   camera, far islands and clouds on the horizon (camera reach 2400 m on the island), ammo and
   supply models, ground-colored dust, a chiptune victory jingle. `npm run royales`: 45 hard
@@ -77,6 +77,15 @@ Current state, decisions, known issues, next step. The full story milestone by m
   field thins out (talent at least +0.6 by the last three); low bots break off at once, sprint
   for cover, heal and shield up, and come back full (`src/bot/mend.ts`). `npm run royales`
   now also reports quick heals, the talent of the last 3 and hit rates early and late.
+- **Battle Royale supplies (branch `claude/br-supplies-17059b`, 2026-11-14), awaiting the
+  user's test:** one key per supply: 5 bandage (+20 up to 75), 6 medkit (+100), 7 shield cell
+  (+25), 8 battery (+50); X quick heal and V quick shield pick for you (big one when 50+ is
+  missing or the small one cannot help: the bots' rule, unchanged). Tap uses one, holding goes
+  on with the next while it helps, the same key again cancels, another key switches, firing or
+  a weapon key cancels. A key that would do nothing shakes its slot and says why ("Health is
+  full", "Bandages heal only up to 75", "Shield is full", "No medkits"). The vitals card shows
+  four slots (key, count, gain; X/V tag on the one the quick key would use; dim when it would
+  not help). Saved bindings move 5/6 over. Code: `royaleSupplyKeys.ts`, `ui/royaleVitals.ts`.
 - **Battle Royale map milestone (merged into main, 2026-11-14):** fighters
   start spread over Skyhaven, dealt anew each match (`src/game/modes/royaleStart.ts`; the player
   had always started in the same corner). A cover pass after the trees (`src/levels/royale/
@@ -87,9 +96,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   open ground with cover within 6 m 27 -> 60 % (between places 15 -> 51 %), exposed spots 63 ->
   15 %. Island 8840 -> 10463 boxes, bot graph 2396 -> 2419 waypoints, 7145 -> 6431 links.
 - **Battle Royale HUD (merged into main, 2026-11-14):** one vitals card
-  bottom left (shield in four segments of one cell each over the health bar; the heal and
-  shield keys as two groups with their counts and what they would use now, or Full / Max /
-  None); hits on a shield mark blue and split, spark blue, show blue damage numbers and have
+  bottom left (shield in four segments of one cell each over the health bar, then the supply
+  slots, see below); hits on a shield mark blue and split, spark blue, show blue damage numbers and have
   their own glassy sounds; a broken shield bursts into shards (own cue); your own shield has
   its own hit and break sounds. Key tips on the loading screen and the start card, off with
   "Don't show again" (setting `royaleTips`, back on in Settings > Controls). Code:
@@ -129,6 +137,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   already takes 3-5 dB there; a threat behind must not go missing), only highs (down to 4.5
   kHz). A full voice pool drops a new sound unless it is 1.5x louder than the quietest playing.
   Occlusion uses the level's static boxes only (gates and movers do not muffle).
+
+- **Battle Royale supplies (2026-11-14):** the user picked "one key per supply plus quick
+  keys" (like a hotbar) over a single smart key with a wheel. Unlike the hotbar it borrows from,
+  the key uses the item at once (no select-then-click: one step less in a fight). The quick
+  keys keep `pickSupply` unchanged so the bots behave the same (`npm run royales` seed 101
+  equal before and after apart from timing, `perf` fingerprints equal). The chosen supply
+  rides in `InputCmd.buttons` bits 12-14 (recordable); online clients now mask everything
+  above bit 8 (F, X, V made a command the server refused). No new sounds for a refused key:
+  `src/audio` belongs to another session at the moment.
 
 - **Bots tougher (2026-11-14):** the Battle Royale talent alone did not decide who lasted
   (talent-placement rank correlation 0.03 over 12 hard matches, 0.12 even with double spread;
@@ -299,6 +316,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Known issues
 
+- No favicon: real Chrome asks for `/favicon.ico`, gets a 404 and logs it as a console error,
+  so `e2e/sweep.spec.ts` (17 pages) fails with `PLAYWRIGHT_CHANNEL=chrome` (on main too).
+- A supply key held while another item key is pressed: the first in order wins (5 before 6),
+  the second press is not seen until the first is let go.
+
 - BR map milestone: building the island takes about 130-180 ms instead of 30 ms (cover pass
   with its walk checks; first visit in `gpuperf` 4.9-6.5 s, same range as before). The Skyfield
   runway and the beach strip by the water stay the most open ground (beach 41 % with cover
@@ -448,6 +470,9 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - Sound: the user listens (`?sounds=1`, rows "Slides in a run" and "Other players in 3D", then a
   Brawl and a Battle Royale with headphones; questions in the report). Merge
   `claude/audio-3d-810d15` on the user's word; client only (no protocol or sim change).
+
+- Battle Royale supplies: the user plays with 5-8 and X/V (test steps in the report). Merge
+  `claude/br-supplies-17059b` into `main` on the user's word (client only, nothing online).
 
 - Bots tougher: the user plays Battle Royale on Medium, Hard and Insane and a duel on Hard
   (questions in the report). Merge `claude/bots-tougher-da5b73` into `main` on the user's word;

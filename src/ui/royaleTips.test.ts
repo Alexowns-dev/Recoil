@@ -11,11 +11,15 @@ describe('Battle Royale tips', () => {
   it('show the player own keys and the numbers of the rules', () => {
     const b = cloneBindings(defaultBindings);
     b.heal = ['KeyG'];
+    b.medkit = ['KeyT', 'Digit9'];
     b.map = ['Tab'];
     const tips = royaleTips(b, rules);
     const byTitle = (t: string) => tips.find((x) => x.title === t)!;
-    expect(byTitle('Heal').keys).toEqual(['G']);
-    expect(byTitle('Shield').keys).toEqual(['6', 'V']);
+    // The item keys (the first of each), and the quick key in the sentence.
+    expect(byTitle('Heal').keys).toEqual(['5', 'T']);
+    expect(byTitle('Heal').text).toContain('G picks for you');
+    expect(byTitle('Shield').keys).toEqual(['7', '8']);
+    expect(byTitle('Shield').text).toContain('V picks for you');
     expect(byTitle('Loot').keys).toEqual(['F']);
     expect(byTitle('Map').keys).toEqual(['Tab']);
     expect(byTitle('Guns').keys).toEqual(['1', '2', '3']);
@@ -23,7 +27,7 @@ describe('Battle Royale tips', () => {
     expect(byTitle('Heal').text).toContain(`medkit +${rules.royaleMedkit}`);
     expect(byTitle('Shield').text).toContain(`up to ${rules.royaleMaxShield}`);
     const html = tipsHtml(tips);
-    expect(html).toContain('<kbd>6</kbd><i>/</i><kbd>V</kbd>');
+    expect(html).toContain('<kbd>7</kbd><kbd>8</kbd>');
     expect(html).toContain('<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd>');
     expect(html).toContain('data-tips-off');
   });
