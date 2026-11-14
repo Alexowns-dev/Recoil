@@ -69,81 +69,52 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
   return cards.join('');
 }
 
-interface ModeCard {
+/** The game modes: a row of buttons on the Play page (until 2026-11-14 in a picker). */
+export const MODE_CARDS: readonly {
   mode: MenuMode;
   name: string;
+  /** The label in the mode row. */
+  short: string;
   text: string;
   color: string;
-  /** Short badge in the tile's corner. */
-  tag: string;
-  /** The map picture behind the tile (mapThumbs id); Practice draws its own. */
-  pic: string | null;
-  /** 24×24 SVG path of the tile's small mark. */
-  glyph: string;
-}
-
-/** The game modes, shown as tiles on the Play page (until 2026-11-14 in a picker). */
-export const MODE_CARDS: readonly ModeCard[] = [
-  {
-    mode: 'duel',
-    name: 'Duel',
-    text: '1 vs 1 against a bot',
-    color: '#ffc94a',
-    tag: '1v1',
-    pic: 'duel-1',
-    glyph: 'M2 12h7M6 8l4 4-4 4M22 12h-7M18 8l-4 4 4 4',
-  },
+}[] = [
+  { mode: 'duel', name: 'Duel', short: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
   {
     mode: 'brawl',
     name: 'Brawl',
+    short: 'Brawl',
     text: 'Free for all · first to 20',
     color: '#ff6a3d',
-    tag: 'FFA',
-    pic: 'foundry',
-    glyph: 'M12 2l2.4 6.2L21 7l-4.2 5L21 17l-6.6-1.2L12 22l-2.4-6.2L3 17l4.2-5L3 7l6.6 1.2z',
   },
   {
     mode: 'tdm',
     name: 'Team Deathmatch',
-    text: '4 vs 4 · first to 50',
+    short: 'TDM',
+    text: 'Team Deathmatch · 4 vs 4 · first to 50',
     color: '#5fb4ff',
-    tag: '4v4',
-    pic: 'freighter',
-    glyph: 'M3 4h7v7c0 4-3.5 6-3.5 6S3 15 3 11zM14 4h7v7c0 4-3.5 6-3.5 6S14 15 14 11z',
   },
   {
     mode: 'royale',
     name: 'Battle Royale',
+    short: 'Royale',
     text: 'You + 44 bots · last one standing',
     color: '#c58cff',
-    tag: '45',
-    pic: 'royale',
-    glyph: 'M3 18h18l-2-10-4.5 4L12 5l-2.5 7L5 8z',
   },
   {
     mode: 'practice',
     name: 'Practice',
+    short: 'Practice',
     text: 'Playground · time trials · aim',
     color: '#8fe07a',
-    tag: 'Solo',
-    pic: null,
-    glyph: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
   },
 ];
 
-/** The mode tiles of the Play page: picture, mark, name, one line, badge. */
-export function modeTiles(thumbs: ReadonlyMap<string, string>): string {
-  return MODE_CARDS.map((m) => {
-    const pic = m.pic
-      ? `<img class="mode-pic" alt="" src="${thumbs.get(m.pic) ?? ''}">`
-      : '<span class="mode-pic drawn" aria-hidden="true"></span>';
-    return `<button class="mode-tile" data-mode="${m.mode}" style="--mode:${m.color}" aria-pressed="false">
-        ${pic}
-        <span class="mode-glyph" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${m.glyph}"/></svg></span>
-        <span class="mode-copy"><b>${m.name}</b><small>${m.text}</small></span>
-        <i class="mode-tag">${m.tag}</i>
-      </button>`;
-  }).join('');
+/** The mode row of the Play page: one small button per mode, its color under the chosen. */
+export function modeSwitch(): string {
+  return MODE_CARDS.map(
+    (m) =>
+      `<button class="mode-tab" data-mode="${m.mode}" style="--mode:${m.color}" title="${m.name}" aria-pressed="false">${m.short}</button>`,
+  ).join('');
 }
 
 export function practicePane(records: RecordStore): string {

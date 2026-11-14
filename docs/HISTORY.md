@@ -2260,3 +2260,10 @@ of the dark Plaza behind Battle Royale; nothing about the game may change notice
   and clips green on a rerun, the 10 solo specs green one by one. `smoke` fails only on the
   missing favicon (404, as on main); one online-menu spec timed out under parallel load and
   passed alone.
+- User feedback on the tiles ("zu viel mit den Tabs ganz links, vorher war es besser"); from
+  three sketches the user picked the slim row: back to the one slim column, its first card
+  holds the five modes as a segmented row (Duel, Brawl, TDM, Royale, Practice; the chosen one
+  raised with a short line in its color, the card's left edge in that color) and the mode line
+  with the round length below. Left/right walk the modes. Map card, difficulty and Play as
+  before the glow-up. `modeTiles` and the tile CSS are gone. check 745 green, build green; e2e
+  menus, sweep, arenaPool, duel, brawl, tdm, royale, online, legal: 57 green.

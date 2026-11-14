@@ -89,9 +89,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   "Don't show again" (setting `royaleTips`, back on in Settings > Controls). Code:
   `ui/royaleVitals.ts`, `ui/royaleTips.ts`, `ui/shieldHits.css`, `audio/shieldSounds.ts`.
 - **Main menu glow-up (2026-11-14, merged into `main` with the graphics glow-up):** the
-  Play page shows the five modes as picture tiles (`menuParts.ts` `modeTiles`,
-  `menuModes.css`), map card, difficulty and Play next to them; Enter plays (Practice: the
-  Playground), up/down walk the tiles; pages fade in. Battle Royale shows a pre-rendered picture
+  slim lobby column of before; its first card holds the five modes as one row of small buttons
+  (`menuParts.ts` `modeSwitch`, `menuModes.css`; big picture tiles were too much for the user),
+  then map card, difficulty, Play; Enter plays (Practice: the Playground), left/right walk the
+  modes; pages fade in. Battle Royale shows a pre-rendered picture
   of the island drifting slowly (`menuIsland.ts`, `src/assets/menu/royale-backdrop.jpg`, made
   by `npm run thumbs`) instead of building the island in the menu. Settings: sections in each
   tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
@@ -116,8 +117,9 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   stays (faster first game). The capture opens the haze (fog 380-1100 m) and cuts the camera at
   1300 m: beyond it a fog-colored plane crossed the sky (the chunk artifact in the graphics
   notes). Enter plays unless a control reached with the keyboard takes it (inputs, links,
-  buttons), except the chosen mode tile and Play. The round length moved from the mode card to
-  the map line (the Play line got too long).
+  buttons), except the chosen mode and Play. The first version (picture tiles in their own
+  column) was rejected by the user: too much, the slim column was better; from three sketches
+  the user picked the mode row.
 
 - **BR map cover (2026-11-13):** cover is placed by a pass after the trees, each grid spot with
   its own seeded PRNG, so existing trees and buildings stay where they were and a change at one
@@ -258,10 +260,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
   to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
   for comparisons here. Nobody has played the new cover yet: bot matches only.
-- Menu glow-up: the island picture shows today's look; after the graphics branch lands run
-  `npm run thumbs -- <dev url> royale` again (also the map thumbnails). `mainMenu.ts` is 483
-  lines, `menuPreview.ts` 401, `menuModes.css` 317 (guideline 300). The old mode-picker rules in
-  `style.css` are dead. Mode tiles and the drift: nobody but me has looked at them.
+- Menu glow-up: the island backdrop was rendered again in the new look; the map thumbnails
+  still show the old one (`npm run thumbs -- <dev url>`). `mainMenu.ts` is 488
+  lines, `menuPreview.ts` 401 (guideline 300). The old mode-picker rules in
+  `style.css` are dead. The mode row and the drift: the user has only seen screenshots.
 - BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
   me). e2e against a dev server on another port than 5173 reaches the game server only with
   `VITE_KICKFLIP_SERVER=ws://localhost:8787` in the dev server's environment (`serverUrl.ts`
