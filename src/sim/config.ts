@@ -702,7 +702,9 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
   medium: {
     reaction: 0.48,
     // Bot milestone (moving targets now cost bots real accuracy): 5.5 -> 4.8 deg.
-    aimError: 4.8,
+    // bots-tougher (user: "won almost every time on medium, hard and insane, bots should hit
+    // more often"): aim error, tracking error and settle time about 12 % tighter on all three.
+    aimError: 4.2,
     turnRate: 230,
     fireCone: 3,
     aimHeight: 1.15,
@@ -713,7 +715,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMax: 14,
     trackLag: 0.12,
     readTime: 0.24,
-    trackJitter: 0.12,
+    trackJitter: 0.105,
     moveSpread: 0.3,
     slideChance: 0.002,
     weapons: [WeaponId.pistol, WeaponId.smg],
@@ -722,14 +724,15 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     overshoot: 0.25,
     tremor: 0.06,
     tactics: 0.45,
-    settle: 0.6,
+    settle: 0.52,
     aggression: 0.3,
     pressure: 0.1,
     fightSlide: 0.002,
   },
   hard: {
     reaction: 0.32,
-    aimError: 3.5,
+    // bots-tougher: 3.5 -> 3.1 deg, trackJitter 0.1 -> 0.088 s, settle 0.55 -> 0.48 s.
+    aimError: 3.1,
     turnRate: 380,
     fireCone: 2.5,
     aimHeight: 1.3,
@@ -740,7 +743,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMax: 13,
     trackLag: 0.08,
     readTime: 0.18,
-    trackJitter: 0.1,
+    trackJitter: 0.088,
     moveSpread: 0.25,
     slideChance: 0.004,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
@@ -750,7 +753,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tremor: 0.04,
     tactics: 0.75,
     // v3 M30 playtest (aim "like a god" now and then): settle 0.4 -> 0.55 s.
-    settle: 0.55,
+    settle: 0.48,
     aggression: 0.6,
     pressure: 0.25,
     fightSlide: 0.006,
@@ -761,7 +764,8 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     // v3 M31 playtest (movement and drive over aim): reaction 0.2 -> 0.18 s, aim error
     // 2.2 -> 2.6 deg, hops 0.025 -> 0.05, slides 0.006 -> 0.01.
     reaction: 0.18,
-    aimError: 2.6,
+    // bots-tougher: 2.6 -> 2.35 deg, trackJitter 0.08 -> 0.07 s, settle 0.4 -> 0.36 s.
+    aimError: 2.35,
     turnRate: 520,
     fireCone: 2,
     aimHeight: 1.66,
@@ -772,7 +776,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     rangeMax: 14,
     trackLag: 0.05,
     readTime: 0.13,
-    trackJitter: 0.08,
+    trackJitter: 0.07,
     moveSpread: 0.15,
     slideChance: 0.01,
     weapons: [WeaponId.pistol, WeaponId.sniper, WeaponId.smg],
@@ -782,7 +786,7 @@ export const botDifficulties: Record<BotLevel, BotDifficulty> = {
     tremor: 0.025,
     tactics: 1.0,
     // v3 M30 playtest: settle 0.28 -> 0.4 s.
-    settle: 0.4,
+    settle: 0.36,
     aggression: 0.9,
     pressure: 0.45,
     fightSlide: 0.012,
@@ -798,8 +802,9 @@ export const brawlInsane: BotDifficulty = {
   ...botDifficulties.insane,
   // v3 M31: kept about 10 % below the new Insane (was 0.22 s, 2.4 deg, settle 0.31 s).
   reaction: 0.2,
-  aimError: 2.85,
+  // bots-tougher: aim error 2.85 -> 2.6 deg, settle 0.44 -> 0.4 s (still ~10 % below Insane).
+  aimError: 2.6,
   turnRate: 470,
-  settle: 0.44,
+  settle: 0.4,
   tremor: 0.028,
 };
