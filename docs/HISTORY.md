@@ -2124,3 +2124,46 @@ best but rarer; decided 2026-11-13). Branch `bots-balance`.
 - Tests: `src/game/botAim.test.ts` (a strafing target is hit < 85 % as often, never hopeless;
   no streaks), BR gun factors in `royale.test.ts`. e2e green except `guidance` (3 tests), which
   fails on `main` too.
+
+## Battle Royale map: start spots and cover (2026-11-13)
+
+User request: players should start at different spots on the start platform; some areas of the
+map were too open and empty, so enemies were spotted and shot too easily; more details, cover,
+objects and varied areas for more tactical fights. Branch `claude/br-map-cover-b3ea2b`.
+
+- Start spots (`src/game/modes/royaleStart.ts`): every free spot on Skyhaven's top with 1.2 m
+  of floor around it and 3.2 m off the beacon, ordered farthest-first; a match takes the first n
+  and deals them by its seed. Before: a 7x7 grid, the player always in the same corner, and from
+  41 fighters one stood inside the beacon. Now at least 3.5 m between 45 fighters.
+- Measuring (`npm run royalecover`, new): walkable ground every 4 m; distance to cover (box at
+  least 1 m high, 0.9 m wide); share of spots 20-60 m and 60-150 m away that see a standing
+  fighter (eye to chest); share of 16 level sight lines past 100 m; a picture
+  (`artifacts/royale-cover.png`) and the most open 32 m squares.
+- Cover pass (`cover.ts`, `coverKit.ts`, `coverMap.ts`): every 8 m (jittered), where no cover
+  stands within 5.5 m, a piece suiting the ground (meadow: dry-stone walls, hedges, boulders,
+  fallen trunks with root plates, cottage ruins, round bales; autumn: autumn hedges; snow:
+  boulders, drifts, fallen pines, hunter's hides; beach: rowboats, driftwood, breakwaters; dunes:
+  sandstone arches and columns, sunken walls, covered carts; fields: bale stacks; concrete:
+  barriers, blast walls, crates, sandbags; paving: planters). Clearances see PROGRESS decisions.
+- Landmarks (`landmarks.ts`, `clearing.ts`): Shepherd's Rest (roofless cottage, half-fallen
+  barn, walled pen, well), Wreck Cove (a hull broken open on the sand, fallen mast, rowboat),
+  Sunken Caravan (sandstone gate, caravan yard walls, wagons, a stall), Frost Camp (two huts,
+  ice blocks round a fire, a snowcat, a radio mast); 4 loot spots each (one hard to reach).
+- Measured, before -> after. Open ground with cover within 6 m 27 -> 60 % (between places
+  15 -> 51 %, in places 40 -> 70 %; meadow 10 -> 52, snow 20 -> 46, beach 9 -> 41, dunes
+  18 -> 76, Hollow Fields 38 -> 73, Skyfield 20 -> 67); seen from 20-60 m 66 -> 50 %, from
+  60-150 m 33 -> 16 %; sight lines past 100 m 42 -> 27 %; exposed spots (no cover within 6 m,
+  seen by 40 %+) 63 -> 15 %. Boxes 8840 -> 10463, scenery +~600; bot graph 2396 -> 2419
+  waypoints, 7145 -> 6431 links (-10 %), 392 -> 408 loot spots, 21 -> 25 places.
+  `royales` 4 hard matches: length 5.4 -> 5.9 min, zone deaths 4.3 -> 3.3, kill distance median
+  24 -> 21 m (p25 17 -> 13), gunfights 5030 -> 5863, supplies used 488 -> 857, full-health
+  victims dead within 2 s 37 -> 27 %. `perf`: arena fingerprints unchanged, island
+  `db7692f0 k26` -> `a5d1da10 k10` (fewer kills in its 60 s Brawl); island ms/tick the same in
+  the quietest runs (0.763 -> 0.768; the machine was busy, runs varied 0.76-2.0). `gpuperf`:
+  draw calls per tour stop +0..+1 (max 71), first visit 6.5 -> 4.9-6.5 s, frame times the same.
+  Island build 30 -> 130-180 ms.
+- Tools: `gpuperf` tour stops faced north (the step's empty input reset the look): fixed, new
+  stops at the landmarks and open areas. Shared PNG writer `tools/png.ts`.
+- Tests: `royaleStart.test.ts`, `royaleCover.test.ts` (cover share, landmarks, graph whole),
+  box limit 9000 -> 11000, reachability timeout 20 s. e2e all green (duel.spec failed once and
+  passed on rerun, here and on the base commit).

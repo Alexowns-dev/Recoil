@@ -67,9 +67,18 @@ Current state, decisions, known issues, next step. The full story milestone by m
   guns fire 8 % slower, SMG 7 % less damage, gold half as common. `npm run botfight` (bot vs a
   standing/strafing/moving target) and fight statistics in `npm run royales`. Details and
   before/after numbers in HISTORY.
+- **Battle Royale map milestone (branch `claude/br-map-cover-b3ea2b`, 2026-11-13):** fighters
+  start spread over Skyhaven, dealt anew each match (`src/game/modes/royaleStart.ts`; the player
+  had always started in the same corner). A cover pass after the trees (`src/levels/royale/
+  cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulders, logs, ruins,
+  drifts, hides, boats, breakwaters, sandstone ruins, carts, bales, barriers, blast walls and
+  crates; four small new places (`landmarks.ts`): Shepherd's Rest, Wreck Cove, Sunken Caravan,
+  Frost Camp (25 places, 408 loot spots). `npm run royalecover` measures cover and sight lines:
+  open ground with cover within 6 m 27 -> 60 % (between places 15 -> 51 %), exposed spots 63 ->
+  15 %. Island 8840 -> 10463 boxes, bot graph 2396 -> 2419 waypoints, 7145 -> 6431 links.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 718 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 731 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
@@ -77,6 +86,16 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Decisions
 
+- **BR map cover (2026-11-13):** cover is placed by a pass after the trees, each grid spot with
+  its own seeded PRNG, so existing trees and buildings stay where they were and a change at one
+  spot moves no other. Pieces keep 1.5 m from anything built, 2.5 m from loot spots and nodes,
+  4 m from pads, off roads and 5 m from the coast, off the nav lattice points, and off walks of
+  the bot graph from and to place nodes (checked lazily: the full graph cost 150 ms). Inside the
+  places with little cover (port, farm, skyfield, ...) only real boxes keep them off; town,
+  plaza, mesa, castle, ring and pyramid were left alone. Cover pieces use material `wall` (low
+  tops on the ground; the reachability check skips them). Landmarks may take scattered trees
+  and boulders out of their footprint (soft reservations, `clearing.ts`). Start spots on the
+  sky island: the farthest-first order of free spots, dealt by the match seed.
 - **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()` (`?gfx=next`),
   classic stays the default until the user switches it. Surfaces: photo layers only where they
   read at least as well as the painted ones; floor tiles, tread plates and cladding stay painted
@@ -191,6 +210,12 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Known issues
 
+- BR map milestone: building the island takes about 130-180 ms instead of 30 ms (cover pass
+  with its walk checks; first visit in `gpuperf` 4.9-6.5 s, same range as before). The Skyfield
+  runway and the beach strip by the water stay the most open ground (beach 41 % with cover
+  within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
+  to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
+  for comparisons here. Nobody has played the new cover yet: bot matches only.
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
@@ -310,6 +335,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
 
 ## Next step
 
+- BR map milestone: user playtest of the new cover and start spots; merge the branch on the
+  user's word (island fingerprint changed: deploy client and server together).
 - Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
   after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
 - Bot milestone: user playtest of Battle Royale on Hard and Medium (questions in the report).
