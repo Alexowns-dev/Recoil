@@ -6,7 +6,7 @@ import { ARENAS } from '../src/levels/arenas';
  * The map pictures (v3 M31): renders every arena's real scene once and saves
  * `src/assets/thumbs/<id>.jpg`, which ship inside the game (src/ui/mapThumbs.ts). Since the
  * menu glow-up also the Battle Royale backdrop of the main menu (`royale`): a 1920×1080
- * picture (`src/assets/menu/royale-backdrop.jpg`) and a seamless video loop from the same
+ * picture (`src/assets/menu/royale-backdrop.jpg`, also the island's map card) and a seamless video loop from the same
  * view (`royale-loop.webm`, recorded in real time; `royale-loop` makes only the loop), both
  * shown by src/ui/menuIsland.ts. Needs the dev server: `npm run dev`, then
  * `npm run thumbs [base url] [id]` (default http://localhost:5173, every picture). Uses the
@@ -62,6 +62,9 @@ if (!only || only === 'royale' || only === 'royale-loop') {
   if (only !== 'royale-loop') {
     const url = await page.evaluate<string>(`window.__menuIsland(${view}, 1920, 1080)`);
     pictures.push([BACKDROP, bytesOf(url)]);
+    // The island's map card: the same view (the arenas' high corner view loses it in haze).
+    const card = await page.evaluate<string>(`window.__menuIsland(${view}, 640, 360)`);
+    pictures.push([`${OUT}/royale.jpg`, bytesOf(card)]);
   }
   const shape = JSON.stringify(LOOP_SHAPE);
   const loop = await page.evaluate<string>(`window.__menuIslandLoop(${view}, ${shape})`);

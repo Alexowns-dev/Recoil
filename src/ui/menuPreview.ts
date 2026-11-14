@@ -30,9 +30,10 @@ function prebakeLevel(level: LevelDef, texel: number): Promise<void> {
   return level.chunk ? prebakeChunks(level, texel) : prebakeArena(level, texel);
 }
 
-/** px of a map's preview picture (16:9), taken by `npm run thumbs`. */
-const THUMB_W = 480;
-const THUMB_H = 270;
+/** px of a map's preview picture (16:9), taken by `npm run thumbs`: sharp on the 320 px wide
+ * map card at the menu's 1.25 scale and on 2x screens. */
+const THUMB_W = 640;
+const THUMB_H = 360;
 
 /** ms of the dim between two arenas (the swap happens in its middle). */
 const SWAP_MS = 180;
