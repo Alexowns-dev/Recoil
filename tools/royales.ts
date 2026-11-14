@@ -3,15 +3,18 @@
  * 40 bots (ROYALE_BOTS) plus a bot in the player's seat, until one is left. Per match: how long it ran, how
  * the fighters went out (kills, zone, falls), guns picked up and supply drops taken, zone
  * phase at the end, and the sim + bot cost per tick. `npm run royales -- 6 hard` plays 6
- * matches with hard bots (default 4, hard).
+ * matches with hard bots (default 4, hard). Each bot gets its match talent (src/bot/talent.ts);
+ * `ROYALE_SPREAD=0` plays every bot at the bare level (the talents are still ranked).
  */
 import { performance } from 'node:perf_hooks';
 import { BrawlMatch } from '../src/game/brawlMatch';
 import { RoyaleMode } from '../src/game/modes/royale';
+import { royaleSkillOf, talentOf } from '../src/bot/talent';
 import { royale } from '../src/levels/royale';
 import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../src/sim/config';
 import { createInputCmd } from '../src/sim/input';
 import { FightStats } from './fightStats';
+import { SurvivalStats } from './survivalStats';
 
 /** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
 const BOTS = 44;
@@ -24,15 +27,30 @@ const rows: string[] = [];
 let totalSeconds = 0;
 let totalZone = 0;
 const fights = new FightStats();
+const survival = new SurvivalStats();
+const spread = Number(process.env.ROYALE_SPREAD ?? 1);
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
   let mode: RoyaleMode | null = null;
-  const match = new BrawlMatch(island, config, skill, BOTS, 101 + m, skill, (arena, seed) => {
-    mode = new RoyaleMode(arena, seed, config.rules);
-    mode.endOnPlayerDeath = false;
-    mode.humanSeat = false;
-    return mode;
-  });
+  const seed = 101 + m;
+  const talents = Array.from({ length: BOTS + 1 }, (_, e) => talentOf(seed, e));
+  const skillOf = royaleSkillOf(level, seed, spread);
+  const match = new BrawlMatch(
+    island,
+    config,
+    skill,
+    BOTS,
+    seed,
+    skillOf(0),
+    (arena, s) => {
+      mode = new RoyaleMode(arena, s, config.rules);
+      mode.endOnPlayerDeath = false;
+      mode.humanSeat = false;
+      return mode;
+    },
+    skillOf,
+  );
+  survival.start(BOTS + 1);
   const r = mode as unknown as RoyaleMode;
   const bots = Array.from({ length: BOTS + 1 }, (_, e) => match.botFor(e));
   r.onSupplyStart = () => {
@@ -60,8 +78,10 @@ for (let m = 0; m < matches; m++) {
     // The statistics are not part of the time per tick.
     fights.observe(match.session.world);
     fights.observePlans(bots);
+    survival.observe(match.session.world);
     ticks++;
   }
+  survival.finish(talents);
   const seconds = ticks / 60;
   totalSeconds += seconds;
   totalZone += outs.zone ?? 0;
@@ -90,3 +110,4 @@ console.log(
 );
 console.log(fights.report());
 console.log(fights.plans());
+console.log(survival.report());

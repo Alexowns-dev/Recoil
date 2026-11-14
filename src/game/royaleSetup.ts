@@ -16,6 +16,7 @@ import { keyLabel } from '../input/bindings';
 import { loadSettings } from './settings';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
+import { royaleSkillOf } from '../bot/talent';
 import { mapNameOf } from './clips';
 import type { ModeSetup } from './modeSetup';
 import { RoyaleMode } from './modes/royale';
@@ -53,6 +54,9 @@ export function createRoyaleSetup(
   const asked = Number(new URLSearchParams(window.location.search).get('bots'));
   const botCount = asked >= 1 && asked <= 60 ? Math.floor(asked) : ROYALE_BOTS;
   let royale: RoyaleMode | null = null;
+  // `&seed=<n>` plays a given match again (tests, bug reports).
+  const seed =
+    Number(new URLSearchParams(window.location.search).get('seed')) || (Math.random() * 1e9) >>> 0;
   const match = new BrawlMatch(
     level,
     config,
@@ -60,10 +64,12 @@ export function createRoyaleSetup(
     // one or two, not the crowd the Brawl's milder Insane is made for.
     botDifficulties[botLevel],
     botCount,
-    // `&seed=<n>` plays a given match again (tests, bug reports).
-    Number(new URLSearchParams(window.location.search).get('seed')) || (Math.random() * 1e9) >>> 0,
+    seed,
     undefined,
-    (arena, seed) => (royale = new RoyaleMode(arena, seed, config.rules)),
+    (arena, s) => (royale = new RoyaleMode(arena, s, config.rules)),
+    // Each bot a little better or worse than the level (bots-tougher: "the last 2-3 should
+    // mostly be the best"); the better ones live longer.
+    royaleSkillOf(botLevel, seed),
   );
   const mode = royale as unknown as RoyaleMode;
   // Tests (?test=1) reach the match itself, e.g. to lay loot in front of the camera.

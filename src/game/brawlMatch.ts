@@ -64,6 +64,8 @@ export class BrawlMatch {
     playerBot?: BotDifficulty,
     /** Another set of rules on the same match (Battle Royale, v4 M34). */
     mode?: (arena: DuelDef, seed: number) => BrawlMode,
+    /** Per entity: its own skill instead of `skill` (Battle Royale talent, bots-tougher). */
+    skillOf?: (entity: number) => BotDifficulty,
   ) {
     const arena = level.duel as DuelDef;
     this.mode = mode ? mode(arena, seed) : new BrawlMode(arena, seed);
@@ -71,7 +73,10 @@ export class BrawlMatch {
     config.movement.infiniteSlides = false; // slides cost charges in fights
     config.movement.hopFatigue = true; // endless bunny hops weaken
     this.session = new Session(level, config, this.mode, botCount);
-    for (let i = 0; i < botCount; i++) this.bots.push(new Bot(arena, skill, seed * 31 + i + 1));
+    for (let i = 0; i < botCount; i++) {
+      const own = skillOf ? skillOf(this.session.firstBot + i) : skill;
+      this.bots.push(new Bot(arena, own, seed * 31 + i + 1));
+    }
     this.playerBot = playerBot ? new Bot(arena, playerBot, seed * 31 + 999) : null;
     this.mode.onRespawn = (entity, yaw) => {
       this.botFor(entity)?.reset(yaw);
