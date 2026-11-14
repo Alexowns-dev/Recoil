@@ -1,4 +1,6 @@
 @import './menuLobby.css';
+@import './menuModes.css';
+@import './menuIsland.css';
 @import './menuSettings.css';
 @import './onlineMenu.css';
 @import './friendsMenu.css';
@@ -16,6 +18,21 @@
   --panel-line: rgba(236, 214, 182, 0.13);
   --ui-muted: #b4a491;
   --ui-raised: #2c241d;
+  /* Type scale and spacing (2026-11-14): every menu text uses one of these sizes. */
+  --fs-xs: 11px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 19px;
+  --fs-xl: 26px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
   color: var(--text);
   font-family: 'Segoe UI', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
@@ -295,7 +312,32 @@ body:has(> #boot) .duel-flow {
   border-top: 1px solid var(--panel-line);
 }
 
+/* Pages of the main menu fade in and rise a little (CSS only, re-runs on every open). */
+body:has(.main-menu) .menu-screen:not(.main-menu):not([hidden]) {
+  animation: page-fade 180ms ease-out both;
+}
+body:has(.main-menu) .menu-screen:not(.main-menu):not([hidden]) > * {
+  animation: page-rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-rise {
+  from {
+    transform: translateY(8px);
+  }
+}
+
+/* Keyboard focus: one clear ring on every menu control. */
+.menu-screen :is(.mm-tab, .menu-row, .lobby-card, .arena-card, .seg-button, .chip):focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .menu-screen,
   .menu-screen *,
   .duel-flow .flow-panel {
     animation: none !important;

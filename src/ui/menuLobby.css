@@ -109,13 +109,6 @@
   border-radius: 6px;
   padding: 6px 8px;
 }
-.mm .mode-pick::before {
-  width: 3px;
-  top: 16px;
-  bottom: 16px;
-  border-radius: 3px;
-  background: var(--mode, var(--gold));
-}
 .mm .map-pick {
   padding: 0 0 16px;
 }
@@ -225,21 +218,6 @@
   background: #3a2c1c;
   box-shadow: none;
 }
-.mm .mode-card {
-  border-color: var(--panel-line);
-  border-radius: 10px;
-  background: #2a211b;
-  box-shadow: none;
-}
-.mm .mode-card b {
-  font-family: inherit;
-  font-weight: 600;
-  letter-spacing: 0;
-  text-transform: none;
-}
-.mm .mode-card small {
-  color: var(--ui-muted);
-}
 .mm .lobby-practice .menu-row {
   background: rgba(33, 26, 21, 0.95);
   border-radius: 10px;
@@ -250,7 +228,6 @@
   color: var(--gold);
   box-shadow: none;
 }
-.mm .mode-pick,
 .mm .lobby-fight > *,
 .mm .lobby-practice > * {
   animation-duration: 220ms;

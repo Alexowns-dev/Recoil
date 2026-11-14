@@ -1,0 +1,46 @@
+/* Battle Royale backdrop of the main menu (menuIsland.ts): the island picture over the live
+   arena, drifting slowly like a camera flight. */
+
+.mm .mm-island {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: #1a1d20;
+  transition: opacity 420ms ease;
+}
+
+.mm .mm-island.on {
+  opacity: 1;
+}
+
+.mm .mm-island img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: 62% 55%;
+  animation: island-drift 70s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+
+.mm .mm-island.on img {
+  animation-play-state: running;
+}
+
+@keyframes island-drift {
+  from {
+    transform: scale(1.04) translate3d(1.2%, 0.6%, 0);
+  }
+  to {
+    transform: scale(1.13) translate3d(-1.6%, -0.8%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mm .mm-island img {
+    animation: none;
+    transform: scale(1.06);
+  }
+}

@@ -13,7 +13,6 @@ test('all arenas appear in duel and Brawl; hotel preview remains valid around it
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   for (const mode of ['duel', 'brawl']) {
-    await page.locator('[data-click="pick-mode"]').click();
     await page.locator(`button[data-mode="${mode}"]`).click();
     await page.locator('[data-click="pick-map"]').click();
     await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(8);

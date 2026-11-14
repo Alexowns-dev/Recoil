@@ -54,7 +54,6 @@ test('duel: the bot hunts the player and the score board works', async ({ page }
 test('main menu: arena and difficulty, then play (M21)', async ({ page }) => {
   await page.goto('/');
   // v2 M27 lobby: the mode picker, then the map picker (four arenas and Random).
-  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('.arena-name')).toHaveText('Plaza');
   await page.locator('[data-click="pick-map"]').click();

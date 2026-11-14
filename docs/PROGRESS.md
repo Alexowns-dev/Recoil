@@ -3,7 +3,7 @@
 Current state, decisions, known issues, next step. The full story milestone by milestone is in
 `docs/HISTORY.md` (read it only when the reason behind old code matters).
 
-## State (2026-11-13)
+## State (2026-11-14)
 
 - **Game:** desktop browser FPS, every shot moves you. Modes: playground, time trial with ghost
   (4 courses incl. Spire Run, Rooftops), aim training, duel vs bot, Brawl (free for all),
@@ -88,15 +88,36 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   its own hit and break sounds. Key tips on the loading screen and the start card, off with
   "Don't show again" (setting `royaleTips`, back on in Settings > Controls). Code:
   `ui/royaleVitals.ts`, `ui/royaleTips.ts`, `ui/shieldHits.css`, `audio/shieldSounds.ts`.
+- **Main menu glow-up (2026-11-14, merged into `main` with the graphics glow-up):** the
+  Play page shows the five modes as picture tiles (`menuParts.ts` `modeTiles`,
+  `menuModes.css`), map card, difficulty and Play next to them; Enter plays (Practice: the
+  Playground), up/down walk the tiles; pages fade in. Battle Royale shows a pre-rendered picture
+  of the island drifting slowly (`menuIsland.ts`, `src/assets/menu/royale-backdrop.jpg`, made
+  by `npm run thumbs`) instead of building the island in the menu. Settings: sections in each
+  tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
+  Pages moved to `menuScreens.ts`, navigation to `menuNav.ts`; `tools/menushots.ts` takes
+  1920×1080 menu pictures. Nothing in the game changed.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 743 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
   `artifacts/maustest.html`; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **Menu glow-up (2026-11-14):** the island is never built in the menu. Measured in the dev
+  menu: its scene build held the main thread 0.3 s (1.25 s when the menu started in Battle
+  Royale), a first visit's light bake kept the backdrop dim for ~15 s and the JS heap rose
+  ~115 MB meanwhile. A 1920×1080 picture (293 KB, own file, loaded in an idle moment) shows at
+  once; a CSS drift (70 s, scale 1.04-1.13) stands in for the camera flight; the live arena
+  behind it stops drawing while it is covered. The island's light bake in the background
+  stays (faster first game). The capture opens the haze (fog 380-1100 m) and cuts the camera at
+  1300 m: beyond it a fog-colored plane crossed the sky (the chunk artifact in the graphics
+  notes). Enter plays unless a control reached with the keyboard takes it (inputs, links,
+  buttons), except the chosen mode tile and Play. The round length moved from the mode card to
+  the map line (the Play line got too long).
 
 - **BR map cover (2026-11-13):** cover is placed by a pass after the trees, each grid spot with
   its own seeded PRNG, so existing trees and buildings stay where they were and a change at one
@@ -237,9 +258,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
   to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
   for comparisons here. Nobody has played the new cover yet: bot matches only.
+- Menu glow-up: the island picture shows today's look; after the graphics branch lands run
+  `npm run thumbs -- <dev url> royale` again (also the map thumbnails). `mainMenu.ts` is 483
+  lines, `menuPreview.ts` 401, `menuModes.css` 317 (guideline 300). The old mode-picker rules in
+  `style.css` are dead. Mode tiles and the drift: nobody but me has looked at them.
 - BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
-  me). e2e against a dev server on another port than 5173 cannot reach the game server
-  (`serverUrl.ts` maps only 5173/4173): online and friends tests need 5173.
+  me). e2e against a dev server on another port than 5173 reaches the game server only with
+  `VITE_KICKFLIP_SERVER=ws://localhost:8787` in the dev server's environment (`serverUrl.ts`
+  maps only 5173/4173). `smoke` fails on the missing favicon (404).
 
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
@@ -299,8 +325,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 - v3 M29: TDM is offline only. Going to the next match reloads the page (shaders compile
   again, ~1-2 s) and asks for a click to lock the mouse. Bots never climb onto the ship's
-  deck, the gantries or the wagons (their graph is ground only). `mainMenu.ts` is 380
-  lines (guideline 300). Real-GPU frame time on Freighter: user test.
+  deck, the gantries or the wagons (their graph is ground only). Real-GPU frame time on Freighter: user test.
 
 - v2 M26: the final kill cam online is untested end to end (the online e2e does not play
   a round to the end). It shows the killer with the local player's weapon skin. A round
@@ -364,8 +389,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
   go together, which deploy does). Then the user plays the new cover, start spots and HUD and
   listens to the shield sounds (`?sounds=1`, "Shields" and "Shield fight").
-- Glow-up (branch `glow-up`, menu on `claude/menu-glowup-0291de`): merge into `main` when the
-  user says so, then the user plays the island (laptop too). Open: wind in trees, plain trims.
+- Glow-up (graphics and menu) is merged into `main` (2026-11-14): deploy, then the user plays the
+  island (laptop too) and looks at the new Play page and settings. Open: wind in trees, plain trims.
   Later: the mech robots in the game, the stylized weapons; the user decides. The menu backdrop uses noon's sets for every arena.
 - Bot milestone: user playtest of Battle Royale on Hard and Medium (questions in the report).
   Bots and graphics are merged into `main` (2026-11-13): deploy client and server together.
