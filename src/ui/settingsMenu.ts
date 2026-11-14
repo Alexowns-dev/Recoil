@@ -10,17 +10,7 @@ import {
   rebind,
   type Action,
 } from '../input/bindings';
-import { MAX_FOV_H_DEG, MIN_FOV_H_DEG } from '../render/fov';
-import {
-  CROSSHAIR_GAP_RANGE,
-  CROSSHAIR_OPACITY_RANGE,
-  CROSSHAIR_SIZE_RANGE,
-  CROSSHAIR_THICKNESS_RANGE,
-  defaultSettings,
-  GUN_SENS_RANGE,
-  SENSITIVITY_RANGE,
-  type Settings,
-} from '../game/settings';
+import { defaultSettings, type Settings } from '../game/settings';
 import {
   applyCrosshair,
   CROSSHAIR_COLORS,
@@ -29,95 +19,22 @@ import {
   isCrosshairColor,
   isCrosshairStyle,
 } from './crosshair';
+import {
+  isNumberKey,
+  isToggleKey,
+  QUALITY_HINTS,
+  SECTIONS,
+  SLIDERS,
+  TAB_DETAILS,
+  TABS,
+  TOGGLES,
+  type NumberKey,
+  type SectionItem,
+  type Tab,
+} from './settingsSections';
 
 /** Shown at the bottom of the settings (M18). */
 const CREDITS = `RECOIL ${VERSION} · Game by Alexandros Gaitanidis`;
-
-type NumberKey =
-  | 'sensitivity'
-  | 'sensPistol'
-  | 'sensSniper'
-  | 'sensSmg'
-  | 'fovDeg'
-  | 'masterVolume'
-  | 'sfxVolume'
-  | 'crosshairSize'
-  | 'crosshairThickness'
-  | 'crosshairGap'
-  | 'crosshairOpacity';
-type ToggleKey =
-  | 'autoHop'
-  | 'doubleTapSprint'
-  | 'speedLines'
-  | 'speedFov'
-  | 'sprintFov'
-  | 'landingDip'
-  | 'viewBob'
-  | 'crosshairOutline'
-  | 'crosshairDynamic'
-  | 'dynamicRes'
-  | 'showFps'
-  | 'fullscreen'
-  | 'damageNumbers'
-  | 'minimap'
-  | 'royaleTips';
-
-type Tab = 'controls' | 'crosshair' | 'video' | 'audio';
-const TABS: [Tab, string][] = [
-  ['controls', 'Controls'],
-  ['crosshair', 'Crosshair'],
-  ['video', 'Video'],
-  ['audio', 'Audio'],
-];
-const TAB_DETAILS: Record<Tab, [string, string]> = {
-  controls: ['Mouse & movement', 'Fine-tune your aim and choose your key bindings.'],
-  crosshair: ['Your sight, your style', 'Preview your crosshair as you adjust it.'],
-  video: ['Display & performance', 'Choose your graphics quality and on-screen feedback.'],
-  audio: ['Sound mix', 'Balance the game audio to suit your setup.'],
-};
-
-const SLIDERS: [NumberKey, string, number, number, number, Tab][] = [
-  [
-    'sensitivity',
-    'Mouse sensitivity',
-    SENSITIVITY_RANGE[0],
-    SENSITIVITY_RANGE[1],
-    0.05,
-    'controls',
-  ],
-  ['sensPistol', 'Pistol sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
-  ['sensSmg', 'SMG sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
-  ['sensSniper', 'Sniper sensitivity', ...GUN_SENS_RANGE, 0.05, 'controls'],
-  ['fovDeg', 'Field of view', MIN_FOV_H_DEG, MAX_FOV_H_DEG, 1, 'video'],
-  ['masterVolume', 'Master volume', 0, 1, 0.01, 'audio'],
-  ['sfxVolume', 'Effects volume', 0, 1, 0.01, 'audio'],
-  ['crosshairSize', 'Line length', ...CROSSHAIR_SIZE_RANGE, 0.5, 'crosshair'],
-  ['crosshairThickness', 'Thickness', ...CROSSHAIR_THICKNESS_RANGE, 0.5, 'crosshair'],
-  ['crosshairGap', 'Gap', ...CROSSHAIR_GAP_RANGE, 0.5, 'crosshair'],
-  ['crosshairOpacity', 'Opacity', ...CROSSHAIR_OPACITY_RANGE, 0.05, 'crosshair'],
-];
-const TOGGLES: [ToggleKey, string, string, Tab][] = [
-  ['fullscreen', 'Fullscreen', 'Starting to play fills the screen', 'video'],
-  ['doubleTapSprint', 'Double-tap to sprint', 'Tap forward twice to sprint', 'controls'],
-  ['autoHop', 'Auto-hop', 'Hold jump to hop again on landing', 'controls'],
-  ['speedLines', 'Speed lines', 'Streaks at the edges at high speed', 'video'],
-  ['sprintFov', 'Sprint view', 'The view widens a little while sprinting', 'video'],
-  ['speedFov', 'Speed view', 'The view widens at very high speed', 'video'],
-  ['landingDip', 'Landing dip', 'The camera dips on hard landings', 'video'],
-  ['viewBob', 'View bob', 'The camera bobs while walking', 'video'],
-  ['crosshairOutline', 'Outline', 'A dark edge keeps it visible on bright ground', 'crosshair'],
-  ['crosshairDynamic', 'Dynamic', 'The lines open while the gun spreads', 'crosshair'],
-  ['damageNumbers', 'Damage numbers', 'Your hits show their damage over the target', 'crosshair'],
-  ['minimap', 'Minimap', 'Radar top left: teammates, enemies when they fire', 'crosshair'],
-  [
-    'royaleTips',
-    'Battle Royale tips',
-    'The keys for healing, shields, map and loot while it loads',
-    'controls',
-  ],
-  ['dynamicRes', 'Dynamic resolution', 'Renders fewer pixels when the frame rate drops', 'video'],
-  ['showFps', 'Show FPS', 'Frame rate and frame time in a corner', 'video'],
-];
 
 function format(key: NumberKey, v: number): string {
   if (key === 'fovDeg') return `${v.toFixed(0)}°`;
@@ -260,21 +177,44 @@ export class SettingsMenu {
       <div class="set-row"><span class="set-label">Color</span><span class="chip-row">${colors}</span></div>`;
   }
 
-  /** Video tab: the graphics preset (applies when the next map loads). */
+  /** Video tab: the graphics preset, each with the kind of PC it suits (next map load). */
   private qualityPicker(): string {
     const s = this.settings;
-    const chips = (['auto', ...QUALITY_IDS] as const)
+    const cards = (['auto', ...QUALITY_IDS] as const)
       .map(
         (id) =>
-          `<button class="chip${id === s.quality ? ' active' : ''}" data-click="quality" data-value="${id}">${QUALITY_LABELS[id]}</button>`,
+          `<button class="quality-card${id === s.quality ? ' active' : ''}" data-click="quality" data-value="${id}" aria-pressed="${id === s.quality}"><b>${QUALITY_LABELS[id]}</b><small>${QUALITY_HINTS[id]}</small></button>`,
       )
       .join('');
     return `
-      <div class="set-row quality-row"><span class="set-label">Graphics<small>Applies when the next map loads</small></span><span class="chip-row">${chips}</span></div>`;
+      <div class="quality-pick"><span class="set-label">Graphics preset<small>Applies when the next map loads</small></span><div class="quality-cards">${cards}</div></div>`;
+  }
+
+  /** One entry of a section: a slider, a switch or a picker. */
+  private item(item: SectionItem): string {
+    const s = this.settings;
+    if (item === 'quality') return this.qualityPicker();
+    if (item === 'crosshairLook') return this.crosshairPicker();
+    if (isNumberKey(item)) {
+      const [label, min, max, step] = SLIDERS[item];
+      return `
+      <label class="set-row">
+        <span class="set-label">${label}</span>
+        <input class="set-range" type="range" data-setting="${item}" min="${min}" max="${max}" step="${step}" value="${s[item]}">
+        <output class="set-value" data-value="${item}">${format(item, s[item])}</output>
+      </label>`;
+    }
+    if (!isToggleKey(item)) return '';
+    const [label, hint] = TOGGLES[item];
+    return `
+      <label class="set-row set-toggle">
+        <span class="set-label">${label}<small>${hint}</small></span>
+        <input class="set-switch" type="checkbox" data-setting="${item}" ${s[item] ? 'checked' : ''}>
+      </label>`;
   }
 
   private refreshValues(): void {
-    for (const [key] of SLIDERS) {
+    for (const key of Object.keys(SLIDERS) as NumberKey[]) {
       const out = this.root.querySelector(`[data-value="${key}"]`);
       if (out) out.textContent = format(key, this.settings[key]);
     }
@@ -287,29 +227,16 @@ export class SettingsMenu {
     const scrollTop = this.root.querySelector('.set-body')?.scrollTop ?? 0;
     const s = this.settings;
     const tab = this.tab;
-    const sliders = SLIDERS.filter((x) => x[5] === tab)
+    const sections = SECTIONS[tab]
       .map(
-        ([key, label, min, max, step]) => `
-      <label class="set-row">
-        <span class="set-label">${label}</span>
-        <input class="set-range" type="range" data-setting="${key}" min="${min}" max="${max}" step="${step}" value="${s[key]}">
-        <output class="set-value" data-value="${key}">${format(key, s[key])}</output>
-      </label>`,
-      )
-      .join('');
-    const toggles = TOGGLES.filter((x) => x[3] === tab)
-      .map(
-        ([key, label, hint]) => `
-      <label class="set-row set-toggle">
-        <span class="set-label">${label}<small>${hint}</small></span>
-        <input class="set-switch" type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''}>
-      </label>`,
+        ([name, items]) =>
+          `<section class="set-group"><h4 class="set-group-title">${name}</h4>${items.map((i) => this.item(i)).join('')}</section>`,
       )
       .join('');
     const keys =
       tab !== 'controls'
         ? ''
-        : `<h3 class="set-heading">Keys</h3>` +
+        : `<section class="set-group"><h3 class="set-heading set-group-title">Keys</h3>` +
           ACTIONS.map((action) => {
             const slots = Array.from({ length: MAX_KEYS_PER_ACTION }, (_, slot) => {
               const waiting = this.capture?.action === action && this.capture.slot === slot;
@@ -323,7 +250,7 @@ export class SettingsMenu {
             }).join('');
             return `<div class="set-row set-keys"><span class="set-label">${ACTION_LABELS[action]}</span>${slots}</div>`;
           }).join('') +
-          '<p class="set-note">Shoot: left mouse button · Aim: right mouse button · Pause: Esc. Middle and side mouse buttons can be bound too.</p>';
+          '<p class="set-note">Shoot: left mouse button · Aim: right mouse button · Pause: Esc. Middle and side mouse buttons can be bound too.</p></section>';
     const tabs = TABS.map(
       ([id, label]) =>
         `<button class="set-tab${id === tab ? ' active' : ''}" data-click="tab" data-tab="${id}">${label}</button>`,
@@ -335,7 +262,7 @@ export class SettingsMenu {
           <button class="menu-button primary set-back" data-click="back">Back</button>
         </div>
         <nav class="set-tabs">${tabs}</nav>
-        <div class="set-body"><h3 class="set-section-title">${TAB_DETAILS[tab][0]}</h3><p class="set-section-hint">${TAB_DETAILS[tab][1]}</p>${tab === 'crosshair' ? this.crosshairPicker() : ''}${tab === 'video' ? this.qualityPicker() : ''}${sliders}${toggles}${keys}</div>
+        <div class="set-body"><h3 class="set-section-title">${TAB_DETAILS[tab][0]}</h3><p class="set-section-hint">${TAB_DETAILS[tab][1]}</p>${sections}${keys}</div>
         <div class="set-footer">
           <button class="menu-link" data-click="reset">Reset all to defaults</button>
           <span class="set-credits">${CREDITS}</span>

@@ -53,7 +53,7 @@
   gap: 12px;
 }
 .settings-panel .set-label {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--text);
 }
@@ -66,11 +66,78 @@
   color: var(--gold);
   font-size: 12px;
 }
+/* Sections inside a tab (2026-11-14): a small title, then the rows in one framed group. */
+.settings-panel .set-group {
+  margin-top: var(--sp-5);
+}
+.settings-panel .set-group:first-of-type {
+  margin-top: var(--sp-3);
+}
+.settings-panel .set-group-title,
 .settings-panel .set-heading {
-  margin-block: 24px 6px;
+  margin: 0 0 var(--sp-1);
+  color: var(--gold);
+  font-size: var(--fs-xs);
+  font-weight: 650;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 1;
+}
+.settings-panel .set-group > .set-row:last-child,
+.settings-panel .set-group > .set-row:last-of-type {
+  border-bottom: 0;
+}
+/* Graphics presets: one card each, with the kind of PC it suits. */
+.settings-panel .quality-pick {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-3) 2px var(--sp-3);
+  border-bottom: 1px solid var(--panel-line);
+}
+.settings-panel .quality-cards {
+  display: grid;
+  gap: 6px;
+}
+.settings-panel .quality-card {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--sp-3);
+  padding: 10px var(--sp-3);
+  border: 1px solid var(--panel-line);
+  border-radius: var(--r-sm);
+  background: rgba(245, 226, 199, 0.03);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+.settings-panel .quality-card b {
+  font-size: var(--fs-sm);
+  font-weight: 650;
+}
+.settings-panel .quality-card small {
   color: var(--ui-muted);
-  letter-spacing: 0.12em;
-  font-size: 10px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.settings-panel .quality-card:hover {
+  border-color: rgba(236, 214, 182, 0.3);
+  background: #382c22;
+}
+.settings-panel .quality-card.active {
+  border-color: rgba(230, 188, 120, 0.6);
+  background: rgba(230, 188, 120, 0.12);
+}
+.settings-panel .quality-card.active b {
+  color: var(--gold);
+}
+.settings-panel .quality-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
 .settings-panel .set-footer {
   grid-column: 1 / -1;
