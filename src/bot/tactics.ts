@@ -199,6 +199,17 @@ export class Tactics {
     const empty = (me.ammo[me.weapon] as number) === 0 && magazine > 0;
     const shieldBroke = this.lastShield > 0 && me.shield <= 0;
     this.lastShield = me.shield;
+    const mending = this.mode === Mode.retreat && this.back === Back.heal;
+    // Battle Royale, out of its sight (ducked from a peek, holding, hunting, lost track) and
+    // low: it mends at once, no roll (bots-tougher: these waited the match's 2.5 s quiet time).
+    if (
+      me.inventory &&
+      !reacting &&
+      !mending &&
+      wantsMend(me, foe, maxHp, maxHealth, shieldBroke, false)
+    ) {
+      this.toRetreat(Back.heal);
+    }
     if (reacting) {
       if (this.tick - this.lastFight > NEW_FIGHT) this.startFight(me, foe, maxHealth);
       this.lastFight = this.tick;
@@ -208,7 +219,7 @@ export class Tactics {
         // Battle Royale (bots-tougher): low with a heal or shield at hand, it nearly always
         // breaks off at once to mend (a dying opponent is finished first); a failed roll gets
         // one more when it is nearly dead. Dry, it breaks off as before.
-        if (this.mode !== Mode.retreat && wantsMend(me, foe, maxHp, maxHealth, shieldBroke)) {
+        if (!mending && wantsMend(me, foe, maxHp, maxHealth, shieldBroke)) {
           const roll = !this.retreatRolled || (!this.lastCallRolled && me.hp < maxHp * LAST_CALL);
           if (roll) {
             if (this.retreatRolled) this.lastCallRolled = true;

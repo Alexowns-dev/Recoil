@@ -39,8 +39,8 @@ export function canShield(me: EntityState, maxShield: number): boolean {
 
 /**
  * Low enough to break off, with something to use: under half its health plus shield, under
- * half its health, or its shield just broke and it is hurt. Not while the opponent is
- * nearly dead (it finishes that one first).
+ * half its health, or its shield just broke and it is hurt. Not while the opponent it sees
+ * is nearly dead (it finishes that one first).
  */
 export function wantsMend(
   me: EntityState,
@@ -48,6 +48,7 @@ export function wantsMend(
   maxHp: number,
   maxHealth: number,
   shieldBroke: boolean,
+  seesFoe = true,
 ): boolean {
   if (!me.inventory) return false;
   const health = me.hp + me.shield;
@@ -57,7 +58,7 @@ export function wantsMend(
     (shieldBroke && me.hp < maxHp * BROKEN_HP);
   if (!low) return false;
   const foeHealth = foe.hp + foe.shield;
-  if (foe.alive && foeHealth < FINISH && foeHealth < health * 0.5) return false;
+  if (seesFoe && foe.alive && foeHealth < FINISH && foeHealth < health * 0.5) return false;
   return canHeal(me, maxHp) || canShield(me, maxHealth - maxHp);
 }
 
