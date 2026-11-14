@@ -160,9 +160,12 @@ describe('3D sound (v2 M26)', () => {
     audio.onShot(shot({ shooter: 1, origin: { x: 5, y: 1.6, z: -3 }, weapon: 1 }));
     audio.step(1, 2, 0, 4, 1);
     audio.step(0, 0, 0, 0, 1);
+    audio.slideOf(2, 7, 0, 1);
+    audio.slideOf(0, 0, 0, 0); // our own slide comes as a sim event
     expect(at).toEqual([
       ['enemySniper', 5, 1.6, -3],
       ['enemyStep', 2, 0.1, 4],
+      ['enemySlide', 7, 0.1, 1],
     ]);
     expect(played).toEqual(['step']);
   });

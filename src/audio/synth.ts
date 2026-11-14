@@ -1,5 +1,13 @@
-import { loudness, muffle, reachOf } from './hearing';
+import {
+  enemyShotFar,
+  enemyShotNear,
+  enemySmgFar,
+  enemySmgNear,
+  enemySniperFar,
+  enemySniperNear,
+} from './enemyShots';
 import { playKillSound } from './killSound';
+import { enemySlideSound, enemyStepSound, slideSound, stepSound } from './movementSounds';
 import { playShieldSound, type ShieldSound } from './shieldSounds';
 import { boom, crunch, hiss, tone, type Out } from './voices';
 
@@ -36,6 +44,11 @@ export type SoundName =
   /** v2 M26: own footstep (quiet, centered) and another player's (placed in 3D). */
   | 'step'
   | 'enemyStep'
+  /** 2026-11-14: another player's slide, and the far layers of others' shots (3D only). */
+  | 'enemySlide'
+  | 'enemyShotFar'
+  | 'enemySmgFar'
+  | 'enemySniperFar'
   /** The kill sound's stages (v3 M31): `kill` is the first, each replaces the one before. */
   | 'kill2'
   | 'kill3'
@@ -119,13 +132,16 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       hiss(o, t + 0.008, 'lowpass', 2200, 400, 0.1, 0.12, 0.5);
       break;
     case 'enemySniper':
-      crunch(o, t, 2200, 0.55 * intensity, 0.12, 0.7);
-      boom(o, t, 100, 30, 0.6 * intensity, 0.28, 0.5);
-      hiss(o, t + 0.03, 'lowpass', 1500, 150, 0.22 * intensity, 0.6, 1);
+      enemySniperNear(o, t, intensity);
+      break;
+    case 'enemySniperFar':
+      enemySniperFar(o, t, intensity);
       break;
     case 'enemySmg':
-      crunch(o, t, 1300, 0.28 * intensity, 0.045, 0.4);
-      boom(o, t, 140, 50, 0.25 * intensity, 0.06);
+      enemySmgNear(o, t, intensity);
+      break;
+    case 'enemySmgFar':
+      enemySmgFar(o, t, intensity);
       break;
     case 'knifeSwing': // a fast, sharp swish of air and a thin metallic ring
       hiss(o, t, 'bandpass', 1800, 5200, 0.32, 0.13);
@@ -191,10 +207,11 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
     case 'ringOut':
       tone(o, t, 'sine', 420, 110, 0.35, 0.45);
       break;
-    case 'enemyShot': // the opponent's shot: same layers, duller, further away
-      crunch(o, t, 1400, 0.4 * intensity, 0.08, 0.6);
-      boom(o, t, 120, 40, 0.45 * intensity, 0.14, 0.4);
-      hiss(o, t + 0.02, 'lowpass', 1200, 200, 0.18 * intensity, 0.3, 1);
+    case 'enemyShot': // the opponent's shot close by (`enemyShots.ts`)
+      enemyShotNear(o, t, intensity);
+      break;
+    case 'enemyShotFar':
+      enemyShotFar(o, t, intensity);
       break;
     case 'hurt': // you got hit: a dull, close thud and a crunch
       boom(o, t, 90, 40, 0.55, 0.12);
@@ -223,25 +240,18 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
         tone(o, at, 'square', 900 + Math.random() * 1400, 600, 0.025, 0.04);
       }
       break;
-    case 'slide': // soft rush of sand under the feet
-      hiss(o, t, 'lowpass', 900, 250, 0.22, 0.45);
+    case 'slide': // a soft rush of air and cloth (`movementSounds.ts`)
+      slideSound(o, t, intensity);
       break;
-    case 'step': {
-      // A boot on stone: a soft low knock, a short grit, varied a little every step.
-      const v = 0.9 + Math.random() * 0.2;
-      boom(o, t, 125 * v, 70, 0.11 * intensity, 0.045);
-      hiss(o, t, 'lowpass', 1500 * v, 350, 0.06 * intensity, 0.05);
-      hiss(o, t + 0.005, 'highpass', 4200 * v, 3000, 0.018 * intensity, 0.02);
+    case 'enemySlide':
+      enemySlideSound(o, t, intensity);
       break;
-    }
-    case 'enemyStep': {
-      // The same boot, a little louder and brighter: you hear where they run.
-      const v = 0.9 + Math.random() * 0.2;
-      boom(o, t, 120 * v, 65, 0.32 * intensity, 0.05, 0.15);
-      hiss(o, t, 'lowpass', 1900 * v, 400, 0.16 * intensity, 0.06, 0.15);
-      hiss(o, t + 0.005, 'highpass', 4500 * v, 3000, 0.05 * intensity, 0.025);
+    case 'step':
+      stepSound(o, t, intensity);
       break;
-    }
+    case 'enemyStep':
+      enemyStepSound(o, t, intensity);
+      break;
     case 'charge': // a charge is back: a short rising hum
       tone(o, t, 'sine', 220, 330, 0.09, 0.16);
       tone(o, t + 0.03, 'sine', 660, 880, 0.04, 0.14);
@@ -287,47 +297,4 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);
       break;
   }
-}
-
-/**
- * Plays `name` at a world position (v2 M26): HRTF panning (left, right, front and behind)
- * and distance falloff, heard from the listener set by `AudioEngine.listen`.
- */
-export function playSoundAt(
-  target: Out,
-  name: SoundName,
-  intensity: number,
-  x: number,
-  y: number,
-  z: number,
-  listener: { x: number; y: number; z: number } | null = null,
-): void {
-  const ctx = target.ctx;
-  // Loudness and dullness by distance (v4 M36): our own curve, silent beyond the sound's
-  // reach; the panner only places it (left, right, front, behind).
-  const r = reachOf(name);
-  const d = listener ? Math.hypot(x - listener.x, y - listener.y, z - listener.z) : 0;
-  const level = listener ? loudness(d, r) : 1;
-  if (level <= 0.002) return;
-  const p = ctx.createPanner();
-  p.panningModel = 'HRTF';
-  p.distanceModel = 'linear';
-  p.rolloffFactor = 0;
-  if (p.positionX) {
-    p.positionX.value = x;
-    p.positionY.value = y;
-    p.positionZ.value = z;
-  } else p.setPosition(x, y, z);
-  const air = ctx.createBiquadFilter();
-  air.type = 'lowpass';
-  air.frequency.value = muffle(d, r);
-  air.connect(p);
-  p.connect(target.destination);
-  // Far shots keep more of their echo than their bang.
-  playSound({ ctx, destination: air, reverb: target.reverb }, name, intensity * level);
-  // The nodes outlive the sound by a little, then let go (no node piles up).
-  setTimeout(() => {
-    air.disconnect();
-    p.disconnect();
-  }, 2500);
 }

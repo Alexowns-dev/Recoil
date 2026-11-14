@@ -14,7 +14,8 @@ import { Buttons, SimEventKind, type InputCmd, type LevelDef } from '../sim/type
 import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
-import { playSound, playSoundAt } from '../audio/synth';
+import { SpatialMix } from '../audio/spatial';
+import { playSound } from '../audio/synth';
 import { Footsteps } from './footsteps';
 import { Stage } from './modes/royale';
 import { useTicksOf } from './modes/royaleSupplies';
@@ -142,6 +143,9 @@ export function startApp(
   const hudEl = root.querySelector<HTMLElement>('.hud') ?? root;
   const weaponHud = new WeaponHud(hudEl);
   const audioEngine = new AudioEngine();
+  // Other players' sounds in 3D; walls between muffle them.
+  const spatial = new SpatialMix(audioEngine);
+  spatial.boxes = level.boxes;
   const wind = activeStyle().world ? new WindAmbience() : null;
   let lastCharges = -1;
   let lastHp = 0;
@@ -153,10 +157,7 @@ export function startApp(
       const out = audioEngine.output;
       if (out) playSound(out, name, intensity, pan);
     },
-    playAt: (name, intensity, x, y, z) => {
-      const out = audioEngine.output;
-      if (out) playSoundAt(out, name, intensity, x, y, z, audioEngine.ear);
-    },
+    playAt: (name, intensity, x, y, z) => spatial.play(name, intensity, x, y, z),
   };
   const audio = new GameAudio({
     play: (name, intensity, pan) => {

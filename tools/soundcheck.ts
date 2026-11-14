@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { spatialTables } from './soundSpatial';
 
 /** Measures the real mixer; optional second argument exports WAVs and a five-stage reel. */
 const base = process.argv[2] ?? 'http://localhost:5173';
@@ -81,6 +82,7 @@ try {
   if ((rows[4]?.ringsSeconds ?? Infinity) >= 1.2) {
     throw new Error('The Glutstoss finale must stay shorter than 1.2 seconds above -40 dBFS');
   }
+  await spatialTables(page);
   if (folder) {
     mkdirSync(folder, { recursive: true });
     const reel = new Int16Array(44100 * 2 * 10);

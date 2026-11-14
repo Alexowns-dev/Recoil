@@ -7364,6 +7364,8 @@ body {
 
 /* `?sounds=1`: every kill sound on a button. */
 .sound-test {
+  /* The menu pages are flex rows since the glow-up; the test page stacks its rows. */
+  display: block;
   position: absolute;
   inset: 0;
   overflow: auto;
@@ -7381,6 +7383,14 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.sound-test .menu-button {
+  width: auto;
+}
+
+.sound-test .is-selected {
+  outline: 2px solid #7fd4ff;
 }
 
 /* v3 M31: health back after a kill. */

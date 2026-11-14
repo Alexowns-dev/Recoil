@@ -12,12 +12,13 @@ const SPRINT_SPEED = 6.5;
 /**
  * Footsteps from movement (v2 M26, render side): every living entity on the ground
  * steps after a stride's distance, louder the faster it runs; crouching and sliding are
- * silent. Others' steps are placed in 3D, and their landings thump. Nothing allocated per
+ * silent. Others' steps are placed in 3D, their landings thump and their slides rush. Nothing allocated per
  * frame.
  */
 export class Footsteps {
   private readonly walked: number[] = [];
   private readonly grounded: boolean[] = [];
+  private readonly sliding: boolean[] = [];
   private readonly pos: Vec3 = { x: 0, y: 0, z: 0 };
 
   constructor(
@@ -33,8 +34,16 @@ export class Footsteps {
       this.grounded[i] = e.alive && e.onGround;
       if (!e.alive) {
         this.walked[i] = 0;
+        this.sliding[i] = false;
         continue;
       }
+      // Another player starts a slide: a rush you can place (2026-11-14).
+      const slides = e.slideTicks > 0;
+      if (slides && !(this.sliding[i] ?? false) && i !== 0) {
+        this.session.interpolatedPosition(i, alpha, this.pos);
+        this.audio.slideOf(i, this.pos.x, this.pos.y, this.pos.z);
+      }
+      this.sliding[i] = slides;
       if (!e.onGround) continue;
       this.session.interpolatedPosition(i, alpha, this.pos);
       if (!was && i !== 0) {

@@ -121,7 +121,10 @@ export function tone(
   osc.stop(t + decay + 0.05);
 }
 
-/** Filtered noise burst; the filter sweeps from `from` to `to` Hz. */
+/**
+ * Filtered noise burst; the filter sweeps from `from` to `to` Hz. `attack` (s): how fast it
+ * swells in (a hard 1 ms by default; a soft rush of air wants tens of ms).
+ */
 export function hiss(
   o: Out,
   t: number,
@@ -131,6 +134,7 @@ export function hiss(
   peak: number,
   decay: number,
   send = 0,
+  attack = 0.001,
 ): void {
   const src = o.ctx.createBufferSource();
   src.buffer = noiseBuffer(o.ctx);
@@ -139,7 +143,7 @@ export function hiss(
   f.frequency.setValueAtTime(from, t);
   f.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + decay);
   src.connect(f);
-  f.connect(envelope(o, t, peak, decay, 0.001, send));
+  f.connect(envelope(o, t, peak, decay, attack, send));
   src.start(t, Math.random() * 0.5);
-  src.stop(t + decay + 0.05);
+  src.stop(t + attack + decay + 0.05);
 }
