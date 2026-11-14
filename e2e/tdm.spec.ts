@@ -53,7 +53,6 @@ test('main menu: Team Deathmatch lists only the big maps and starts Freighter (v
   page,
 }) => {
   await page.goto('/');
-  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="tdm"]').click();
   await page.locator('[data-click="pick-map"]').click();
   await expect(page.locator('[data-picker="map"] .arena-card:visible')).toHaveCount(5);

@@ -99,7 +99,6 @@ test('battle royale: sky island, glide, land, HUD (v4 M34)', async ({ page }) =>
 
 test('main menu: Battle Royale card starts the island (v4 M34)', async ({ page }) => {
   await page.goto('/');
-  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="royale"]').click();
   await expect(page.locator('.play-sub')).toContainText('45 players');
   await page.screenshot({ path: 'artifacts/m34-menu.png' });

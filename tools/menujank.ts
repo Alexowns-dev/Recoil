@@ -65,7 +65,7 @@ for (const visit of ['first visit', 'later visit']) {
   if (process.env.SWITCH) {
     // A mode switch soon after the start (`SWITCH=tdm`, `brawl`, ...), as a player does it.
     await page.waitForTimeout(1000);
-    await page.click('[data-click="pick-mode"]');
+    await page.hover('.mode-tile[data-mode="duel"]');
     await page.waitForTimeout(600);
     await page.click(`[data-mode="${process.env.SWITCH}"]`);
     const at = await page.evaluate<number>(`Math.round(performance.now() - ${first})`);

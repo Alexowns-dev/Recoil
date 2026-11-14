@@ -23,19 +23,21 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
     ['practice', 'rgb(143, 224, 122)'],
     ['duel', 'rgb(255, 201, 74)'],
   ]) {
-    await page.locator('[data-click="pick-mode"]').click();
     await page.locator(`button[data-mode="${mode}"]`).click();
+    await expect(page.locator(`button[data-mode="${mode}"]`)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(
       await page
-        .locator('.mode-pick')
+        .locator('.mode-tile.active')
         .evaluate((el) => getComputedStyle(el, '::before').backgroundColor),
     ).toBe(color);
   }
-  // v2 M27 lobby: mode and map cards open pickers; difficulty and Play stay in view.
-  await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
-  await page.locator('[data-click="pick-mode"]').click();
+  // 2026-11-14 glow-up: the five modes are tiles on the Play page; the map card opens a
+  // picker; difficulty and Play stay in view.
   await expect(page.locator('button[data-mode]')).toHaveCount(5);
-  await page.screenshot({ path: 'artifacts/m27-menu-modes.png' });
+  await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
   await page.locator('button[data-mode="duel"]').click();
   await expect(page.locator('button[data-bot="medium"]')).toBeVisible();
   await page.locator('[data-click="pick-map"]').click();
@@ -44,7 +46,6 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
   await page.keyboard.press('Escape');
   await expect(page.locator('.play-main')).toHaveText('Play Duel');
   await page.screenshot({ path: 'artifacts/m6-main-menu.png' });
-  await page.locator('[data-click="pick-mode"]').click();
   await page.locator('button[data-mode="practice"]').click();
   await expect(page.getByRole('button', { name: /^Playground/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Course 1/ })).toBeVisible();
@@ -185,4 +186,30 @@ test('an action on a side mouse button works in the game (v3 M29)', async ({ pag
   await page.waitForTimeout(300);
   expect(page.url()).toBe(url);
   expect(await page.evaluate(() => window.__kickflip!.frame)).toBeGreaterThan(0);
+});
+
+test('play page: arrow keys switch modes, Enter plays, the island is a picture (glow-up)', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.locator('.mode-tile[data-mode="duel"]').click();
+  // The Battle Royale backdrop is a picture: the menu never builds the island.
+  await page.locator('.mode-tile[data-mode="royale"]').click();
+  await expect(page.locator('.mm-island')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.play-main')).toHaveText('Drop in');
+  expect(await page.evaluate(() => performance.getEntriesByName('menu-build royale').length)).toBe(
+    0,
+  );
+  await page.locator('.mode-tile[data-mode="duel"]').click();
+  await expect(page.locator('.mm-island')).not.toHaveClass(/\bon\b/);
+  // Keyboard: down from Duel picks Brawl, Enter on the chosen tile starts it.
+  await page.locator('.mode-tile[data-mode="duel"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.mode-tile[data-mode="brawl"]')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.mode-tile[data-mode="brawl"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/mode=brawl/);
 });
