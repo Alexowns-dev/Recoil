@@ -1,9 +1,10 @@
 /**
- * Graphics generation (graphics modernization, docs/GRAFIK-MODERNISIERUNG.md): `classic` is
- * the game's look as it shipped; `next` turns on the new graphics stage by stage while they
- * are tested. `?gfx=next` switches it on and remembers it in this browser (so it holds
- * across the menu's page loads), `?gfx=classic` switches back. Test mode (e2e) stays
- * classic unless the URL asks. Render only: nothing here reaches the sim.
+ * Graphics generation (graphics modernization, docs/GRAFIK-MODERNISIERUNG.md): `next` is the
+ * new look and the default since the glow-up (2026-11-14); `classic` is the game's look as it
+ * first shipped. `?gfx=classic` switches back and remembers it in this browser (so it holds
+ * across the menu's page loads), `?gfx=next` returns to the default. Test mode (e2e) stays
+ * classic unless the URL asks, so its screenshots keep comparing like with like. Render
+ * only: nothing here reaches the sim.
  */
 export type GfxMode = 'classic' | 'next';
 
@@ -19,16 +20,17 @@ export function gfxMode(): GfxMode {
     if (asked === 'next' || asked === 'classic') {
       mode = asked;
       try {
-        if (asked === 'next') localStorage.setItem(KEY, 'next');
+        if (asked === 'classic') localStorage.setItem(KEY, 'classic');
         else localStorage.removeItem(KEY);
       } catch {
         // Not remembered: the URL decides each time.
       }
     } else if (!params.has('test')) {
+      mode = 'next';
       try {
-        if (localStorage.getItem(KEY) === 'next') mode = 'next';
+        if (localStorage.getItem(KEY) === 'classic') mode = 'classic';
       } catch {
-        // No storage: classic.
+        // No storage: the default.
       }
     }
   } catch {
