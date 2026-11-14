@@ -2347,3 +2347,30 @@ pull back fast, heal, shield up and fight on.
 - Tests: `botTalent.test.ts` (seeded, spread, Insane cap, floor, Easy unchanged),
   `botMend.test.ts` (when it breaks off and comes back). check 754, build green, e2e green in
   parts (two `onlineMenu` tests failed once under load and passed alone).
+
+## Sharp island loop and current map pictures (2026-11-14, branch `claude/menu-glowup-0291de`)
+
+User's words (relayed): the Halcyon Isle backdrop looks very blurry, few pixels, make it as sharp
+as the rest; and change the map pictures to the current maps.
+
+- Cause measured: the loop was 1920×1080 like the user's screen (100 % scaling), so not the size
+  but the compression: Chrome's real-time `MediaRecorder` at 1.2 Mbit/s kept 52-86 % of the
+  picture's edge detail (mean Laplacian, `tools/sharpness.ts`; the first frame was the worst).
+- Now `menuCapture.ts` renders each frame at its own time and hands it to `VideoEncoder` (VP9,
+  quality mode, variable 2.6 Mbit/s); `webmWriter.ts` (own minimal WebM writer, unit test) packs
+  the chunks with cues. One key frame only, after one second of warm-up frames of the first view
+  that are dropped (without it the first frame, shown at every loop start, had 47-74 %). The
+  encode is deterministic: the same machine wrote the same bytes twice.
+- Tried (edge detail vs the old 0.84 picture, file): VP9 3/5/8 Mbit/s with a key frame every 2 s:
+  74-100 / 84-103 / 90-106 %, 9.5 / 15.7 / 25.5 MB; AV1 2/3.5/5 Mbit/s: 48-76 / 61-82 / 61-86 %,
+  6.1 / 10.4 / 14.4 MB (Chrome's AV1 encoder is the weaker one here); VP9 2.6 Mbit/s, one key
+  frame, warm-up: 89-101 %, 8.3 MB (chosen). Against the new 0.93 picture: 82-92 %.
+- Picture JPEG 0.84 -> 0.93 (230 -> 369 KB): more edge detail (5.29 -> 5.78).
+- Cost (`tools/menushots.ts`, Chrome on the GPU, same session, other sessions busy): steady
+  playback across the seam renderer CPU 12 % (old loop 25 %), GPU process 13 % (11 %), main
+  thread 4 % (5 %); frame median 5.0 ms for both, max 40 ms (35 ms). Video moving 332 ms after
+  the click (old 250 ms) on the local dev server.
+- Map pictures: all eight rendered again with the current look, 480×270 -> 640×360 (the map
+  card is 320 px wide at the menu's 1.25 scale: 400 screen px); 16-27 KB -> 24-56 KB each,
+  inside the JS bundle. The island's card uses the backdrop's view: `npm run thumbs -- <url> royale`
+  writes it with the picture and the loop.

@@ -101,7 +101,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   modes; pages fade in. Battle Royale shows a picture of the island, then a
   seamless 25 s video loop of a slow camera swing over the town (`menuIsland.ts`,
   `src/assets/menu/royale-backdrop.jpg` and `royale-loop.webm`, both made by `npm run thumbs`,
-  recorder in `menuCapture.ts`) instead of building the island in the menu. Settings: sections in each
+  encoded frame by frame in `menuCapture.ts`, VP9 2.6 Mbit/s, 8.3 MB) instead of building the island in the menu. Settings: sections in each
   tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
   Pages moved to `menuScreens.ts`, navigation to `menuNav.ts`; `tools/menushots.ts` takes
   1920×1080 menu pictures. Nothing in the game changed.
@@ -131,14 +131,19 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   menu: its scene build held the main thread 0.3 s (1.25 s when the menu started in Battle
   Royale), a first visit's light bake kept the backdrop dim for ~15 s and the JS heap rose
   ~115 MB meanwhile. A 1920×1080 picture (230 KB, loaded in an idle moment) shows at once, then
-  a VP9 video loop (3.7 MB, 1.2 Mbit/s, loaded only when Battle Royale is picked, paused behind
+  a VP9 video loop (8.3 MB, 2.6 Mbit/s, loaded only when Battle Royale is picked, paused behind
   pages, off for reduced motion) takes over once it plays (its first frame is the picture); the
-  live arena behind stops drawing. The loop is recorded by the game in Chrome
-  (`canvas.captureStream` + `MediaRecorder`, no new dependency): camera posed by the clock,
-  1.5 s rest on the picture's view (the encoder sharpens there), then 24 s out to 0.4 rad around
+  live arena behind stops drawing. The loop is rendered by the game in Chrome frame by frame and
+  encoded with WebCodecs VP9 in quality mode, one key frame after a warm-up of the first view,
+  packed by `webmWriter.ts` (no new dependency). The first, real-time `MediaRecorder` loop kept
+  only 52-86 % of the picture's edge detail and looked blurry to the user; now 89-101 % of the
+  old picture (82-92 % of the sharper 0.93 one, `tools/sharpness.ts`). Chrome's AV1 encoder was
+  blurrier per MB; 5-8 Mbit/s VP9 adds ~5 % detail for 2-3x the file. 1.5 s rest on the
+  picture's view, then 24 s out to 0.4 rad around
   the town and back with eased ends, so the seam is a moment of rest. Measured in Chrome on the
   GPU (`tools/menushots.ts`): live arena renderer CPU 55-59 %, GPU process 35-57 %, main
-  thread 6-9 %; the video 21-30 %, 10-13 %, 3 %; frames max 5-9 ms, also across the seam. The island's light bake in the background
+  thread 6-9 %; the video 21-30 %, 10-13 %, 3 %; frames max 5-9 ms, also across the seam (the
+  sharp loop costs the same: renderer 12 %, GPU process 13 % in one session vs 25 %, 11 %). The island's light bake in the background
   stays (faster first game). The capture opens the haze (fog 380-1100 m) and cuts the camera at
   1300 m: beyond it a fog-colored plane crossed the sky (the chunk artifact in the graphics
   notes). Enter plays unless a control reached with the keyboard takes it (inputs, links,
@@ -285,9 +290,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
   to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
   for comparisons here. Nobody has played the new cover yet: bot matches only.
-- Menu glow-up: island picture and loop show the new look; the map thumbnails (also the
-  island card in the map picker) still show the old one (`npm run thumbs -- <dev url>`). The loop
-  is recorded in real time: a slow machine records a jerky one (check it with `menushots`).
+- Menu glow-up: the island loop is 1920×1080 (scaled up on larger screens) and 8.3 MB, loaded
+  only when Battle Royale is picked. Map pictures are 640×360 and current as of 2026-11-14: run
+  `npm run thumbs -- <dev url>` after changing a map's look (`royale` also redoes the loop; the
+  encode is deterministic on one machine).
   `mainMenu.ts` is 480 lines, `menuPreview.ts` 362 (guideline 300). The old mode-picker rules in
   `style.css` are dead. The mode row and the island loop: the user has only seen screenshots.
 - BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
@@ -413,6 +419,9 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Next step
 
+- Menu: sharp island loop and current map pictures on `claude/menu-glowup-0291de`, merged into
+  `main` by the main session with the other branches. Then the user judges the loop's
+  sharpness and the map cards on the live page.
 - Bots tougher: the user plays Battle Royale on Medium, Hard and Insane and a duel on Hard
   (questions in the report). Merge `claude/bots-tougher-da5b73` into `main` on the user's word;
   client and server deploy together (bots run on the server online).
