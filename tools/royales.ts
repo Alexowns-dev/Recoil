@@ -56,6 +56,9 @@ for (let m = 0; m < matches; m++) {
   r.onSupplyStart = () => {
     fights.supplies++;
   };
+  r.onSupplyDone = () => {
+    survival.done++;
+  };
   const outs: Record<string, number> = {};
   let picked = 0;
   let drops = 0;

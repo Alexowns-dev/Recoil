@@ -57,6 +57,12 @@ const SCOPE_STEADY = 0.25;
 const REACT_PER_M = 1 / 60;
 /** m/s: a target faster than this (or in the air) is hard to track. */
 const FAST_TARGET = 9;
+/**
+ * m: further than this from its opponent, a Battle Royale bot breaking off to heal turns and
+ * sprints for cover; closer it shoots back while it backs off (bots-tougher: backing off
+ * while shooting it could not sprint, and a third died on the way).
+ */
+const RUN_FOR_COVER = 10;
 /** Aim error and tracking lag against a target in the air or flying fast. */
 const AIR_AIM_ERROR = 1.3;
 const AIR_TRACK_LAG = 1.5;
@@ -520,7 +526,15 @@ export class Bot {
     let wantPitch = 0;
     let onTarget = false;
     let rushing = false;
-    if (reacting) {
+    const runAway =
+      reacting &&
+      me.inventory &&
+      tactics.healing &&
+      Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > RUN_FOR_COVER;
+    if (runAway) {
+      // Back turned, along the way to cover (it sprints below, it does not shoot).
+      if (wish.x !== 0 || wish.z !== 0) wantYaw = Math.atan2(-wish.x, -wish.z);
+    } else if (reacting) {
       const fight = this.fighter.update(
         me,
         this.aimAt,
@@ -671,7 +685,7 @@ export class Bot {
     moveAxes(c, this.aim.yaw, wish);
     // On its way it sprints like a player holding Shift (and now and then slides); while
     // fighting or holding an angle it walks, like a player who wants to hit.
-    if (!reacting && !holding && mode !== Mode.hunt) c.buttons |= Buttons.sprint;
+    if ((!reacting && !holding && mode !== Mode.hunt) || runAway) c.buttons |= Buttons.sprint;
     if (mode === Mode.hunt && (mem.age(tick) > 2 || p.aggression > 0.6)) {
       c.buttons |= Buttons.sprint;
     }
