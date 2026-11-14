@@ -2347,3 +2347,38 @@ pull back fast, heal, shield up and fight on.
 - Tests: `botTalent.test.ts` (seeded, spread, Insane cap, floor, Easy unchanged),
   `botMend.test.ts` (when it breaks off and comes back). check 754, build green, e2e green in
   parts (two `onlineMenu` tests failed once under load and passed alone).
+
+## Battle Royale supplies: one key each, quick keys (2026-11-14, branch `claude/br-supplies-17059b`)
+
+User after a playtest: when does it take the small and when the big medkit, and the same for
+shields; make it sensible and the controls more intuitive, like a well-known battle royale. The
+user chose "one key per supply plus quick keys" over one smart key with a wheel.
+
+- Keys (`src/input/bindings.ts`, rebindable): bandage 5, medkit 6, shield cell 7, battery 8;
+  quick heal X, quick shield V (before: 5/X heal, 6/V shield, both a hidden pick). Settings saved
+  before move 5 and 6 to bandage and medkit (`migrateSupplyKeys`); a key the player had put on
+  another action stays there and the new action goes without.
+- Rule of the quick keys unchanged (`pickSupply`): the big one when 50 or more is missing or
+  the small one cannot help (bandages stop at 75), else the small one. The bots use it too.
+- Behaviour (`src/game/modes/royaleSupplyKeys.ts`, player only): a tap uses one; a key still held
+  when a use ends starts the next one while it helps (5 held: bandages up to 75); the same key
+  (or the quick key of its pair) during a use cancels it; another key switches to its supply;
+  firing or a weapon key cancels as before. A key that would do nothing is refused with a reason
+  (`refusalOf`, `quickRefusal`): none carried, health full, bandage cap, shield full.
+- Sim input: the chosen supply in `InputCmd.buttons` bits 12-14 (`selectSupplyBits`,
+  `requestedSupply`), recordable like every input. Online clients mask the buttons to the 9
+  bits the server knows (`ONLINE_BUTTONS`): pick up, heal and shield bits made the server
+  refuse the command before.
+- HUD (`src/ui/royaleVitals.ts`/`.css`): four slots under the bars (heal pair, a gap, shield
+  pair) with key, icon, count and gain ("+20 to 75", "+100", "+25", "+50"); the slot the quick key
+  would use carries an X / V tag; ready slots are tinted, ones that would not help dim, empty ones
+  grey; the one in use glows. A refused key shakes its slot (or both of its pair) and a line above
+  the card says why for 1.8 s. Tips: the item keys on the Heal and Shield lines, "X picks for you".
+- Measured: `perf` fingerprints equal (duel-1 `97d14395 k25`, skyline `45305460 k15`, island
+  `37106ab0 k13`); `royales` seed 101 (Hard) equal before and after except ms per tick.
+- Tests: `royaleSupplyKeys.test.ts` (quick pick table, refusals, item key, hold, cancel, switch,
+  refusal once per press, fire), `royaleVitals.test.ts` (slots, tags, gains, texts),
+  `royaleTips.test.ts`, `settings.test.ts` (old bindings). e2e `royale.spec.ts`: the four slots
+  with keys and tags, the battery key refused ("No batteries"), the real key 6 starts the medkit,
+  firing cancels; the settings rows. check 763 tests; e2e green in parts except `sweep` (favicon
+  404 in real Chrome, on main too).
