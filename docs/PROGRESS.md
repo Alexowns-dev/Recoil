@@ -59,7 +59,11 @@ Current state, decisions, known issues, next step. The full story milestone by m
   `figureShadows.ts`) and darken in buildings' shade; blobs stay under the player and on Low.
   Ultra gets bloom on the finished frame (colored light only, `post.ts`, +0.5-0.8 ms); env map
   256 px. At most 16 live shadow casters in their own scene; `tools/spotperf.ts` measures spots. Tools: `tools/lookdevperf.ts` (GPU time), `tools/gfxcompare.ts` (classic/next
-  pictures), `tools/fbx2glb.ts`. Classic is still the default everywhere.
+  pictures), `tools/fbx2glb.ts`. Since the glow-up (2026-11-14, branch `glow-up`) the new look is
+  the default (`?gfx=classic` back, remembered; tests stay classic). The island has its own ground
+  layers (grass, sand, snow, rock, field; `groundSurfaces.ts`), aerial perspective, a sky with haze,
+  sun glow and high clouds, soft cloud banks, sea foam along the coast; High/Ultra at most
+  +0.13 ms GPU, Low equal (section 13 of the plan doc).
 - **Bot milestone (branch `bots-balance`, 2026-11-13):** bots aim like a hand (the error
   wanders; moving, strafing and jumping targets are hit less; a change of direction fools them),
   play each gunfight by a rolled plan (trade, push, peek, flank, heal, leave; `src/bot/engage.ts`),
@@ -113,8 +117,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   Battle Royale already waits for Fight there, so no second click. "Don't show again" is a
   setting (stored with the others, safe when storage is blocked).
 
-- **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()` (`?gfx=next`),
-  classic stays the default until the user switches it. Surfaces: photo layers only where they
+- **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()`; since
+  2026-11-14 (user: "glow up", plan approved) `next` is the default, classic via `?gfx=classic`. Surfaces: photo layers only where they
   read at least as well as the painted ones; floor tiles, tread plates and cladding stay painted
   (the tile grid helps judge speed and distance). Robots must fill the 0.8 x 1.8 m hit box with
   nothing outside it (M10 rule): wide models are narrowed (`fit=column`), never reshaped part
@@ -360,8 +364,9 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
   go together, which deploy does). Then the user plays the new cover, start spots and HUD and
   listens to the shield sounds (`?sounds=1`, "Shields" and "Shield fight").
-- Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
-  after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
+- Glow-up (branch `glow-up`, menu on `claude/menu-glowup-0291de`): merge into `main` when the
+  user says so, then the user plays the island (laptop too). Open: wind in trees, plain trims.
+  Later: the mech robots in the game, the stylized weapons; the user decides. The menu backdrop uses noon's sets for every arena.
 - Bot milestone: user playtest of Battle Royale on Hard and Medium (questions in the report).
   Bots and graphics are merged into `main` (2026-11-13): deploy client and server together.
 - The second Battle Royale playtest round is done: the user plays again (supplies and their

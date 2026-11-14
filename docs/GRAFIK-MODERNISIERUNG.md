@@ -439,3 +439,37 @@ GPU- und CPU-Zeit pro Frame, Spitzen bei der ersten Drehung).
   `perf`-Fingerabdrücke gleich denen der Bot-Arbeit, check und e2e grün (Teile einzeln
   ausgeführt). Das genaue Flackern im echten Gleitflug war automatisch nicht nachstellbar:
   Test durch den Nutzer nach dem Deploy.
+
+## 13. Glow-up: Insel, Himmel, Küste, neuer Look als Standard (2026-11-14)
+
+- **Inselboden:** eigenes kleines Textur-Array nur für den natürlichen Boden der Insel
+  (`groundSurfaces.ts`, 512 px, 5 Ebenen: Gras, Sand, Schnee, Fels, Feld; ~13 MB GPU mit
+  Mipmaps, 0,8 MB Download, nur Battle-Royale-Karte, nicht auf Low). Neu geladen (CC0, mit
+  Zustimmung): `coast_sand_01`, `snow_02`, `rocky_terrain_02`. Jede Fläche liest die Ebene
+  zweimal (fein und größer/gedreht), so wiederholt sich das 2-m-Muster nicht; in der Ferne trägt
+  die größere Lesung die Struktur. Breite Flecken in Helligkeit und Farbton (trockene,
+  olivfarbene und kühlere, sattere Stellen), Gras weniger "Kunstrasen". Pflaster, Straßen,
+  Plätze bleiben auf den gemeinsamen Ebenen. Rasenflächen auf Boxen bekommen dieselben Flecken.
+- **Luftperspektive:** Ferne Flächen (Boxen und Szenerie) gehen lange vor dem Nebel leicht in
+  die Himmelsfarbe über, oben etwas weniger; die Insel bekommt Tiefe.
+- **Himmel:** heller Dunststreifen über dem Horizont (zur Sonne hin wärmer), weicher Schein um
+  die Sonne, dünne hohe Schleierwolken, die langsam ziehen; alles im Himmels-Shader (kein
+  zusätzlicher Draw Call, nur Himmelspixel, nicht auf Low).
+- **Wolkenbänke:** weich schattiert (gemeinsame Ecken statt Facetten, feiner unterteilt), heller
+  und wärmer statt grauer Klötze.
+- **Licht:** festere Kontaktschatten an Wandfüßen und Ecken (Kurve der gebackenen Verdeckung
+  1,8 -> 2,4), Sonne etwas wärmer, Himmelslicht etwas kühler; Szenerie bekommt mehr Licht von
+  oben als von unten (Kronen und Dächer wirken runder).
+- **Küste:** das Meer liest die Landmaske des Bodenrasters (gefiltert, leicht verwellt):
+  türkises Flachwasser und Schaumlinien, die zum Strand laufen.
+- **Standard:** `gfx=next` ist jetzt der Standard für alle; `?gfx=classic` schaltet zurück (wird
+  gemerkt), `?gfx=next` wieder auf Standard. Testmodus (e2e) bleibt klassisch, solange die URL
+  nichts anderes sagt.
+- Nicht gemacht: Wind in den Bäumen und eigene Materialien für einfarbige Leisten und Schilder
+  (zurückgestellt; Bäume bekamen nur den Licht-Verlauf).
+- **Gemessen** (`tools/spotperf.ts --prod`, RTX 3060, Full HD, GPU-Median pro Bild, neuer Look
+  vorher -> nachher): High Stadt 0,63 -> 0,67 ms, Stadt von oben 0,82 -> 0,84, Pyramide
+  0,39 -> 0,50, Farm 0,52 -> 0,58, Hotel 0,96 -> 1,09, Himmelsinsel-Start 1,07 -> 0,69; Ultra
+  höchstens +0,12 ms; Low gleich oder leichter (Stadt von oben 0,75 -> 0,49). p99 überall
+  kleiner (High 1,25-2,76 -> 0,82-1,36 ms, außer Himmelsinsel-Start). Draw Calls wie vorher
+  (Farm über 100 schon vorher, auch klassisch). `perf`-Fingerabdrücke gleich `main`.

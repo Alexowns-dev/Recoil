@@ -2197,3 +2197,19 @@ sound and marker; a short explanation of the key functions on the loading screen
   (`royaleVitals.test.ts`), tips and blocked storage (`royaleTips.test.ts`), e2e "tips while
   loading, vitals card, shield hits" (`royale.spec.ts`). check 737 green, build green, e2e green
   (run in parts; online specs on port 5173).
+
+## Glow-up: island ground, sky, coast, new look as default (2026-11-14, branch `glow-up`)
+
+- User request: push the graphics further without performance problems, above all on the
+  Battle Royale island; a modern, more intuitive menu (separate session, branch
+  `claude/menu-glowup-0291de`); nothing about the game itself changes.
+- Island ground: own 512 px array for natural ground (`groundSurfaces.ts`: grass, sand, snow,
+  rock, field; Poly Haven CC0 `coast_sand_01`, `snow_02`, `rocky_terrain_02` downloaded with
+  approval), two reads against tiling, broad tone and hue patches; ground map G channel = layer.
+- Aerial perspective in level and scenery shaders; sky haze band, sun glow and high clouds in
+  the sky shader; soft cloud banks (`mergeVertices`, finer); firmer baked AO curve, warmer sun,
+  cooler sky light; sea foam and shallows from the ground grid's land mask.
+- `gfxMode()` defaults to `next` (test mode stays classic; `?gfx=classic` remembered).
+- Measured: High/Ultra at most +0.13 ms GPU per frame, Low equal or lighter, p99 lower; perf
+  fingerprints equal to main. Details and numbers: `docs/GRAFIK-MODERNISIERUNG.md` section 13.
+- Not done: wind in trees, own materials for plain trims and signs.
