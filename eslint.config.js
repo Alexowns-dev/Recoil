@@ -3,7 +3,17 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'dist-perf/', 'artifacts/', 'test-results/', 'playwright-report/', 'node_modules/'] },
+  {
+    ignores: [
+      'dist/',
+      'dist-perf/',
+      'artifacts/',
+      'test-results/',
+      'playwright-report/',
+      'node_modules/',
+      '.claude/',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.strict,
   prettier,

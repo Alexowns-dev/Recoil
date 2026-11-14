@@ -15,6 +15,9 @@ const SPOTS: readonly [string, string, number, number, number, number, number][]
   ['sky-island', 'level=royale&mode=brawl&bot=hard&bots=30', 0, 221, 8, 0, -0.35],
   ['sky-island-edge', 'level=royale&mode=brawl&bot=hard&bots=30', 0, 221, 4, 0, -0.6],
   ['town', 'level=royale&mode=brawl&bot=hard&bots=30', 8, 0, 48, 0.3, 0.02],
+  ['town-high', 'level=royale&mode=brawl&bot=hard&bots=30', 0, 45, 115, 0, -0.4],
+  ['pyramid', 'level=royale&mode=brawl&bot=hard&bots=30', -222, 0, 268, 0, 0.25],
+  ['farm', 'level=royale&mode=brawl&bot=hard&bots=30', 12, 0, 256, 0, 0.1],
   ['hotel', 'level=skyline-hotel&mode=brawl&bot=hard', 0, 0, 12, 0.5, -0.1],
 ];
 const QUALITY = process.env.GFX_QUALITY ?? 'high';
