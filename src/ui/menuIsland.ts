@@ -1,6 +1,6 @@
 import islandUrl from '../assets/menu/royale-backdrop.jpg';
 
-/** ms of the cross-fade between the live arena and the island picture (see menuModes.css). */
+/** ms of the cross-fade between the live arena and the island picture (see menuIsland.css). */
 const FADE_MS = 420;
 
 /**
