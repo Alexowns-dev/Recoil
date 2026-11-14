@@ -463,21 +463,16 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Next step
 
-- Menu: sharp island loop and current map pictures on `claude/menu-glowup-0291de`, merged into
-  `main` by the main session with the other branches. Then the user judges the loop's
-  sharpness and the map cards on the live page.
-
-- Sound: the user listens (`?sounds=1`, rows "Slides in a run" and "Other players in 3D", then a
-  Brawl and a Battle Royale with headphones; questions in the report). Merge
-  `claude/audio-3d-810d15` on the user's word; client only (no protocol or sim change).
-
-- Battle Royale supplies: the user plays with 5-8 and X/V (test steps in the report). Merge
-  `claude/br-supplies-17059b` into `main` on the user's word (client only, nothing online).
-
-- Bots tougher: the user plays Battle Royale on Medium, Hard and Insane and a duel on Hard
-  (questions in the report). Merge `claude/bots-tougher-da5b73` into `main` on the user's word;
-  client and server deploy together (bots run on the server online).
-
+- Merged into `main` (2026-11-15): bots tougher, sharp island loop and map pictures, subtler
+  slide and 3D audio, one key per Battle Royale supply. check 774, build and e2e green (the two
+  `onlineMenu` tests that fail only in a batch pass alone). Deploy from the main checkout with
+  `npm.cmd run deploy -- recoil` (client and server together: the bots run on the server
+  online). Then the user plays: Battle Royale on Medium/Hard/Insane (bots, heal retreat, last
+  fights), 5-8 and X/V for supplies, headphones for enemy direction and distance (`?sounds=1`
+  rows "Slides in a run" and "Other players in 3D"), the menu loop and map cards.
+- Start stutter (branch `claude/start-stutter-3fb4a2`): measured (Battle Royale: the bots,
+  first tick 78 ms, every 10th tick 10-25 ms on the sky island and in the glide), the plan waits
+  for the user's OK; merge into `main` when done.
 - All branches are merged into `main` (2026-11-14) and the main checkout is on `main`: deploy
   with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
   go together, which deploy does). Then the user plays the new cover, start spots and HUD and
