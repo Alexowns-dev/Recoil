@@ -16,7 +16,7 @@ const base = process.argv[2] ?? 'http://localhost:5173';
 const only = process.argv[3];
 const OUT = 'src/assets/thumbs';
 const BACKDROP = 'src/assets/menu/royale-backdrop.jpg';
-const LOOP = 'src/assets/menu/royale-loop.webm';
+const LOOP = process.env.LOOP_OUT ?? 'src/assets/menu/royale-loop.webm';
 /** The island from the south-east, its town right of the menu's column; swings around it. */
 const ISLAND_VIEW = {
   from: [170, 60, 200],
@@ -24,14 +24,15 @@ const ISLAND_VIEW = {
   pivot: [-10, 0, -20],
   fog: [380, 1100],
 };
-/** The loop: 1.5 s rest, then 24 s out to 0.4 rad (town toward the right) and back, ~3.7 MB. */
+/** The loop: 1.5 s rest, then 24 s out to 0.4 rad (town toward the right) and back, ~8 MB
+ * (VP9 at 2.6 Mbit/s, encoded frame by frame: 89-101 % of the picture's edge detail). */
 const LOOP_SHAPE = {
   seconds: Number(process.env.LOOP_SECONDS ?? 24),
   hold: Number(process.env.LOOP_HOLD ?? 1.5),
   fps: 30,
   swing: Number(process.env.LOOP_SWING ?? -0.4),
   lift: Number(process.env.LOOP_LIFT ?? 10),
-  bitrate: Number(process.env.LOOP_KBPS ?? 1200) * 1000,
+  bitrate: Number(process.env.LOOP_KBPS ?? 2600) * 1000,
 };
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({

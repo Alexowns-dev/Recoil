@@ -3,6 +3,7 @@ import type { LevelDef } from '../sim/types';
 import { updateLevelMaterial } from '../render/levelMaterial';
 import type { WorldScene } from '../render/scene';
 import type { MenuPreview } from './menuPreview';
+import { writeWebm, type WebmFrame } from './webmWriter';
 
 /**
  * The Battle Royale backdrop of the main menu, made by the game itself for `npm run thumbs`
@@ -34,7 +35,7 @@ export interface LoopShape {
   swing: number;
   /** m the camera rises at the far end. */
   lift: number;
-  /** bits per second of the video. */
+  /** bits per second of the video (the encoder's target, quality mode). */
   bitrate: number;
 }
 
@@ -102,16 +103,21 @@ export async function islandPicture(
   g.imageSmoothingQuality = 'high';
   g.drawImage(preview.renderer.domElement, 0, 0, w, h);
   restore();
-  return out.toDataURL('image/jpeg', 0.84);
+  return out.toDataURL('image/jpeg', 0.93);
 }
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
+/** VP9 profile 0, level 4.1 (1080p30), 8 bit (AV1 from Chrome's encoder was blurrier per MB). */
+const CODEC = 'vp09.00.41.08';
+
 /**
- * A seamless loop of the island as a WebM data URL (VP9, recorded from the canvas in real
- * time). The camera follows the clock, not the frame count, so the motion matches the
- * recording's timestamps; it rests on the picture's view, then swings out and back with eased
- * ends (position and speed meet at the seam). The live menu rests meanwhile.
+ * A seamless loop of the island as a WebM data URL. Rendered frame by frame, not in real time:
+ * each frame is posed at its own time, drawn and handed to the browser's video encoder
+ * (WebCodecs) in quality mode, so the file is as sharp as its bitrate allows (Chrome's
+ * real-time recorder blurred it to half the picture's edge detail). It rests on the picture's
+ * view, then swings out and back with eased ends (position and speed meet at the seam). The
+ * live menu rests meanwhile.
  */
 export async function islandLoop(
   preview: MenuPreview,
@@ -122,42 +128,63 @@ export async function islandLoop(
   const world = await preview.world(level);
   const restore = openIsland(world, view.fog);
   const canvas = preview.renderer.domElement;
-  const cam = new PerspectiveCamera(42, canvas.width / canvas.height, 0.5, FAR);
+  const { width, height } = canvas;
+  const cam = new PerspectiveCamera(42, width / height, 0.5, FAR);
   // 0 during the rest, then up to 1 and back down with eased ends.
   const ease = (t: number): number =>
     t < shape.hold ? 0 : (1 - Math.cos((2 * Math.PI * (t - shape.hold)) / shape.seconds)) / 2;
-  const pose = (t: number): void => aim(cam, view, shape.swing * ease(t), shape.lift * ease(t));
   const wasPaused = preview.paused;
   preview.paused = true;
-  pose(0);
-  draw(preview, world, cam);
-  const stream = canvas.captureStream(shape.fps);
-  const recorder = new MediaRecorder(stream, {
-    mimeType: 'video/webm;codecs=vp9',
-    videoBitsPerSecond: shape.bitrate,
+  const count = Math.round((shape.hold + shape.seconds) * shape.fps);
+  const step = 1e6 / shape.fps;
+  // Frames of the first view encoded before the file starts: the encoder settles its quality on
+  // them, so the first key frame (shown at every loop start) is sharp too.
+  const warmup = Math.round(shape.fps);
+  const frames: WebmFrame[] = [];
+  let failure: unknown = null;
+  const encoder = new VideoEncoder({
+    output: (chunk) => {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      // The warm-up frames are dropped: the file starts on the key frame after them.
+      const time = (chunk.timestamp - Math.round(warmup * step)) / 1000;
+      if (time >= 0) frames.push({ time, key: chunk.type === 'key', data });
+    },
+    error: (e) => (failure = e),
   });
-  const parts: Blob[] = [];
-  recorder.ondataavailable = (e) => parts.push(e.data);
-  const done = new Promise<void>((r) => (recorder.onstop = () => r()));
-  recorder.start();
-  // One frame per tick at the video's rate, posed by the clock of the recording.
-  const step = 1000 / shape.fps;
-  const total = (shape.hold + shape.seconds) * 1000;
-  const start = performance.now();
-  for (let i = 1; start + i * step < start + total; i++) {
-    pose((performance.now() - start) / 1000);
+  encoder.configure({
+    codec: CODEC,
+    width,
+    height,
+    bitrate: shape.bitrate,
+    bitrateMode: 'variable',
+    framerate: shape.fps,
+    latencyMode: 'quality',
+  });
+  for (let i = -warmup; i < count && !failure; i++) {
+    const t = Math.max(0, i) / shape.fps;
+    aim(cam, view, shape.swing * ease(t), shape.lift * ease(t));
     draw(preview, world, cam);
-    await wait(Math.max(0, start + i * step - performance.now()));
+    // Taken in the task that drew it: the canvas still holds the frame.
+    const frame = new VideoFrame(canvas, {
+      timestamp: Math.round((i + warmup) * step),
+      duration: step,
+    });
+    // One key frame, where the file (and every loop) starts: the rest spends its bits on detail.
+    encoder.encode(frame, { keyFrame: i === 0 });
+    frame.close();
+    while (encoder.encodeQueueSize > 4) await wait(5);
   }
-  recorder.stop();
-  await done;
-  for (const track of stream.getTracks()) track.stop();
+  await encoder.flush();
+  encoder.close();
   restore();
   preview.paused = wasPaused;
-  const blob = new Blob(parts, { type: 'video/webm' });
+  if (failure) throw failure;
+  frames.sort((a, b) => a.time - b.time);
+  const file = writeWebm({ codec: 'V_VP9', width, height }, frames, (count * step) / 1000);
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);
-    reader.readAsDataURL(blob);
+    reader.readAsDataURL(new Blob([file as BlobPart], { type: 'video/webm' }));
   });
 }
