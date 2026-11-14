@@ -1,7 +1,6 @@
 import {
   CustomToneMapping,
   PerspectiveCamera,
-  Vector3,
   WebGLRenderer,
   type Material,
   type Mesh,
@@ -326,55 +325,17 @@ export class MenuPreview {
     return this.snap(p, cam, THUMB_W, THUMB_H, 0.86);
   }
 
-  /**
-   * The Battle Royale backdrop picture for `npm run thumbs` (dev only): the island from
-   * `from`, looking at `at`, as a `w`×`h` JPEG data URL. The menu shows this picture
-   * instead of building the island (its build stalls the main thread for 0.3-1.3 s).
-   */
-  async captureView(
-    level: LevelDef,
-    from: readonly [number, number, number],
-    at: readonly [number, number, number],
-    w: number,
-    h: number,
-    fog: readonly [number, number],
-  ): Promise<string> {
+  /** `level`'s scene once its light is baked and its shaders compiled (dev tools). */
+  async world(level: LevelDef): Promise<WorldScene> {
     await prebakeLevel(level, this.quality.lightTexel);
     const p = this.prepare(level);
     await p.ready;
-    const cam = new PerspectiveCamera(42, w / h, 0.5, 1300);
-    cam.position.set(...from);
-    cam.lookAt(...at);
-    // Every chunk shown (as from high above), then a thinner haze than in the game.
-    p.world.chunks?.update(new Vector3(0, 2000, 0));
-    p.world.scenery?.update(cam, 0);
-    const fogged: { near: { value: number }; far: { value: number }; was: [number, number] }[] = [];
-    p.world.scene.traverse((o) => {
-      const m = (o as Mesh).material as Material | Material[] | undefined;
-      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
-        const u = (mat as { uniforms?: Record<string, { value: number }> }).uniforms;
-        if (!u?.uFogNear || !u.uFogFar) continue;
-        if (fogged.some((f) => f.near === u.uFogNear)) continue;
-        fogged.push({ near: u.uFogNear, far: u.uFogFar, was: [u.uFogNear.value, u.uFogFar.value] });
-        u.uFogNear.value = fog[0];
-        u.uFogFar.value = fog[1];
-      }
-    });
-    const picture = this.snap(p, cam, w, h, 0.84, false);
-    for (const f of fogged) [f.near.value, f.far.value] = f.was;
-    return picture;
+    return p.world;
   }
 
   /** Draws `p` from `cam` and reads it back, cut to `w`:`h` and scaled to that size. */
-  private snap(
-    p: Prepared,
-    cam: PerspectiveCamera,
-    w: number,
-    h: number,
-    q: number,
-    update = true,
-  ): string {
-    if (update) p.world.scenery?.update(cam, 0);
+  private snap(p: Prepared, cam: PerspectiveCamera, w: number, h: number, q: number): string {
+    p.world.scenery?.update(cam, 0);
     updateLevelMaterial(p.world.levelMaterial, cam.position);
     this.renderer.render(p.world.scene, cam);
     // Read in the task that drew it: the canvas is still there.
