@@ -21,6 +21,8 @@
     "netsim": "tsx tools/netsim.ts",
     "roomcost": "tsx tools/roomcost.ts",
     "perf": "tsx tools/perf.ts",
+    "royalestart": "tsx tools/royalestart.ts",
+    "startperf": "tsx tools/startperf.ts",
     "deploy": "tsx tools/deploy.ts",
     "brawls": "tsx tools/brawlsweep.ts",
     "tdms": "tsx tools/tdmsweep.ts",
