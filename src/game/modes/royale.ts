@@ -2,6 +2,7 @@ import {
   defaultConfig,
   secondsToTicks,
   WeaponId,
+  type BotDifficulty,
   type GameConfig,
   type RulesConfig,
 } from '../../sim/config';
@@ -25,6 +26,7 @@ import { RoyaleZone } from './royaleZone';
 import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
 import { HEAL_BELOW } from '../../bot/mend';
+import { endgameFloor } from '../../bot/talent';
 
 /** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
 export const Stage = { sky: 0, drop: 1, ground: 2 } as const;
@@ -86,6 +88,12 @@ export class RoyaleMode extends BrawlMode {
   /** Fighters left at which the HUD calls it out (once each). */
   onMilestone: ((alive: number) => void) | null = null;
   private bots: RoyaleBots | null = null;
+  /**
+   * Each bot's skill at a talent floor (bots-tougher, src/bot/talent.ts): as fighters go out,
+   * the floor rises and the bots left play better. Null: their skill stays.
+   */
+  skillFor: ((entity: number, floor: number) => BotDifficulty) | null = null;
+  private floor = -1;
   private config: GameConfig = defaultConfig;
   /** Per fighter: the use key (F) was down last tick; its buttons last tick (supplies). */
   private readonly usePrev: boolean[] = [];
@@ -428,6 +436,13 @@ export class RoyaleMode extends BrawlMode {
     for (let i = 0; i < world.shotCount; i++) {
       const shot = world.shots[i];
       if (shot && !shot.pierced) this.bots.noise(shot.origin.x, shot.origin.z, world.tick);
+    }
+    // A new skill only when the floor moves (a few times per match, never per tick; back
+    // down on a restart).
+    const floor = endgameFloor(this.alive);
+    if (this.skillFor && floor !== this.floor) {
+      this.floor = floor;
+      for (const s of this.scores) botFor(s.entity)?.setSkill(this.skillFor(s.entity, floor));
     }
     for (const s of this.scores) {
       const bot = botFor(s.entity);

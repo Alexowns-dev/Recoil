@@ -57,6 +57,7 @@ export function createRoyaleSetup(
   // `&seed=<n>` plays a given match again (tests, bug reports).
   const seed =
     Number(new URLSearchParams(window.location.search).get('seed')) || (Math.random() * 1e9) >>> 0;
+  const skillOf = royaleSkillOf(botLevel, seed);
   const match = new BrawlMatch(
     level,
     config,
@@ -66,10 +67,15 @@ export function createRoyaleSetup(
     botCount,
     seed,
     undefined,
-    (arena, s) => (royale = new RoyaleMode(arena, s, config.rules)),
+    (arena, s) => {
+      royale = new RoyaleMode(arena, s, config.rules);
+      // The bots left play better as the field thins out (bots-tougher).
+      royale.skillFor = skillOf;
+      return royale;
+    },
     // Each bot a little better or worse than the level (bots-tougher: "the last 2-3 should
-    // mostly be the best"); the better ones live longer.
-    royaleSkillOf(botLevel, seed),
+    // mostly be the best").
+    skillOf,
   );
   const mode = royale as unknown as RoyaleMode;
   // Tests (?test=1) reach the match itself, e.g. to lay loot in front of the camera.

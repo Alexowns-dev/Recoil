@@ -104,7 +104,7 @@ export class Tactics {
 
   constructor(
     private readonly nav: Navigator,
-    private readonly skill: BotDifficulty,
+    private skill: BotDifficulty,
     private readonly memory: BotMemory,
     private readonly rng: Prng,
     personality: Personality,
@@ -128,6 +128,11 @@ export class Tactics {
     this.searched.fill(0);
     this.viewed.fill(-1e9);
     this.nav.reroll(this.rng, this.personality.variety);
+  }
+
+  /** A new skill of the same level (Battle Royale talent floor). */
+  setSkill(skill: BotDifficulty): void {
+    this.skill = skill;
   }
 
   setPushing(on: boolean): void {

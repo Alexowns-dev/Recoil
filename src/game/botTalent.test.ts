@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { royaleSkillOf, talentOf, withTalent } from '../bot/talent';
+import { endgameFloor, royaleSkillOf, talentOf, withTalent } from '../bot/talent';
 import { botDifficulties } from '../sim/config';
 
 describe('Battle Royale talent (bots-tougher)', () => {
@@ -46,5 +46,21 @@ describe('Battle Royale talent (bots-tougher)', () => {
     expect(hard(3)).toEqual(royaleSkillOf('hard', 9)(3));
     expect(hard(3).aimError).not.toBe(hard(4).aimError);
     expect(royaleSkillOf('hard', 9, 0)(3)).toBe(botDifficulties.hard);
+  });
+
+  it('lifts the bots left to at least talent 0.6 by the last three', () => {
+    expect(endgameFloor(45)).toBe(-1);
+    expect(endgameFloor(12)).toBeCloseTo(-0.4);
+    expect(endgameFloor(3)).toBeCloseTo(0.6);
+    expect(endgameFloor(2)).toBeCloseTo(0.6);
+    const hard = royaleSkillOf('hard', 9);
+    let worst = 0;
+    for (let e = 0; e < 45; e++) if (talentOf(9, e) < talentOf(9, worst)) worst = e;
+    expect(hard(worst, endgameFloor(3)).aimError).toBeCloseTo(
+      withTalent(botDifficulties.hard, 0.6).aimError,
+    );
+    // Never below its own talent, and Easy never moves.
+    expect(hard(worst, -1).aimError).toBeGreaterThan(botDifficulties.hard.aimError);
+    expect(royaleSkillOf('easy', 9)(worst, 0.6)).toBe(botDifficulties.easy);
   });
 });

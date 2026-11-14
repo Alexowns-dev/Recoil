@@ -5,6 +5,8 @@
  *   5 s, how long that takes, and how often it dies first.
  * - Talent of the last fighters: where the last 3 and the winner rank among the match's
  *   talents (src/bot/talent.ts); by chance the last 3 come from the top third 33 % of the time.
+ * - Shots that hit a fighter, while more than 10 are left and once 5 or fewer are (the
+ *   endgame talent floor should show there).
  */
 import { pickSupply } from '../src/game/modes/royaleSupplies';
 import { SimEventKind, type EntityState } from '../src/sim/types';
@@ -24,6 +26,9 @@ export class SurvivalStats {
   /** Supplies finished (heals and shields that took effect). */
   done = 0;
   private readonly foeHit = new Set<number>();
+  /** Shots and hits on fighters: early (over 10 left) and late (5 or fewer). */
+  private readonly shots = [0, 0];
+  private readonly hits = [0, 0];
   /** Per match: talent percentiles (0 worst .. 1 best) of the last 3, and of the winner. */
   private last3: number[] = [];
   private winners: number[] = [];
@@ -38,7 +43,16 @@ export class SurvivalStats {
   }
 
   /** After each tick. */
-  observe(world: World): void {
+  observe(world: World, alive: number): void {
+    const phase = alive > 10 ? 0 : alive <= 5 ? 1 : -1;
+    if (phase >= 0) {
+      for (let i = 0; i < world.shotCount; i++) {
+        const shot = world.shots[i];
+        if (!shot || shot.pierced) continue;
+        this.shots[phase] = (this.shots[phase] ?? 0) + 1;
+        if (shot.hitEntity >= 0) this.hits[phase] = (this.hits[phase] ?? 0) + 1;
+      }
+    }
     const config = world.config;
     const maxHp = config.weapon.maxHp;
     const half = (maxHp + config.rules.royaleMaxShield) / 2;
@@ -110,6 +124,12 @@ export class SurvivalStats {
     return [
       `supplies finished ${this.done}; low moments with a supply at hand ${this.moments}: heal or shield started within 5 s ${Math.round((100 * quick) / n)} %, at all ${Math.round((100 * d.length) / n)} % (median ${med} s), died first ${Math.round((100 * this.diedLow) / n)} %`,
       `talent percentile (0 worst, 100 best): last 3 mean ${mean(this.last3)}, from the top third ${Math.round((100 * top) / Math.max(1, this.last3.length))} %; winners mean ${mean(this.winners)}; talent-placement rank correlation ${(this.rhos.reduce((a, b) => a + b, 0) / Math.max(1, this.rhos.length)).toFixed(2)}`,
+      `shots that hit a fighter: over 10 left ${this.rate(0)}, 5 or fewer left ${this.rate(1)}`,
     ].join('\n');
+  }
+
+  private rate(phase: number): string {
+    const n = this.shots[phase] ?? 0;
+    return n ? `${Math.round((100 * (this.hits[phase] ?? 0)) / n)} % of ${n}` : '-';
   }
 }

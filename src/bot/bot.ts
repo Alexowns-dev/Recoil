@@ -195,7 +195,7 @@ export class Bot {
   private readonly jiggleOffset: number;
   constructor(
     private readonly duel: DuelDef,
-    private readonly skill: BotDifficulty,
+    private skill: BotDifficulty,
     seed: number,
   ) {
     this.rng = new Prng(seed);
@@ -248,6 +248,15 @@ export class Bot {
   /** Out of sight in a retreat to heal: the match lets it use a supply now (Battle Royale). */
   get wantsHeal(): boolean {
     return !this.lastVisible && (this.tactics?.healing ?? false);
+  }
+
+  /**
+   * The same level with other aim, reaction and tactics (Battle Royale talent floor,
+   * bots-tougher). Guns and drive stay.
+   */
+  setSkill(skill: BotDifficulty): void {
+    this.skill = skill;
+    this.tactics?.setSkill(skill);
   }
 
   /** A fixed role (Team Deathmatch): kept over rounds until set again. */

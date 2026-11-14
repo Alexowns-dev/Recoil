@@ -35,17 +35,34 @@ export function withTalent(skill: BotDifficulty, t: number, up = 1, spread = 1):
   };
 }
 
+/** Fighters left at which the endgame floor reaches its top, and that top. */
+const FINAL = 3;
+const FINAL_FLOOR = 0.6;
+/** Talent the floor rises per fighter fewer. */
+const FLOOR_STEP = 1 / 9;
+
 /**
- * Each Battle Royale bot's skill (by entity) for a match of `level` and `seed`. Easy stays as
- * it is (user: "easy stays"); Insane takes half of the better talents. `spread` 0: the level.
+ * The least talent a Battle Royale bot plays with when `alive` fighters are left (bots-tougher:
+ * the talent alone barely decided who lasted, a match's placement is mostly luck): it rises
+ * from 12 left (-0.4) to 3 left (+0.6), so the last fights are against the best bots.
+ */
+export function endgameFloor(alive: number): number {
+  return Math.max(-1, Math.min(FINAL_FLOOR, FINAL_FLOOR - (alive - FINAL) * FLOOR_STEP));
+}
+
+/**
+ * Each Battle Royale bot's skill (by entity, at a talent floor) for a match of `level` and
+ * `seed`. Easy stays as it is (user: "easy stays"); Insane takes half of the better talents.
+ * `spread` 0: the level.
  */
 export function royaleSkillOf(
   level: BotLevel,
   seed: number,
   spread = 1,
-): (entity: number) => BotDifficulty {
+): (entity: number, floor?: number) => BotDifficulty {
   const skill = botDifficulties[level];
   if (level === 'easy' || spread === 0) return () => skill;
   const up = level === 'insane' ? 0.5 : 1;
-  return (entity) => withTalent(skill, talentOf(seed, entity), up, spread);
+  return (entity, floor = -1) =>
+    withTalent(skill, Math.max(floor, talentOf(seed, entity)), up, spread);
 }

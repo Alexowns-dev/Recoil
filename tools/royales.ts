@@ -46,6 +46,7 @@ for (let m = 0; m < matches; m++) {
       mode = new RoyaleMode(arena, s, config.rules);
       mode.endOnPlayerDeath = false;
       mode.humanSeat = false;
+      mode.skillFor = skillOf;
       return mode;
     },
     skillOf,
@@ -81,7 +82,7 @@ for (let m = 0; m < matches; m++) {
     // The statistics are not part of the time per tick.
     fights.observe(match.session.world);
     fights.observePlans(bots);
-    survival.observe(match.session.world);
+    survival.observe(match.session.world, r.alive);
     ticks++;
   }
   survival.finish(talents);
