@@ -24,6 +24,7 @@ import { dealSkySpots } from './royaleStart';
 import { RoyaleZone } from './royaleZone';
 import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
+import { HEAL_BELOW } from '../../bot/mend';
 
 /** Where a fighter is in its match: on the sky island, gliding down, on the ground. */
 export const Stage = { sky: 0, drop: 1, ground: 2 } as const;
@@ -42,7 +43,8 @@ const SKY_DEPTH = 10;
 // Bot milestone: 4 -> 2.5 s (they went into the next fight hurt: 29 % died to its first hit).
 const BOT_SAFE = 2.5;
 /** s without a hit before a bot that broke line of sight to heal starts (bot milestone). */
-const BOT_COVER_SAFE = 1.2;
+// bots-tougher (user: "pull back fast, heal, shields, and fight on"): 1.2 -> 0.6 s.
+const BOT_COVER_SAFE = 0.6;
 /** m/s up, at least m/s out, and m past the sky island's half size of the throw off it. */
 const LAUNCH_UP = 9;
 const LAUNCH_MIN = 9;
@@ -332,7 +334,7 @@ export class RoyaleMode extends BrawlMode {
         (world.tick - (this.lastHitAt[e] ?? -1e9) > secondsToTicks(BOT_SAFE) &&
           ent.ticksSinceShot > secondsToTicks(BOT_SAFE) / 2))
     ) {
-      k = ent.hp < maxHp * 0.75 ? pickSupply(ent, false, config.rules, maxHp) : -1;
+      k = ent.hp < maxHp * HEAL_BELOW ? pickSupply(ent, false, config.rules, maxHp) : -1;
       if (k < 0) k = pickSupply(ent, true, config.rules, maxHp);
     }
     if (startUse(ent, k, config.rules, maxHp)) this.onSupplyStart?.(e, k);

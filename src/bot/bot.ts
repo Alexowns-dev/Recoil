@@ -535,6 +535,8 @@ export class Bot {
         flying ? AIR_AIM_ERROR : 1,
         crossSpeed(foe, eye),
         push,
+        // Battle Royale only: elsewhere the retreat stays as it was (duels, Brawl, TDM).
+        mode === Mode.retreat && me.inventory,
       );
       wantYaw = view.yaw;
       wantPitch = view.pitch;

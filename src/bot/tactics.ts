@@ -2,6 +2,7 @@ import { secondsToTicks, type BotDifficulty } from '../sim/config';
 import type { Prng } from '../sim/prng';
 import type { EntityState, Vec3 } from '../sim/types';
 import { choosePlan, Plan, type FightStart } from './engage';
+import { LAST_CALL, mendChance, mended, wantsMend } from './mend';
 import type { BotMemory } from './memory';
 import type { Navigator } from './navigation';
 import type { Personality } from './personality';
@@ -57,6 +58,10 @@ export class Tactics {
   private flank = false;
   private holdTicks = 0;
   private retreatRolled = false;
+  /** Battle Royale: the second, last-call roll to break off and heal (bots-tougher). */
+  private lastCallRolled = false;
+  /** Its shield last tick (a shield that just broke sends it back to heal). */
+  private lastShield = 0;
   private readonly searched: Uint8Array;
   /** Tick each waypoint was last in view: roaming checks the stale ones first. */
   private readonly viewed: Float64Array;
@@ -115,6 +120,8 @@ export class Tactics {
     this.replanTicks = 0;
     this.holdTicks = 0;
     this.retreatRolled = false;
+    this.lastCallRolled = false;
+    this.lastShield = 0;
     this.fightPlan = Plan.trade;
     this.lastFight = -1e9;
     this.forceFlank = false;
@@ -185,13 +192,30 @@ export class Tactics {
     const p = this.personality;
     const mem = this.memory;
     const empty = (me.ammo[me.weapon] as number) === 0 && magazine > 0;
+    const shieldBroke = this.lastShield > 0 && me.shield <= 0;
+    this.lastShield = me.shield;
     if (reacting) {
       if (this.tick - this.lastFight > NEW_FIGHT) this.startFight(me, foe, maxHealth);
       this.lastFight = this.tick;
       this.fightTicks++;
       this.hiddenTicks = 0;
-      // Hurt (or dry): a smart bot breaks line of sight and heals, decided once per fight.
-      if (!this.retreatRolled && (me.hp < maxHp * 0.4 || empty)) {
+      if (me.inventory) {
+        // Battle Royale (bots-tougher): low with a heal or shield at hand, it nearly always
+        // breaks off at once to mend (a dying opponent is finished first); a failed roll gets
+        // one more when it is nearly dead. Dry, it breaks off as before.
+        if (this.mode !== Mode.retreat && wantsMend(me, foe, maxHp, maxHealth, shieldBroke)) {
+          const roll = !this.retreatRolled || (!this.lastCallRolled && me.hp < maxHp * LAST_CALL);
+          if (roll) {
+            if (this.retreatRolled) this.lastCallRolled = true;
+            this.retreatRolled = true;
+            if (this.rng.next() < mendChance(s, p)) this.toRetreat(Back.heal);
+          }
+        } else if (!this.retreatRolled && empty) {
+          this.retreatRolled = true;
+          if (this.rng.next() < s.tactics * (1 - p.aggression * 0.5)) this.toRetreat(Back.heal);
+        }
+      } else if (!this.retreatRolled && (me.hp < maxHp * 0.4 || empty)) {
+        // Hurt (or dry): a smart bot breaks line of sight and heals, decided once per fight.
         this.retreatRolled = true;
         if (this.rng.next() < s.tactics * (1 - p.aggression * 0.5)) this.toRetreat(Back.heal);
       }
@@ -207,7 +231,7 @@ export class Tactics {
     if (this.mode === Mode.retreat) {
       this.hiddenTicks = visible ? 0 : this.hiddenTicks + 1;
       if (visible) return;
-      this.endRetreat(me, maxHp, magazine);
+      this.endRetreat(me, maxHp, maxHealth, magazine);
       return;
     }
     if (!mem.known) {
@@ -238,6 +262,7 @@ export class Tactics {
     this.engageId++;
     this.fightTicks = 0;
     this.retreatRolled = false;
+    this.lastCallRolled = false;
     this.forceFlank = false;
     const f = this.start;
     f.me = me;
@@ -261,7 +286,7 @@ export class Tactics {
   }
 
   /** Out of sight in retreat: whether (and how) it comes back. */
-  private endRetreat(me: EntityState, maxHp: number, magazine: number): void {
+  private endRetreat(me: EntityState, maxHp: number, maxHealth: number, magazine: number): void {
     const hidden = this.hiddenTicks;
     const full = (me.ammo[me.weapon] as number) >= magazine;
     switch (this.back) {
@@ -289,10 +314,9 @@ export class Tactics {
         }
         return;
       case Back.heal: {
-        // Until healed, or nothing left to use (outside a Battle Royale: reloaded).
-        let left = 0;
-        for (const n of me.supplies) left += n;
-        const healed = me.hp >= maxHp * 0.9 || left === 0 || !me.inventory;
+        // Until healed and shielded as far as its supplies go (bots-tougher: it came back
+        // with an empty shield before); outside a Battle Royale: reloaded.
+        const healed = !me.inventory || mended(me, maxHp, maxHealth);
         if (healed && me.useItem < 0 && full) {
           this.fightPlan = Plan.trade;
           this.startHold(1);

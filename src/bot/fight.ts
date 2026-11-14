@@ -99,6 +99,11 @@ export class Fighter {
     motion = 0,
     /** This fight's plan is a push: it closes in while it shoots. */
     push = false,
+    /**
+     * Battle Royale: it is breaking off (to heal, duck, flank or leave). It keeps going while
+     * it shoots back, never stops or aims down sights (bots-tougher: it stood in the open).
+     */
+    flee = false,
   ): FightIntent {
     // Aim where the target was a moment ago: moving targets are harder to hit.
     const dx = aimAt.x - eye.x;
@@ -139,6 +144,10 @@ export class Fighter {
     intent.ads =
       me.weapon === WeaponId.sniper ||
       (dist > (smg ? SMG_ADS_RANGE : ADS_RANGE) && me.weapon !== WeaponId.knife);
+    if (flee) {
+      intent.ads = false;
+      return intent;
+    }
     if (!s.strafe || intent.far) return intent;
     if (--this.strafeTicks <= 0) {
       this.strafeTicks = secondsToTicks(rng.range(0.3, 0.9));
