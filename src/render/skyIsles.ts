@@ -13,7 +13,8 @@ import {
 import { Prng } from '../sim/prng';
 import type { LevelDef } from '../sim/types';
 import { createWaterMaterial, farHarbor } from './harborScenery';
-import { createLevelMaterial } from './levelMaterial';
+import { createLevelMaterial, surfaceSetup } from './levelMaterial';
+import { gfxMode } from './gfxMode';
 import { createBoxMesh, type ColoredBox } from './levelMesh';
 import { RockBuilder } from './rocks';
 import { buildScenery } from './scenery';
@@ -38,11 +39,44 @@ const skyFragment = /* glsl */ `
   uniform vec3 uTop;
   uniform vec3 uSun;
   uniform vec3 uSunDir;
+  uniform float uTime;
   varying vec3 vDir;
+  #ifdef SKY_NEXT
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  #endif
   void main() {
     vec3 d = normalize(vDir);
-    vec3 c = mix(uHorizon, uTop, pow(clamp(d.y, 0.0, 1.0), 0.55));
+    float h = clamp(d.y, 0.0, 1.0);
+    vec3 c = mix(uHorizon, uTop, pow(h, 0.55));
     float s = max(dot(d, uSunDir), 0.0);
+    #ifdef SKY_NEXT
+    // New graphics (glow-up): a pale band of haze just above the horizon, warmer on the
+    // sun's side; a wide soft glow round the sun; thin high clouds drifting slowly.
+    vec2 flat2 = normalize(d.xz + 1e-4);
+    float sunSide = max(dot(flat2, normalize(uSunDir.xz + 1e-4)), 0.0);
+    float band = 1.0 - smoothstep(0.0, 0.22, h);
+    c = mix(c, mix(uHorizon * 1.05, uSun, 0.18 * sunSide * sunSide), band * 0.55);
+    c += uSun * pow(s, 5.0) * 0.12;
+    if (d.y > 0.02) {
+      vec2 q = d.xz / (d.y + 0.12) * 1.6 + uTime * vec2(0.006, 0.002);
+      float wisp = vnoise(q * vec2(1.0, 3.2)) * 0.6 + vnoise(q * 3.1 + 4.0) * 0.3 + vnoise(q * 7.3) * 0.1;
+      float cover = smoothstep(0.5, 0.82, wisp) * smoothstep(0.02, 0.25, d.y) * 0.55;
+      vec3 lit = mix(vec3(1.0), uSun, 0.25) * (0.92 + 0.25 * pow(s, 3.0));
+      c = mix(c, lit, cover);
+    }
+    #endif
     c += uSun * (pow(s, 900.0) * 1.6 + pow(s, 14.0) * 0.32);
     gl_FragColor = vec4(c, 1.0);
     #include <tonemapping_fragment>
@@ -329,7 +363,9 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
         uTop: { value: new Color(w.skyTop) },
         uSun: { value: new Color(w.sunColor) },
         uSunDir: { value: sunDir },
+        uTime: { value: 0 },
       },
+      defines: gfxMode() === 'next' && !surfaceSetup().lite ? { SKY_NEXT: '' } : {},
       side: BackSide,
       depthWrite: false,
     }),
@@ -405,6 +441,7 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
       clouds.position.z = camera.position.z;
       cloudUniforms.uCamera.value.copy(camera.position);
       cloudUniforms.uTime.value = seconds;
+      (sky.material.uniforms.uTime as { value: number }).value = seconds;
       if (sea) {
         sea.uniforms.uCamera.value.copy(camera.position);
         sea.uniforms.uTime.value = seconds;

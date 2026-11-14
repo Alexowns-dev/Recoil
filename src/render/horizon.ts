@@ -7,7 +7,8 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { gfxMode } from './gfxMode';
 import { Prng } from '../sim/prng';
 
 /**
@@ -84,11 +85,12 @@ function lump(
   paint: Paint,
   sun: Vector3,
   detail = 3,
+  soft = false,
 ): BufferGeometry {
-  const g = new IcosahedronGeometry(1, detail);
+  let g: BufferGeometry = new IcosahedronGeometry(1, detail);
   const ph = [rng.next() * 6.3, rng.next() * 6.3, rng.next() * 6.3, rng.next() * 6.3];
   const turn = rng.next() * Math.PI * 2;
-  const pos = g.getAttribute('position') as BufferAttribute;
+  let pos = g.getAttribute('position') as BufferAttribute;
   const v = new Vector3();
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
@@ -106,6 +108,14 @@ function lump(
       z + (lx * Math.sin(turn) + lz * Math.cos(turn)) * rz,
     );
   }
+  // Soft (clouds with the new graphics): shared corners, so the light runs round smoothly
+  // instead of in facets.
+  if (soft) {
+    g.deleteAttribute('normal');
+    g.deleteAttribute('uv');
+    g = mergeVertices(g);
+    pos = g.getAttribute('position') as BufferAttribute;
+  }
   g.computeVertexNormals();
   const n = g.getAttribute('normal') as BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
@@ -116,7 +126,9 @@ function lump(
     const h = Math.max(0, (pos.getY(i) - y0) / ry);
     paint(h, 1 - Math.abs(normal.y), c);
     // Sun and sky light, baked: a soft wrap so the shaded side is not black.
-    const light = 0.5 + 0.62 * Math.max(0, normal.dot(sun) * 0.8 + 0.2) + 0.12 * normal.y;
+    const light = soft
+      ? 0.86 + 0.3 * Math.max(0, normal.dot(sun) * 0.7 + 0.3) + 0.08 * normal.y
+      : 0.5 + 0.62 * Math.max(0, normal.dot(sun) * 0.8 + 0.2) + 0.12 * normal.y;
     c.multiplyScalar(light);
     colors[i * 3] = c.r;
     colors[i * 3 + 1] = c.g;
@@ -125,7 +137,8 @@ function lump(
   g.setAttribute('color', new BufferAttribute(colors, 3));
   g.deleteAttribute('uv');
   g.deleteAttribute('normal');
-  return g;
+  // Merged with the faceted lumps: all parts without an index.
+  return soft ? g.toNonIndexed() : g;
 }
 
 const mountain: Paint = (h, slope, out) => {
@@ -217,6 +230,7 @@ export function createHorizon(
     }
   }
   // Banks of cloud over the sea, higher and further out.
+  const soft = gfxMode() === 'next';
   for (let i = 0; i < 14; i++) {
     const a = rng.next() * Math.PI * 2;
     const dist = 800 + rng.next() * 700;
@@ -237,7 +251,8 @@ export function createHorizon(
           0.1,
           cloud,
           sun,
-          1,
+          soft ? 2 : 1,
+          soft,
         ),
       );
     }

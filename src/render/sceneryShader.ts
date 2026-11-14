@@ -96,8 +96,15 @@ export const sceneryFragment = /* glsl */ `
     ndl *= figureShadow(vWorld);
     #endif
     vec3 light = mix(uShade, vec3(1.0), ndl);
+    float fog = smoothstep(uFogNear, uFogFar, vDepth);
+    #ifdef SURFACE_DETAIL
+    // Glow-up: more light from the open sky above than from below (crowns and roofs read
+    // round), and the same aerial perspective as the level boxes.
+    light *= 0.9 + 0.16 * N.y;
+    fog = max(fog, (1.0 - exp(-vDepth * 0.0045)) * (0.3 - 0.12 * smoothstep(10.0, 120.0, vWorld.y)));
+    #endif
     vec3 c = base * light * ao + glow;
-    gl_FragColor = vec4(mix(c, uFogColor, smoothstep(uFogNear, uFogFar, vDepth)), 1.0);
+    gl_FragColor = vec4(mix(c, uFogColor, fog), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
