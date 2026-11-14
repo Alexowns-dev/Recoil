@@ -11,7 +11,9 @@ import { activeStyle, useLevelTheme } from './render/style';
 import { arrival } from './levels/places';
 import { prebakeChunks } from './render/chunks';
 import { prebakeLevel, restoreBake } from './render/prebake';
+import { gfxMode } from './render/gfxMode';
 import { prepareSurfaces } from './render/surfacePrep';
+import { prepareGroundSurfaces } from './render/groundSurfaces';
 import { QUALITY } from './render/quality';
 import { pickQuality } from './game/graphics';
 import { loadSettings } from './game/settings';
@@ -55,9 +57,13 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
   const texel = quality.lightTexel;
   bootProgress(0.2, 'Loading map');
   // Surfaces and light at the same time, each off the main thread.
-  const surfaces = prepareSurfaces(quality.textureSize, level.theme ?? 'noon').then(() =>
-    bootProgress(0.6),
-  );
+  const surfaces = Promise.all([
+    prepareSurfaces(quality.textureSize, level.theme ?? 'noon'),
+    // The island's own ground layers with the new graphics (not on Low).
+    level.ground && gfxMode() === 'next' && !quality.lite
+      ? prepareGroundSurfaces(quality.anisotropy)
+      : null,
+  ]).then(() => bootProgress(0.6));
   const light = level.chunk
     ? prebakeChunks(level, texel, (share) =>
         bootProgress(0.3 + share * 0.45, 'Baking light (first time only)'),

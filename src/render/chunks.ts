@@ -13,6 +13,7 @@ import type { BakeRequest } from './bakeWorker';
 import { loadEntry, saveEntry } from './bakeStore';
 import { levelTrims } from './decor';
 import { createLevelMaterial, type GroundMaps } from './levelMaterial';
+import { richLayer } from './groundSurfaces';
 import { createBoxMesh, LOOKS, toColored, type ColoredBox } from './levelMesh';
 import { lightTexture } from './lightmap';
 import { bakeCache, bakeKey } from './prebake';
@@ -296,6 +297,8 @@ function groundMaps(level: LevelDef): GroundMaps | null {
     c.setHex(look.color);
     color.set([Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255), 255], i * 4);
     layer[i * 4] = LOOKS[look.look].top;
+    // G: the island ground array's layer plus one (groundSurfaces.ts), 0 for the shared ones.
+    layer[i * 4 + 1] = richLayer(k);
     layer[i * 4 + 3] = 255;
   }
   const make = (

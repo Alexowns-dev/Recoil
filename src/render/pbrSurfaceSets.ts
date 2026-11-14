@@ -107,10 +107,23 @@ export function themeLayers(theme: LevelTheme): [number, SurfaceSource][] {
   });
 }
 
+/**
+ * The island's natural ground (glow-up, 2026-11-14), in `GroundLayer` order
+ * (groundSurfaces.ts): its own small texture array, so the other maps keep their memory.
+ */
+export const GROUND_SETS: readonly SurfaceSource[] = [
+  { source: 'leafy_grass', repeat: 2, contrast: 0.9 },
+  { source: 'coast_sand_01', repeat: 2, contrast: 0.8 },
+  { source: 'snow_02', repeat: 2, contrast: 0.8 },
+  { source: 'rocky_terrain_02', repeat: 2, contrast: 0.8 },
+  { source: 'raked_dirt', repeat: 2, contrast: 0.8 },
+];
+
 /** Every distinct packed set, for the packing tool. */
 export function allSets(): SurfaceSource[] {
   const out = new Map<string, SurfaceSource>();
   for (const theme of Object.keys(SURFACE_THEMES) as LevelTheme[])
     for (const [, s] of themeLayers(theme)) out.set(setKey(s), s);
+  for (const s of GROUND_SETS) out.set(setKey(s), s);
   return [...out.values()];
 }

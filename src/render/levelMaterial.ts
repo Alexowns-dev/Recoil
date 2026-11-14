@@ -3,6 +3,7 @@ import { activeStyle } from './style';
 import { gfxMode } from './gfxMode';
 import { FIGURE_SHADOW_GLSL, figureShadowUniforms } from './figureShadowGlsl';
 import { surfaceTextures, TEXTURE_METERS } from './textures';
+import { groundSurfaces } from './groundSurfaces';
 
 const vertexShader = /* glsl */ `
   attribute vec3 aColor;
@@ -65,6 +66,10 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D uGroundLayer;
   uniform float uGroundHalf;
   #endif
+  #ifdef GROUND_RICH
+  uniform sampler2DArray uGroundTex;
+  uniform sampler2DArray uGroundNormal;
+  #endif
   varying vec3 vWorld;
   varying vec3 vLocal;
   varying vec3 vNormal;
@@ -112,6 +117,7 @@ const fragmentShader = /* glsl */ `
     vec3 surfaceColor = vColor;
     float layer = vLayer;
     float notGround = 1.0;
+    float rich = 0.0;
     #ifdef UPRIGHT_GRAIN
     // New graphics: boards on tall, narrow side faces (posts, legs) run upright, not across.
     if (abs(n.y) < 0.5 && abs(layer - 7.0) < 0.5 && vFaceSize.x < 0.75 && vFaceSize.y > 2.0 * vFaceSize.x) {
@@ -119,6 +125,13 @@ const fragmentShader = /* glsl */ `
       vec3 t = tu;
       tu = tv;
       tv = t;
+    }
+    #endif
+    #ifdef AERIAL
+    // Lawns and earth on boxes (town greens, beds) get the same broad patches as the ground.
+    if (n.y > 0.5 && (abs(layer - 3.0) < 0.5 || abs(layer - 6.0) < 0.5)) {
+      vec2 q = vWorld.xz;
+      surfaceColor *= 0.88 + 0.24 * (vnoise(q * 0.021) * 0.65 + vnoise(q * 0.083) * 0.35);
     }
     #endif
     #ifdef GROUND_MAP
@@ -132,18 +145,57 @@ const fragmentShader = /* glsl */ `
       warp += 0.5 * (vec2(vnoise(p * 0.37 + 5.1), vnoise(p * 0.37 + 9.7)) - 0.5);
       vec2 guv = (p + warp * 9.0 + uGroundHalf) / (2.0 * uGroundHalf);
       surfaceColor = texture2D(uGroundColor, guv).rgb;
-      layer = floor(texture2D(uGroundLayer, guv).r * 255.0 + 0.5);
+      vec4 kinds = texture2D(uGroundLayer, guv);
+      layer = floor(kinds.r * 255.0 + 0.5);
       // A little variation in tone across big fields.
       surfaceColor *= 0.93 + 0.14 * vnoise(p * 0.05);
+      #ifdef GROUND_RICH
+      rich = floor(kinds.g * 255.0 + 0.5);
+      if (rich > 0.5) {
+        // Natural ground (glow-up): broad patches in tone and hue, so a meadow reads as
+        // grown, not painted (dry, sunlit spots and deeper, lusher ones).
+        float tone = vnoise(p * 0.021) * 0.65 + vnoise(p * 0.083) * 0.35;
+        float dry = smoothstep(0.5, 0.85, vnoise(p * 0.009 + 3.7));
+        surfaceColor *= 0.86 + 0.28 * tone;
+        surfaceColor = mix(surfaceColor, surfaceColor * vec3(1.12, 1.04, 0.72), dry * 0.55);
+        if (rich < 1.5) {
+          // Grass: less lawn-green, some patches olive, some cooler and deeper.
+          float grey = dot(surfaceColor, vec3(0.3, 0.55, 0.15));
+          surfaceColor = mix(vec3(grey), surfaceColor, 0.8);
+          float cool = smoothstep(0.35, 0.7, vnoise(p * 0.033 + 11.0));
+          surfaceColor = mix(surfaceColor, surfaceColor * vec3(0.82, 0.92, 0.95), cool * 0.6);
+        }
+      }
+      #endif
     }
     #endif
-    vec4 detail = texture(uDetailTex, vec3(tuv, layer));
+    vec4 detail;
+    #ifdef GROUND_RICH
+    // The ground array, read twice (the layer and a larger, turned copy of it) so its 2 m
+    // tiles never line up into a visible repeat.
+    vec3 gA = vec3(tuv, rich - 1.0);
+    vec3 gB = vec3(mat2(0.8, -0.6, 0.6, 0.8) * tuv * 0.37 + 0.31, rich - 1.0);
+    if (rich > 0.5) {
+      vec4 a = texture(uGroundTex, gA);
+      vec4 b = texture(uGroundTex, gB);
+      // Far off the fine read blurs to its average: the larger one carries the structure.
+      float wide = mix(0.7, 1.5, smoothstep(25.0, 120.0, vDepth));
+      detail = vec4(clamp(a.r + (b.r - 0.5) * wide, 0.0, 1.0), mix(a.g, b.g, 0.35), min(a.b, mix(1.0, b.b, 0.6)), 1.0);
+    } else
+    #endif
+    detail = texture(uDetailTex, vec3(tuv, layer));
     vec2 toMin = vFaceUv;
     vec2 toMax = vFaceSize - vFaceUv;
     #ifdef SURFACE_LITE
     vec3 N = n;
     #else
-    vec3 tn = texture(uNormalTex, vec3(tuv, layer)).xyz * 2.0 - 1.0;
+    vec3 tn;
+    #ifdef GROUND_RICH
+    if (rich > 0.5)
+      tn = (texture(uGroundNormal, gA).xyz + texture(uGroundNormal, gB).xyz * 0.6) / 1.6 * 2.0 - 1.0;
+    else
+    #endif
+    tn = texture(uNormalTex, vec3(tuv, layer)).xyz * 2.0 - 1.0;
     // Far away (seen from the sky island, the glide down) the fine detail is smaller than a
     // pixel and only shimmers while the view moves: it fades out between 70 and 160 m
     // (normal detail to 40 %, bevels, grid and edge lines fully). Up close nothing changes.
@@ -206,6 +258,11 @@ const fragmentShader = /* glsl */ `
     color = mix(color, uEdgeColor * (ambient + direct + 0.25), uEdgeAmount * edge * notGround);
 
     float fog = smoothstep(uFogNear, uFogFar, vDepth);
+    #ifdef AERIAL
+    // Aerial perspective (glow-up): the air between eye and surface lifts distant things
+    // toward the sky's color long before the fog, a little less high up.
+    fog = max(fog, (1.0 - exp(-vDepth * 0.0045)) * (0.3 - 0.12 * smoothstep(10.0, 120.0, vWorld.y)));
+    #endif
     gl_FragColor = vec4(mix(color, uFogColor, fog), 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -257,6 +314,8 @@ export function createLevelMaterial(
   const detail = style.world ? 1 : 0;
   // Live figure shadows with the new graphics, not on Low (figureShadows.ts).
   const figureShadows = gfxMode() === 'next' && !surface.lite;
+  // The island's own ground layers (groundSurfaces.ts): new graphics, not on Low.
+  const groundRich = ground && figureShadows ? groundSurfaces() : null;
   return new ShaderMaterial({
     defines: {
       SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
@@ -264,6 +323,8 @@ export function createLevelMaterial(
       ...(ground ? { GROUND_MAP: '' } : {}),
       ...(gfxMode() === 'next' ? { UPRIGHT_GRAIN: '' } : {}),
       ...(figureShadows ? { FIGURE_SHADOWS: '' } : {}),
+      ...(groundRich ? { GROUND_RICH: '' } : {}),
+      ...(figureShadows ? { AERIAL: '' } : {}),
     },
     vertexShader,
     fragmentShader,
@@ -301,6 +362,8 @@ export function createLevelMaterial(
       uGroundColor: { value: ground?.color ?? null },
       uGroundLayer: { value: ground?.layer ?? null },
       uGroundHalf: { value: ground?.half ?? 1 },
+      uGroundTex: { value: groundRich?.detail ?? null },
+      uGroundNormal: { value: groundRich?.normal ?? null },
     },
   });
 }

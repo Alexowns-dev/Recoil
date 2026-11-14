@@ -1,7 +1,16 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LevelTheme } from '../sim/types';
-import { LAYER_NAMES, SURFACE_THEMES, allSets, setKey, themeLayers } from './pbrSurfaceSets';
+import { Ground } from '../levels/royale/kit';
+import { GroundLayer, richLayer } from './groundSurfaces';
+import {
+  GROUND_SETS,
+  LAYER_NAMES,
+  SURFACE_THEMES,
+  allSets,
+  setKey,
+  themeLayers,
+} from './pbrSurfaceSets';
 import { SURFACE_LAYERS, SurfaceLayer } from './textures';
 
 describe('PBR surface themes', () => {
@@ -31,5 +40,30 @@ describe('PBR surface themes', () => {
       SurfaceLayer.plates,
       SurfaceLayer.cladding,
     ]);
+  });
+});
+
+describe('island ground layers', () => {
+  it('gives every natural ground its own layer and keeps built ground on the shared ones', () => {
+    expect(Object.keys(GroundLayer).length).toBe(GROUND_SETS.length);
+    for (const g of [
+      Ground.meadow,
+      Ground.sand,
+      Ground.snow,
+      Ground.rock,
+      Ground.field,
+      Ground.dune,
+    ])
+      expect(richLayer(g)).toBeGreaterThan(0);
+    for (const g of [
+      Ground.road,
+      Ground.paving,
+      Ground.concrete,
+      Ground.plank,
+      Ground.court,
+      Ground.ice,
+    ])
+      expect(richLayer(g)).toBe(0);
+    expect(richLayer(Ground.sand) - 1).toBe(GroundLayer.sand);
   });
 });

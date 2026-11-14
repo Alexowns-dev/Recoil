@@ -14,7 +14,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 import { allSets, setKey } from '../src/render/pbrSurfaceSets';
 
-const SIZE = 1024;
+// `SURFACE_SIZE=512`: smaller files (the island ground array is drawn at 512 px).
+const SIZE = Number(process.env.SURFACE_SIZE ?? 1024);
 const SRC = 'assets-src/surfaces';
 const OUT = 'public/surfaces/sets';
 mkdirSync(OUT, { recursive: true });
@@ -77,7 +78,10 @@ try {
   const page = await browser.newPage();
   await page.goto('http://localhost:5173/?sounds=1');
   let total = 0;
+  // `-- coast_sand_01-r2-c80 ...`: only these set keys (the others stay as packed).
+  const only = process.argv.slice(2);
   for (const set of allSets()) {
+    if (only.length > 0 && !only.includes(setKey(set))) continue;
     const dir = `${SRC}/${set.source}`;
     if (!existsSync(`${dir}/diff.jpg`)) throw new Error(`missing ${dir} (download it first)`);
     const files = ['diff', 'nor_gl', 'arm'].map((m) =>

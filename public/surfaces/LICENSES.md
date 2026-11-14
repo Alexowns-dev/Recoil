@@ -15,3 +15,7 @@ brick_wall_02, painted_plaster_wall, interior_tiles, wood_floor.
 Downloaded, not used (looked worse in the game): stone_tiles_02, metal_plate_02,
 corrugated_iron_03, dirt, smooth_concrete_floor, exterior_wall_cladding, white_plaster_02,
 oak_wood_planks.
+
+Island ground (glow-up, 2026-11-14, downloaded with the user's approval, 2k JPG, packed at
+512 px into their own array, `GROUND_SETS`): coast_sand_01, snow_02, rocky_terrain_02 (plus
+leafy_grass and raked_dirt packed again for it). All CC0 1.0, https://polyhaven.com/a/<set name>.
