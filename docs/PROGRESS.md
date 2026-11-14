@@ -70,7 +70,7 @@ Current state, decisions, known issues, next step. The full story milestone by m
 - **Battle Royale map milestone (branch `claude/br-map-cover-b3ea2b`, 2026-11-13):** fighters
   start spread over Skyhaven, dealt anew each match (`src/game/modes/royaleStart.ts`; the player
   had always started in the same corner). A cover pass after the trees (`src/levels/royale/
-  cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulders, logs, ruins,
+cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulders, logs, ruins,
   drifts, hides, boats, breakwaters, sandstone ruins, carts, bales, barriers, blast walls and
   crates; four small new places (`landmarks.ts`): Shepherd's Rest, Wreck Cove, Sunken Caravan,
   Frost Camp (25 places, 408 loot spots). `npm run royalecover` measures cover and sight lines:
