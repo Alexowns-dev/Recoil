@@ -2347,3 +2347,53 @@ pull back fast, heal, shield up and fight on.
 - Tests: `botTalent.test.ts` (seeded, spread, Insane cap, floor, Easy unchanged),
   `botMend.test.ts` (when it breaks off and comes back). check 754, build green, e2e green in
   parts (two `onlineMenu` tests failed once under load and passed alone).
+
+## Sound: subtler slide, better 3D audio (2026-11-14, branch `claude/audio-3d-810d15`)
+
+User after a playtest: the dash (slide) sound grates sometimes, make it different and subtler;
+hear the enemies better, better 3D audio, more realistic sounds by distance (tactical shooters
+as the reference; sounds stay original synth recipes).
+
+- Slide (`audio/movementSounds.ts`): was one 0.45 s low-passed noise burst with a 1 ms attack.
+  Now a rush of air and cloth that swells in over ~26 ms, its top 560-780 Hz (three colors in
+  turn, pitch +-12 %, length +-10 %), a quiet band-passed body under it; a slide within 0.25 s
+  of the last plays 4 dB softer. `hiss` got an optional attack. The boost whoosh (`recoil`) is
+  unchanged.
+- Spatial mix (`audio/spatial.ts`): 32 voices built once per audio context: low-pass -> HRTF
+  panner (no distance model; our curve gives loudness) -> stereo panner -> effects bus, and a
+  room send per voice (gain -> own low-pass -> reverb). `VoiceBook` picks a free voice or the
+  quietest playing one if the new sound is 1.5x louder, else drops it. Replaces a new panner,
+  filter and `setTimeout` per sound. Per sound: loudness by reach (unchanged curve), air
+  low-pass (unchanged), behind: low-pass down to 4.5 kHz straight behind, walls: low-pass
+  towards 900 Hz and gain x0.56 for two blocked rays (half for one), room send
+  0.8 + 1.7 min(1, d / half the reach), x1.6 behind walls, stereo pan 0.4 x side.
+- Occlusion (`audio/occlusion.ts`): two rays from the ear to the sound (and 0.8 m above it;
+  steps aim 0.9 m above the feet) through the box grid, stopping 0.35 m short.
+- Shots in two layers (`audio/enemyShots.ts`): near (now with a short high click, brighter
+  crack) and far (no click, soft-edged thud, long rolling tail); the near share is 1 up to 12 %
+  of the reach and 0 from 45 % (pistol: 20 m / 76 m).
+- Enemy steps: heel click (band 2.9 kHz), knock, sole scuff, varied per step; reach 30 -> 40 m,
+  knee 9 -> 12 m (+2.5 dB at 10 m, +8.7 dB at 20 m). Enemy slides: `Footsteps` plays
+  `enemySlide` when another fighter starts one (reach 35 m).
+- `?sounds=1`: rows "Movement", "Slides in a run", "Other players in 3D" (sound, then place:
+  5/20/60/120 m ahead, 20 m left/right/behind, behind a wall, a runner circling you); the page
+  stacks its rows again (the menu pages became flex rows in the glow-up).
+- Measured (`npm run soundcheck`, offline, seeded; dB of the whole render):
+
+  | Sound                                    | Before                               | After                                    |
+  | ---------------------------------------- | ------------------------------------ | ---------------------------------------- |
+  | slide                                    | peak 0.088, -45.3 dB, highs -16.5 dB | peak 0.037, -51.3 dB, highs -18.2 dB     |
+  | slide x3 chained (per play)              | -                                    | -53.2 dB                                 |
+  | enemy step at 0 m                        | peak 0.33, -34.9 dB                  | peak 0.41, -35.3 dB, highs -20.5 dB      |
+  | shot 20 m right, ear difference          | 2.4 dB                               | 6.5 dB (SMG 3.1 -> 6.5, step 4.6 -> 8.7) |
+  | shot 20 m behind vs ahead                | HRTF only                            | -3.1 dB, highs cut above 4.5 kHz         |
+  | shot 20 m, wall between                  | (not muffled)                        | -5.6 dB, highs -6.7 dB                   |
+  | shot tail (after 150 ms) 20 / 60 / 120 m | (same mix at every distance)         | -37 / -19 / -16 dB                       |
+  | sniper highs 20 / 120 m                  |                                      | -17.4 / -30.9 dB                         |
+
+- Cost: in a Brawl and a Battle Royale (Playwright, Chrome) the page made 32 panners in all
+  while creating ~25 (Brawl) to ~90 (BR landing) sound sources a second; no errors.
+- Tests: `spatial.test.ts` (voice pool, occlusion by a high wall, a low wall, a floor),
+  `hearing.test.ts` (layers, room share, behind, left/right, shading), `gameAudio.test.ts`
+  (enemy slides placed, own not). check 763, build green, e2e green in parts on an own dev
+  server port (112 chromium + 10 solo); on the shared 5173 another session's server answered.

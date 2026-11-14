@@ -105,6 +105,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
   Pages moved to `menuScreens.ts`, navigation to `menuNav.ts`; `tools/menushots.ts` takes
   1920×1080 menu pictures. Nothing in the game changed.
+- **Sound: slide and 3D (branch `claude/audio-3d-810d15`, 2026-11-14), awaiting the user's
+  ears:** the slide is a soft, varied rush 6 dB quieter (`audio/movementSounds.ts`). Other
+  players' sounds go through a pool of 32 HRTF voices (`audio/spatial.ts`): a slight stereo
+  widening (left/right 2.4 -> 6.5 dB for a shot at 20 m), a darker filter behind you, muffled
+  and 5 dB quieter behind walls (two rays, `audio/occlusion.ts`), more room with distance,
+  shots fade from a near layer into a far one (`audio/enemyShots.ts`); enemy steps have a heel
+  click and carry 40 m, enemy slides are heard. `?sounds=1` has 3D and slide rows,
+  `npm run soundcheck` movement and 3D tables.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
@@ -114,6 +122,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   `artifacts/maustest.html`; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **Sound: slide and 3D (2026-11-14):** the HRTF alone gave bass-heavy shots only 2-3 dB
+  between the ears at 20 m to the side, so a stereo pan after it (0.4 x how far to the side)
+  adds a level difference at all frequencies. Being behind costs no gain of ours (the HRTF
+  already takes 3-5 dB there; a threat behind must not go missing), only highs (down to 4.5
+  kHz). A full voice pool drops a new sound unless it is 1.5x louder than the quietest playing.
+  Occlusion uses the level's static boxes only (gates and movers do not muffle).
 
 - **Bots tougher (2026-11-14):** the Battle Royale talent alone did not decide who lasted
   (talent-placement rank correlation 0.03 over 12 hard matches, 0.12 even with double spread;
@@ -295,6 +310,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   `VITE_KICKFLIP_SERVER=ws://localhost:8787` in the dev server's environment (`serverUrl.ts`
   maps only 5173/4173). `smoke` fails on the missing favicon (404).
 
+- e2e with several sessions at once: `reuseExistingServer` makes a run use whatever dev server
+  holds 5173, maybe another worktree's (2026-11-14: `smoke` and `royale` failed that way, then
+  the server went away and 18 tests got `ERR_CONNECTION_REFUSED`). A local config with its own
+  port (`baseURL` and a `vite --port 5194` web server with `VITE_KICKFLIP_SERVER=ws://localhost:8787`)
+  ran everything green.
+- Sound (2026-11-14): nobody has heard the new slide, steps or 3D yet; I measured only. The
+  32 idle HRTF voices rely on the browser skipping silent nodes (Chrome does).
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
@@ -412,6 +434,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   round start would be cleaner.
 
 ## Next step
+
+- Sound: the user listens (`?sounds=1`, rows "Slides in a run" and "Other players in 3D", then a
+  Brawl and a Battle Royale with headphones; questions in the report). Merge
+  `claude/audio-3d-810d15` on the user's word; client only (no protocol or sim change).
 
 - Bots tougher: the user plays Battle Royale on Medium, Hard and Insane and a duel on Hard
   (questions in the report). Merge `claude/bots-tougher-da5b73` into `main` on the user's word;
