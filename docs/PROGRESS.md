@@ -92,9 +92,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   slim lobby column of before; its first card holds the five modes as one row of small buttons
   (`menuParts.ts` `modeSwitch`, `menuModes.css`; big picture tiles were too much for the user),
   then map card, difficulty, Play; Enter plays (Practice: the Playground), left/right walk the
-  modes; pages fade in. Battle Royale shows a pre-rendered picture
-  of the island drifting slowly (`menuIsland.ts`, `src/assets/menu/royale-backdrop.jpg`, made
-  by `npm run thumbs`) instead of building the island in the menu. Settings: sections in each
+  modes; pages fade in. Battle Royale shows a picture of the island, then a
+  seamless 25 s video loop of a slow camera swing over the town (`menuIsland.ts`,
+  `src/assets/menu/royale-backdrop.jpg` and `royale-loop.webm`, both made by `npm run thumbs`,
+  recorder in `menuCapture.ts`) instead of building the island in the menu. Settings: sections in each
   tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
   Pages moved to `menuScreens.ts`, navigation to `menuNav.ts`; `tools/menushots.ts` takes
   1920×1080 menu pictures. Nothing in the game changed.
@@ -111,9 +112,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Menu glow-up (2026-11-14):** the island is never built in the menu. Measured in the dev
   menu: its scene build held the main thread 0.3 s (1.25 s when the menu started in Battle
   Royale), a first visit's light bake kept the backdrop dim for ~15 s and the JS heap rose
-  ~115 MB meanwhile. A 1920×1080 picture (293 KB, own file, loaded in an idle moment) shows at
-  once; a CSS drift (70 s, scale 1.04-1.13) stands in for the camera flight; the live arena
-  behind it stops drawing while it is covered. The island's light bake in the background
+  ~115 MB meanwhile. A 1920×1080 picture (230 KB, loaded in an idle moment) shows at once, then
+  a VP9 video loop (3.7 MB, 1.2 Mbit/s, loaded only when Battle Royale is picked, paused behind
+  pages, off for reduced motion) takes over once it plays (its first frame is the picture); the
+  live arena behind stops drawing. The loop is recorded by the game in Chrome
+  (`canvas.captureStream` + `MediaRecorder`, no new dependency): camera posed by the clock,
+  1.5 s rest on the picture's view (the encoder sharpens there), then 24 s out to 0.4 rad around
+  the town and back with eased ends, so the seam is a moment of rest. Measured in Chrome on the
+  GPU (`tools/menushots.ts`): live arena renderer CPU 55-59 %, GPU process 35-57 %, main
+  thread 6-9 %; the video 21-30 %, 10-13 %, 3 %; frames max 5-9 ms, also across the seam. The island's light bake in the background
   stays (faster first game). The capture opens the haze (fog 380-1100 m) and cuts the camera at
   1300 m: beyond it a fog-colored plane crossed the sky (the chunk artifact in the graphics
   notes). Enter plays unless a control reached with the keyboard takes it (inputs, links,
@@ -260,10 +267,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
   to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
   for comparisons here. Nobody has played the new cover yet: bot matches only.
-- Menu glow-up: the island backdrop was rendered again in the new look; the map thumbnails
-  still show the old one (`npm run thumbs -- <dev url>`). `mainMenu.ts` is 488
-  lines, `menuPreview.ts` 401 (guideline 300). The old mode-picker rules in
-  `style.css` are dead. The mode row and the drift: the user has only seen screenshots.
+- Menu glow-up: island picture and loop show the new look; the map thumbnails (also the
+  island card in the map picker) still show the old one (`npm run thumbs -- <dev url>`). The loop
+  is recorded in real time: a slow machine records a jerky one (check it with `menushots`).
+  `mainMenu.ts` is 480 lines, `menuPreview.ts` 362 (guideline 300). The old mode-picker rules in
+  `style.css` are dead. The mode row and the island loop: the user has only seen screenshots.
 - BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
   me). e2e against a dev server on another port than 5173 reaches the game server only with
   `VITE_KICKFLIP_SERVER=ws://localhost:8787` in the dev server's environment (`serverUrl.ts`

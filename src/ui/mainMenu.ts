@@ -32,6 +32,7 @@ import {
 } from './menuParts';
 import { MenuPreview } from './menuPreview';
 import { MenuIsland } from './menuIsland';
+import type { IslandView, LoopShape } from './menuCapture';
 import { MenuScreens, type MenuPage } from './menuScreens';
 import { goTo } from './menuNav';
 import { xpBadgeHtml } from './xpLine';
@@ -218,29 +219,19 @@ export function startMainMenu(root: HTMLElement): void {
     preview.paused = covered;
   });
   menu.insertBefore(island.el, menu.firstChild);
-  // `npm run thumbs` asks the backdrop for the map pictures (dev only).
+  // `npm run thumbs` asks the backdrop for the map pictures and the island loop (dev only).
   if (import.meta.env.DEV) {
     const hook = window as unknown as {
       __menuThumb?: (id: string) => Promise<string>;
-      __menuIsland?: (
-        from: number[],
-        at: number[],
-        w: number,
-        h: number,
-        fog: number[],
-      ) => Promise<string>;
+      __menuIsland?: (view: IslandView, w: number, h: number) => Promise<string>;
+      __menuIslandLoop?: (view: IslandView, shape: LoopShape) => Promise<string>;
     };
     hook.__menuThumb = (id) =>
       preview.capture((ARENAS.find((a) => a.level.id === id) as ArenaInfo).level);
-    hook.__menuIsland = (from, at, w, h, fog) =>
-      preview.captureView(
-        ROYALE_INFO.level,
-        from as [number, number, number],
-        at as [number, number, number],
-        w,
-        h,
-        fog as [number, number],
-      );
+    hook.__menuIsland = async (view, w, h) =>
+      (await import('./menuCapture')).islandPicture(preview, ROYALE_INFO.level, view, w, h);
+    hook.__menuIslandLoop = async (view, shape) =>
+      (await import('./menuCapture')).islandLoop(preview, ROYALE_INFO.level, view, shape);
   }
 
   let pickerOpen = false;
@@ -471,6 +462,7 @@ export function startMainMenu(root: HTMLElement): void {
   const frame = (now: number): void => {
     // Behind the guide, the locker or the settings the backdrop rests (they have their own).
     preview.active = !menu.hidden;
+    island.rest(menu.hidden !== false);
     if (!menu.hidden) preview.render(now);
     if (!booted && ((preview.ready && island.ready) || menu.hidden)) {
       booted = true;

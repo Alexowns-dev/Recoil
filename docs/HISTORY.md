@@ -2267,3 +2267,33 @@ of the dark Plaza behind Battle Royale; nothing about the game may change notice
   with the round length below. Left/right walk the modes. Map card, difficulty and Play as
   before the glow-up. `modeTiles` and the tile CSS are gone. check 745 green, build green; e2e
   menus, sweep, arenaPool, duel, brawl, tdm, royale, online, legal: 57 green.
+
+## Battle Royale menu backdrop in motion (2026-11-14, branch `claude/menu-glowup-0291de`)
+
+User's words: in every mode the map turns behind the menu except Battle Royale; make it move
+there too (turn, or a clean camera flight) without lags, it looks sterile otherwise.
+
+- A live island stays out (build 0.3-1.3 s on the main thread, first-visit bake ~15 s). The
+  game records a seamless loop itself: `menuCapture.ts` (dev only, moved out of
+  `menuPreview.ts` with the picture capture; `MenuPreview.world(level)` hands over the ready
+  scene) poses the camera by the clock at 30 frames a second, records the canvas with
+  `captureStream` + `MediaRecorder` (VP9, 1.2 Mbit/s) and returns a WebM. `npm run thumbs --
+<url> royale` makes picture and loop, `royale-loop` only the loop; `LOOP_*` env overrides.
+- Shape: 1.5 s rest on the picture's view (the first frames of a recording were soft; a still
+  start lets the encoder sharpen), then 24 s out to -0.4 rad around the town (it moves right,
+  away from the menu column) and back, 10 m higher at the far end, eased ends. File 3.7 MB, 25.4 s,
+  1920×1080, ~28 frames/s. First and last frame match.
+- `menuIsland.ts`: picture first (static now, the CSS drift is gone: the loop starts on the
+  picture's exact view), the video under it loads only on the first Battle Royale show, fades
+  in when it plays (`moving`), pauses when another mode is picked or a page covers the menu,
+  never loads for reduced motion; a refused autoplay keeps the picture.
+- Measured with `tools/menushots.ts` (Chrome, real GPU, 6 s windows): live arena renderer CPU
+  55-59 %, GPU process 35-57 %, main thread 6-9 %, frames max 15 ms (130-165 ms once each in
+  two of six runs: warm-up building the other arenas or first decode); the video 21-30 %,
+  10-13 %, 3 %, frames max 5-9 ms, also over a 14 s window across the seam. Video moving 66-75 ms
+  after the click (local dev server).
+- Note: Playwright's `page.setContent` with a cross-origin video crashed the tab; opening the
+  file or playing it in the menu works.
+- check 746 green, build green (the loop is its own 3.77 MB file); e2e menus, sweep,
+  arenaPool, duel, brawl, tdm, royale, online, legal: 57 green; the menu test checks that the
+  video loads only with Battle Royale.

@@ -5,18 +5,34 @@ import { ARENAS } from '../src/levels/arenas';
 /**
  * The map pictures (v3 M31): renders every arena's real scene once and saves
  * `src/assets/thumbs/<id>.jpg`, which ship inside the game (src/ui/mapThumbs.ts). Since the
- * menu glow-up also the Battle Royale backdrop of the main menu (`royale`, 1920×1080,
- * `src/assets/menu/royale-backdrop.jpg`, shown by src/ui/menuIsland.ts). Needs the dev
- * server: `npm run dev`, then `npm run thumbs [base url] [id]` (default
- * http://localhost:5173, every picture). Uses the machine's GPU at high quality. Run it again
- * after changing how a map looks.
+ * menu glow-up also the Battle Royale backdrop of the main menu (`royale`): a 1920×1080
+ * picture (`src/assets/menu/royale-backdrop.jpg`) and a seamless video loop from the same
+ * view (`royale-loop.webm`, recorded in real time; `royale-loop` makes only the loop), both
+ * shown by src/ui/menuIsland.ts. Needs the dev server: `npm run dev`, then
+ * `npm run thumbs [base url] [id]` (default http://localhost:5173, every picture). Uses the
+ * machine's GPU at high quality. Run it again after changing how a map looks.
  */
 const base = process.argv[2] ?? 'http://localhost:5173';
 const only = process.argv[3];
 const OUT = 'src/assets/thumbs';
 const BACKDROP = 'src/assets/menu/royale-backdrop.jpg';
-/** The island from the south-east, its town right of the menu's columns. */
-const ISLAND_VIEW = { from: [170, 60, 200], at: [-50, 8, 0], fog: [380, 1100] };
+const LOOP = 'src/assets/menu/royale-loop.webm';
+/** The island from the south-east, its town right of the menu's column; swings around it. */
+const ISLAND_VIEW = {
+  from: [170, 60, 200],
+  at: [-50, 8, 0],
+  pivot: [-10, 0, -20],
+  fog: [380, 1100],
+};
+/** The loop: 1.5 s rest, then 24 s out to 0.4 rad (town toward the right) and back, ~3.7 MB. */
+const LOOP_SHAPE = {
+  seconds: Number(process.env.LOOP_SECONDS ?? 24),
+  hold: Number(process.env.LOOP_HOLD ?? 1.5),
+  fps: 30,
+  swing: Number(process.env.LOOP_SWING ?? -0.4),
+  lift: Number(process.env.LOOP_LIFT ?? 10),
+  bitrate: Number(process.env.LOOP_KBPS ?? 1200) * 1000,
+};
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({
   ...(process.env.PLAYWRIGHT_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHANNEL } : {}),
@@ -37,13 +53,18 @@ for (const { level } of ARENAS) {
   const url = await page.evaluate<string>(`window.__menuThumb(${JSON.stringify(level.id)})`);
   pictures.push([`${OUT}/${level.id}.jpg`, bytesOf(url)]);
 }
-if (!only || only === 'royale') {
+if (!only || only === 'royale' || only === 'royale-loop') {
   // Full size: the canvas grows to 1920×1080 first.
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.waitForTimeout(500);
-  const { from, at, fog } = ISLAND_VIEW;
-  const args = [from, at, 1920, 1080, fog].map((a) => JSON.stringify(a)).join(', ');
-  pictures.push([BACKDROP, bytesOf(await page.evaluate<string>(`window.__menuIsland(${args})`))]);
+  const view = JSON.stringify(ISLAND_VIEW);
+  if (only !== 'royale-loop') {
+    const url = await page.evaluate<string>(`window.__menuIsland(${view}, 1920, 1080)`);
+    pictures.push([BACKDROP, bytesOf(url)]);
+  }
+  const shape = JSON.stringify(LOOP_SHAPE);
+  const loop = await page.evaluate<string>(`window.__menuIslandLoop(${view}, ${shape})`);
+  pictures.push([LOOP, bytesOf(loop)]);
 }
 await browser.close();
 for (const [file, bytes] of pictures) {

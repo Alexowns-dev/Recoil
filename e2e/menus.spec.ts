@@ -188,14 +188,17 @@ test('an action on a side mouse button works in the game (v3 M29)', async ({ pag
   expect(await page.evaluate(() => window.__kickflip!.frame)).toBeGreaterThan(0);
 });
 
-test('play page: arrow keys switch modes, Enter plays, the island is a picture (glow-up)', async ({
+test('play page: arrow keys switch modes, Enter plays, the island is a picture and a loop', async ({
   page,
 }) => {
   await page.goto('/');
   await page.locator('.mode-tab[data-mode="duel"]').click();
-  // The Battle Royale backdrop is a picture: the menu never builds the island.
+  // The Battle Royale backdrop is a picture, then a video loop loaded only now: the menu
+  // never builds the island.
+  await expect(page.locator('.mm-island video')).not.toHaveAttribute('src', /./);
   await page.locator('.mode-tab[data-mode="royale"]').click();
   await expect(page.locator('.mm-island')).toHaveClass(/\bon\b/);
+  await expect(page.locator('.mm-island video')).toHaveAttribute('src', /royale-loop/);
   await expect(page.locator('.play-main')).toHaveText('Drop in');
   expect(await page.evaluate(() => performance.getEntriesByName('menu-build royale').length)).toBe(
     0,
