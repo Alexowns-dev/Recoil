@@ -1,6 +1,7 @@
 import {
   CustomToneMapping,
   PerspectiveCamera,
+  Vector3,
   WebGLRenderer,
   type Material,
   type Mesh,
@@ -90,6 +91,8 @@ function texturesOf(world: WorldScene): Texture[] {
  */
 export class MenuPreview {
   active = true;
+  /** A picture covers the canvas (the island in Battle Royale): uploads go on, no drawing. */
+  paused = false;
   readonly camera = new PerspectiveCamera(70, 1, 0.05, 500);
   readonly renderer: WebGLRenderer;
   private readonly scenes = new Map<string, Prepared>();
@@ -283,7 +286,7 @@ export class MenuPreview {
       upload.done?.();
     }
     const c = this.current;
-    if (!c?.compiled) return;
+    if (!c?.compiled || this.paused) return;
     const a = ((now - this.start) / 1000) * 0.05;
     const fly = Math.max(0, 1 - (now - this.shownAt) / FLY_MS);
     const ease = fly * fly * (3 - 2 * fly);
@@ -320,20 +323,71 @@ export class MenuPreview {
     const a = 0.75;
     cam.position.set(Math.sin(a) * r, p.radius * 0.5, Math.cos(a) * r);
     cam.lookAt(0, -1, 0);
+    return this.snap(p, cam, THUMB_W, THUMB_H, 0.86);
+  }
+
+  /**
+   * The Battle Royale backdrop picture for `npm run thumbs` (dev only): the island from
+   * `from`, looking at `at`, as a `w`×`h` JPEG data URL. The menu shows this picture
+   * instead of building the island (its build stalls the main thread for 0.3-1.3 s).
+   */
+  async captureView(
+    level: LevelDef,
+    from: readonly [number, number, number],
+    at: readonly [number, number, number],
+    w: number,
+    h: number,
+    fog: readonly [number, number],
+  ): Promise<string> {
+    await prebakeLevel(level, this.quality.lightTexel);
+    const p = this.prepare(level);
+    await p.ready;
+    const cam = new PerspectiveCamera(42, w / h, 0.5, 1300);
+    cam.position.set(...from);
+    cam.lookAt(...at);
+    // Every chunk shown (as from high above), then a thinner haze than in the game.
+    p.world.chunks?.update(new Vector3(0, 2000, 0));
     p.world.scenery?.update(cam, 0);
+    const fogged: { near: { value: number }; far: { value: number }; was: [number, number] }[] = [];
+    p.world.scene.traverse((o) => {
+      const m = (o as Mesh).material as Material | Material[] | undefined;
+      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
+        const u = (mat as { uniforms?: Record<string, { value: number }> }).uniforms;
+        if (!u?.uFogNear || !u.uFogFar) continue;
+        if (fogged.some((f) => f.near === u.uFogNear)) continue;
+        fogged.push({ near: u.uFogNear, far: u.uFogFar, was: [u.uFogNear.value, u.uFogFar.value] });
+        u.uFogNear.value = fog[0];
+        u.uFogFar.value = fog[1];
+      }
+    });
+    const picture = this.snap(p, cam, w, h, 0.84, false);
+    for (const f of fogged) [f.near.value, f.far.value] = f.was;
+    return picture;
+  }
+
+  /** Draws `p` from `cam` and reads it back, cut to `w`:`h` and scaled to that size. */
+  private snap(
+    p: Prepared,
+    cam: PerspectiveCamera,
+    w: number,
+    h: number,
+    q: number,
+    update = true,
+  ): string {
+    if (update) p.world.scenery?.update(cam, 0);
     updateLevelMaterial(p.world.levelMaterial, cam.position);
     this.renderer.render(p.world.scene, cam);
-    // Read in the task that drew it: the canvas is still there. Cut to 16:9 and shrunk.
+    // Read in the task that drew it: the canvas is still there.
     const src = this.renderer.domElement;
     const out = document.createElement('canvas');
-    out.width = THUMB_W;
-    out.height = THUMB_H;
-    const h = Math.min(src.height, (src.width * THUMB_H) / THUMB_W);
-    const w = (h * THUMB_W) / THUMB_H;
+    out.width = w;
+    out.height = h;
+    const sh = Math.min(src.height, (src.width * h) / w);
+    const sw = (sh * w) / h;
     const g = out.getContext('2d') as CanvasRenderingContext2D;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(src, (src.width - w) / 2, (src.height - h) / 2, w, h, 0, 0, THUMB_W, THUMB_H);
-    return out.toDataURL('image/jpeg', 0.86);
+    g.drawImage(src, (src.width - sw) / 2, (src.height - sh) / 2, sw, sh, 0, 0, w, h);
+    return out.toDataURL('image/jpeg', q);
   }
 
   private resize(): void {
