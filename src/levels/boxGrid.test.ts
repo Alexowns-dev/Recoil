@@ -66,6 +66,27 @@ function compare(name: string, indexed: readonly Box[], plain: readonly Box[], s
     raycastLevel(o, d, indexed, maxT);
     expect({ ...rayHit }, `${name} ray ${q}`).toEqual(want);
   }
+  // Sight lines as the bots cast them, which skip the cells they pass above (start-stutter
+  // fix): from eye height over one box top, or from high over the level, to another top.
+  const pick = (): Box => indexed[Math.floor(rng.next() * indexed.length)] as Box;
+  const on = (box: Box, y: number): Vec3 => ({
+    x: box.min.x + rng.next() * (box.max.x - box.min.x),
+    y,
+    z: box.min.z + rng.next() * (box.max.z - box.min.z),
+  });
+  for (let q = 0; q < QUERIES; q++) {
+    const a = pick();
+    const o = on(a, q % 3 === 0 ? b.max.y + rng.next() * 200 : a.max.y + 1.6);
+    const z = pick();
+    const t = on(z, z.max.y + (q % 2 === 0 ? 0 : 0.9));
+    const len = Math.hypot(t.x - o.x, t.y - o.y, t.z - o.z);
+    if (len < 1e-6) continue;
+    const d = { x: (t.x - o.x) / len, y: (t.y - o.y) / len, z: (t.z - o.z) / len };
+    raycastLevel(o, d, plain, len);
+    const want = { ...rayHit };
+    raycastLevel(o, d, indexed, len);
+    expect({ ...rayHit }, `${name} sight ${q}`).toEqual(want);
+  }
 
   const resultA: MoveResult = { hitFloor: false, hitCeiling: false, hitWall: false };
   const resultB: MoveResult = { hitFloor: false, hitCeiling: false, hitWall: false };
