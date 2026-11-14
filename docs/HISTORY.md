@@ -2197,3 +2197,50 @@ sound and marker; a short explanation of the key functions on the loading screen
   (`royaleVitals.test.ts`), tips and blocked storage (`royaleTips.test.ts`), e2e "tips while
   loading, vitals card, shield hits" (`royale.spec.ts`). check 737 green, build green, e2e green
   (run in parts; online specs on port 5173).
+
+## Main menu glow-up (2026-11-14, branch `claude/menu-glowup-0291de`)
+
+User's words (via the glow-up session): a more intuitive, modern main menu; the island instead
+of the dark Plaza behind Battle Royale; nothing about the game may change noticeably.
+
+- Play page (`mainMenu.ts`, `menuParts.ts` `modeTiles`, `menuModes.css`): the mode picker is
+  gone; the five modes are picture tiles in their own column (map thumbnail, accent color,
+  mark, one line, badge 1v1 / FFA / 4v4 / 45 / Solo; Practice draws a training grid). They
+  grow with the window (72-172 px high). Next to them: the map card (round length now on its
+  line), the difficulty, Play with its mode's color and an Enter hint, Play with a friend.
+- Keys: Enter plays (Practice: the Playground) unless a control reached with the keyboard
+  takes it; on the chosen mode tile and on Play it plays. Up/down on a mode tile walk the
+  tiles and pick the one reached. Focus rings on every menu control.
+- Battle Royale backdrop (`menuIsland.ts`, `menuIsland.css`): measured in the dev menu, the
+  island's scene build took 296 ms on the main thread (1252 ms when the menu started in Battle
+  Royale, then it was also first in the warm-up list), a first visit's light bake kept the
+  backdrop dim ~15 s and the heap went 225 -> 342 MB meanwhile. Now a 1920×1080 picture
+  (`src/assets/menu/royale-backdrop.jpg`, 293 KB, its own file) fades in over the arena in
+  420 ms and drifts in 70 s (CSS); the arena behind stops drawing (`MenuPreview.paused`). The
+  warm-up skips chunked levels; the background light bake of the island stays. Shown 42-50 ms
+  after the click in `tools/menushots.ts`.
+- `npm run thumbs` also renders the backdrop (`MenuPreview.captureView`, dev hook
+  `__menuIsland`): south-east of the town, fog 380-1100 m, camera far 1300 m (beyond it a
+  fog-colored plane crossed the sky). `npm run thumbs -- <url> royale` makes only that one.
+- Polish (`menuTheme.css`): type scale and spacing tokens (`--fs-*`, `--sp-*`, `--r-*`), pages
+  of the main menu fade in and rise 8 px (180-240 ms, again on each open), reduced motion off.
+- Settings (`settingsSections.ts`, `settingsMenu.ts`, `menuSettings.css`): each tab in titled
+  sections (Controls: Aim, Movement, Hints, Keys; Crosshair: Look, Size, Behavior, On-screen
+  info; Video: Graphics, Display, Camera & effects; Audio: Volume). Graphics presets are cards
+  with the PC each suits (Auto: picks and steps down; Low: older laptops and office PCs with
+  built-in graphics; Medium: everyday laptops and older graphics cards; High: gaming laptops
+  and PCs with a mid-range card; Ultra: strong gaming PCs, sharpest on high-resolution
+  screens). Same settings, keys and storage.
+- Code moves: the pages (settings, guide, locker, profile, clips, online, friends) to
+  `menuScreens.ts`, `leaveTo` / `goTo` / `goOnline` to `menuNav.ts`; `mainMenu.ts` 550 -> 483
+  lines. `tools/menushots.ts`: Play page (Duel, Battle Royale, Practice) and settings at
+  1920×1080 on the GPU.
+- Tests: `settingsSections.test.ts` (every option in exactly one section, every preset has a
+  line); e2e selectors moved from the picker to the tiles; new e2e "arrow keys switch modes,
+  Enter plays, the island is a picture".
+- Checks: check 745 green, build green. e2e against a dev server on :5181 (5173 was taken by
+  other projects) with `VITE_KICKFLIP_SERVER=ws://localhost:8787` so the online tests reach the
+  game server: all menu, mode, map, sweep, Battle Royale and TDM specs green; online, friends
+  and clips green on a rerun, the 10 solo specs green one by one. `smoke` fails only on the
+  missing favicon (404, as on main); one online-menu spec timed out under parallel load and
+  passed alone.
