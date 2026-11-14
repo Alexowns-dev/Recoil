@@ -16,7 +16,8 @@ try {
     const { roomImpulse } = await import('/src/audio/engine.ts');
     const stages = ['kill', 'kill2', 'kill3', 'kill4', 'kill5'];
     const sets = [...stages.map(n => [n]), ['kill','shatter','hit'],
-      ['kill5','shatter','hit'], ['kill','shatter','headshot'], ['headshot'], ['heal']];
+      ['kill5','shatter','hit'], ['kill','shatter','headshot'], ['headshot'], ['heal'],
+      ['hit'], ['shieldHit'], ['shieldBreak'], ['shieldHurt'], ['ownShieldBreak'], ['hurt']];
     const out = [];
     let seed = 1234;
     const random = Math.random;

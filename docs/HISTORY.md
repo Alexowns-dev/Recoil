@@ -2167,3 +2167,33 @@ objects and varied areas for more tactical fights. Branch `claude/br-map-cover-b
 - Tests: `royaleStart.test.ts`, `royaleCover.test.ts` (cover share, landmarks, graph whole),
   box limit 9000 -> 11000, reachability timeout 20 s. e2e all green (duel.spec failed once and
   passed on rerun, here and on the base commit).
+
+## Battle Royale HUD and onboarding (2026-11-13, branch `claude/br-hud-tips-8b1b12`)
+
+User's words: medkits and shields with counts clearer in the HUD; shield hits with their own
+sound and marker; a short explanation of the key functions on the loading screen, optional.
+
+- Sim (`weapon.ts`, `types.ts`): `SimEventKind.shieldHit` (value: absorbed, other: attacker)
+  and `shieldBreak`, emitted in `applyPending` before `damage`. Only when a shield absorbs, so
+  nothing changes outside the Battle Royale; protocol 17 unchanged.
+- Feedback (`feedback.ts`): own hits on a shielded target: blue split ticks
+  (`ui/shieldHits.css`), blue sparks (`hitBurst.ts`), the shield part as a blue damage number;
+  `shieldBreak` by us: a hexagon flash and six shards from the crosshair.
+- Sounds (`audio/shieldSounds.ts`, building blocks moved from `synth.ts` to `voices.ts`):
+  `shieldHit` (short bright tick and inharmonic glass partials, no low thump, louder on a head
+  hit), `shieldBreak` (crack, falling ring, shards, low pulse), `shieldHurt` (own shield hit,
+  replaces `hurt` while the shield takes the whole hit), `ownShieldBreak` (crack and a falling
+  two-note warning). In `?sounds=1` ("Shields", "Shield fight") and `npm run soundcheck`.
+- Vitals card (`ui/royaleVitals.ts`, replaces the four loose supply chips, the separate shield
+  bar and the generic HP box in the Battle Royale): shield segments (max / cell = 4), health
+  bar, the two keys with both supplies each; the one the key would use is outlined
+  (`pickSupply`), else Full / Max (bandages at their cap) / None. A supply in use shows its gain
+  ahead as a faint fill. Hits flash the bar, a broken shield shakes it.
+- Tips (`ui/royaleTips.ts`): seven rows (drop, loot, heal, shield, guns, map, zone) from the
+  player's bindings and the rules' numbers; on the loading screen (`main.ts`) and the start card
+  (`brawlFlow` `introHtml`). Setting `royaleTips`; tests show them only with `&tips=1`.
+- Also: the empty hint line no longer shows as a small pill before its first update.
+- Tests: shield events (`damage.test.ts`), sound mapping (`gameAudio.test.ts`), vitals logic
+  (`royaleVitals.test.ts`), tips and blocked storage (`royaleTips.test.ts`), e2e "tips while
+  loading, vitals card, shield hits" (`royale.spec.ts`). check 737 green, build green, e2e green
+  (run in parts; online specs on port 5173).

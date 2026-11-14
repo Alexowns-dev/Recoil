@@ -24,7 +24,8 @@ export class DamageNumbers {
     }
   }
 
-  show(at: Readonly<Vec3>, amount: number, head: boolean, camera: Camera): void {
+  /** `shield`: the part a shield took (Battle Royale), shown in blue. */
+  show(at: Readonly<Vec3>, amount: number, head: boolean, camera: Camera, shield = false): void {
     if (!this.enabled || amount <= 0) return;
     if (behindCamera(at.x, at.y, at.z, camera)) return;
     p.set(at.x, at.y, at.z).project(camera);
@@ -35,7 +36,8 @@ export class DamageNumbers {
     const x = (p.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 24;
     const y = (0.5 - p.y * 0.5) * window.innerHeight;
     el.textContent = String(Math.round(amount));
-    el.classList.toggle('head', head);
+    el.classList.toggle('head', head && !shield);
+    el.classList.toggle('shield', shield);
     el.style.left = `${Math.round(x)}px`;
     el.style.top = `${Math.round(y)}px`;
     el.classList.remove('pop');

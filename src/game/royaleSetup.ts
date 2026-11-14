@@ -80,8 +80,9 @@ export function createRoyaleSetup(
   const royaleHud = new RoyaleHud(root);
   const keys = loadSettings().bindings;
   royaleHud.useKey = keyLabel(keys.use[0] ?? 'KeyF');
-  royaleHud.healKey = keyLabel(keys.heal[0] ?? 'Digit5');
-  royaleHud.shieldKey = keyLabel(keys.shieldUp[0] ?? 'Digit6');
+  royaleHud.vitals.healKey = keyLabel(keys.heal[0] ?? 'Digit5');
+  royaleHud.vitals.shieldKey = keyLabel(keys.shieldUp[0] ?? 'Digit6');
+  royaleHud.maxHp = config.weapon.maxHp;
   const view = new RoyaleView(scene, mode.loot, mode.zone);
   const end = new RoyaleEnd(root);
   // The map on M (v4 M37): toggled by its key, open or not the match goes on.

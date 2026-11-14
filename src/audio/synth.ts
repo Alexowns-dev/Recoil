@@ -1,5 +1,7 @@
 import { loudness, muffle, reachOf } from './hearing';
 import { playKillSound } from './killSound';
+import { playShieldSound, type ShieldSound } from './shieldSounds';
+import { boom, crunch, hiss, tone, type Out } from './voices';
 
 /**
  * Sound recipes, all synthesized (no audio files, SPEC 3). Each builds a few short-lived
@@ -46,7 +48,9 @@ export type SoundName =
   | 'bandage'
   | 'medkit'
   | 'shieldUse'
-  | 'shieldDone';
+  | 'shieldDone'
+  /** Battle Royale HUD milestone: hits on shields (`shieldSounds.ts`). */
+  | ShieldSound;
 
 /** Victory jingle (original): [s from start, Hz, s], lead in eighths at about 167 bpm. */
 const WIN_LEAD: readonly (readonly [number, number, number])[] = [
@@ -74,141 +78,6 @@ const WIN_BASS: readonly (readonly [number, number, number])[] = [
   [1.08, 175, 0.16],
   [1.26, 196, 0.3],
 ];
-
-/** Where sounds go: the dry mix and (optional) the room reverb send. */
-type Out = { ctx: AudioContext; destination: AudioNode; reverb?: AudioNode | undefined };
-
-let noise: AudioBuffer | null = null;
-
-function noiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (!noise || noise.sampleRate !== ctx.sampleRate) {
-    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-  }
-  return noise;
-}
-
-let curve: Float32Array<ArrayBuffer> | null = null;
-
-/** Hard-clipping curve for crunch and boom (shared, built once). */
-function drive(ctx: AudioContext): WaveShaperNode {
-  if (!curve) {
-    curve = new Float32Array(1024);
-    for (let i = 0; i < curve.length; i++) {
-      const x = (i / (curve.length - 1)) * 2 - 1;
-      curve[i] = Math.tanh(x * 6);
-    }
-  }
-  const shaper = ctx.createWaveShaper();
-  shaper.curve = curve;
-  return shaper;
-}
-
-/** Distorted noise burst: the crack in hits and head hits. */
-function crunch(o: Out, t: number, cutoff: number, peak: number, decay: number, send = 0): void {
-  const src = o.ctx.createBufferSource();
-  src.buffer = noiseBuffer(o.ctx);
-  const f = o.ctx.createBiquadFilter();
-  f.type = 'lowpass';
-  f.frequency.value = cutoff;
-  const shaper = drive(o.ctx);
-  src.connect(f);
-  f.connect(shaper);
-  shaper.connect(envelope(o, t, peak, decay, 0.001, send));
-  src.start(t, Math.random() * 0.5);
-  src.stop(t + decay + 0.05);
-}
-
-/** A falling sine pushed through the clipper: a heavy, brutal low impact. */
-function boom(
-  o: Out,
-  t: number,
-  from: number,
-  to: number,
-  peak: number,
-  decay: number,
-  send = 0,
-): void {
-  const osc = o.ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.setValueAtTime(from, t);
-  osc.frequency.exponentialRampToValueAtTime(to, t + decay);
-  const shaper = drive(o.ctx);
-  osc.connect(shaper);
-  shaper.connect(envelope(o, t, peak, decay, 0.001, send));
-  osc.start(t);
-  osc.stop(t + decay + 0.05);
-}
-
-/**
- * Gain node with an attack/exponential-decay envelope starting at `t`; `send` (0..1) of it
- * also goes into the room reverb.
- */
-function envelope(
-  o: Out,
-  t: number,
-  peak: number,
-  decay: number,
-  attack = 0.002,
-  send = 0,
-): GainNode {
-  const g = o.ctx.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-  g.connect(o.destination);
-  if (send > 0 && o.reverb) {
-    const s = o.ctx.createGain();
-    s.gain.value = send;
-    g.connect(s);
-    s.connect(o.reverb);
-  }
-  return g;
-}
-
-/** Oscillator gliding from `from` to `to` Hz. */
-function tone(
-  o: Out,
-  t: number,
-  type: OscillatorType,
-  from: number,
-  to: number,
-  peak: number,
-  decay: number,
-  send = 0,
-): void {
-  const osc = o.ctx.createOscillator();
-  osc.type = type;
-  osc.frequency.setValueAtTime(from, t);
-  osc.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + decay);
-  osc.connect(envelope(o, t, peak, decay, 0.002, send));
-  osc.start(t);
-  osc.stop(t + decay + 0.05);
-}
-
-/** Filtered noise burst; the filter sweeps from `from` to `to` Hz. */
-function hiss(
-  o: Out,
-  t: number,
-  filter: BiquadFilterType,
-  from: number,
-  to: number,
-  peak: number,
-  decay: number,
-  send = 0,
-): void {
-  const src = o.ctx.createBufferSource();
-  src.buffer = noiseBuffer(o.ctx);
-  const f = o.ctx.createBiquadFilter();
-  f.type = filter;
-  f.frequency.setValueAtTime(from, t);
-  f.frequency.exponentialRampToValueAtTime(Math.max(1, to), t + decay);
-  src.connect(f);
-  f.connect(envelope(o, t, peak, decay, 0.001, send));
-  src.start(t, Math.random() * 0.5);
-  src.stop(t + decay + 0.05);
-}
 
 /**
  * Plays `name`; `intensity` (0..1) scales loudness where it matters (landings, distant
@@ -406,6 +275,12 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
     case 'shieldDone': // the shield up: a bright, glassy chime
       tone(o, t, 'sine', 1320, 1980, 0.06, 0.35, 0.35);
       tone(o, t + 0.04, 'triangle', 660, 990, 0.05, 0.4, 0.3);
+      break;
+    case 'shieldHit':
+    case 'shieldBreak':
+    case 'shieldHurt':
+    case 'ownShieldBreak':
+      playShieldSound(o, t, name, intensity);
       break;
     case 'heal': // health back after a kill (v3 M31): a soft, low rise, under everything else
       tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);

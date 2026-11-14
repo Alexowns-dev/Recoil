@@ -67,7 +67,7 @@ Current state, decisions, known issues, next step. The full story milestone by m
   guns fire 8 % slower, SMG 7 % less damage, gold half as common. `npm run botfight` (bot vs a
   standing/strafing/moving target) and fight statistics in `npm run royales`. Details and
   before/after numbers in HISTORY.
-- **Battle Royale map milestone (branch `claude/br-map-cover-b3ea2b`, 2026-11-13):** fighters
+- **Battle Royale map milestone (merged into main, 2026-11-14):** fighters
   start spread over Skyhaven, dealt anew each match (`src/game/modes/royaleStart.ts`; the player
   had always started in the same corner). A cover pass after the trees (`src/levels/royale/
 cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulders, logs, ruins,
@@ -76,9 +76,17 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   Frost Camp (25 places, 408 loot spots). `npm run royalecover` measures cover and sight lines:
   open ground with cover within 6 m 27 -> 60 % (between places 15 -> 51 %), exposed spots 63 ->
   15 %. Island 8840 -> 10463 boxes, bot graph 2396 -> 2419 waypoints, 7145 -> 6431 links.
+- **Battle Royale HUD (merged into main, 2026-11-14):** one vitals card
+  bottom left (shield in four segments of one cell each over the health bar; the heal and
+  shield keys as two groups with their counts and what they would use now, or Full / Max /
+  None); hits on a shield mark blue and split, spark blue, show blue damage numbers and have
+  their own glassy sounds; a broken shield bursts into shards (own cue); your own shield has
+  its own hit and break sounds. Key tips on the loading screen and the start card, off with
+  "Don't show again" (setting `royaleTips`, back on in Settings > Controls). Code:
+  `ui/royaleVitals.ts`, `ui/royaleTips.ts`, `ui/shieldHits.css`, `audio/shieldSounds.ts`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 731 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 743 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
@@ -96,6 +104,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   tops on the ground; the reachability check skips them). Landmarks may take scattered trees
   and boulders out of their footprint (soft reservations, `clearing.ts`). Start spots on the
   sky island: the farthest-first order of free spots, dealt by the match seed.
+- **BR HUD (2026-11-13):** the sim reports `shieldHit` (what the shield absorbed) and
+  `shieldBreak` before the `damage` event. Deterministic, hashes and `perf` fingerprints
+  unchanged; the online protocol is unchanged too (events go over the wire as generic tuples,
+  and shields only exist in the offline Battle Royale). The own-shot marker and sound decide
+  "shield" at shot time from the target's shield (one tick before the damage applies). The
+  tips stay on the start card instead of a "Click to play" on the loading screen: the
+  Battle Royale already waits for Fight there, so no second click. "Don't show again" is a
+  setting (stored with the others, safe when storage is blocked).
+
 - **Graphics (2026-11-13):** new graphics ship stage by stage behind `gfxMode()` (`?gfx=next`),
   classic stays the default until the user switches it. Surfaces: photo layers only where they
   read at least as well as the painted ones; floor tiles, tread plates and cladding stay painted
@@ -216,6 +233,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 6 m). `kit.ts` is 318 lines. The island's reachability test takes ~3 s (timeout raised
   to 20 s). `gpuperf` heap numbers swing 110-430 MB between runs of the same build: not usable
   for comparisons here. Nobody has played the new cover yet: bot matches only.
+- BR HUD: the shield sounds and the look of the shield marker are judged by the user (not by
+  me). e2e against a dev server on another port than 5173 cannot reach the game server
+  (`serverUrl.ts` maps only 5173/4173): online and friends tests need 5173.
+
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
 - e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
@@ -335,8 +356,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Next step
 
-- BR map milestone: user playtest of the new cover and start spots; merge the branch on the
-  user's word (island fingerprint changed: deploy client and server together).
+- All branches are merged into `main` (2026-11-14) and the main checkout is on `main`: deploy
+  with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
+  go together, which deploy does). Then the user plays the new cover, start spots and HUD and
+  listens to the shield sounds (`?sounds=1`, "Shields" and "Shield fight").
 - Graphics: the mech robots in the game, the stylized weapons, or making `gfx=next` the default
   after the user's playtest (also on a laptop); the user decides. The menu backdrop uses noon's sets for every arena.
 - Bot milestone: user playtest of Battle Royale on Hard and Medium (questions in the report).

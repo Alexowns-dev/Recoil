@@ -16,6 +16,8 @@ const SIZE = 0.07;
 const GRAVITY = 12;
 const BODY = new Color(0xffd23d);
 const HEAD = new Color(0xff5a36);
+/** Battle Royale: sparks off a shield are blue. */
+const SHIELD = new Color(0x62c6ff);
 
 /**
  * Spark burst at a hit point (render-only, so Math.random is fine here). One
@@ -47,7 +49,8 @@ export class HitBurst {
   }
 
   /** Sparks fly back against the shot direction `dir` (unit) and outwards. */
-  spawn(point: Readonly<Vec3>, dir: Readonly<Vec3>, head: boolean): void {
+  spawn(point: Readonly<Vec3>, dir: Readonly<Vec3>, head: boolean, shield = false): void {
+    const color = shield ? SHIELD : head ? HEAD : BODY;
     const count = head ? 18 : 10;
     const speed = head ? 6 : 4.5;
     for (let n = 0; n < count; n++) {
@@ -61,7 +64,7 @@ export class HitBurst {
       this.vel[o + 1] = -dir.y * 2 + Math.random() * speed * 0.6 + 1.5;
       this.vel[o + 2] = -dir.z * 2 + (Math.random() - 0.5) * speed;
       this.age[i] = 0;
-      this.mesh.setColorAt(i, head ? HEAD : BODY);
+      this.mesh.setColorAt(i, color);
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

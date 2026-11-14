@@ -29,6 +29,9 @@ const HARD_LANDING = 18;
 export class GameAudio {
   /** The local player's multi-kills and spree (the HUD reads it too). */
   readonly streak = new KillStreak();
+  /** Tick and amount of the last hit our own shield took (its body hit then stays quiet). */
+  private shieldTick = -1;
+  private shieldTook = 0;
 
   constructor(
     private readonly player: SoundPlayer,
@@ -48,13 +51,29 @@ export class GameAudio {
       this.player.play('checkpoint');
       return;
     }
+    // Battle Royale: we broke someone's shield.
+    if (e.kind === SimEventKind.shieldBreak && e.other === this.localEntity) {
+      if (e.entity !== e.other) this.player.play('shieldBreak');
+      return;
+    }
     if (e.entity !== this.localEntity) return;
+    if (e.kind === SimEventKind.shieldHit) {
+      this.shieldTick = tick;
+      this.shieldTook = e.value;
+      this.player.play('shieldHurt');
+      return;
+    }
+    if (e.kind === SimEventKind.shieldBreak) {
+      this.player.play('ownShieldBreak');
+      return;
+    }
     if (e.kind === SimEventKind.pad) {
       this.player.play('recoil', 1);
       return;
     }
     if (e.kind === SimEventKind.damage) {
-      this.player.play('hurt');
+      // All of it on the shield: its own sound was enough.
+      if (!(this.shieldTick === tick && e.value <= this.shieldTook)) this.player.play('hurt');
       return;
     }
     if (e.kind === SimEventKind.slideStart) this.player.play('slide');
@@ -80,13 +99,14 @@ export class GameAudio {
     this.streak.death();
   }
 
-  /** `pan` and `distance` (m) place other players' shots; own shots ignore them. */
-  onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0): void {
+  /**
+   * `pan` and `distance` (m) place other players' shots; own shots ignore them.
+   * `shield`: our hit lands on the target's shield (Battle Royale): its own sound.
+   */
+  onShot(shot: Readonly<ShotEvent>, pan = 0, distance = 0, shield = false): void {
     // The bullet going on through a body: only your hit marker's sound.
     if (shot.pierced) {
-      if (shot.shooter === this.localEntity && shot.hitEntity >= 0) {
-        this.player.play(shot.headshot ? 'headshot' : 'hit');
-      }
+      if (shot.shooter === this.localEntity && shot.hitEntity >= 0) this.ownHit(shot, shield);
       return;
     }
     if (shot.shooter !== this.localEntity) {
@@ -100,7 +120,13 @@ export class GameAudio {
     this.player.play(OWN_SHOT[shot.weapon] ?? 'shot');
     // The whoosh of a spent kick charge (the SMG's small pushes make none).
     if (shot.recoil && shot.weapon !== WeaponId.smg) this.player.play('recoil');
-    if (shot.hitEntity >= 0) this.player.play(shot.headshot ? 'headshot' : 'hit');
+    if (shot.hitEntity >= 0) this.ownHit(shot, shield);
+  }
+
+  /** The hit marker's sound: body, head, or a shield (a head hit on it rings a bit louder). */
+  private ownHit(shot: Readonly<ShotEvent>, shield: boolean): void {
+    if (shield) this.player.play('shieldHit', shot.headshot ? 1 : 0.8);
+    else this.player.play(shot.headshot ? 'headshot' : 'hit');
   }
 
   /** A footstep (v2 M26): own ones quiet in the middle, others' placed where they run. */

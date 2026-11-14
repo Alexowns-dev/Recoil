@@ -419,13 +419,23 @@ export const SimEventKind = {
   pad: 7,
   /** v2 M25: a target was hit; `value` is the gate index. */
   gateOpen: 8,
+  /**
+   * Battle Royale: a shield took (part of) a hit; `value` is what it absorbed, `other` the
+   * attacker. Comes right before that hit's `damage` event (whose value counts both).
+   */
+  shieldHit: 9,
+  /** Battle Royale: that hit emptied the shield (after `shieldHit`, before `damage`). */
+  shieldBreak: 10,
 } as const;
 
 /** Something that happened to an entity in the last tick (sounds, effects, later netcode). */
 export interface SimEvent {
   kind: number;
   entity: number;
-  /** land: downward speed at impact in m/s; damage: hit points lost; otherwise 0. */
+  /**
+   * land: downward speed at impact in m/s; damage: hit points lost (shield and health);
+   * shieldHit: shield lost; otherwise 0.
+   */
   value: number;
   /** damage / kill: the attacking entity; otherwise -1. */
   other: number;

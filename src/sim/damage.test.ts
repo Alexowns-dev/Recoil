@@ -138,3 +138,38 @@ describe('mutual kill', () => {
     }
   });
 });
+
+describe('shield events (Battle Royale)', () => {
+  const kinds = (events: SimEvent[]): number[] =>
+    events.filter((e) => e.entity === 1 && e.kind !== SimEventKind.land).map((e) => e.kind);
+
+  it('a hit on a shield reports what it absorbed before the damage', () => {
+    const { s, target } = duelSetup(1.2);
+    target.shield = 50;
+    const events = fireAndCollect(s);
+    expect(kinds(events)).toEqual([SimEventKind.shieldHit, SimEventKind.damage]);
+    expect(events[0]).toEqual({ kind: SimEventKind.shieldHit, entity: 1, value: 34, other: 0 });
+    expect(target.shield).toBe(16);
+    expect(target.hp).toBe(100);
+  });
+
+  it('a hit that empties the shield also breaks it, the rest goes to health', () => {
+    const { s, target } = duelSetup(1.2);
+    target.shield = 20;
+    const events = fireAndCollect(s);
+    expect(kinds(events)).toEqual([
+      SimEventKind.shieldHit,
+      SimEventKind.shieldBreak,
+      SimEventKind.damage,
+    ]);
+    expect(events[0]?.value).toBe(20);
+    expect(events[1]).toEqual({ kind: SimEventKind.shieldBreak, entity: 1, value: 0, other: 0 });
+    expect(events[2]?.value).toBe(34);
+    expect(target.hp).toBe(86);
+  });
+
+  it('no shield, no shield events', () => {
+    const { s } = duelSetup(1.2);
+    expect(kinds(fireAndCollect(s))).toEqual([SimEventKind.damage]);
+  });
+});

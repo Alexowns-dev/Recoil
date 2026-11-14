@@ -1,3 +1,5 @@
+import './shieldHits.css';
+
 /** HUD: crosshair, hit marker, kick charges and horizontal speed. */
 /** What the next kill would make, by the kills so far. */
 const STREAK_NEXT = ['', 'Double', 'Triple', 'Quad', 'Rampage', 'Rampage'];
@@ -10,6 +12,7 @@ export class Hud {
   private shownSlideFill = -1;
   private readonly hitEl: HTMLDivElement;
   private readonly headBurstEl: HTMLDivElement;
+  private readonly shieldBreakEl: HTMLDivElement;
   private readonly ringOutEl: HTMLDivElement;
   private readonly hpEl: HTMLDivElement;
   private readonly damageEl: HTMLDivElement;
@@ -31,6 +34,7 @@ export class Hud {
       <div class="crosshair"></div>
       <div class="hit-marker"><i></i><i></i><i></i><i></i></div>
       <div class="hud-head-burst"></div>
+      <div class="hud-shield-break"><i></i><i></i><i></i><i></i><i></i><i></i></div>
       <div class="hud-charges"></div>
       <div class="hud-slides"></div>
       <div class="hud-damage"></div>
@@ -44,6 +48,7 @@ export class Hud {
     this.slidesEl = hud.querySelector('.hud-slides') as HTMLDivElement;
     this.hitEl = hud.querySelector('.hit-marker') as HTMLDivElement;
     this.headBurstEl = hud.querySelector('.hud-head-burst') as HTMLDivElement;
+    this.shieldBreakEl = hud.querySelector('.hud-shield-break') as HTMLDivElement;
     this.ringOutEl = hud.querySelector('.hud-ringouts') as HTMLDivElement;
     this.hpEl = hud.querySelector('.hud-hp') as HTMLDivElement;
     this.damageEl = hud.querySelector('.hud-damage') as HTMLDivElement;
@@ -85,6 +90,7 @@ export class Hud {
 
   /** Kill confirmation at the crosshair (red ticks; gold after a head hit). */
   flashKill(head: boolean): void {
+    this.hitEl.classList.remove('shield');
     this.hitEl.classList.toggle('head', head);
     this.hitEl.classList.add('kill');
     restartAnimation(this.hitEl, 'flash');
@@ -186,13 +192,22 @@ export class Hud {
     this.shownSlideFill = fill;
   }
 
-  /** Pop at the crosshair when the player's shot hits an entity (bigger, red for the head). */
-  flashHit(head: boolean): void {
+  /**
+   * Pop at the crosshair when the player's shot hits an entity (bigger, red for the head).
+   * `shield`: the target's shield took it (Battle Royale): blue, split ticks instead.
+   */
+  flashHit(head: boolean, shield = false): void {
     this.hitEl.classList.remove('kill');
-    this.hitEl.classList.toggle('head', head);
+    this.hitEl.classList.toggle('head', head && !shield);
+    this.hitEl.classList.toggle('shield', shield);
     restartAnimation(this.hitEl, 'flash');
     // Head hits get an extra ring bursting out of the crosshair.
-    if (head) restartAnimation(this.headBurstEl, 'pop');
+    if (head && !shield) restartAnimation(this.headBurstEl, 'pop');
+  }
+
+  /** The player's shot broke a shield (Battle Royale): blue shards burst from the crosshair. */
+  flashShieldBreak(): void {
+    restartAnimation(this.shieldBreakEl, 'pop');
   }
 }
 
