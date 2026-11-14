@@ -225,7 +225,13 @@ const fragmentShader = /* glsl */ `
     sunVis *= figureShadow(vWorld);
     #endif
     // The bake's occlusion is gentle; a curve makes contact lines and corners read.
-    float ao = mix(1.0, pow(baked.g, 1.8), uBaked) * mix(1.0, detail.b, uDetail);
+    #ifdef AERIAL
+    // Glow-up: a firmer curve, so wall feet and corners hold buildings onto the ground.
+    float aoCurve = 2.4;
+    #else
+    float aoCurve = 1.8;
+    #endif
+    float ao = mix(1.0, pow(baked.g, aoCurve), uBaked) * mix(1.0, detail.b, uDetail);
 
     // The style's palette: shade is the light on faces away from the sun; the sun adds the
     // rest. Ambient comes a little more from the sky above than from the ground.
@@ -316,6 +322,7 @@ export function createLevelMaterial(
   const figureShadows = gfxMode() === 'next' && !surface.lite;
   // The island's own ground layers (groundSurfaces.ts): new graphics, not on Low.
   const groundRich = ground && figureShadows ? groundSurfaces() : null;
+  const next = figureShadows;
   return new ShaderMaterial({
     defines: {
       SURFACE_METERS: (farmSurfaces ? 3 : TEXTURE_METERS).toFixed(1),
@@ -335,11 +342,15 @@ export function createLevelMaterial(
       uSunColor: {
         value: new Color(style.world ? 0xffffff : 0xffffff).lerp(
           new Color(style.world?.sunColor ?? 0xffffff),
-          0.35,
+          // New graphics: a warmer sun, against the cooler sky light below.
+          next ? 0.5 : 0.35,
         ),
       },
       uSkyLight: {
-        value: new Color(0xffffff).lerp(new Color(style.world?.skyTop ?? 0xffffff), 0.12),
+        value: new Color(0xffffff).lerp(
+          new Color(style.world?.skyTop ?? 0xffffff),
+          next ? 0.2 : 0.12,
+        ),
       },
       uFogColor: { value: new Color(style.sky) },
       uGridColor: { value: new Color(style.gridColor) },
