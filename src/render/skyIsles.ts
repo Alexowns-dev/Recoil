@@ -15,6 +15,7 @@ import type { LevelDef } from '../sim/types';
 import { createWaterMaterial, farHarbor } from './harborScenery';
 import { createLevelMaterial, surfaceSetup } from './levelMaterial';
 import { gfxMode } from './gfxMode';
+import { shoreMap } from './groundSurfaces';
 import { createBoxMesh, type ColoredBox } from './levelMesh';
 import { RockBuilder } from './rocks';
 import { buildScenery } from './scenery';
@@ -385,7 +386,10 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
   // A level on the water (v3 M28, Freighter since M29): the sea instead of the cloud sea, the port
   // around it instead of far islands, quay walls instead of rock bases.
   const water = level.water;
-  const sea = water !== undefined ? createWaterMaterial(style, w, sunDir) : null;
+  // The island's coast gets foam and shallows with the new graphics (not on Low).
+  const shore =
+    level.ground && gfxMode() === 'next' && !surfaceSetup().lite ? shoreMap(level.ground) : null;
+  const sea = water !== undefined ? createWaterMaterial(style, w, sunDir, shore) : null;
   const clouds = new Mesh(
     new PlaneGeometry(CLOUD_SIZE, CLOUD_SIZE),
     sea?.material ??

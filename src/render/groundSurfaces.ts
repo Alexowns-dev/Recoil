@@ -1,5 +1,7 @@
 import {
+  ClampToEdgeWrapping,
   DataArrayTexture,
+  DataTexture,
   LinearFilter,
   LinearMipmapLinearFilter,
   RepeatWrapping,
@@ -7,6 +9,7 @@ import {
   UnsignedByteType,
 } from 'three';
 import { Ground } from '../levels/royale/kit';
+import type { GroundGrid } from '../sim/types';
 import { GROUND_SETS, setKey } from './pbrSurfaceSets';
 
 /**
@@ -104,4 +107,33 @@ export async function prepareGroundSurfaces(anisotropy: number): Promise<void> {
   } catch {
     ready = null;
   }
+}
+
+/** A ground grid's land as a filtered mask (water 0, land 1) for the sea's shore. */
+export interface ShoreMap {
+  mask: DataTexture;
+  half: number;
+}
+
+/**
+ * The island's coast for the water shader (glow-up): one texel per ground cell, linearly
+ * filtered, so the value runs from 0 to 1 across the coastline and the sea can lay foam
+ * and turquoise shallows along it.
+ */
+export function shoreMap(grid: GroundGrid): ShoreMap {
+  const n = grid.count;
+  const data = new Uint8Array(n * n * 4);
+  for (let i = 0; i < n * n; i++) {
+    const land = (grid.cells[i] as number) === Ground.water ? 0 : 255;
+    data[i * 4] = land;
+    data[i * 4 + 3] = 255;
+  }
+  const mask = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType);
+  mask.magFilter = LinearFilter;
+  mask.minFilter = LinearFilter;
+  mask.wrapS = ClampToEdgeWrapping;
+  mask.wrapT = ClampToEdgeWrapping;
+  mask.generateMipmaps = false;
+  mask.needsUpdate = true;
+  return { mask, half: grid.half };
 }

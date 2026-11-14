@@ -3,6 +3,7 @@ import { Prng } from '../sim/prng';
 import type { ColoredBox } from './levelMesh';
 import type { IslesWorld, StyleDef } from './style';
 import { SurfaceLayer } from './textures';
+import type { ShoreMap } from './groundSurfaces';
 
 const waterVertex = /* glsl */ `
   varying vec3 vWorld;
@@ -27,6 +28,10 @@ const waterFragment = /* glsl */ `
   uniform vec3 uSunDir;
   uniform vec3 uCamera;
   uniform float uTime;
+  #ifdef SHORE
+  uniform sampler2D uShore;
+  uniform float uShoreHalf;
+  #endif
   varying vec3 vWorld;
 
   // One wave: direction, wavelength (m), speed (m/s), height (m); adds its slope. Waves
@@ -53,7 +58,19 @@ const waterFragment = /* glsl */ `
     vec3 r = reflect(-v, n);
     vec3 sky = mix(uHorizon, uSky, pow(clamp(r.y, 0.0, 1.0), 0.6));
     vec3 body = mix(uShallow, uDeep, smoothstep(6.0, 70.0, dist));
+    #ifdef SHORE
+    // The coast (glow-up): turquoise shallows and lines of foam that run in toward the land.
+    vec2 wob = vec2(sin(p.y * 0.13) + sin(p.y * 0.41 + 1.3), sin(p.x * 0.11) + sin(p.x * 0.37 + 2.1));
+    float land = texture2D(uShore, (p + wob * 1.6 + uShoreHalf) / (2.0 * uShoreHalf)).r;
+    float shallow = smoothstep(0.02, 0.45, land);
+    body = mix(body, uShallow * 1.25 + vec3(0.02, 0.05, 0.04), shallow * 0.75);
+    #endif
     vec3 c = mix(body, sky, 0.06 + 0.6 * fresnel);
+    #ifdef SHORE
+    float surf = sin(land * 26.0 - uTime * 1.3 + wob.x * 1.7);
+    float foam = smoothstep(0.2, 0.45, land) * smoothstep(0.55, 0.95, surf) + smoothstep(0.38, 0.5, land);
+    c = mix(c, vec3(0.97, 0.99, 1.0), clamp(foam, 0.0, 1.0) * 0.7 * (1.0 - smoothstep(60.0, 260.0, dist)));
+    #endif
     float s = max(dot(r, uSunDir), 0.0);
     c += uSun * (pow(s, 320.0) * 2.2 + pow(s, 24.0) * 0.12);
     c = mix(c, uHorizon, smoothstep(220.0, 900.0, dist));
@@ -73,6 +90,7 @@ export function createWaterMaterial(
   style: StyleDef,
   w: IslesWorld,
   sunDir: Vector3,
+  shore: ShoreMap | null = null,
 ): { material: ShaderMaterial; uniforms: WaterUniforms } {
   const uniforms = {
     uDeep: { value: new Color(w.waterDeep ?? 0x14505e) },
@@ -83,8 +101,11 @@ export function createWaterMaterial(
     uSunDir: { value: sunDir },
     uCamera: { value: new Vector3() },
     uTime: { value: 0 },
+    uShore: { value: shore?.mask ?? null },
+    uShoreHalf: { value: shore?.half ?? 1 },
   };
   const material = new ShaderMaterial({
+    defines: shore ? { SHORE: '' } : {},
     vertexShader: waterVertex,
     fragmentShader: waterFragment,
     uniforms,
