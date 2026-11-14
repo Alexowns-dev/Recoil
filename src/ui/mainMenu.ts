@@ -23,7 +23,7 @@ import {
   arenaCards,
   MODE_CARDS,
   MODES,
-  modeTiles,
+  modeSwitch,
   ONLINE_ROW,
   practicePane,
   RANDOM,
@@ -115,8 +115,9 @@ function ownsEnter(el: Element | null): boolean {
  * Main menu (SPEC M6; v2 M27 rebuilt like the lobbies of Valorant, CoD and Apex; 2026-11-14
  * glow-up): the selected arena turns slowly behind everything, in Battle Royale a picture of
  * the island drifts instead. A slim top bar (brand, Play / Locker / Clips / Friends / How to
- * play / Settings, the player's level). Below it the game modes as big picture tiles, next to
- * them the map card, the difficulty and one big Play button (Enter plays). The map card
+ * play / Settings, the player's level). Below it one slim column: a row with the five modes
+ * (user, 2026-11-14: big tiles were too much), the map card, the difficulty and one big Play
+ * button (Enter plays). The map card
  * opens a picker over the scene (hovering a map shows it behind). Practice lists its entries
  * instead of map and difficulty.
  */
@@ -167,16 +168,15 @@ export function startMainMenu(root: HTMLElement): void {
       <div class="mm-player"><button class="mm-profile" data-click="profile" title="Profile">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
     </header>
     <aside class="mm-lobby">
-      <section class="mm-modes" aria-label="Game mode">
-        <h3>Game mode</h3>
-        ${modeTiles(thumbs)}
+      <section class="lobby-card mode-bar" aria-label="Game mode">
+        <small>Game mode</small>
+        <div class="mode-switch" role="group" aria-label="Game mode">${modeSwitch()}</div>
+        <span class="lobby-mode-text"></span>
       </section>
-      <section class="mm-setup">
         <div class="lobby-fight" data-view="fight">
-          <h3>Map</h3>
           <button class="lobby-card map-pick" data-click="pick-map">
             <img class="lobby-map-img" alt="">
-            <b class="lobby-map"></b><span class="lobby-map-text"></span><i>Change</i>
+            <small>Map</small><b class="lobby-map"></b><span class="lobby-map-text"></span><i>Change</i>
           </button>
           <h3>Bot difficulty</h3>
           <div class="segmented bot-levels">${BOT_LEVELS.map(
@@ -189,8 +189,7 @@ export function startMainMenu(root: HTMLElement): void {
           </button>
           ${onlineEnabled() ? ONLINE_ROW : ''}
         </div>
-        <div class="lobby-practice" data-view="practice"><h3>Practice</h3>${practicePane(records)}</div>
-      </section>
+        <div class="lobby-practice" data-view="practice">${practicePane(records)}</div>
     </aside>
     <aside class="arena-info" data-view="fight"></aside>
     ${legalLinksHtml('mm-legal')}
@@ -202,7 +201,7 @@ export function startMainMenu(root: HTMLElement): void {
     </div>`;
   root.appendChild(menu);
   // The lobby slides in one card after another (again on every return to the menu).
-  for (const sel of ['.mode-tile', '.lobby-fight > *', '.lobby-practice > *']) {
+  for (const sel of ['.mode-bar', '.lobby-fight > *', '.lobby-practice > *']) {
     menu
       .querySelectorAll<HTMLElement>(sel)
       .forEach((el, i) => el.style.setProperty('--i', String(i)));
@@ -267,13 +266,19 @@ export function startMainMenu(root: HTMLElement): void {
       : pickRandom
         ? 'time by arena'
         : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
+    const card = MODE_CARDS.find((m) => m.mode === mode);
+    swapText(
+      q('.lobby-mode-text'),
+      // Battle Royale: one short line (v4 M37 playtest: a word broke onto a second line).
+      royaleMode
+        ? `Last one of ${a.brawlBots + 1} standing · ${duration}`
+        : `${card?.text ?? ''}${mode === 'practice' ? '' : ` · ${duration}`}`,
+    );
     swapText(q('.lobby-map'), where);
     const [w, d] = royaleMode ? [650, 650] : footprint(a.level);
     swapText(
       q('.lobby-map-text'),
-      pickRandom
-        ? `A different arena each time · ${duration}`
-        : `${a.size} · ${w}×${d} m · ${a.mood} · ${duration}`,
+      pickRandom ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
     );
     const img = q<HTMLImageElement>('.lobby-map-img');
     img.hidden = pickRandom;
@@ -298,7 +303,7 @@ export function startMainMenu(root: HTMLElement): void {
             ? `${where} · ${pickRandom ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
             : `${where} · 1 vs 1 · ${title(bot)} bot`,
     );
-    const color = MODE_CARDS.find((m) => m.mode === mode)?.color ?? '#ffc94a';
+    const color = card?.color ?? '#ffc94a';
     menu.style.setProperty('--mode', color);
     menu.dataset.menuMode = mode;
     menu.querySelectorAll<HTMLElement>('[data-mode]').forEach((el) => {
@@ -390,7 +395,7 @@ export function startMainMenu(root: HTMLElement): void {
     if (pickerOpen && level) preview.show(level);
   });
   // About to switch modes: their maps get ready now (once).
-  q('.mm-modes').addEventListener('pointerenter', () => preview.prioritize(firstOfModes()), {
+  q('.mode-bar').addEventListener('pointerenter', () => preview.prioritize(firstOfModes()), {
     once: true,
   });
   window.addEventListener('keydown', (e) => {
@@ -400,21 +405,21 @@ export function startMainMenu(root: HTMLElement): void {
       return;
     }
     const focus = document.activeElement;
-    // Up and down walk through the mode tiles and pick the one reached.
-    const tile = focus?.closest<HTMLButtonElement>('.mode-tile');
-    if (tile && (e.code === 'ArrowDown' || e.code === 'ArrowUp')) {
+    // Left and right walk through the modes and pick the one reached.
+    const tab = focus?.closest<HTMLButtonElement>('.mode-tab');
+    if (tab && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) {
       e.preventDefault();
-      const tiles = [...menu.querySelectorAll<HTMLButtonElement>('.mode-tile')];
-      const step = e.code === 'ArrowDown' ? 1 : -1;
-      const next = tiles[(tiles.indexOf(tile) + step + tiles.length) % tiles.length];
+      const tabs = [...menu.querySelectorAll<HTMLButtonElement>('.mode-tab')];
+      const step = e.code === 'ArrowRight' ? 1 : -1;
+      const next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
       next?.focus();
       if (next?.dataset.mode) selectMode(next.dataset.mode as MenuMode);
       return;
     }
     // Enter plays (Practice: the Playground), unless a focused control takes it; on the
-    // chosen mode's tile it plays too.
+    // chosen mode's button it plays too.
     if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !e.repeat && !pickerOpen) {
-      if (ownsEnter(focus) && !focus?.matches('.mode-tile.active')) return;
+      if (ownsEnter(focus) && !focus?.matches('.mode-tab.active')) return;
       e.preventDefault();
       if (mode === 'practice') q<HTMLButtonElement>('.lobby-practice [data-level]').click();
       else play();

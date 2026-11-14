@@ -153,7 +153,7 @@ test('online: an unknown room code is explained', async ({ page }) => {
   await page.goto('/?test=1&online=000000');
   await expect(page.getByText('no room with that code', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Main menu' }).click();
-  await expect(page.locator('.mode-tile[data-mode="duel"]')).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('.mode-tab[data-mode="duel"]')).toBeVisible({ timeout: 15_000 });
 });
 
 test('online: practice room vs a server bot under simulated lag (80 +- 20 ms)', async ({

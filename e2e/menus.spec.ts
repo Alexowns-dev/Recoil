@@ -30,11 +30,11 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
     );
     expect(
       await page
-        .locator('.mode-tile.active')
-        .evaluate((el) => getComputedStyle(el, '::before').backgroundColor),
+        .locator('.mode-tab.active')
+        .evaluate((el) => getComputedStyle(el, '::after').backgroundColor),
     ).toBe(color);
   }
-  // 2026-11-14 glow-up: the five modes are tiles on the Play page; the map card opens a
+  // 2026-11-14 glow-up: the five modes are a row on the Play page; the map card opens a
   // picker; difficulty and Play stay in view.
   await expect(page.locator('button[data-mode]')).toHaveCount(5);
   await page.screenshot({ path: 'artifacts/m27-menu-home.png' });
@@ -192,24 +192,24 @@ test('play page: arrow keys switch modes, Enter plays, the island is a picture (
   page,
 }) => {
   await page.goto('/');
-  await page.locator('.mode-tile[data-mode="duel"]').click();
+  await page.locator('.mode-tab[data-mode="duel"]').click();
   // The Battle Royale backdrop is a picture: the menu never builds the island.
-  await page.locator('.mode-tile[data-mode="royale"]').click();
+  await page.locator('.mode-tab[data-mode="royale"]').click();
   await expect(page.locator('.mm-island')).toHaveClass(/\bon\b/);
   await expect(page.locator('.play-main')).toHaveText('Drop in');
   expect(await page.evaluate(() => performance.getEntriesByName('menu-build royale').length)).toBe(
     0,
   );
-  await page.locator('.mode-tile[data-mode="duel"]').click();
+  await page.locator('.mode-tab[data-mode="duel"]').click();
   await expect(page.locator('.mm-island')).not.toHaveClass(/\bon\b/);
-  // Keyboard: down from Duel picks Brawl, Enter on the chosen tile starts it.
-  await page.locator('.mode-tile[data-mode="duel"]').focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.mode-tile[data-mode="brawl"]')).toHaveAttribute(
+  // Keyboard: right from Duel picks Brawl, Enter on the chosen mode starts it.
+  await page.locator('.mode-tab[data-mode="duel"]').focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.mode-tab[data-mode="brawl"]')).toHaveAttribute(
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.mode-tile[data-mode="brawl"]')).toBeFocused();
+  await expect(page.locator('.mode-tab[data-mode="brawl"]')).toBeFocused();
   await page.keyboard.press('Enter');
   await page.waitForURL(/mode=brawl/);
 });
