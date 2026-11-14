@@ -135,6 +135,11 @@ export class GameAudio {
     else if (this.player.playAt) this.player.playAt('enemyStep', intensity, x, y + 0.1, z);
   }
 
+  /** Another player starts a slide (2026-11-14): placed in 3D; our own comes as a sim event. */
+  slideOf(entity: number, x: number, y: number, z: number): void {
+    if (entity !== this.localEntity) this.player.playAt?.('enemySlide', 1, x, y + 0.1, z);
+  }
+
   /** Using a supply (v4 M37 playtest): its start, and the end that heals or shields. */
   supplyStart(kind: number): void {
     this.player.play(kind === 0 ? 'bandage' : kind === 1 ? 'medkit' : 'shieldUse');

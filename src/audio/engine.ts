@@ -117,6 +117,9 @@ export class AudioEngine {
     this.ear.x = x;
     this.ear.y = y;
     this.ear.z = z;
+    this.ear.fx = fx;
+    this.ear.fy = fy;
+    this.ear.fz = fz;
     const l = this.ctx?.listener;
     if (!l || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -137,8 +140,11 @@ export class AudioEngine {
     }
   }
 
-  /** Where the listener is (the camera), for the distance of placed sounds. */
-  readonly ear = { x: 0, y: 0, z: 0 };
+  /**
+   * Where the listener is (the camera) and where it looks, for the distance, direction and
+   * occlusion of placed sounds.
+   */
+  readonly ear = { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: -1 };
 
   private capture: MediaStreamAudioDestinationNode | null = null;
 
