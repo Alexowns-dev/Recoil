@@ -2302,3 +2302,48 @@ there too (turn, or a clean camera flight) without lags, it looks sterile otherw
   `.webp` (the surface sets were affected too) and `.glb`. Checked with the built game on the
   real server (`main.ts --static dist`): the loop plays 64 ms after the click, also across the
   seam.
+
+## Bots tougher (2026-11-14, branch `claude/bots-tougher-da5b73`)
+
+User after playing the deployed build: won almost every time on Medium, Hard and Insane; bots
+should hit more often (not one-shots), movement and positioning are good; not as hard as at
+the very start; the last 2-3 bots of a Battle Royale should mostly be the best; low bots should
+pull back fast, heal, shield up and fight on.
+
+- Aim (`config.ts`, all modes, Easy unchanged): `aimError` 4.8/3.5/2.6 -> 4.2/3.1/2.35 deg,
+  `trackJitter` 0.12/0.1/0.08 -> 0.105/0.088/0.07 s, `settle` 0.6/0.55/0.4 -> 0.52/0.48/0.36 s
+  (Medium/Hard/Insane); Brawl/TDM Insane 2.85 -> 2.6 deg, settle 0.44 -> 0.4 s. Reaction, aim
+  height (head shots) and turn rate unchanged.
+- Battle Royale talent (`src/bot/talent.ts`): -1..1 per bot from match seed and seat
+  (triangular, mean 0): aim error x(1 - 0.18 t), tracking error and settle x(1 - 0.15 t),
+  reaction x(1 - 0.12 t), tactics + 0.15 t; Insane takes half of the better side. Measured: it
+  did not decide who lasted (rank correlation 0.03; 0.12 with double spread; the worst third
+  scored 1.08 kills per bot, the best 0.98). So a floor rises as fighters go out (12 left
+  -0.4 ... 3 left +0.6, `endgameFloor`): `RoyaleMode.skillFor` gives the bots left a new skill
+  when the floor moves (`Bot.setSkill`, a few times per match).
+- Mending (`src/bot/mend.ts`, `tactics.ts`, `royale.ts`; Battle Royale only): low = under half
+  of health plus shield, under 50 health, or a broken shield under 75 health, with a heal or
+  shield that helps. In sight it breaks off with chance (0.6 + 0.4 tactics)(1 - 0.3 aggression)
+  (before: tactics(1 - 0.5 aggression), only under 40 health, shield ignored), a second roll
+  under 30 health, a nearly dead opponent (under 40 and half its own) is finished first; out of
+  sight it mends at once (it waited the 2.5 s quiet time before). Further than 10 m from its
+  opponent it turns and sprints for cover, closer it shoots back while backing off and never
+  stops or aims down sights. It starts a supply after 0.6 s without a hit (was 1.2 s) and comes
+  back once healed and shielded as far as its supplies go (before: health 90 %, shield ignored).
+- Tools: `npm run royales` reports finished supplies, low moments (a fighter's hit leaves a bot
+  low with a supply at hand: heal started within 5 s, median, died first), the talent of the
+  last 3 and the winner, the talent-placement correlation and hit rates over 10 / 5 or fewer
+  left (`tools/survivalStats.ts`); `ROYALE_SPREAD=0` turns the talent off.
+- Measured, before -> after. `botfight` (16 seeds, mean hit % over guns and 10/25/45 m;
+  standing / strafing / moving): Medium 22.2/17.9/12.1 -> 27.4/22.4/15.4, Hard 31.8/26.1/19.7 ->
+  35.8/29.4/21.3, Insane 34.8/27.0/21.2 -> 37.6/30.3/23.7, Easy equal. `duels` mean exchange
+  6.8 -> 6.0 s, 52 -> 46 % in the 5-15 s target. `royales` (old code vs new, Hard 12, Medium 6,
+  Insane 6 matches): heal within 5 s 53/59/54 -> 74/70/70 %, median 2.6/2.7/2.6 -> 1.4/2.2/1.2 s,
+  died first 30/26/34 -> 24/19/30 %; Hard hit rate over 10 left 13 -> 16 %, 5 or fewer left 14 ->
+  18 % (Insane 13 -> 17 %, Medium 11 -> 11 %); Hard length 6.0 -> 5.6 min, zone deaths 3.8 ->
+  3.8; victims that saw their attacker coming 86 -> 75 % (bots sprinting off show their backs).
+  `perf` (each alone): sum of means 0.417 -> 0.411 ms, island 0.81 -> 0.81 ms; all fingerprints
+  changed (duel-1 `5d671d4c k15` -> `97d14395 k25`, island `a5d1da10 k10` -> `37106ab0 k13`).
+- Tests: `botTalent.test.ts` (seeded, spread, Insane cap, floor, Easy unchanged),
+  `botMend.test.ts` (when it breaks off and comes back). check 754, build green, e2e green in
+  parts (two `onlineMenu` tests failed once under load and passed alone).

@@ -20,8 +20,8 @@ Current state, decisions, known issues, next step. The full story milestone by m
   zone, the mode; M35 BR bots; M36 victory screen; M37 online latency. One at a time.
 - **M32 (performance):** box grid for collision and rays, shared bot visibility table, shader
   checks only in dev. `npm run perf`: 11 bot matches with fingerprints that must stay equal
-  (brawl duel-1 `36aa6b58 k22` ... tdm skyline-hotel `d3b6e92 k17` since the bot milestone),
-  sum of means 0.36 ms.
+  (brawl duel-1 `97d14395 k25` ... tdm skyline-hotel `45305460 k15`, island `37106ab0 k13`
+  since bots-tougher), sum of means 0.41 ms.
 - **M33 (island):** Halcyon Isle (`src/levels/royale/`, id `royale`), about 650 m across,
   21 places, 77 lift pads, 315 loot spots, built on first use. Chunked rendering
   (`src/render/chunks.ts`), bot graph of 2439 waypoints, lazy sight and heap paths above 512
@@ -71,6 +71,12 @@ Current state, decisions, known issues, next step. The full story milestone by m
   guns fire 8 % slower, SMG 7 % less damage, gold half as common. `npm run botfight` (bot vs a
   standing/strafing/moving target) and fight statistics in `npm run royales`. Details and
   before/after numbers in HISTORY.
+- **Bots tougher (branch `claude/bots-tougher-da5b73`, 2026-11-14), awaiting the user's test:**
+  Medium, Hard and Insane aim about 12 % tighter (Easy unchanged). Battle Royale: each bot has a
+  seeded talent around its level (`src/bot/talent.ts`), and the bots left play better as the
+  field thins out (talent at least +0.6 by the last three); low bots break off at once, sprint
+  for cover, heal and shield up, and come back full (`src/bot/mend.ts`). `npm run royales`
+  now also reports quick heals, the talent of the last 3 and hit rates early and late.
 - **Battle Royale map milestone (merged into main, 2026-11-14):** fighters
   start spread over Skyhaven, dealt anew each match (`src/game/modes/royaleStart.ts`; the player
   had always started in the same corner). A cover pass after the trees (`src/levels/royale/
@@ -108,6 +114,18 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   `artifacts/maustest.html`; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **Bots tougher (2026-11-14):** the Battle Royale talent alone did not decide who lasted
+  (talent-placement rank correlation 0.03 over 12 hard matches, 0.12 even with double spread;
+  the worst third got as many kills as the best): landing spot, loot, the zone and who sees
+  whom first decide. So a talent floor rises as fighters go out (from 12 left, -0.4, to 3 left,
+  +0.6): the last fights are against the best bots. One constant (`FINAL_FLOOR` in
+  `talent.ts`) or `skillFor = null` turns it off. Insane takes half of the better talents, so
+  its best bot (2.22 deg) stays at the old too-hard Insane (2.2 deg) and below it in settle
+  time. A bot breaking off to heal turns and sprints when its opponent is further than 10 m
+  (backing off while shooting it could not sprint, and a third died on the way); closer it
+  shoots back. All of it only in the Battle Royale (`me.inventory`): duels, Brawl and TDM
+  keep their retreat; their fingerprints changed only through the tighter aim.
 
 - **Menu glow-up (2026-11-14):** the island is never built in the menu. Measured in the dev
   menu: its scene build held the main thread 0.3 s (1.25 s when the menu started in Battle
@@ -394,6 +412,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   round start would be cleaner.
 
 ## Next step
+
+- Bots tougher: the user plays Battle Royale on Medium, Hard and Insane and a duel on Hard
+  (questions in the report). Merge `claude/bots-tougher-da5b73` into `main` on the user's word;
+  client and server deploy together (bots run on the server online).
 
 - All branches are merged into `main` (2026-11-14) and the main checkout is on `main`: deploy
   with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
