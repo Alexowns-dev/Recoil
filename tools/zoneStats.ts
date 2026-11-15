@@ -21,6 +21,8 @@ export class ZoneStats {
   private outside: number[] = [];
   private trail: number[][] = [];
   private seen = new Set<number>();
+  /** One line per final the zone decided (where the loser was and how it moved). */
+  private readonly details: string[] = [];
 
   /** Before each match. */
   start(fighters: number): void {
@@ -29,15 +31,34 @@ export class ZoneStats {
     this.seen.clear();
   }
 
-  /** A fighter went out with `left` fighters in the match before it (the match's count + 1). */
-  out(left: number, reason: string): void {
+  /**
+   * Fighter `e` went out with `left` fighters in the match before it (the match's count + 1);
+   * `zone` is the circle now, `phase` its phase.
+   */
+  out(
+    left: number,
+    reason: string,
+    e: number,
+    world: World,
+    zone: { x: number; z: number; r: number },
+    phase: number,
+  ): void {
     if (left > 3) return;
     this.last3++;
     if (reason === 'zone') this.last3Zone++;
-    if (left === 2) {
-      this.finals++;
-      if (reason === 'zone') this.finalsZone++;
-    }
+    if (left !== 2) return;
+    this.finals++;
+    if (reason !== 'zone') return;
+    this.finalsZone++;
+    const ent = world.entities[e] as EntityState;
+    const trail = this.trail[e] ?? [];
+    const moved = Math.hypot(ent.pos.x - (trail[0] ?? 0), ent.pos.z - (trail[1] ?? 0));
+    const off = Math.hypot(ent.pos.x - zone.x, ent.pos.z - zone.z) - zone.r;
+    this.details.push(
+      `  final to the zone: tick ${world.tick}, phase ${phase}, circle ${zone.r.toFixed(0)} m, ` +
+        `${off.toFixed(0)} m outside for ${((this.outside[e] ?? 0) / 60).toFixed(1)} s, ` +
+        `height ${ent.pos.y.toFixed(1)} m, moved ${moved.toFixed(0)} m in 5 s`,
+    );
   }
 
   /** After each tick; `outside` tells whether a spot is outside the zone now. */
@@ -60,10 +81,11 @@ export class ZoneStats {
   }
 
   report(matches: number): string {
-    return (
+    return [
+      ...this.details,
       `zone: last 3 out to the zone ${this.last3Zone} of ${this.last3}, finals decided by the ` +
-      `zone ${this.finalsZone} of ${this.finals}; stuck outside the zone ` +
-      `${(this.stuck / Math.max(1, matches)).toFixed(1)} per match`
-    );
+        `zone ${this.finalsZone} of ${this.finals}; stuck outside the zone ` +
+        `${(this.stuck / Math.max(1, matches)).toFixed(1)} per match`,
+    ].join('\n');
   }
 }

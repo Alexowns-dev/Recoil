@@ -61,7 +61,8 @@ const FAST_TARGET = 9;
 /**
  * m: further than this from its opponent, a Battle Royale bot breaking off to heal turns and
  * sprints for cover; closer it shoots back while it backs off (bots-tougher: backing off
- * while shooting it could not sprint, and a third died on the way).
+ * while shooting it could not sprint, and a third died on the way). The same when the zone
+ * hurts it: it sprints in (bots-endgame: in finals they side-stepped in at a walk and died).
  */
 const RUN_FOR_COVER = 10;
 /** Aim error and tracking lag against a target in the air or flying fast. */
@@ -135,6 +136,8 @@ export class Bot {
    * soon): a retreat looks for cover inside it only. Set by the match; null: anywhere.
    */
   keepIn: Readonly<KeepCircle> | null = null;
+  /** It stands outside the Battle Royale zone (the zone hurts it). Set by the match. */
+  zoneHurts = false;
   /**
    * 0..1: how careful its Battle Royale style is (bot milestone): a careful bot breaks off
    * fights it is losing, peeks more and pushes less. Set by the match.
@@ -561,10 +564,10 @@ export class Bot {
     const runAway =
       reacting &&
       me.inventory &&
-      tactics.healing &&
+      (tactics.healing || (this.zoneHurts && errand !== null)) &&
       Math.hypot(foe.pos.x - me.pos.x, foe.pos.z - me.pos.z) > RUN_FOR_COVER;
     if (runAway) {
-      // Back turned, along the way to cover (it sprints below, it does not shoot).
+      // Back turned, along the way to cover or into the zone (it sprints, it does not shoot).
       if (wish.x !== 0 || wish.z !== 0) wantYaw = Math.atan2(-wish.x, -wish.z);
     } else if (reacting) {
       const fight = this.fighter.update(

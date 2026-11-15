@@ -170,12 +170,14 @@ export class RoyaleBots {
       bot.errand = null;
       bot.errandUrgent = false;
       bot.keepIn = null;
+      bot.zoneHurts = false;
       return;
     }
     // Its retreats look for cover inside the zone (the next circle once it is near).
     const zone = this.zone;
     const near = zone.shrinking || (zone.ticksToNext >= 0 && zone.ticksToNext < ZONE_EARLY * 60);
     bot.keepIn = near ? zone.next() : zone.now;
+    bot.zoneHurts = zone.outside(me.pos.x, me.pos.z);
     const err = (this.errands[e] ??= {
       kind: 'none',
       item: -1,

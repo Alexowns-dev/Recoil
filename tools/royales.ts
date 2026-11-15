@@ -85,7 +85,7 @@ for (let m = 0; m < matches; m++) {
   };
   r.onScore = (_k, _v, reason) => {
     outs[reason] = (outs[reason] ?? 0) + 1;
-    zoneStats.out(r.alive + 1, reason);
+    zoneStats.out(r.alive + 1, reason, _v, match.session.world, r.zone.now, r.zone.phase);
   };
   let ticks = 0;
   let worst = 0;
