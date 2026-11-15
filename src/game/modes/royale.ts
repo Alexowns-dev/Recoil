@@ -24,6 +24,7 @@ import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
 import { dealSkySpots } from './royaleStart';
 import { RoyaleZone } from './royaleZone';
+import { RoyaleSecrets, type SecretsHost } from './royaleSecrets';
 import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
 import type { Bot } from '../../bot/bot';
 import { HEAL_BELOW } from '../../bot/mend';
@@ -71,6 +72,8 @@ const ZONE_RADIUS = 380;
 export class RoyaleMode extends BrawlMode {
   readonly loot = new RoyaleLoot();
   readonly zone: RoyaleZone;
+  /** Halcyon Isle's secrets (island life): bell, beacon, duck, fox, the saucer's beam. */
+  readonly secrets = new RoyaleSecrets();
   readonly stage: number[] = [];
   /** Place of each fighter once out (1 = winner), 0 while in. */
   readonly place: number[] = [];
@@ -113,10 +116,21 @@ export class RoyaleMode extends BrawlMode {
   private readonly launchX: number[] = [];
   private readonly launchZ: number[] = [];
   private startTick = 0;
+  /** What the secrets see of the match (one object, set up on reset). */
+  private readonly host: SecretsHost & { fighters: number[] };
 
   constructor(arena: DuelDef, seed: number, rules: RulesConfig) {
     super(arena, seed);
     this.zone = new RoyaleZone(rules);
+    this.host = {
+      human: true,
+      loot: this.loot,
+      waypoints: arena.waypoints,
+      fighters: [],
+      noise: (x, z, tick) => this.bots?.noise(x, z, tick),
+      grounded: (e) => this.stage[e] === Stage.ground && this.place[e] === 0,
+      glide: (e, ent) => this.throwIntoGlide(e, ent),
+    };
   }
 
   override ticksLeft(): number {
@@ -215,6 +229,10 @@ export class RoyaleMode extends BrawlMode {
       this.seed,
       level.ground,
     );
+    this.host.human = this.humanSeat;
+    this.host.fighters.length = 0;
+    this.host.fighters.push(...fighters);
+    this.secrets.reset(level.id === 'royale', this.seed, world.tick);
   }
 
   override afterTick(session: Session): void {
@@ -276,6 +294,7 @@ export class RoyaleMode extends BrawlMode {
         }
       }
     }
+    this.secrets.afterTick(world, this.host);
     if (this.alive <= 1 || (this.endOnPlayerDeath && this.place[0] !== 0)) this.finish();
   }
 
@@ -453,6 +472,16 @@ export class RoyaleMode extends BrawlMode {
     ent.vel.z += (wz * speed - ent.vel.z) * k;
     const fall = dive ? rules.royaleDiveFall : rules.royaleGlideFall;
     if (ent.vel.y < -fall) ent.vel.y = -fall;
+  }
+
+  /**
+   * The saucer's beam let go of a fighter (island life): it glides down like off the sky
+   * island; a bot steers on the way it was thrown and dives near the end of it.
+   */
+  private throwIntoGlide(e: number, ent: EntityState): void {
+    this.stage[e] = Stage.drop;
+    this.targetX[e] = ent.pos.x + ent.vel.x * 3;
+    this.targetZ[e] = ent.pos.z + ent.vel.z * 3;
   }
 
   /** Battle Royale bots: an errand each, on the ground (see royaleBots.ts). */

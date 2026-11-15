@@ -524,8 +524,8 @@ export function chapel(kit: Kit): void {
     doorW: 2.4,
     doorH: 3.4,
   });
+  // The bell on its roof is drawn and rung by island life (src/render/island/belfry.ts).
   tower(f.sub(6, -14), 7, 4, 0xcfc6b4, 'plaster');
-  f.slab(8.6, 14.8, -11.4, 10.4, 16.2, -9.6, 0xffd88a, 1.5);
   // Pews and an altar inside.
   for (let z = -8; z < 0; z += 2.2) {
     f.box(-6.6, 0, z, -3.4, 0.6, z + 0.6, 0x6b5a48, 'wood', 'platform');
@@ -619,13 +619,8 @@ export function lake(kit: Kit): void {
     if (kit.cellAt(f.wx(x + 1.1, z), f.wz(x, z - 1.1)) !== Ground.water) break;
     f.box(x - 1, -1.6, z - 1, x + 1, 0, z + 1, 0x8f8c84, 'plaster', 'platform');
   }
-  // Egg: the duck. Stand on its back.
-  const DUCK = 0xf2cc3a;
-  f.lump(-30, -1.2, -16, -20, 4.4, -6, DUCK);
-  f.lump(-24.5, 2.6, -13.5, -19.5, 7.4, -8.5, DUCK);
-  f.slab(-19.6, 4.3, -11.9, -17.6, 5, -10.1, 0xe07a2c);
-  f.slab(-20.6, 5.4, -12.6, -20.3, 5.9, -12.2, 0x1c1c1e);
-  f.slab(-20.6, 5.4, -9.8, -20.3, 5.9, -9.4, 0x1c1c1e);
+  // Egg: the duck. Stand on its back. Drawn by island life (src/render/island/duck.ts), which
+  // lets it bob and react to hits; only its hidden boxes are part of the island.
   f.hidden(-28.5, -1.6, -14.5, -21.5, 3.6, -7.5);
   f.hidden(-23.6, 3.6, -12.6, -20.4, 6.8, -9.4);
   f.loot(-25, -11, 3.6, 2);
