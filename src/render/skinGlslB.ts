@@ -15,11 +15,12 @@ export const PATTERNS_B: Record<string, PatternGlsl> = {
   engrave: {
     body: `
       vec3 w = skW(N);
-      vec2 uv = (w.x > 0.5 ? P.zy : w.y > 0.5 ? P.xz : P.xy) * 34.0;
+      vec2 uv = (w.x > 0.5 ? P.zy : w.y > 0.5 ? P.xz : P.xy) * 15.0;
       vec2 f = fract(uv) - 0.5;
       float flip = mod(floor(uv.x) + floor(uv.y), 2.0) * 2.0 - 1.0;
-      float v = sin(atan(f.y, f.x * flip) * 3.0 + length(f) * 16.0);
-      float groove = smoothstep(0.82, 0.98, abs(v)) * (1.0 - smoothstep(0.42, 0.5, length(f)));
+      // One scroll per cell: a spiral that winds out, cut as a thin groove.
+      float v = sin(atan(f.y, f.x * flip) + length(f) * 22.0);
+      float groove = (1.0 - smoothstep(0.0, 0.18, abs(v))) * (1.0 - smoothstep(0.4, 0.48, length(f)));
       col = uSkinLight * (1.0 - 0.6 * groove);
       metal = 1.0; rough = mix(0.22, 0.55, groove);`,
     trim: `metal = 1.0; rough = 0.18;`,

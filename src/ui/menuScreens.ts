@@ -51,14 +51,18 @@ export class MenuScreens {
       back(this.settings)(),
     );
     this.guide = new Guide(root, () => back(this.guide)());
-    this.locker = new Locker(root, () => back(this.locker)(), makeStage);
-    this.profile = new ProfileMenu(
+    this.locker = new Locker(
       root,
       () => {
         deps.onProfile();
-        back(this.profile)();
+        back(this.locker)();
       },
+      makeStage,
     );
+    this.profile = new ProfileMenu(root, () => {
+      deps.onProfile();
+      back(this.profile)();
+    });
     this.clips = new ClipsMenu(
       root,
       () => back(this.clips)(),

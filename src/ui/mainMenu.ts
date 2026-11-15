@@ -17,6 +17,7 @@ import { loadSettings } from '../game/settings';
 import { onlineEnabled } from '../net/client/serverUrl';
 import { findCardPart, cardParts } from '../game/cards';
 import { loadProfile } from '../game/profile';
+import { levelFor } from '../game/xp';
 import { legalLinksHtml } from './legalLinks';
 import { VERSION } from './version';
 import {
@@ -36,6 +37,9 @@ import type { IslandView, LoopShape } from './menuCapture';
 import { MenuScreens, type MenuPage } from './menuScreens';
 import { goTo } from './menuNav';
 import { xpBadgeHtml } from './xpLine';
+import { BOLT_ICON } from './icons';
+import { loadWallet } from '../game/economy/wallet';
+import { welcome } from '../game/economy/rewards';
 
 const NAMES: Record<string, string> = {
   playground: 'Playground',
@@ -53,6 +57,12 @@ const NAMES: Record<string, string> = {
 
 export function levelName(level: LevelDef): string {
   return NAMES[level.id] ?? level.name ?? level.id;
+}
+
+/** The top bar's Bolts (locker milestone): the balance; a click opens the locker. */
+function boltsChipHtml(): string {
+  welcome(levelFor(loadProfile().xp).level);
+  return `${BOLT_ICON}<b>${loadWallet().balance.toLocaleString('en-US')}</b>`;
 }
 
 /** The top bar's player chip: emblem and name (v3 M30); a click opens the profile. */
@@ -166,7 +176,7 @@ export function startMainMenu(root: HTMLElement): void {
         <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
         <button class="mm-tab" data-click="settings">Settings</button>
       </nav>
-      <div class="mm-player"><button class="mm-profile" data-click="profile" title="Profile">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
+      <div class="mm-player"><button class="mm-bolts" data-click="bolts" title="Bolts: earned in matches and contracts, spent in the locker's daily shop">${boltsChipHtml()}</button><button class="mm-profile" data-click="profile" title="Profile">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
     </header>
     <aside class="mm-lobby">
       <section class="lobby-card mode-bar" aria-label="Game mode">
@@ -375,6 +385,8 @@ export function startMainMenu(root: HTMLElement): void {
     onProfile: () => {
       const chip = menu.querySelector('.mm-profile');
       if (chip) chip.innerHTML = profileChipHtml() + xpBadgeHtml();
+      const bolts = menu.querySelector('.mm-bolts');
+      if (bolts) bolts.innerHTML = boltsChipHtml();
     },
   });
   // Back from watching a clip: the clips screen again.
@@ -448,6 +460,7 @@ export function startMainMenu(root: HTMLElement): void {
     } else if (click === 'play') play();
     else if (el.dataset.level) goTo(el.dataset.level, undefined, el.dataset.aim);
     else if (click === 'online') screens.open('online');
+    else if (click === 'bolts') screens.open('locker');
     else if (PAGES.includes(click)) {
       if (click === 'guide') {
         el.querySelector('.new-badge')?.remove();
