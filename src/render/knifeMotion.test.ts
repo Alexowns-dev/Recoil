@@ -7,12 +7,12 @@ import { createGunModels } from './gunModels';
 
 describe('knife motion', () => {
   it('rolls the blade beside the sleeve with a fixed finger contact point', () => {
-    const model = createGunModels({
-      light: 0x555555,
-      dark: 0x222222,
-      metal: 0xaaaaaa,
-      core: 0xffcc00,
-    })[3]!;
+    const model = createGunModels([
+      {
+        colors: { light: 0x555555, dark: 0x222222, metal: 0xaaaaaa, core: 0xffcc00 },
+        pattern: 'none',
+      },
+    ])[3]!;
     const motion = new KnifeMotion();
     let blade: Mesh | undefined;
     model.knifeFlip!.traverse((o) => {
@@ -51,12 +51,12 @@ describe('knife motion', () => {
   });
 
   it('keeps the open end of the sleeve outside the view throughout every action', () => {
-    const model = createGunModels({
-      light: 0x555555,
-      dark: 0x222222,
-      metal: 0xaaaaaa,
-      core: 0xffcc00,
-    })[3]!;
+    const model = createGunModels([
+      {
+        colors: { light: 0x555555, dark: 0x222222, metal: 0xaaaaaa, core: 0xffcc00 },
+        pattern: 'none',
+      },
+    ])[3]!;
     const root = new Group();
     root.position.set(0.19, -0.165, -0.55);
     root.rotation.y = 0.07;

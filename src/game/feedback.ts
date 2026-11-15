@@ -11,6 +11,8 @@ import type { Hud } from '../ui/hud';
 import type { LandingDip } from '../render/landingDip';
 import { updateProfile } from './profile';
 import { XP } from './xp';
+import { noteDeath, noteKill } from './economy/rewards';
+import { killInfo } from './economy/gameHooks';
 
 /** Tracer size by `WeaponId`: the SMG's many shots stay thin, the sniper's one is fat. */
 const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
@@ -196,7 +198,12 @@ export class FeedbackController {
           p.kills++;
           p.xp += XP.kill;
         });
+        const { entities } = d.session.world;
+        const killer = entities[0] as EntityState;
+        noteKill(killInfo(killer, entities[event.entity] as EntityState, this.lastOwnHead));
       }
+    } else if (event.kind === SimEventKind.kill && event.entity === 0) {
+      noteDeath();
     }
   }
 

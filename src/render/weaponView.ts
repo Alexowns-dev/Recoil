@@ -19,7 +19,8 @@ import {
 } from 'three';
 import { WeaponId } from '../sim/config';
 import { Casings } from './casings';
-import { animateSkin, createGunModels, type GunColors, type GunModel } from './gunModels';
+import { animateSkin, createGunModels, type GunLook, type GunModel } from './gunModels';
+import { skinClock } from './skinShader';
 import { activeStyle } from './style';
 import { KnifeMotion } from './knifeMotion';
 import { SupplyView } from './supplyView';
@@ -141,14 +142,19 @@ export class WeaponView {
   private readonly ray = new Vector3();
   private readonly pos = new Vector3();
 
-  /** An animated skin (M22) recolors the gun every frame. */
-  private animated = false;
+  /** Animated skins (M22, Aurora) recolor their gun every frame; one flag per gun. */
+  private readonly animated: readonly boolean[];
+  private readonly cores: Color[];
   private time = 0;
 
-  constructor(colors: GunColors = activeStyle().weapon, animated = false) {
-    this.animated = animated;
-    this.coreFull = new Color(colors.core);
-    this.models = createGunModels(colors);
+  /** One look per gun (locker milestone); missing ones take the style's own colors. */
+  constructor(looks: readonly GunLook[] = [], animated: readonly boolean[] = []) {
+    const plain: GunLook = { colors: activeStyle().weapon, pattern: 'none' };
+    const all = [0, 1, 2, 3].map((i) => looks[i] ?? plain);
+    this.animated = all.map((_, i) => animated[i] ?? false);
+    this.cores = all.map((l) => new Color(l.colors.core));
+    this.coreFull = new Color((this.cores[0] as Color).getHex());
+    this.models = createGunModels(all);
     this.model = this.models[WeaponId.pistol] as GunModel;
     this.flash = new Mesh(
       new PlaneGeometry(0.34, 0.34),
@@ -175,22 +181,16 @@ export class WeaponView {
     this.scene.add(key);
   }
 
-  /** Swaps every gun to new colors (a skin, M17). */
-  setColors(colors: GunColors, animated = false): void {
-    this.animated = animated;
-    const held = this.models.indexOf(this.model);
-    this.root.remove(this.model.group);
-    this.coreFull = new Color(colors.core);
-    this.models = createGunModels(colors);
-    this.model = this.models[held] as GunModel;
-    const uColor = this.flash.material.uniforms.uColor;
-    if (uColor) (uColor.value as Color).copy(this.coreFull);
-    this.show(this.model);
-  }
-
   private show(model: GunModel): void {
     this.root.remove(this.model.group);
     this.model = model;
+    // The held gun's core color drives the core, crystals and flash.
+    const core = this.cores[this.models.indexOf(model)];
+    if (core) {
+      this.coreFull.copy(core);
+      const uColor = this.flash.material.uniforms.uColor;
+      if (uColor) (uColor.value as Color).copy(core);
+    }
     if (model.knifeWrist) this.knifeMotion.draw();
     if (model.frontSightY !== undefined) {
       model.adsOffset.y = -model.frontSightY * model.group.scale.y * SCALE;
@@ -244,7 +244,9 @@ export class WeaponView {
     const model = this.model;
     this.time += dt;
     this.casings.update(dt);
-    if (this.animated) {
+    skinClock.time.value = this.time;
+    skinClock.heat.value = this.heat;
+    if (this.animated[this.models.indexOf(model)]) {
       this.coreFull.copy(animateSkin(model, this.time));
       const uColor = this.flash.material.uniforms.uColor;
       if (uColor) (uColor.value as Color).copy(this.coreFull);

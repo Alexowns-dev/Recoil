@@ -62,7 +62,10 @@ import { FixedLoop } from './loop';
 import { createModeSetup, parseBotLevel } from './modeSetup';
 import { parseAimMode } from './modes/aimTraining';
 import { createOnlineSetup } from './onlineSetup';
-import { activeSkin, loadProgress } from './skins';
+import { equippedFinish, equippedLooks } from './economy/looks';
+import { loadLoadout } from './economy/loadout';
+import { setRewardMode } from './economy/rewards';
+import { dressBots, rewardTag, rewardToasts } from './economy/gameHooks';
 import { gunSensitivity, loadSettings, saveSettings, type Settings } from './settings';
 import {
   enterFullscreen,
@@ -200,9 +203,14 @@ export function startApp(
   for (const [entity, color] of modes.figureColors ?? []) entityView.setColor(entity, color);
   const effects = new Effects(scene, level);
   const dynamicView = new DynamicView(scene, level);
-  // The equipped skin (M17); the default skin keeps the style's own colors.
-  const skin = activeSkin(loadProgress());
-  const weaponView = new WeaponView(skin.colors ?? undefined, skin.animated ?? false);
+  // Locker milestone: a skin per gun, the player's robot finish, Battle Royale bots in
+  // finishes of their own (other modes keep their telling colors), Bolts for this mode.
+  const { looks, animated } = equippedLooks();
+  const weaponView = new WeaponView(looks, animated);
+  entityView.setFinish(0, equippedFinish(loadLoadout()));
+  if (modes.royale) dressBots(entityView, session.firstBot, session.world.entities.length);
+  setRewardMode(rewardTag(modes, online));
+  rewardToasts(hudEl, modes.royale !== undefined && modes.royale !== null);
   weaponView.setAspect(camera.aspect);
   weaponView.setEnvironment(ctx.environment);
   const sparks = new HitBurst(scene);

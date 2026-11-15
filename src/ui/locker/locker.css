@@ -1,0 +1,819 @@
+/* Locker (locker milestone 2026-11-15): calm grids, one big preview, rarity as a thin edge. */
+.locker-menu {
+  --r-common: #9aa4ae;
+  --r-rare: #4f9bff;
+  --r-epic: #b07cff;
+  --r-legendary: #f2b84b;
+  --r-contract: #3fd9bf;
+  --r-free: #6f665d;
+  --lk-line: var(--panel-line);
+  --lk-card: rgba(255, 244, 228, 0.035);
+  --lk-card-hover: rgba(255, 244, 228, 0.07);
+}
+.locker-menu .lk-panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--sp-4);
+  width: min(1240px, 100%);
+  height: min(800px, calc(100dvh - 48px));
+  padding: 22px 26px 24px;
+  margin: auto;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+.lk-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: var(--sp-5);
+  padding-bottom: var(--sp-3);
+  border-bottom: 1px solid var(--lk-line);
+}
+.lk-head h2 {
+  margin: 0;
+}
+.lk-tabs {
+  display: flex;
+  gap: var(--sp-1);
+}
+.lk-tab {
+  padding: 9px 16px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--ui-muted);
+  font: 500 var(--fs-md) / 1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.lk-tab:hover {
+  color: var(--text);
+  background: var(--ui-raised);
+}
+.lk-tab.active {
+  color: var(--gold);
+  box-shadow: inset 0 -2px 0 var(--gold);
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+}
+.lk-wallet {
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text);
+}
+.lk-bolts {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lk-bolts svg.bolt,
+.bolt-line svg.bolt,
+.xp-toast svg.bolt,
+.reward-toast svg.bolt {
+  width: 1em;
+  height: 1em;
+  fill: var(--gold, #e6bc78);
+  flex: none;
+  vertical-align: -0.12em;
+}
+.lk-body {
+  min-height: 0;
+}
+.lk-canvas[hidden],
+.lk-panel > canvas[hidden] {
+  display: none;
+}
+
+/* Weapons, robot and shop share one layout: list | stage | grid. */
+.lk-weapons,
+.lk-robot,
+.lk-shop {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 340px;
+  gap: var(--sp-5);
+  height: 100%;
+  min-height: 0;
+}
+.lk-shop {
+  grid-template-columns: minmax(0, 1fr) 400px;
+}
+.lk-guns,
+.lk-frames {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 0;
+  overflow-y: auto;
+}
+.lk-gun,
+.lk-frame {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--sp-3);
+  align-items: center;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--lk-card);
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+.lk-gun .lk-thumb {
+  grid-row: 1 / 3;
+  width: 64px;
+  height: 38px;
+}
+.lk-gun b,
+.lk-frame b {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.lk-gun small,
+.lk-frame small {
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lk-gun:hover,
+.lk-frame:hover {
+  background: var(--lk-card-hover);
+}
+.lk-gun.active,
+.lk-frame.sel {
+  border-color: rgba(230, 188, 120, 0.45);
+  background: rgba(230, 188, 120, 0.08);
+}
+.lk-frame {
+  grid-template-columns: 14px 1fr;
+}
+.lk-frame i {
+  grid-row: 1 / 3;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px currentColor;
+}
+.lk-frame.locked b {
+  color: var(--ui-muted);
+}
+.lk-frames h4,
+.lk-skins h4,
+.lk-shop-side h4,
+.lk-contracts h4 {
+  margin: 0 0 var(--sp-1);
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* The stage: the 3D preview fills it, the info sits at the bottom. */
+.lk-stage {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(255, 236, 205, 0.09), transparent 62%),
+    rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--lk-line);
+  overflow: hidden;
+}
+.lk-canvas-slot {
+  position: relative;
+  min-height: 0;
+}
+.lk-canvas-slot > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.lk-canvas-slot > canvas:active {
+  cursor: grabbing;
+}
+.lk-stage-info {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5) var(--sp-5);
+  border-top: 1px solid var(--lk-line);
+  background: rgba(20, 15, 11, 0.55);
+}
+.lk-stage-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.lk-stage-title h3 {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.lk-what {
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-stage-info > p {
+  margin: 0;
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-stage-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 40px;
+}
+.lk-stage-action small {
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-status {
+  color: var(--gold);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.lk-note {
+  flex-basis: 100%;
+}
+.lk-source {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  font-size: var(--fs-sm);
+}
+.lk-source > span {
+  color: var(--ui-muted);
+}
+.lk-source p {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+}
+.lk-source .menu-button {
+  justify-self: start;
+}
+
+/* Rarity tags and edges. */
+.lk-tag {
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: var(--fs-xs);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--rc);
+  background: color-mix(in srgb, var(--rc) 14%, transparent);
+}
+.lk-tag.common,
+.rar-common {
+  --rc: var(--r-common);
+}
+.lk-tag.rare,
+.rar-rare {
+  --rc: var(--r-rare);
+}
+.lk-tag.epic,
+.rar-epic {
+  --rc: var(--r-epic);
+}
+.lk-tag.legendary,
+.rar-legendary {
+  --rc: var(--r-legendary);
+}
+.lk-tag.contract,
+.rar-contract {
+  --rc: var(--r-contract);
+}
+.lk-tag.free,
+.rar-free {
+  --rc: var(--r-free);
+}
+
+/* The skin grid. */
+.lk-skins {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.lk-filters {
+  display: flex;
+  gap: var(--sp-1);
+}
+.lk-filter {
+  padding: 6px 12px;
+  border: 1px solid var(--lk-line);
+  border-radius: 999px;
+  background: none;
+  color: var(--ui-muted);
+  font: 500 var(--fs-sm) / 1 inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+.lk-filter.active {
+  color: var(--text);
+  border-color: rgba(230, 188, 120, 0.45);
+  background: rgba(230, 188, 120, 0.1);
+}
+.lk-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-2);
+  align-content: start;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.lk-tile {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 6px 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--lk-card);
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 var(--rc, transparent);
+}
+.lk-tile:hover {
+  background: var(--lk-card-hover);
+}
+.lk-tile.sel {
+  border-color: color-mix(in srgb, var(--rc, var(--gold)) 70%, transparent);
+  background: color-mix(in srgb, var(--rc, var(--gold)) 10%, transparent);
+}
+.lk-tile b {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lk-tile small {
+  min-height: 12px;
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.lk-tile.on small {
+  color: var(--gold);
+}
+.lk-tile.locked .lk-thumb {
+  filter: saturate(0.45) brightness(0.7);
+}
+.lk-tile.locked b {
+  color: var(--ui-muted);
+}
+.lk-thumb {
+  display: block;
+  aspect-ratio: 192 / 112;
+  border-radius: var(--r-sm);
+  background-color: rgba(0, 0, 0, 0.22);
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+.lk-thumb:not(.ready):not(.paint) {
+  opacity: 0.55;
+  background-size: auto;
+}
+.lk-thumb.paint {
+  display: grid;
+  place-items: center;
+}
+.lk-chip-paint {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 30%,
+    color-mix(in srgb, var(--paint) 70%, #fff),
+    var(--paint) 60%
+  );
+  box-shadow:
+    0 0 0 3px rgba(0, 0, 0, 0.35),
+    0 0 0 5px var(--glow),
+    0 0 14px var(--glow);
+}
+.lk-empty {
+  grid-column: 1 / -1;
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-grid svg.lock,
+.lk-frame svg.lock,
+.lk-status svg.lock {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+  vertical-align: -1px;
+}
+
+/* Progress bars. */
+.lk-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.lk-progress small {
+  min-width: 52px;
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+.lk-bar {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.lk-bar i {
+  position: absolute;
+  inset: 0;
+  background: var(--gold);
+  border-radius: 3px;
+  transform-origin: left;
+}
+
+/* Contracts: cards per gun and per mode, steps as a short list. */
+.lk-contracts {
+  height: 100%;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+.lk-lead {
+  margin: 0 0 var(--sp-4);
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-lead b {
+  color: var(--text);
+}
+.lk-contracts h4 {
+  margin: var(--sp-4) 0 var(--sp-2);
+}
+.lk-cgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: var(--sp-3);
+}
+.lk-contract {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--lk-line);
+  border-radius: var(--r-md);
+  background: var(--lk-card);
+}
+.lk-contract.complete {
+  border-color: rgba(63, 217, 191, 0.35);
+}
+.lk-contract header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: 44px;
+}
+.lk-contract header b {
+  display: block;
+  font-size: var(--fs-md);
+}
+.lk-contract header small {
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+}
+.lk-prize {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 78px;
+}
+.lk-prize .lk-thumb {
+  width: 78px;
+}
+.lk-prize .lk-chip-paint {
+  width: 26px;
+  height: 26px;
+}
+.lk-prize small {
+  color: var(--r-contract);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.lk-contract ol {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-contract li {
+  display: grid;
+  grid-template-columns: 22px 1fr auto;
+  gap: var(--sp-2);
+  align-items: start;
+  padding: 8px 0;
+  border-top: 1px solid var(--lk-line);
+}
+.lk-step-no {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--lk-line);
+  color: var(--ui-muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+.lk-step-no svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--r-contract);
+}
+li.done .lk-step-no {
+  border-color: rgba(63, 217, 191, 0.5);
+}
+li.active .lk-step-no {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.lk-step {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.lk-step p {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+li.done .lk-step p {
+  color: var(--ui-muted);
+  text-decoration: line-through;
+  text-decoration-color: rgba(255, 255, 255, 0.2);
+}
+li.next {
+  opacity: 0.62;
+}
+.lk-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.lk-modes span {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ui-muted);
+  font-size: 10px;
+}
+.lk-reward {
+  max-width: 110px;
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+li.active .lk-reward {
+  color: var(--text);
+}
+
+/* Shop. */
+.lk-shop-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.lk-shop-side header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.lk-shop-side header h4 {
+  margin: 0;
+}
+.lk-shop-side header small {
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-countdown {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.lk-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-2);
+}
+.lk-offer {
+  position: relative;
+  display: grid;
+  gap: 3px;
+  padding: 8px 8px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background: var(--lk-card);
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 var(--rc);
+}
+.lk-offer.featured {
+  grid-column: 1 / -1;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--rc) 16%, transparent),
+    var(--lk-card) 60%
+  );
+}
+.lk-offer.featured .lk-thumb {
+  aspect-ratio: 192 / 90;
+}
+.lk-offer:hover {
+  background-color: var(--lk-card-hover);
+}
+.lk-offer.sel {
+  border-color: color-mix(in srgb, var(--rc) 70%, transparent);
+}
+.lk-offer b {
+  font-size: var(--fs-sm);
+}
+.lk-offer small {
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+}
+.lk-price {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+.lk-offer.owned .lk-price {
+  color: var(--r-contract);
+}
+.lk-flag {
+  position: absolute;
+  top: 12px;
+  left: 14px;
+  z-index: 1;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--rc);
+  color: #160f08;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lk-ledger {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.lk-ledger li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid var(--lk-line);
+  color: var(--ui-muted);
+}
+.lk-ledger b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.lk-ledger b.neg {
+  color: #f0a08a;
+}
+
+@media (max-width: 1100px) {
+  .lk-weapons,
+  .lk-robot {
+    grid-template-columns: 170px minmax(0, 1fr) 280px;
+  }
+  .lk-shop {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+}
+
+/* Result screens and match toasts: Bolts and finished contract steps. */
+.bolt-line {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin: 2px 0 8px;
+  font-size: 13px;
+}
+.bolt-line b {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #fff3d0;
+}
+.bolt-line ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #9fe9d8;
+  font-size: 12px;
+  text-align: center;
+}
+.xp-toast .bolt-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.reward-toast {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  background: rgba(14, 12, 10, 0.78);
+  box-shadow: inset 0 0 0 1px rgba(63, 217, 191, 0.35);
+  color: #f3e6c8;
+  font-size: 13px;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: reward-toast 4.2s ease both;
+}
+.reward-toast small {
+  color: #7fe6d2;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.reward-toast span,
+.reward-toast b {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+@keyframes reward-toast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  8%,
+  85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+/* Buttons in the stage keep their own width (menu buttons fill their row elsewhere). */
+.lk-stage-action .menu-button,
+.lk-source .menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  padding: 10px 18px;
+}
+.lk-stage-action .menu-button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.lk-tile.paint.locked .lk-thumb {
+  filter: saturate(0.8) brightness(0.85);
+}
+.menu-button.primary svg.bolt {
+  fill: currentColor;
+}

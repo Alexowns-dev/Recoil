@@ -19,6 +19,8 @@ import { addKnifeArms, addViewArms } from './viewArms';
 import { gfxMode } from './gfxMode';
 import type { KnifeFingers } from './knifeFingers';
 import type { KnifeSleeve } from './knifeSleeve';
+import { applySkin, bakeSkinSpace } from './skinShader';
+import type { PatternId } from './skinPatterns';
 
 /** Colors of one weapon look (a skin, M17). */
 export interface GunColors {
@@ -530,7 +532,12 @@ function sized(model: GunModel, scale: number, sightY = 0): GunModel {
 }
 
 /** Build just the requested weapon (previews do not need the other three). */
-export function createGunModel(id: WeaponId, colors: GunColors, arms = true): GunModel {
+export function createGunModel(
+  id: WeaponId,
+  colors: GunColors,
+  arms = true,
+  pattern: PatternId = 'none',
+): GunModel {
   const core = new Color(colors.core);
   // New graphics: smoother paint and metal, so highlights read sharper (same shapes and
   // colors). Roughness 0.55/0.4/0.26 -> 0.4/0.3/0.2, the dark trim a little more metal.
@@ -555,6 +562,14 @@ export function createGunModel(id: WeaponId, colors: GunColors, arms = true): Gu
     core: new MeshBasicMaterial({ color: core.clone() }),
     arms,
   };
+  const model = build(id, parts, core);
+  // Locker milestone: every gun can wear a procedural pattern (baked gun space, see skinShader).
+  bakeSkinSpace(model.group, [parts.stone, parts.dark, parts.metal]);
+  if (pattern !== 'none') setGunSkin(model, colors, pattern);
+  return model;
+}
+
+function build(id: WeaponId, parts: Parts, core: Color): GunModel {
   switch (id) {
     case WeaponId.pistol:
       return sized(pistol(parts, core), 0.78);
@@ -567,9 +582,31 @@ export function createGunModel(id: WeaponId, colors: GunColors, arms = true): Gu
   }
 }
 
-/** Builds every first-person weapon, indexed by `WeaponId`. */
-export function createGunModels(colors: GunColors, arms = true): GunModel[] {
-  return [WeaponId.pistol, WeaponId.sniper, WeaponId.smg, WeaponId.knife].map((id) =>
-    createGunModel(id, colors, arms),
-  );
+/** Recolors a built gun and puts a pattern on it (or takes it off). */
+export function setGunSkin(model: GunModel, colors: GunColors, pattern: PatternId): void {
+  const { stone, dark, metal } = model.parts;
+  stone.color.setHex(colors.light);
+  dark.color.setHex(colors.dark);
+  metal.color.setHex(colors.metal);
+  stone.emissive.setHex(0);
+  metal.emissive.setHex(0);
+  model.coreMaterial.color.setHex(colors.core);
+  for (const c of model.crystals) c.material.color.setHex(colors.core);
+  applySkin(stone, pattern, 0, colors);
+  applySkin(dark, pattern, 1, colors);
+  applySkin(metal, pattern, 2, colors);
+}
+
+/** A gun's colors and pattern (locker milestone: one per gun). */
+export interface GunLook {
+  colors: GunColors;
+  pattern: PatternId;
+}
+
+/** Builds every first-person weapon, indexed by `WeaponId`, each in its own look. */
+export function createGunModels(looks: readonly GunLook[], arms = true): GunModel[] {
+  return [WeaponId.pistol, WeaponId.sniper, WeaponId.smg, WeaponId.knife].map((id) => {
+    const look = looks[id] ?? (looks[0] as GunLook);
+    return createGunModel(id, look.colors, arms, look.pattern);
+  });
 }

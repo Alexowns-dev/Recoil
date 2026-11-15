@@ -15,6 +15,8 @@ import type { Session } from './session';
 import type { GameAudio } from '../audio/gameAudio';
 import { showXpToast } from '../ui/xpLine';
 import { addXp, XP } from './xp';
+import { noteTrial } from './economy/rewards';
+import { markBolts } from './economy/wallet';
 
 /**
  * Glue for time-trial levels: checkpoint gates, ghost of the best run, race HUD,
@@ -122,7 +124,9 @@ export class TimeTrialController {
     // XP for a finish (v2 M26), more with a medal; a tuned run earns none.
     if (!this.tuned) {
       const gained = XP.trialFinish + (medal ? (XP.medal[medal] ?? 0) : 0);
+      markBolts();
       addXp(gained);
+      noteTrial(level.id, medal);
       showXpToast(this.hudParent, gained);
     }
     this.hud.showFinish({

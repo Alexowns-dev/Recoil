@@ -3,7 +3,7 @@ import { startFriends } from '../game/friendsPresence';
 import { Guide } from './guide';
 import { ClipsMenu } from './clipsMenu';
 import { ProfileMenu } from './profileMenu';
-import { Locker } from './locker';
+import { Locker } from './locker/locker';
 import { FriendsMenu } from './friendsMenu';
 import { InviteCard } from './inviteCard';
 import { OnlineMenu } from './onlineMenu';
@@ -58,7 +58,6 @@ export class MenuScreens {
         deps.onProfile();
         back(this.profile)();
       },
-      makeStage,
     );
     this.clips = new ClipsMenu(
       root,
@@ -112,6 +111,5 @@ export class MenuScreens {
   /** The 3D pages get their models ready once the lobby's scene is up. */
   warm(): void {
     this.locker.warm();
-    window.setTimeout(() => this.profile.warm(), 1500);
   }
 }

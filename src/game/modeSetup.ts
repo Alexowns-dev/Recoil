@@ -2,6 +2,8 @@ import { MatchTally, recordMatch } from './stats';
 import { mapNameOf } from './clips';
 import { updateProfile } from './profile';
 import { addXp, XP } from './xp';
+import { noteAimRound, noteMatch } from './economy/rewards';
+import { markBolts } from './economy/wallet';
 import { showXpToast } from '../ui/xpLine';
 import type { Camera, PerspectiveCamera, Scene } from 'three';
 import { botDifficulties, cloneConfig, type BotLevel, type GameConfig } from '../sim/config';
@@ -184,7 +186,9 @@ export function createModeSetup(
     aim.onFinish = (r) => {
       const isNew = saveAimBest(r.mode, r.score);
       ah.showEnd(r, loadAimBest(r.mode), isNew);
+      markBolts();
       addXp(XP.aimRound);
+      noteAimRound();
       showXpToast(root, XP.aimRound);
     };
     let last = performance.now();
@@ -230,6 +234,7 @@ export function createModeSetup(
           p.insaneArenas.push(level.id);
         }
       });
+      noteMatch({ mode: 'duel', won, botLevel });
       const show = (): void => {
         if (setup.onDuelFinish) setup.onDuelFinish(scores);
         else dh.showEnd(scores);
