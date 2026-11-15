@@ -23,6 +23,7 @@ import { FigureDebris } from './figureDebris';
 import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
 import { robotBlocks, robotInfo, type RobotId } from './robots';
 import { activeStyle } from './style';
+import { animateGlow, paintFigure, type FinishLook } from './robotFinish';
 import { MAX_CASTERS, casterScene, figureShadowsOn } from './figureShadows';
 
 /** Color factor of a figure in a building's shade, and how far the sun ray looks (m). */
@@ -90,6 +91,9 @@ interface Figure {
   spawnedAt: number;
   /** Its robot's blocks (v3 M30: each figure may be another robot). */
   geometry: FigureGeometry;
+  glow: MeshBasicMaterial | null;
+  /** An animated finish's glow (locker milestone). */
+  glowMotion?: FinishLook['animated'];
 }
 
 /**
@@ -219,9 +223,10 @@ export class EntityView {
         this.casters.push(caster);
       } else this.casters.push(null);
       // Classic dummies stay plain blocks; every other figure shows its glowing parts.
+      let glow: MeshBasicMaterial | null = null;
       if (geometry.glow && (bot || style.figure !== 'block')) {
         const glowColor = robot ? robotInfo(robot).glow : style.figureGlow;
-        const glow = posable(new MeshBasicMaterial({ color: glowColor }), pose, height);
+        glow = posable(new MeshBasicMaterial({ color: glowColor }), pose, height);
         body.add(new Mesh(geometry.glow, glow));
       }
       const beam = new Mesh(
@@ -246,6 +251,7 @@ export class EntityView {
         wasAlive: true,
         spawnedAt: -Infinity,
         geometry,
+        glow,
       });
     });
   }
@@ -268,6 +274,14 @@ export class EntityView {
     this.figures[index]?.color.setHex(hex);
   }
 
+  /** A robot finish on a figure (locker milestone: the player's own, Battle Royale bots). */
+  setFinish(index: number, look: FinishLook): void {
+    const f = this.figures[index];
+    if (!f) return;
+    paintFigure(f.color, f.body.material, f.glow, look);
+    f.glowMotion = look.animated;
+  }
+
   /** Starts the hit flash and squash of entity `index`. */
   flash(index: number, head: boolean): void {
     this.flashAt[index] = performance.now();
@@ -286,6 +300,7 @@ export class EntityView {
       this.session.interpolatedPosition(i, alpha, this.pos);
       const f = this.figures[i];
       if (f) this.updateFigure(f, i, e, now, dt);
+      if (f?.glowMotion && f.glow) animateGlow(f.glow, f.glowMotion, now / 1000, i);
       const shadow = this.shadows[i] as Mesh<PlaneGeometry, ShaderMaterial>;
       // Live shadows for the nearest figures; a blob for the rest and for the hidden one.
       if (e.alive && !this.casts[i]) this.placeShadow(shadow, this.pos);

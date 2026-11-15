@@ -23,6 +23,7 @@ import { RoyaleMode } from './modes/royale';
 import { loadProfile } from './profile';
 import { MatchTally, recordMatch } from './stats';
 import { addXp, XP } from './xp';
+import { noteMatch } from './economy/rewards';
 
 /** s the end card shows over the winner's orbit before the results. */
 const END_CARD = 6;
@@ -186,6 +187,7 @@ export function createRoyaleSetup(
     end.hide();
     const place = ranking.findIndex((r) => r.entity === 0);
     addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
+    noteMatch({ mode: 'royale', place });
     recordMatch(
       'brawl',
       mapNameOf(level),

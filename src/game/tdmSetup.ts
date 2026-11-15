@@ -15,6 +15,7 @@ import { GUN_NAMES } from '../ui/weaponHud';
 import type { ModeSetup } from './modeSetup';
 import { TDM_NAMES, TdmMatch } from './tdmMatch';
 import { addXp, XP } from './xp';
+import { noteMatch } from './economy/rewards';
 
 /** The player's own name on tags and in the feed (v3 M30). */
 const playerName = (): string => loadProfile().name;
@@ -104,6 +105,7 @@ export function createTdmSetup(
   };
   mode.onFinish = (winner) => {
     addXp(XP.tdmPlayed + (winner === 0 ? XP.tdmWin : 0));
+    noteMatch({ mode: 'tdm', won: winner === 0, botLevel });
     const result = winner === 0 ? 'win' : winner < 0 ? 'draw' : 'loss';
     recordMatch(
       'tdm',

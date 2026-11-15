@@ -1,0 +1,247 @@
+import {
+  Box3,
+  Group,
+  Vector3,
+  BoxGeometry,
+  DirectionalLight,
+  HemisphereLight,
+  Mesh,
+  MeshStandardMaterial,
+  PerspectiveCamera,
+  Scene,
+} from 'three';
+import { WeaponId } from '../../sim/config';
+import { GUN_SKINS, type GunSkin } from '../../game/economy/catalog';
+import { lookOf } from '../../game/economy/looks';
+import { animateSkin, createGunModel, setGunSkin, type GunModel } from '../../render/gunModels';
+import { applySkin, hasShader, skinClock } from '../../render/skinShader';
+import type { MenuStage } from '../menuStage';
+
+/** Preview zoom per `WeaponId` (on top of each gun's own size). */
+const ZOOM = [1.75, 0.94, 1.55, 1.9];
+const THUMB_W = 192;
+const THUMB_H = 112;
+
+/**
+ * The locker's 3D gun (locker milestone 2026-11-15): a big turning preview that can be
+ * dragged, plus small pictures of every skin on every gun, rendered one per frame into the
+ * corner of the shared canvas and kept as image URLs.
+ */
+export class GunStage {
+  readonly scene = new Scene();
+  readonly camera = new PerspectiveCamera(30, 1.6, 0.05, 20);
+  private readonly models = new Map<WeaponId, GunModel>();
+  private readonly thumbModels = new Map<WeaponId, GunModel>();
+  private readonly pivots = new Map<WeaponId, Group>();
+  private gun: WeaponId = WeaponId.pistol;
+  private skin: GunSkin = GUN_SKINS[0] as GunSkin;
+  private readonly thumbs = new Map<string, string>();
+  private readonly queue: { skin: GunSkin; gun: WeaponId }[] = [];
+  private readonly thumbCanvas = document.createElement('canvas');
+  private readonly thumbCamera = new PerspectiveCamera(24, THUMB_W / THUMB_H, 0.05, 20);
+  private readonly box = new Box3();
+  private readonly center = new Vector3();
+  private readonly size = new Vector3();
+  private reach = 0.5;
+  private height = 0.1;
+  /** Drag turn (radians) on top of the slow swing; eases back when let go. */
+  private drag = 0;
+  private dragging = false;
+  onThumb: ((key: string, url: string) => void) | null = null;
+
+  constructor(private readonly stage: MenuStage) {
+    this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 1.2));
+    const key = new DirectionalLight(0xffffff, 1.6);
+    key.position.set(-1, 1.5, 1.2);
+    this.scene.add(key);
+    const rim = new DirectionalLight(0xbfd8ff, 0.8);
+    rim.position.set(1.2, 0.6, -1.4);
+    this.scene.add(rim);
+    this.camera.position.set(0, 0.12, 1.9);
+    this.camera.lookAt(0, 0, 0);
+    this.thumbCanvas.width = THUMB_W;
+    this.thumbCanvas.height = THUMB_H;
+  }
+
+  /** Lets the player turn the gun with the mouse on the canvas. */
+  bindDrag(canvas: HTMLElement): void {
+    let lastX = 0;
+    canvas.addEventListener('pointerdown', (e) => {
+      this.dragging = true;
+      lastX = e.clientX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!this.dragging) return;
+      this.drag += (e.clientX - lastX) * 0.012;
+      lastX = e.clientX;
+    });
+    window.addEventListener('pointerup', () => (this.dragging = false));
+  }
+
+  private model(gun: WeaponId, thumbs: boolean): GunModel {
+    const map = thumbs ? this.thumbModels : this.models;
+    let m = map.get(gun);
+    if (!m) {
+      const look = lookOf(GUN_SKINS[0] as GunSkin);
+      m = createGunModel(gun, look.colors, false);
+      m.group.scale.multiplyScalar(ZOOM[gun] ?? 1.5);
+      m.group.position.z = gun === WeaponId.sniper ? 0.14 : 0.12;
+      m.group.userData.pattern = 'none';
+      map.set(gun, m);
+    }
+    return m;
+  }
+
+  private dress(m: GunModel, skin: GunSkin): void {
+    const look = lookOf(skin);
+    setGunSkin(m, look.colors, look.pattern);
+  }
+
+  /** Shows a skin on a gun in the big preview. */
+  show(gun: WeaponId, skin: GunSkin): void {
+    const old = this.pivots.get(this.gun);
+    if (old) this.scene.remove(old);
+    this.gun = gun;
+    this.skin = skin;
+    const m = this.model(gun, false);
+    this.dress(m, skin);
+    this.scene.add(this.pivot(gun, m));
+  }
+
+  /**
+   * A gun turns about the middle of its box (a model's own origin can sit at one end):
+   * the model hangs centered in a pivot, and its reach sets the camera distance.
+   */
+  private pivot(gun: WeaponId, m: GunModel): Group {
+    let p = this.pivots.get(gun);
+    if (!p) {
+      p = new Group();
+      m.group.position.set(0, 0, 0);
+      m.group.updateMatrixWorld(true);
+      this.box.setFromObject(m.group);
+      this.box.getCenter(this.center);
+      m.group.position.copy(this.center).negate();
+      p.add(m.group);
+      this.box.getSize(this.size);
+      p.userData.reach = this.size.length() / 2;
+      p.userData.height = this.size.y / 2;
+      this.pivots.set(gun, p);
+    }
+    this.reach = p.userData.reach as number;
+    this.height = p.userData.height as number;
+    return p;
+  }
+
+  /**
+   * Camera distance so the turning gun fits: its length across (it swings, so the full reach),
+   * its height up and down (plus the slight tilt), whichever needs more room.
+   */
+  private fitMain(): void {
+    const cam = this.camera;
+    const v = Math.tan((cam.fov * Math.PI) / 360);
+    const across = this.reach / (v * cam.aspect);
+    const up = (this.height + this.reach * 0.15) / v;
+    const d = Math.max(across, up) * 1.08 + this.height;
+    cam.position.set(0, d * 0.06, d);
+    cam.lookAt(0, 0, 0);
+  }
+
+  thumbKey(skin: GunSkin, gun: WeaponId): string {
+    return `${skin.id}@${gun}`;
+  }
+
+  /** The picture of a skin on a gun if rendered, else null (and it is queued). */
+  thumb(skin: GunSkin, gun: WeaponId): string | null {
+    const key = this.thumbKey(skin, gun);
+    const url = this.thumbs.get(key);
+    if (url) return url;
+    if (!this.queue.some((q) => this.thumbKey(q.skin, q.gun) === key))
+      this.queue.push({ skin, gun });
+    return null;
+  }
+
+  /** Forget queued pictures (another gun's grid is shown now). */
+  clearQueue(): void {
+    this.queue.length = 0;
+  }
+
+  /** Compiles every pattern's program in the background, so clicking through never stalls. */
+  async prewarm(): Promise<void> {
+    const box = new BoxGeometry(0.01, 0.01, 0.01);
+    const meshes: Mesh[] = [];
+    for (const skin of GUN_SKINS) {
+      if (!hasShader(skin.pattern) || meshes.some((m) => m.userData.pattern === skin.pattern))
+        continue;
+      const material = new MeshStandardMaterial();
+      const mesh = new Mesh(box.clone(), material);
+      applySkin(material, skin.pattern, 0, lookOf(skin).colors);
+      mesh.userData.pattern = skin.pattern;
+      meshes.push(mesh);
+    }
+    for (const m of meshes) this.scene.add(m);
+    try {
+      await this.stage.compile(this.scene, this.camera);
+    } finally {
+      for (const m of meshes) this.scene.remove(m);
+    }
+  }
+
+  /** One frame: turn, maybe one picture, then the main draw. */
+  frame(now: number, draw: boolean, thumbs: boolean): void {
+    const t = now / 1000;
+    skinClock.time.value = t;
+    skinClock.heat.value = 0.5 + 0.5 * Math.sin(t * 1.3);
+    if (thumbs) this.renderThumb(t);
+    const m = this.models.get(this.gun);
+    const p = this.pivots.get(this.gun);
+    if (m && p) {
+      if (this.skin.pattern === 'aurora') animateSkin(m, t);
+      if (!this.dragging) this.drag *= 0.96;
+      p.rotation.y = Math.PI / 2 + Math.sin(now / 1400) * 0.9 + this.drag;
+      p.rotation.x = Math.sin(now / 2100) * 0.12;
+    }
+    if (draw) {
+      this.fitMain();
+      this.stage.draw(this.scene, this.camera);
+    }
+  }
+
+  private renderThumb(t: number): void {
+    const next = this.queue.shift();
+    if (!next) return;
+    const main = this.pivots.get(this.gun);
+    if (main) main.visible = false;
+    const m = this.model(next.gun, true);
+    this.dress(m, next.skin);
+    if (next.skin.pattern === 'aurora') animateSkin(m, t);
+    m.group.rotation.set(0.1, Math.PI / 2 - 0.35, 0);
+    this.scene.add(m.group);
+    this.frameThumb(m);
+    const ok = this.stage.snapshot(this.scene, this.thumbCamera, this.thumbCanvas);
+    this.scene.remove(m.group);
+    if (main) main.visible = true;
+    if (!ok) {
+      this.queue.unshift(next);
+      return;
+    }
+    const key = this.thumbKey(next.skin, next.gun);
+    const url = this.thumbCanvas.toDataURL('image/webp', 0.9);
+    this.thumbs.set(key, url);
+    this.onThumb?.(key, url);
+  }
+
+  /** Points the thumb camera so the gun fills the picture with a small margin. */
+  private frameThumb(m: GunModel): void {
+    m.group.updateMatrixWorld(true);
+    this.box.setFromObject(m.group);
+    this.box.getCenter(this.center);
+    this.box.getSize(this.size);
+    const cam = this.thumbCamera;
+    const v = Math.tan((cam.fov * Math.PI) / 360);
+    const fitW = this.size.x / 2 / (v * cam.aspect);
+    const fitH = this.size.y / 2 / v;
+    const d = Math.max(fitW, fitH) * 1.1 + this.size.z / 2;
+    cam.position.set(this.center.x, this.center.y + d * 0.06, this.center.z + d);
+    cam.lookAt(this.center);
+  }
+}

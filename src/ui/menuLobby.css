@@ -268,3 +268,27 @@
     padding-right: 16px;
   }
 }
+/* Bolts in the top bar (locker milestone): the balance, a click opens the locker. */
+.mm .mm-bolts {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--panel-line);
+  border-radius: 10px;
+  background: #2b221b;
+  color: var(--text);
+  font: 600 13px/1 inherit;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.mm .mm-bolts:hover {
+  border-color: rgba(230, 188, 120, 0.4);
+}
+.mm .mm-bolts svg.bolt {
+  width: 14px;
+  height: 14px;
+  fill: var(--gold);
+}

@@ -8,13 +8,15 @@ test('main menu lists the modes and starts the playground', async ({ page }) => 
     .locator('canvas.menu-canvas')
     .evaluate((canvas) => canvas.setAttribute('data-preview-id', 'shared'));
   await page.locator('[data-click="locker"]').click();
-  await expect(page.locator('.locker-preview canvas')).toHaveAttribute('data-preview-id', 'shared');
+  const lockerCanvas = page.locator('.locker-menu .lk-canvas-slot canvas');
+  await expect(lockerCanvas).toHaveAttribute('data-preview-id', 'shared');
   for (const gun of [1, 2, 3, 0]) await page.locator(`.locker-menu [data-gun="${gun}"]`).click();
+  // The robot moved from the profile to the locker; it uses the same canvas.
+  await page.locator('.locker-menu [data-tab="robot"]').click();
+  await expect(lockerCanvas).toHaveAttribute('data-preview-id', 'shared');
   await page.locator('.locker-menu [data-click="back"]').click();
-  await page.locator('[data-click="profile"]').click();
-  await expect(page.locator('.robot-stage canvas')).toHaveAttribute('data-preview-id', 'shared');
-  await page.locator('.profile-menu [data-tab="card"]').click();
   await expect(page.locator('canvas.menu-canvas')).toHaveAttribute('data-preview-id', 'shared');
+  await page.locator('[data-click="profile"]').click();
   await page.locator('.profile-menu [data-click="back"]').click();
   await expect(page.locator('.arena-info .arena-tag')).toHaveCount(0);
   for (const [mode, color] of [

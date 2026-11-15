@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * v3 M30: the top bar's chip opens the profile: card, name, robot (3D preview), card
+ * v3 M30: the top bar's chip opens the profile: card, name, card
  * parts, records, stats and a progress file to save and load.
  */
 test('profile: name, robot, card, records, stats, backup', async ({ page }) => {
@@ -20,15 +20,8 @@ test('profile: name, robot, card, records, stats, backup', async ({ page }) => {
   await panel.locator('.profile-name').blur();
   await expect(panel.locator('.player-card')).toContainText('Neo Ranger');
 
-  // Robots: free ones pick, locked ones do not.
-  await panel.locator('[data-robot="scout"]').click();
-  await expect(panel.locator('[data-robot="scout"]')).toHaveClass(/active/);
-  await expect(panel.locator('[data-robot="warden"]')).toHaveClass(/locked/);
-  await panel.locator('[data-robot="warden"]').click();
-  await expect(panel.locator('[data-robot="scout"]')).toHaveClass(/active/);
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: 'artifacts/m30-profile-robot.png' });
-
+  // The robot picker moved to the locker (locker milestone, e2e/locker.spec.ts).
+  await expect(panel.locator('[data-tab="robot"]')).toHaveCount(0);
   await panel.locator('[data-tab="card"]').click();
   await panel.locator('[data-kind="background"][data-part="noon"]').click();
   await panel.locator('[data-kind="emblem"][data-part="star"]').click();

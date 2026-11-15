@@ -136,6 +136,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   it skipped the guard entry made at load (no input yet), so back left the game. Now
   `src/input/mouseNav.ts` adds three own entries after the first input and turns a back or
   forward into a short Mouse 4 / Mouse 5 press. Chrome: unchanged (mouse events cancelled).
+- **Locker, contracts, Bolts, daily shop (branch `claude/locker-shop`, 2026-11-15), awaiting the
+  user's test:** the locker has Weapons (a skin per gun, big draggable preview, rendered skin
+  pictures), Robot (frame by level, moved from the profile; finishes), Contracts (30 steps for
+  today's modes with progress) and Shop (daily offers seeded by the date, rarities, two-step
+  buy). Bolts are earned in every fight mode, time trial, aim and contracts (values in
+  `src/game/economy/config.ts`), shown in the top bar, on result screens and as match toasts.
+  42 gun skins (31 procedural shader patterns, no extra draw calls), 14 robot finishes; Battle
+  Royale bots wear finishes. Old unlocks carry over. Code: `src/game/economy/`,
+  `src/render/skin*.ts`, `src/ui/locker/`. Details in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
@@ -352,6 +361,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   side button (or a driver's back command) still goes back; held actions (sprint) on a side
   button only tap in Firefox. Tested with real Windows input in Chrome 2026-11 and Firefox
   2026-11-04 build; Edge, Brave, Opera untested (Chromium: expected like Chrome).
+- Locker (2026-11-15): Bolts, owned skins and contracts live in localStorage only (editable by
+  anyone, no accounts; the backup file carries them). The shop turns over at local midnight and
+  trusts the PC clock. Dead `.robot-card`/`.robot-stage` CSS of the old profile robot tab is
+  left in `style.css`. In this worktree Vite's watcher sometimes missed file edits (a `touch`
+  helped). Nobody has looked at the skins on a real GPU or played with the new economy yet.
 
 - No favicon: real Chrome asks for `/favicon.ico`, gets a 404 and logs it as a console error,
   so `e2e/sweep.spec.ts` (17 pages) fails with `PLAYWRIGHT_CHANNEL=chrome` (on main too).

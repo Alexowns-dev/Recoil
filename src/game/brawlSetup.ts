@@ -14,6 +14,7 @@ import { BRAWL_NAMES, BrawlMatch } from './brawlMatch';
 import type { BrawlScore } from './modes/brawl';
 import type { ModeSetup } from './modeSetup';
 import { addXp, XP } from './xp';
+import { noteMatch } from './economy/rewards';
 
 /** The player's own name on tags and in the feed (v3 M30). */
 const playerName = (): string => loadProfile().name;
@@ -96,6 +97,7 @@ export function createBrawlSetup(
   match.mode.onFinish = (ranking) => {
     const place = ranking.findIndex((r) => r.entity === 0);
     addXp(XP.brawlPlayed + (XP.brawlPlace[place] ?? 0));
+    noteMatch({ mode: 'brawl', place, botLevel });
     recordMatch(
       'brawl',
       mapNameOf(level),

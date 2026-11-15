@@ -1,5 +1,6 @@
 import type { BotLevel } from '../sim/config';
 import { loadProfile, updateProfile } from './profile';
+import { markRewards } from './economy/rewards';
 
 /** XP per deed (v2 M26): small and simple, everything counts a little. */
 export const XP = {
@@ -51,6 +52,7 @@ let roundStart = loadProfile().xp;
 
 export function markRound(): void {
   roundStart = loadProfile().xp;
+  markRewards();
 }
 
 /** XP gained since `markRound`, and the level now. */

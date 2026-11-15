@@ -13,6 +13,7 @@ import { createFigure, createPose, FIRST_GUN, Part, posable } from '../render/fi
 import { robotBlocks, robotInfo, type RobotId } from '../render/robots';
 import { activeStyle } from '../render/style';
 import { disposePreview } from '../render/disposePreview';
+import { animateGlow, paintFigure, type FinishLook } from '../render/robotFinish';
 import { previewWork } from './previewWork';
 import type { MenuStage } from './menuStage';
 
@@ -31,6 +32,10 @@ export class RobotPreview {
   private running = false;
   private shown: RobotId | null = null;
   private requested: RobotId | null = null;
+  /** The robot finish (locker milestone); null: the style's own paint. */
+  private finish: FinishLook | null = null;
+  private shownFinish: FinishLook | null = null;
+  private glow: MeshBasicMaterial | null = null;
   private preparation: Promise<void> | null = null;
 
   constructor(
@@ -60,9 +65,10 @@ export class RobotPreview {
     })());
   }
 
-  show(id: RobotId): void {
+  show(id: RobotId, finish: FinishLook | null = null): void {
     this.stage.mount();
     this.requested = id;
+    this.finish = finish;
     void this.prepare().then(() => {
       if (!this.visible()) return;
       this.build(this.requested ?? id);
@@ -77,8 +83,9 @@ export class RobotPreview {
   }
 
   private build(id: RobotId): void {
-    if (id !== this.shown) {
+    if (id !== this.shown || this.finish !== this.shownFinish) {
       this.shown = id;
+      this.shownFinish = this.finish;
       if (this.model) {
         this.scene.remove(this.model);
         disposePreview(this.model);
@@ -98,14 +105,12 @@ export class RobotPreview {
           HEIGHT,
         ),
       );
+      this.glow = null;
       if (geometry.glow) {
-        body.add(
-          new Mesh(
-            geometry.glow,
-            posable(new MeshBasicMaterial({ color: robotInfo(id).glow }), pose, HEIGHT),
-          ),
-        );
+        this.glow = posable(new MeshBasicMaterial({ color: robotInfo(id).glow }), pose, HEIGHT);
+        body.add(new Mesh(geometry.glow, this.glow));
       }
+      if (this.finish) paintFigure(body.material.color, body.material, this.glow, this.finish);
       this.model = new Group();
       this.model.add(body);
       this.scene.add(this.model);
@@ -118,6 +123,8 @@ export class RobotPreview {
       return;
     }
     if (this.model) this.model.rotation.y = Math.PI + Math.sin(now / 1800) * 0.7;
+    if (this.glow && this.finish?.animated)
+      animateGlow(this.glow, this.finish.animated, now / 1000, 0);
     this.stage.draw(this.scene, this.camera);
     requestAnimationFrame(this.frame);
   };

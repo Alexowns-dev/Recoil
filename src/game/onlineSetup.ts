@@ -13,6 +13,7 @@ import { DuelHud } from '../ui/duelHud';
 import type { Hud } from '../ui/hud';
 import { OnlineHud } from '../ui/onlineHud';
 import type { ModeSetup } from './modeSetup';
+import { noteMatch } from './economy/rewards';
 
 const PING_EVERY_MS = 500;
 const BOT_ROOMS: Record<string, BotLevel> = {
@@ -210,6 +211,12 @@ export function createOnlineSetup(
       lastScores[1] = net.scores[1];
       if (net.finished && !shownEnd && !ending) {
         ending = true;
+        noteMatch({
+          mode: 'online',
+          won: net.scores[0] > net.scores[1],
+          vsHuman: !botLevel,
+          botLevel,
+        });
         const show = (): void => {
           ending = false;
           shownEnd = true;

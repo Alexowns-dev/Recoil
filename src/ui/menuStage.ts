@@ -52,6 +52,45 @@ export class MenuStage {
     }
   }
 
+  /**
+   * Renders a small picture into `out` (a 2D canvas, device pixels): drawn into the corner
+   * of the shared canvas and copied before the frame's main draw covers it (locker thumbs).
+   */
+  snapshot(scene: Scene, camera: PerspectiveCamera, out: HTMLCanvasElement): boolean {
+    if (!this.mounted) return false;
+    const canvas = this.renderer.domElement;
+    const ratio = this.renderer.getPixelRatio();
+    const w = out.width;
+    const h = out.height;
+    if (canvas.width < w || canvas.height < h) return false;
+    const ctx = out.getContext('2d');
+    if (!ctx) return false;
+    scene.environment = this.environment();
+    const tone = this.renderer.toneMapping;
+    const alpha = this.renderer.getClearAlpha();
+    const aspect = camera.aspect;
+    this.renderer.toneMapping = NeutralToneMapping;
+    this.renderer.setClearAlpha(0);
+    this.renderer.setScissorTest(true);
+    this.renderer.setViewport(0, 0, w / ratio, h / ratio);
+    this.renderer.setScissor(0, 0, w / ratio, h / ratio);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    try {
+      this.renderer.render(scene, camera);
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(canvas, 0, canvas.height - h, w, h, 0, 0, w, h);
+    } finally {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, canvas.width / ratio, canvas.height / ratio);
+      this.renderer.toneMapping = tone;
+      this.renderer.setClearAlpha(alpha);
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    return true;
+  }
+
   draw(scene: Scene, camera: PerspectiveCamera): void {
     if (!this.mounted) return;
     const canvas = this.renderer.domElement;

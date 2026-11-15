@@ -5,18 +5,15 @@ import { cardHtml, cardParts, unlockText, type CardPart } from '../game/cards';
 import { cleanName, loadProfile, NAME_MAX, updateProfile, type Profile } from '../game/profile';
 import { medalFor, RecordStore } from '../game/records';
 import { loadStats, type StatMode } from '../game/stats';
-import { partUnlocked, robotUnlocked, unlockFacts } from '../game/unlocks';
+import { partUnlocked, unlockFacts } from '../game/unlocks';
 import { levelFor } from '../game/xp';
-import { robotInfo, ROBOTS, type RobotId } from '../render/robots';
 import { downloadBlob } from './download';
 import { LOCK_ICON as LOCK } from './icons';
 import { formatTicks } from './raceHud';
-import { RobotPreview } from './robotPreview';
-import type { MenuStage } from './menuStage';
 
-type Tab = 'robot' | 'card' | 'records' | 'stats' | 'backup';
+// The robot moved to the locker (locker milestone 2026-11-15).
+type Tab = 'card' | 'records' | 'stats' | 'backup';
 const TABS: [Tab, string][] = [
-  ['robot', 'Robot'],
   ['card', 'Card'],
   ['records', 'Records'],
   ['stats', 'Stats'],
@@ -27,10 +24,6 @@ const MODE_NAMES: Record<StatMode, string> = {
   brawl: 'Brawl',
   tdm: 'Team Deathmatch',
 };
-
-function hexColor(c: number): string {
-  return `#${c.toString(16).padStart(6, '0')}`;
-}
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -45,15 +38,12 @@ export class ProfileMenu {
   private readonly root: HTMLDivElement;
   private readonly body: HTMLDivElement;
   private readonly head: HTMLDivElement;
-  private readonly preview: RobotPreview;
-  private readonly canvas: HTMLCanvasElement;
-  private tab: Tab = 'robot';
+  private tab: Tab = 'card';
   private profile: Profile = loadProfile();
 
   constructor(
     parent: HTMLElement,
     private readonly onBack: () => void,
-    makeStage: (canvas: HTMLCanvasElement) => MenuStage,
   ) {
     this.root = document.createElement('div');
     this.root.className = 'menu-screen profile-menu';
@@ -67,17 +57,11 @@ export class ProfileMenu {
         <div class="profile-head"></div>
         <nav class="profile-tabs">${TABS.map(([id, label]) => `<button class="chip" data-tab="${id}">${label}</button>`).join('')}</nav>
         <div class="profile-body"></div>
-        <canvas class="robot-canvas"></canvas>
         <input class="backup-file" type="file" accept=".json,application/json" hidden>
       </div>`;
     parent.appendChild(this.root);
     this.head = this.root.querySelector('.profile-head') as HTMLDivElement;
     this.body = this.root.querySelector('.profile-body') as HTMLDivElement;
-    this.canvas = this.root.querySelector('.robot-canvas') as HTMLCanvasElement;
-    this.preview = new RobotPreview(
-      makeStage(this.canvas),
-      () => !this.root.hidden && this.tab === 'robot',
-    );
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
@@ -91,16 +75,9 @@ export class ProfileMenu {
     return !this.root.hidden;
   }
 
-  warm(): void {
-    this.preview.warm(ROBOTS.find((r) => r.id === this.profile.robot)?.id ?? 'standard');
-  }
-
   setVisible(on: boolean): void {
     this.root.hidden = !on;
-    if (!on) {
-      this.preview.hide();
-      return;
-    }
+    if (!on) return;
     this.profile = loadProfile();
     this.render();
   }
@@ -112,9 +89,6 @@ export class ProfileMenu {
     if (el.dataset.click === 'back') this.onBack();
     else if (el.dataset.tab) {
       this.tab = el.dataset.tab as Tab;
-      this.render();
-    } else if (el.dataset.robot && !el.classList.contains('locked')) {
-      this.profile = updateProfile((p) => (p.robot = el.dataset.robot as string));
       this.render();
     } else if (el.dataset.part && !el.classList.contains('locked')) {
       const kind = el.dataset.kind as keyof Profile['card'];
@@ -149,7 +123,6 @@ export class ProfileMenu {
   }
 
   private render(): void {
-    this.preview.hide();
     const p = this.profile;
     const facts = unlockFacts(p);
     const info = levelFor(p.xp);
@@ -162,22 +135,7 @@ export class ProfileMenu {
     this.root
       .querySelectorAll<HTMLElement>('[data-tab]')
       .forEach((b) => b.classList.toggle('active', b.dataset.tab === this.tab));
-    // The canvas lives on: park it before the body is redrawn, then put it on the stage.
-    this.body.before(this.canvas);
-    if (this.tab === 'robot') {
-      const shown = (robotUnlocked(p.robot, p) ? p.robot : 'standard') as RobotId;
-      const info = robotInfo(shown);
-      this.body.innerHTML = `<div class="robot-layout"><div class="robot-grid">${ROBOTS.map((r) => {
-        const open = robotUnlocked(r.id, p);
-        const on = shown === r.id;
-        return `<button class="robot-card${on ? ' active' : ''}${open ? '' : ' locked'}" data-robot="${r.id}">
-          <i style="background:${hexColor(r.glow)}"></i><b>${r.name}</b>
-          <small>${on ? 'Equipped' : open ? '' : `${LOCK} Level ${r.level}`}</small></button>`;
-      }).join('')}</div>
-        <div class="robot-stage"><div class="stage-info"><b>${info.name}</b><small>${info.blurb}</small></div></div></div>`;
-      (this.body.querySelector('.robot-stage') as HTMLElement).prepend(this.canvas);
-      this.preview.show(shown);
-    } else if (this.tab === 'card') {
+    if (this.tab === 'card') {
       const row = (
         kind: keyof Profile['card'],
         title: string,
