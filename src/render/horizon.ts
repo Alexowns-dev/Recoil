@@ -260,7 +260,8 @@ export function createHorizon(
   const material = new ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
-    uniforms: { uHaze: { value: haze.clone() } },
+    // The sky's own horizon color (shared: the storm greys both together).
+    uniforms: { uHaze: { value: haze } },
   });
   const mesh = new Mesh(mergeGeometries(parts) as BufferGeometry, material);
   mesh.matrixAutoUpdate = false;

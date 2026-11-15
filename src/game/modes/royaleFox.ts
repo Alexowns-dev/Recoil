@@ -1,5 +1,17 @@
 import { hash01 } from '../../sim/gun';
-import type { Vec3, Waypoint } from '../../sim/types';
+import { raycastLevel } from '../../sim/raycast';
+import type { Box, Vec3, Waypoint } from '../../sim/types';
+
+const up = { x: 0, y: 1, z: 0 };
+const from = { x: 0, y: 0, z: 0 };
+
+/** Nothing over the waypoint for `m` m: out in the open (no roof, no tree crown). */
+function open(w: Waypoint, boxes: readonly Box[], m = 25): boolean {
+  from.x = w.pos.x;
+  from.y = w.pos.y + 0.5;
+  from.z = w.pos.z;
+  return !raycastLevel(from, up, boxes, m);
+}
 
 /** What the fox does. */
 export const FoxStage = {
@@ -75,7 +87,12 @@ export class RoyaleFox {
    * One tick. `player`: seat 0's feet, null while it is not on the ground (in the sky, out).
    * Returns the chest's spot on the tick the fox digs it up, else null.
    */
-  tick(tick: number, player: Vec3 | null, waypoints: readonly Waypoint[]): Vec3 | null {
+  tick(
+    tick: number,
+    player: Vec3 | null,
+    waypoints: readonly Waypoint[],
+    boxes: readonly Box[],
+  ): Vec3 | null {
     this.moving = false;
     const s = this.stage;
     if (s === FoxStage.gone) return null;
@@ -89,7 +106,7 @@ export class RoyaleFox {
         this.appearTick =
           tick + Math.round((APPEAR_MIN + hash01(this.seed, 81, 0) * APPEAR_SPAN) * 60);
       }
-      if (tick >= this.appearTick && this.appear(player, waypoints))
+      if (tick >= this.appearTick && this.appear(player, waypoints, boxes))
         this.to(FoxStage.sitting, tick);
       return null;
     }
@@ -163,10 +180,14 @@ export class RoyaleFox {
    * player) and its trail from there: the ground waypoint graph searched breadth first, the
    * end a waypoint `TRAIL_MIN`..`TRAIL_MAX` m of trail away. Once per match.
    */
-  private appear(player: Vec3, waypoints: readonly Waypoint[]): boolean {
+  private appear(player: Vec3, waypoints: readonly Waypoint[], boxes: readonly Box[]): boolean {
+    // Only ground waypoints under the open sky (a fox in a house looks lost); each checked once.
+    const seen = new Int8Array(waypoints.length);
     const ground = (i: number): boolean => {
       const w = waypoints[i];
-      return w !== undefined && w.pos.y < 0.5;
+      if (w === undefined || w.pos.y >= 0.5) return false;
+      if (seen[i] === 0) seen[i] = open(w, boxes) ? 1 : -1;
+      return seen[i] === 1;
     };
     const near: number[] = [];
     waypoints.forEach((w, i) => {

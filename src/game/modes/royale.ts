@@ -126,6 +126,7 @@ export class RoyaleMode extends BrawlMode {
       human: true,
       loot: this.loot,
       waypoints: arena.waypoints,
+      boxes: [],
       fighters: [],
       noise: (x, z, tick) => this.bots?.noise(x, z, tick),
       grounded: (e) => this.stage[e] === Stage.ground && this.place[e] === 0,
@@ -230,6 +231,7 @@ export class RoyaleMode extends BrawlMode {
       level.ground,
     );
     this.host.human = this.humanSeat;
+    this.host.boxes = level.boxes;
     this.host.fighters.length = 0;
     this.host.fighters.push(...fighters);
     this.secrets.reset(level.id === 'royale', this.seed, world.tick);

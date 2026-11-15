@@ -144,6 +144,11 @@ export interface IslesScenery {
   meshes: Object3D[];
   /** Keeps sky and clouds around the camera and lets the clouds drift. */
   update(camera: Camera, seconds: number): void;
+  /**
+   * The sky's live colors (island life's storm greys them): its top, the horizon (shared
+   * with the clouds, the sea's haze and the far horizon) and the sun's glow.
+   */
+  sky: { top: Color; horizon: Color; sun: Color };
 }
 
 /** Bounds of all level boxes (x/z center and radius, lowest point). */
@@ -438,6 +443,11 @@ export function createIslesScenery(level: LevelDef, style: StyleDef, w: IslesWor
 
   return {
     meshes,
+    sky: {
+      top: sky.material.uniforms.uTop?.value as Color,
+      horizon,
+      sun: sky.material.uniforms.uSun?.value as Color,
+    },
     update(camera, seconds) {
       sky.position.copy(camera.position);
       sky.updateMatrix();

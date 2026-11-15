@@ -8,6 +8,7 @@ import {
 } from './enemyShots';
 import { playKillSound } from './killSound';
 import { enemySlideSound, enemyStepSound, slideSound, stepSound } from './movementSounds';
+import { playIslandSound, type IslandSound } from './islandSounds';
 import { playShieldSound, type ShieldSound } from './shieldSounds';
 import { boom, crunch, hiss, tone, type Out } from './voices';
 
@@ -63,7 +64,9 @@ export type SoundName =
   | 'shieldUse'
   | 'shieldDone'
   /** Battle Royale HUD milestone: hits on shields (`shieldSounds.ts`). */
-  | ShieldSound;
+  | ShieldSound
+  /** Island life: animals, the bell, the beacon, the storm, the saucer (`islandSounds.ts`). */
+  | IslandSound;
 
 /** Victory jingle (original): [s from start, Hz, s], lead in eighths at about 167 bpm. */
 const WIN_LEAD: readonly (readonly [number, number, number])[] = [
@@ -296,5 +299,7 @@ export function playSound(target: Out, name: SoundName, intensity = 1, pan = 0):
       tone(o, t + 0.12, 'sine', 330, 495, 0.1, 0.32, 0.25);
       tone(o, t + 0.12, 'triangle', 660, 990, 0.035, 0.28, 0.25);
       break;
+    default:
+      playIslandSound(o, t, name, intensity);
   }
 }

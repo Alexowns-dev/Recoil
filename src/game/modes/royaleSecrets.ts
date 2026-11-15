@@ -1,6 +1,6 @@
 import { ISLAND_SECRETS } from '../../levels/royale/secrets';
 import type { World } from '../../sim/world';
-import type { EntityState, ShotEvent, Vec3, Waypoint } from '../../sim/types';
+import type { Box, EntityState, ShotEvent, Vec3, Waypoint } from '../../sim/types';
 import { RoyaleFox } from './royaleFox';
 import type { RoyaleLoot } from './royaleLoot';
 
@@ -30,6 +30,8 @@ export interface SecretsHost {
   human: boolean;
   loot: RoyaleLoot;
   waypoints: readonly Waypoint[];
+  /** The map's boxes (the fox keeps to open ground). */
+  boxes: readonly Box[];
   /** Entity ids of all fighters. */
   readonly fighters: readonly number[];
   /** A loud noise bots may come to check. */
@@ -83,13 +85,24 @@ export class RoyaleSecrets {
   readonly fox = new RoyaleFox();
   /** Tick the match started (the saucer's clock). */
   startTick = 0;
+  /** The match's seed (render rolls the weather from it). */
+  seed = 0;
+  /** Goes up with every reset (render starts over). */
+  round = 0;
   /** Something happened (HUD, sounds): which, and a count where it matters (bowls lit). */
   onSecret: ((kind: SecretKind, n: number) => void) | null = null;
   /** Per entity: rising in the saucer's beam. */
   private readonly lifted: boolean[] = [];
 
+  /** Per entity: rising in the saucer's beam now (render, sounds). */
+  rising(e: number): boolean {
+    return this.lifted[e] === true;
+  }
+
   reset(on: boolean, seed: number, tick: number): void {
     this.on = on;
+    this.seed = seed;
+    this.round++;
     this.startTick = tick;
     this.bellAt = -1e9;
     this.bellRings = 0;
@@ -120,7 +133,12 @@ export class RoyaleSecrets {
         if (shot.shooter === 0 && !shot.pierced) this.shot(shot, tick, host);
       }
       const me = world.entities[0] as EntityState;
-      const chest = this.fox.tick(tick, host.grounded(0) ? me.pos : null, host.waypoints);
+      const chest = this.fox.tick(
+        tick,
+        host.grounded(0) ? me.pos : null,
+        host.waypoints,
+        host.boxes,
+      );
       if (chest) {
         host.loot.add('chest', chest, -1, 2, 0).look = 'buried';
         this.onSecret?.('foxChest', 0);

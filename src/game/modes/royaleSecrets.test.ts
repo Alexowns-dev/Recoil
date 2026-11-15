@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { royale } from '../../levels/royale';
 import { ISLAND_SECRETS } from '../../levels/royale/secrets';
 import { findGround, fitsAt, groundHit } from '../../sim/collision';
+import { raycastLevel } from '../../sim/raycast';
 import { cloneConfig, defaultConfig } from '../../sim/config';
 import type { EntityState, ShotEvent, Vec3 } from '../../sim/types';
 import { createEntity, type World } from '../../sim/world';
@@ -50,6 +51,7 @@ function setup(human = true) {
     human,
     loot,
     waypoints,
+    boxes: level.boxes,
     fighters: [0, 1],
     noise: (x, z) => noises.push({ x, y: 0, z }),
     grounded: (e) => (entities[e] as EntityState).alive && !glided.includes(e),
@@ -187,6 +189,12 @@ describe('island secrets (island life)', () => {
       length += Math.hypot(b.x - a.x, b.z - a.z);
     }
     expect(length).toBeGreaterThan(130);
+    // All of it under the open sky (no roofs, no tree crowns over it).
+    for (const p of fox.trail) {
+      expect(
+        raycastLevel({ x: p.x, y: p.y + 0.5, z: p.z }, { x: 0, y: 1, z: 0 }, level.boxes, 25),
+      ).toBe(false);
+    }
     expect(standable(chest?.pos as Vec3)).toBe(true);
   });
 });

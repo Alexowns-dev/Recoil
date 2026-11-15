@@ -14,8 +14,9 @@ import { Buttons, SimEventKind, type InputCmd, type LevelDef } from '../sim/type
 import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
+import { IslandLife } from './islandLife';
 import { SpatialMix } from '../audio/spatial';
-import { playSound } from '../audio/synth';
+import { playSound, type SoundName } from '../audio/synth';
 import { Footsteps } from './footsteps';
 import { Stage } from './modes/royale';
 import { useTicksOf } from './modes/royaleSupplies';
@@ -163,16 +164,18 @@ export function startApp(
     },
     playAt: (name, intensity, x, y, z) => spatial.play(name, intensity, x, y, z),
   };
-  const audio = new GameAudio({
-    play: (name, intensity, pan) => {
+  // Everything the game plays goes through here (clips record it as it plays).
+  const recorded = {
+    play: (name: SoundName, intensity?: number, pan?: number): void => {
       if (!tapePaused) soundTape?.noteSound(name, intensity ?? 1, pan ?? 0);
       speakers.play(name, intensity, pan);
     },
-    playAt: (name, intensity, x, y, z) => {
+    playAt: (name: SoundName, intensity: number, x: number, y: number, z: number): void => {
       if (!tapePaused) soundTape?.noteSound(name, intensity, 0, x, y, z, true);
       speakers.playAt?.(name, intensity, x, y, z);
     },
-  });
+  };
+  const audio = new GameAudio(recorded);
   const botParam = new URLSearchParams(window.location.search).get('bot');
   const modes = online
     ? createOnlineSetup(online, scene, root, hud, audio, level)
@@ -229,6 +232,23 @@ export function startApp(
   const minimap = fight ? new Minimap(hudEl, level, modes.isTeammate) : null;
   if (minimap && modes.royale) minimap.zone = modes.royale.zone;
   if (minimap && modes.dropMarks) minimap.marks = modes.dropMarks;
+  // Island life on Halcyon Isle: gulls, whales, the secrets' props, the echo, a storm now and then.
+  const stormParam = new URLSearchParams(window.location.search).get('storm');
+  const island =
+    level.id === 'royale' && !online
+      ? new IslandLife({
+          level,
+          scene,
+          atmosphere: ctx.atmosphere,
+          engine: audioEngine,
+          playAt: recorded.playAt,
+          royale: modes.royale ?? null,
+          drops: ctx.quality.lite ? 1800 : 5000,
+          storm: stormParam === '1' ? 'on' : stormParam === '0' ? 'off' : 'auto',
+        })
+      : null;
+  // Tests reach island life (e.g. a lightning strike for a screenshot).
+  if (island && testHookEnabled) Object.assign(window, { __island: island });
   if (minimap) {
     const before = session.onShot;
     session.onShot = (shot) => {
@@ -749,6 +769,7 @@ export function startApp(
   let heldInput: InputCmd | null = null;
   const stepAndRecord = (cmd: InputCmd): void => {
     modes.step(cmd);
+    island?.observe(session.world);
     clips?.record();
   };
   if (testHookEnabled) {
@@ -946,6 +967,7 @@ export function startApp(
     renderFrame(frameAlpha);
     effects.track(session.world.entities, posOf, dt);
     effects.update(dt, camera);
+    island?.update(dt, now / 1000, camera, session.world);
     sparks.update(dt);
     weaponMotion.charges = p.charges;
     weaponMotion.maxCharges = config.weapon.maxCharges;

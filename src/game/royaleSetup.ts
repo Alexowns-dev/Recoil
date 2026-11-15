@@ -160,6 +160,16 @@ export function createRoyaleSetup(
             : 'Ten left';
     if (session.player.alive) royaleHud.announce(text, 'plain', performance.now());
   };
+  // Island life: what a secret did, when it was the player's doing (the bell, a hit on the
+  // duck and the fox showing up speak for themselves).
+  mode.secrets.onSecret = (kind, n) => {
+    const now = performance.now();
+    if (kind === 'bowl' && n < 3) royaleHud.announce(`Fire bowl lit · ${n}/3`, 'plain', now);
+    else if (kind === 'beacon')
+      royaleHud.announce('The beacon burns · gold at Last Light', 'gold', now);
+    else if (kind === 'egg') royaleHud.announce('A golden egg!', 'gold', now);
+    else if (kind === 'foxChest') royaleHud.announce('The fox dug something up', 'gold', now);
+  };
   setup.dropMarks = () => {
     marks.length = 0;
     for (const item of mode.loot.items) if (item.drop && !item.taken) marks.push(item.pos);

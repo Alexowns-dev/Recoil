@@ -231,7 +231,10 @@ export class RoyaleHud {
     const gun = me.alive && stage === Stage.ground ? mode.loot.nearestUse(me, tick) : null;
     let prompt = '';
     if (gun?.kind === 'chest') {
-      prompt = `<kbd>${this.useKey}</kbd> Open ${TIER_NAMES[gun.tier]} chest`;
+      prompt =
+        gun.look === 'egg'
+          ? `<kbd>${this.useKey}</kbd> Crack the golden egg`
+          : `<kbd>${this.useKey}</kbd> Open ${TIER_NAMES[gun.tier]} chest`;
     } else if (gun) {
       const name = `<b style="color:${TIER_COLORS[gun.tier]}">${TIER_NAMES[gun.tier]} ${GUN_NAMES[gun.weapon] ?? ''}</b>`;
       const full = freeSlot(me) < 0;
