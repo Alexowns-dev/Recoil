@@ -17,7 +17,7 @@ import { writeFileSync } from 'node:fs';
 import { build, preview } from 'vite';
 import { chromium, type CDPSession, type Page } from '@playwright/test';
 
-const PORT = 4175;
+const PORT = Number(process.env.PORT ?? 4175);
 const base = `http://localhost:${PORT}/`;
 const SECONDS = Number(process.env.SECONDS ?? 50);
 const SCENARIOS = [
@@ -133,7 +133,9 @@ function report(name: string, first: number, r: Result, heap: number): void {
     const f = after.filter(([t]) => t - first >= a * 1000 && t - first < b * 1000);
     const worst = Math.max(0, ...f.map(([, d]) => d));
     const over = f.filter(([, d]) => d > 33).length;
-    return `${a}-${b}s worst ${worst.toFixed(0)} ms, ${over} >33 ms`;
+    // Over 50 ms: a stall, not a frame or two of a busy machine at 24 FPS (41.7 ms).
+    const stalls = f.filter(([, d]) => d > 50).length;
+    return `${a}-${b}s worst ${worst.toFixed(0)} ms, ${over} >33 ms, ${stalls} >50 ms`;
   };
   console.log(`\n${name}: first frame ${first.toFixed(0)} ms, heap ${heap.toFixed(0)} MB`);
   for (const [n, t] of r.events) console.log(`  ${n} at ${rel(t)}`);
