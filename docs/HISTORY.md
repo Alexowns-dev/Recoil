@@ -2501,3 +2501,25 @@ User after a playtest: "der anfangs Ruckler nervt auch etwas".
 - Tests: check 756, build green, e2e green in parts against this worktree's own dev server
   (port 5183; another checkout's server on 5173 would have been reused): game modes 16,
   second part 53, third 43 (two `onlineMenu` tests failed under load and passed alone), solo 10.
+
+### Side mouse buttons in Firefox (2026-11-15, branch `claude/mouse-thumb-buttons`)
+
+- User (again): the thumb buttons (Razer) page back or forward and leave or reload the game.
+- Reproduced with real Windows input (`SendInput` XBUTTON and VK_BROWSER_BACK on a separate
+  Chrome and a fresh Firefox profile, cursor checked to be over the test window first). Chrome:
+  the existing code held (mouse events cancelled; driver back caught by the guard). Firefox (the
+  default browser on this machine): no mouse event for buttons 4/5 reaches the page (not even with
+  the pointer captured), it goes back itself, and the guard pushed at load was skipped (Firefox
+  skips entries a page adds before any input), so Mouse 4 left the game for the previous page.
+  `mousebutton.4th.enabled=false` stops the navigation but still sends no event.
+- `src/input/mouseNav.ts`: after the first pointer or key input, three own entries (low, mid,
+  top), the page sits on mid. A step onto low (or the page's own entry) is a back = Mouse 4, onto
+  top a forward = Mouse 5; the page steps back to mid and dispatches a synthetic mousedown/mouseup
+  (100 ms) for button 3/4, so the bindings, the settings' key capture and the game read it like a
+  real press. A real side button event within 600 ms before (Chrome) makes it no second press.
+  `pointerup` is cancelled too; `pointerdown` deliberately not (it would suppress the mousedown).
+  Always armed now, also in the menu (`blockMouseNavigation()` lost its flag).
+- Tests: `mouseNav.test.ts` (history step -> Mouse 4/5 and the step back), e2e: goBack/goForward in a
+  match jump with `jump: [Mouse4, Mouse5]`, URL unchanged, two quick backs stay; a forward binds
+  "Mouse 5" in the settings. Real-input probes (Firefox and Chrome, game and a probe page): Mouse 4
+  and 5 stay on the page and arrive as button 3/4, pointer lock kept.

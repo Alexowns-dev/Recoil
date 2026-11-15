@@ -36,8 +36,8 @@ document.documentElement.style.setProperty('--opponent', activeStyle().opponentT
 const params = new URLSearchParams(window.location.search);
 const levelParam = params.get('level');
 const online = params.get('online');
-// Side mouse buttons may be bound to actions: they must not page back (v3 M29).
-blockMouseNavigation(online !== null || levelParam !== null || isTestMode());
+// Side mouse buttons may be bound to actions: they never page back or forward (v3 M29).
+blockMouseNavigation();
 /**
  * The light bake before the game (v3 M29 playtest: "Play takes a while"): from the browser
  * storage when an earlier visit or the menu kept it, else in the worker while the loading

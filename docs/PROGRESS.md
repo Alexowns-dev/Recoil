@@ -130,13 +130,18 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   overlooks and first sights worked out during the start card and countdown
   (`src/game/botWarmup.ts`). `npm run startperf` (built game in Chrome: frames and long tasks
   from the load on) and `npm run royalestart` (sim ms per tick in a Battle Royale's first 50 s).
+- **Side mouse buttons (branch `claude/mouse-thumb-buttons`, 2026-11-15), awaiting the user's test:**
+  Mouse 4/5 never leave the page in Firefox either, and are bindable there. Cause found with real
+  Windows input (SendInput): Firefox never hands side buttons to pages and goes back itself, and
+  it skipped the guard entry made at load (no input yet), so back left the game. Now
+  `src/input/mouseNav.ts` adds three own entries after the first input and turns a back or
+  forward into a short Mouse 4 / Mouse 5 press. Chrome: unchanged (mouse events cancelled).
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
-- **Open with the user:** side mouse buttons (Logitech) not bindable, waiting for the result of
-  `artifacts/maustest.html`; privacy page must mention the friends list before deploying it.
+- **Open with the user:** side mouse buttons, test on branch `claude/mouse-thumb-buttons`; privacy page must mention the friends list before deploying it.
 
 ## Decisions
 
@@ -155,6 +160,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   rides in `InputCmd.buttons` bits 12-14 (recordable); online clients now mask everything
   above bit 8 (F, X, V made a command the server refused). No new sounds for a refused key:
   `src/audio` belongs to another session at the moment.
+
+- **Side mouse buttons (2026-11-15):** a history step counts as a side button only once the page
+  has its own entries (after the first click or key): entries added before any input are skipped
+  by the browser's back button in Firefox, so nothing earlier can be caught. Once armed, the
+  browser's own back and forward buttons are caught too, also in the menu (before, the menu let a
+  back through): the user asked that the side buttons never leave the page, and back from the
+  menu mostly reloaded the last match. Firefox side buttons are taps (100 ms held): the browser
+  reports no release. Label stays "Mouse 4/5" (the menus are English). No default binding
+  changed; proposal in the report.
 
 - **Start stutter (2026-11-15):** only work that gives the same answers moved or got faster:
   the bots' tables are deterministic whenever they are filled, so the warm-up during the
@@ -333,6 +347,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- **Side mouse buttons (2026-11-15):** in Firefox, before the first click or key on a page, a
+  side button (or a driver's back command) still goes back; held actions (sprint) on a side
+  button only tap in Firefox. Tested with real Windows input in Chrome 2026-11 and Firefox
+  2026-11-04 build; Edge, Brave, Opera untested (Chromium: expected like Chrome).
 
 - No favicon: real Chrome asks for `/favicon.ico`, gets a 404 and logs it as a console error,
   so `e2e/sweep.spec.ts` (17 pages) fails with `PLAYWRIGHT_CHANNEL=chrome` (on main too).

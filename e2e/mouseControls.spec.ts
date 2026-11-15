@@ -90,3 +90,57 @@ test('side buttons bind in the menu and steer the game with the mouse captured @
   expect(page.url()).toBe(url);
   await page.screenshot({ path: 'artifacts/side-button-clip.png' });
 });
+
+test('side buttons the browser turns into back and forward stay in the game and still act (Firefox, drivers)', async ({
+  page,
+}) => {
+  // Firefox never hands side buttons to the page; it goes back or forward itself, as do
+  // mouse drivers that send the browser's back command. Playwright's goBack/goForward do the same.
+  await page.goto('/');
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('kickflip.settings.v1') ?? '{}');
+    s.bindings = { ...(s.bindings ?? {}), jump: ['Mouse4', 'Mouse5'] };
+    localStorage.setItem('kickflip.settings.v1', JSON.stringify(s));
+  });
+  await page.goto('/?test=1&level=playground');
+  await page.waitForFunction(() => (window.__kickflip?.frame ?? 0) > 5);
+  await page.waitForFunction(() => window.__kickflip!.getPlayer().onGround);
+  const url = page.url();
+  // The page keeps its own history entries only after the first input.
+  await page.keyboard.press('KeyZ');
+  await page.waitForFunction(
+    () => (history.state as { recoilNav?: string } | null)?.recoilNav === 'mid',
+  );
+
+  const jumpsAfter = async (step: () => Promise<unknown>): Promise<void> => {
+    await page.waitForFunction(() => window.__kickflip!.getPlayer().onGround);
+    await step();
+    await page.waitForFunction(() => window.__kickflip!.getPlayer().pos.y > 0.3, null, {
+      timeout: 5_000,
+    });
+    expect(page.url()).toBe(url);
+    await page.waitForFunction(
+      () => (history.state as { recoilNav?: string } | null)?.recoilNav === 'mid',
+    );
+  };
+  await jumpsAfter(() => page.goBack()); // Mouse 4
+  await jumpsAfter(() => page.goForward()); // Mouse 5
+  // Two quick backs still land on the page's own entries.
+  await page.goBack();
+  await page.goBack();
+  await page.waitForTimeout(300);
+  expect(page.url()).toBe(url);
+  expect(await page.evaluate(() => window.__kickflip!.frame)).toBeGreaterThan(0);
+});
+
+test('a side button seen as a history step binds in the settings', async ({ page }) => {
+  await openControls(page);
+  const slot = page.locator('[data-click="bind"][data-action="heal"][data-slot="1"]');
+  await slot.click();
+  await page.waitForFunction(
+    () => (history.state as { recoilNav?: string } | null)?.recoilNav === 'mid',
+  );
+  await page.goForward();
+  await expect(slot).toContainText('Mouse 5');
+  expect(new URL(page.url()).pathname).toBe('/');
+});
