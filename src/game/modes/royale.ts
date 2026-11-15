@@ -213,6 +213,7 @@ export class RoyaleMode extends BrawlMode {
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
       this.arena.waypoints,
       this.seed,
+      level.ground,
     );
   }
 
@@ -494,7 +495,8 @@ export class RoyaleMode extends BrawlMode {
     this.dropsDone = zone.phase;
     const next = zone.next();
     const ground = this.arena.waypoints;
-    let spot = { x: next.x, y: 0, z: next.z };
+    // The end spot lies inside every circle and on dry land: the fallback.
+    let spot = { x: zone.end.x, y: 0, z: zone.end.z };
     for (let k = 0; k < 40; k++) {
       const w = ground[Math.floor(hash01(this.seed, zone.phase, 40 + k) * ground.length)];
       if (!w || w.pos.y > 0.5 || w.links.length < 3) continue;
