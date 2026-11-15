@@ -2,7 +2,7 @@
  * `npm run royales`: whole Battle Royale matches on Halcyon Isle without a player (v4 M35):
  * 40 bots (ROYALE_BOTS) plus a bot in the player's seat, until one is left. Per match: how long it ran, how
  * the fighters went out (kills, zone, falls), guns picked up and supply drops taken, zone
- * phase at the end, and the sim + bot cost per tick. `npm run royales -- 6 hard` plays 6
+ * phase at the end, the sim + bot cost per tick and where the zone closed. `npm run royales -- 6 hard` plays 6
  * matches with hard bots (default 4, hard). Each bot gets its match talent (src/bot/talent.ts);
  * `ROYALE_SPREAD=0` plays every bot at the bare level (the talents are still ranked).
  */
@@ -24,6 +24,19 @@ const skill = botDifficulties[level];
 const island = royale();
 const idle = createInputCmd();
 const rows: string[] = [];
+/** The nearest named place to the end spot of the zone. */
+function endPlace(x: number, z: number): string {
+  let best = '';
+  let bestD = Infinity;
+  for (const p of island.places ?? []) {
+    const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+    if (d < bestD) {
+      bestD = d;
+      best = p.name;
+    }
+  }
+  return best;
+}
 let totalSeconds = 0;
 let totalZone = 0;
 const fights = new FightStats();
@@ -103,11 +116,14 @@ for (let m = 0; m < matches; m++) {
       String(r.zone.phase).padStart(6),
       (ms / ticks).toFixed(3).padStart(8),
       worst.toFixed(0).padStart(6),
+      `  ${endPlace(r.zone.end.x, r.zone.end.z)} ${Math.round(Math.hypot(r.zone.end.x, r.zone.end.z - 20))} m`,
     ].join(' '),
   );
 }
 console.log(`${matches} matches, ${BOTS + 1} ${level} bots on Halcyon Isle`);
-console.log('match       time  kills  zone falls  pickups drops phase  ms/tick worst');
+console.log(
+  'match       time  kills  zone falls  pickups drops phase  ms/tick worst  end (from the middle)',
+);
 for (const row of rows) console.log(row);
 console.log(
   `mean length ${(totalSeconds / matches / 60).toFixed(1)} min, zone deaths per match ${(totalZone / matches).toFixed(1)}`,

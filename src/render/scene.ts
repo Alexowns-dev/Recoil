@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { createEnvironment } from './environment';
 import { createIslesScenery, type IslesScenery } from './skyIsles';
+export type { IslesScenery };
 import type { LevelDef } from '../sim/types';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from './fov';
 import { setSurfaceSetup, updateLevelMaterial } from './levelMaterial';
@@ -31,6 +32,8 @@ export interface RenderContext {
   quality: QualityPreset;
   /** Prefiltered sky light for standard materials (figures, the weapon). */
   environment: Texture;
+  /** The light and sky island life's storm turns grey (see render/island/weather.ts). */
+  atmosphere: Atmosphere;
   resize(): void;
   /** Distance fog of the level shader; level screenshots switch it off. */
   setFog(near: number, far: number): void;
@@ -52,6 +55,13 @@ export interface RenderContext {
 
 /** Something drawn over the world into the same picture (the weapon, speed lines). */
 export type Overlay = (renderer: WebGLRenderer) => void;
+
+/** The live light of a world: exposure, the level shader's sun, sky light and fog, the sky. */
+export interface Atmosphere {
+  renderer: WebGLRenderer;
+  level: ShaderMaterial;
+  sky: IslesScenery['sky'] | null;
+}
 
 export interface RenderOptions {
   quality?: QualityPreset;
@@ -172,6 +182,7 @@ export function createRenderContext(
     fovHorizontalDeg: DEFAULT_FOV_H_DEG,
     quality,
     environment,
+    atmosphere: { renderer, level: levelMaterial, sky: scenery?.sky ?? null },
     resize() {
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;

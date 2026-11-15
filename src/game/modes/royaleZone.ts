@@ -1,6 +1,7 @@
 import { secondsToTicks, type RulesConfig } from '../../sim/config';
 import { hash01 } from '../../sim/gun';
-import type { Waypoint } from '../../sim/types';
+import type { GroundGrid, Waypoint } from '../../sim/types';
+import { endSpots } from './royaleEndSpots';
 
 /** A circle on the map (x, z, radius in m). */
 export interface Circle {
@@ -15,8 +16,9 @@ const SHRINK = 0.55;
 /**
  * The shrinking zone of a Battle Royale (v4 M34). It holds still for `royaleZoneStart` s,
  * then for each phase it shrinks in `royaleZoneShrink` s onto the next circle and holds
- * there for `royaleZoneHold` s. Each next circle lies inside the one before, centered on a
- * waypoint of the map (land a fighter can reach), picked from the seed. Pure and tick-based.
+ * there for `royaleZoneHold` s. Each next circle lies inside the one before, centred on a
+ * ground waypoint, and heads for an end spot the seed picks anywhere on the map's dry, open
+ * land (island life: before, every other match closed in the town). Pure and tick-based.
  */
 export class RoyaleZone {
   readonly circles: Circle[] = [];
@@ -27,34 +29,77 @@ export class RoyaleZone {
   shrinking = false;
   /** Ticks until the next change (a shrink starts or ends); -1 when closed. */
   ticksToNext = 0;
+  /** Where the last circle closes (a ground waypoint on dry land), set by `reset`. */
+  readonly end = { x: 0, z: 0 };
   private startTick = 0;
+  private readonly choice: number[] = [];
 
   constructor(readonly rules: RulesConfig) {}
 
-  /** New circles for a match starting at `tick`, covering everything within `radius` of the middle. */
-  reset(tick: number, middle: Circle, waypoints: readonly Waypoint[], seed: number): void {
+  /**
+   * New circles for a match starting at `tick`; the first is `middle`. The end spot is picked
+   * first from the seed (a square of the map, then a spot in it, see royaleEndSpots), then
+   * each circle moves toward it: it lies inside the one before, keeps the end well inside,
+   * and is centred on a ground waypoint (bots run for a small circle's middle). `grid` tells
+   * water from land.
+   */
+  reset(
+    tick: number,
+    middle: Circle,
+    waypoints: readonly Waypoint[],
+    seed: number,
+    grid?: GroundGrid,
+  ): void {
     this.startTick = tick;
     this.circles.length = 0;
     this.circles.push({ ...middle });
-    const ground = waypoints.filter((w) => w.pos.y < 0.5);
+    const spots = endSpots(waypoints, grid, middle, middle.r);
+    const square = spots.squares[Math.floor(hash01(seed, 71, 0) * spots.squares.length)];
+    const pick = square?.[Math.floor(hash01(seed, 71, 1) * square.length)];
+    const end = pick !== undefined ? (waypoints[pick] as Waypoint).pos : middle;
+    this.end.x = end.x;
+    this.end.z = end.z;
     const phases = this.rules.royaleZonePhases;
-    for (let k = 1; k <= phases; k++) {
+    for (let k = 1; k < phases; k++) {
       const prev = this.circles[k - 1] as Circle;
-      const r = k === phases ? 0 : prev.r * SHRINK;
-      let x = prev.x;
-      let z = prev.z;
+      const r = prev.r * SHRINK;
+      // Inside the circle before. A rolled waypoint near enough to the end that the end
+      // itself could be the next middle; if the end is still too far for that, the waypoint
+      // nearest to it (the zone catches up).
       const room = prev.r - r;
-      for (let tries = 0; tries < 40; tries++) {
-        const w = ground[Math.floor(hash01(seed, k, tries) * ground.length)];
-        if (!w) break;
-        if (Math.hypot(w.pos.x - prev.x, w.pos.z - prev.z) <= room * 0.9) {
-          x = w.pos.x;
-          z = w.pos.z;
-          break;
+      const keep = r * (1 - SHRINK);
+      this.choice.length = 0;
+      let nearest = -1;
+      let nearestD = r;
+      for (const w of spots.ground) {
+        const p = (waypoints[w] as Waypoint).pos;
+        if (Math.hypot(p.x - prev.x, p.z - prev.z) > room) continue;
+        const d = Math.hypot(p.x - end.x, p.z - end.z);
+        if (d <= keep) this.choice.push(w);
+        if (d < nearestD) {
+          nearestD = d;
+          nearest = w;
         }
       }
-      this.circles.push({ x, z, r });
+      let i = this.choice[Math.floor(hash01(seed, 72, k) * this.choice.length)];
+      if (i === undefined && nearest >= 0) i = nearest;
+      if (i !== undefined) {
+        const p = (waypoints[i] as Waypoint).pos;
+        this.circles.push({ x: p.x, z: p.z, r });
+      } else if (Math.hypot(end.x - prev.x, end.z - prev.z) <= room) {
+        this.circles.push({ x: end.x, z: end.z, r });
+      } else {
+        // No waypoint fits (a map with few): straight toward the end, just far enough.
+        const d = Math.hypot(end.x - prev.x, end.z - prev.z);
+        const go = d > 0 ? Math.max(0, d - r * 0.9) / d : 0;
+        this.circles.push({
+          x: prev.x + (end.x - prev.x) * go,
+          z: prev.z + (end.z - prev.z) * go,
+          r,
+        });
+      }
     }
+    this.circles.push({ x: end.x, z: end.z, r: 0 });
     this.update(tick);
   }
 

@@ -26,6 +26,8 @@ export interface LootItem {
   /** A supply drop (v4 M35): falls from the sky, can be taken from `landTick` on. */
   drop?: boolean;
   landTick?: number;
+  /** A chest from a secret (island life): a golden egg, or one the fox dug up. */
+  look?: 'egg' | 'buried';
 }
 
 /** Chance of grey and blue per loot spot rank (open, indoors, hidden); the rest is gold. */

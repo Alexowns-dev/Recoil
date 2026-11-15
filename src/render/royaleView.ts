@@ -316,6 +316,8 @@ export class RoyaleView {
           shell.setMatrixAt(shell.count, this.m);
           core.setMatrixAt(core.count++, this.m);
           shell.count++;
+        } else if (item.kind === 'chest' && item.look === 'egg') {
+          // The duck's golden egg: drawn by island life (render/island/duck.ts).
         } else if (item.kind === 'chest') {
           this.chests.setMatrixAt(this.chests.count++, this.m);
           this.bands.setMatrixAt(this.bands.count++, this.m);

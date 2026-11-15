@@ -28,6 +28,22 @@ const REACH: Partial<Record<SoundName, Reach>> = {
   enemyShot: { far: 170, half: 22, hold: 1.2, layer: 'enemyShotFar' },
   enemySmg: { far: 150, half: 20, hold: 0.35, layer: 'enemySmgFar' },
   enemySniper: { far: 280, half: 45, hold: 1.65, layer: 'enemySniperFar' },
+  // Island life: animals, the bell across the island, the storm's thunder from far away.
+  gullCry: { far: 90, half: 16, hold: 0.6 },
+  gullFlap: { far: 40, half: 8, hold: 0.6 },
+  whaleSong: { far: 420, half: 90, hold: 3.6 },
+  whaleSpout: { far: 260, half: 50, hold: 1.6 },
+  bell: { far: 650, half: 110, hold: 4.4 },
+  fireLight: { far: 90, half: 16, hold: 1.2 },
+  beacon: { far: 900, half: 160, hold: 3.6 },
+  quack: { far: 130, half: 22, hold: 0.3 },
+  splash: { far: 60, half: 10, hold: 0.6 },
+  eggPop: { far: 70, half: 12, hold: 0.8 },
+  thunder: { far: 2400, half: 500, hold: 4 },
+  foxYip: { far: 60, half: 12, hold: 0.4 },
+  dig: { far: 30, half: 6, hold: 1 },
+  saucerHum: { far: 140, half: 22, hold: 3.1 },
+  saucerLift: { far: 90, half: 16, hold: 1.6 },
 };
 
 export function reachOf(name: SoundName): Reach {
