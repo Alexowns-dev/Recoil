@@ -2501,3 +2501,54 @@ User after a playtest: "der anfangs Ruckler nervt auch etwas".
 - Tests: check 756, build green, e2e green in parts against this worktree's own dev server
   (port 5183; another checkout's server on 5173 would have been reused): game modes 16,
   second part 53, third 43 (two `onlineMenu` tests failed under load and passed alone), solo 10.
+
+## Locker, contracts, Bolts and the daily shop (2026-11-15, branch `claude/locker-shop`)
+
+User task: a much cleaner locker with a skin per gun (and for the robot), every contract
+rewritten for today's modes and visible with its progress, a points account fed by matches,
+wins, kills and contracts, a daily shop with rarities, and many new procedural skins. Plan
+approved as proposed (skins owned per gun, currency "Bolts", robot picker moves to the locker,
+the proposed values and prices).
+
+- Economy (`src/game/economy/`, all values in `config.ts`, nothing in the sim):
+  - `catalog.ts`: 42 gun skins (2 free, 6 common, 13 rare, 11 epic, 6 legendary in the shop,
+    4 contract skins made for one gun each) and 14 robot finishes. The twelve old skin ids stay.
+  - `wallet.ts`: balance, earned, spent, a 30-line ledger (kills of one match share a line),
+    day caps (time trial finishes, aim rounds, first win of the day). `kickflip.wallet.v1`.
+  - `loadout.ts`: owned keys (`skin@gun`, `robot:finish`), the skin per gun, the robot finish.
+    On first load the old unlock rules (now only in `game/skins.ts`) run once: what was unlocked
+    stays on all four guns, the worn skin goes on all four. `kickflip.locker.v1`.
+  - `contracts.ts`: one line of four steps per gun and seven mode lines (30 steps). Steps pay
+    in order, each once; counters count all the time, so a later step can be done before it
+    pays. Duel wins, Insane arenas, gold medals and the Flick best count back from older records.
+    The planned "open 15 chests" became "finish in the top 3 three times": a chest opening has
+    no hook outside the Battle Royale mode's files (another session's).
+  - `rewards.ts`: one entry per event: `noteKill` (gun, head, distance, in the air, from behind,
+    read from the world at the kill in `feedback.ts` via `gameHooks.killInfo`), `noteDeath`,
+    `noteMatch` (duel, Brawl, TDM, Battle Royale, online), `noteTrial`, `noteAimRound`,
+    `welcome` (500, plus 25 per level for players from before). Hooks of 1-3 lines in
+    `modeSetup`, `brawlSetup`, `tdmSetup`, `royaleSetup`, `onlineSetup`, `timeTrialController`.
+  - `shop.ts`: the day's shop from FNV-1a of the local date and mulberry32: a featured offer
+    (legendary 25 %, epic 60 %, rare 15 %), four gun offers (common 45, rare 40, epic 15 %), one
+    robot finish. Never what the player owns decides it. Yesterday's featured skin never comes
+    straight back (the chain is followed six days back). Over 3650 days: legendary featured
+    21-29 %, never a legendary in a regular slot, no repeats.
+- Skins (`src/render/skinShader.ts`, `skinGlslLib.ts`, `skinGlslA.ts`, `skinGlslB.ts`): 31
+  patterns injected into the gun's three standard materials after the emissive map (albedo,
+  roughness, metalness, glow and the lighting normal). Positions and normals are baked per
+  vertex in the gun's own space (`skinPos`, `skinNrm`), so a pattern runs over the merged parts
+  and moves with the gun. One program per pattern (the part is a uniform), shared clocks for
+  time and SMG heat. No new meshes or draw calls; Comic posterizes the lit color instead of an
+  outline mesh. Aurora keeps its CPU animation.
+- Locker (`src/ui/locker/`): Weapons (gun list, a big preview that can be dragged, grid of real
+  pictures rendered one per frame into the corner of the shared canvas and copied before the
+  main draw, `MenuStage.snapshot`), Robot (frames by level, finishes), Contracts (cards with
+  steps, mode chips, bars, rewards), Shop (featured offer in 3D, countdown, two-step buy, recent
+  Bolts). All pattern programs compile in the background when the locker opens
+  (`compileAsync`). Bolts in the top bar; Bolts and finished steps on result screens, as toasts
+  in a match (Battle Royale gets its Bolts as a toast: its end card belongs to another session).
+- Robot finishes: `EntityView.setFinish` (paint, glow, metal), animated glows for three; the
+  player's own figure and, in the Battle Royale only, every bot (a new pick each match).
+- Tests: check 791 (new `economy.test.ts`, `skinShader.test.ts`), e2e `locker.spec.ts` (all 39
+  pistol pictures ready, per-gun equip, contract progress, two-step buy, reload keeps it; a duel
+  with a lava pistol and a holo SMG). Draw call budgets unchanged (`menus.spec.ts`).
