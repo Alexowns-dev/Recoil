@@ -15,6 +15,7 @@ import { GUN_NAMES } from '../ui/weaponHud';
 import { AudioEngine } from '../audio/engine';
 import { GameAudio, type SoundPlayer } from '../audio/gameAudio';
 import { IslandLife } from './islandLife';
+import { compileWithHidden } from '../render/compileHidden';
 import { SpatialMix } from '../audio/spatial';
 import { playSound, type SoundName } from '../audio/synth';
 import { Footsteps } from './footsteps';
@@ -1077,7 +1078,7 @@ export function startApp(
   // Build every shader now, not on first use (a stall on the first shot or kill).
   ctx.precompile(() => {
     weaponView.precompile(renderer);
-    renderer.compile(scene, camera);
+    compileWithHidden(renderer, scene, camera);
   });
   requestAnimationFrame(frame);
 }
