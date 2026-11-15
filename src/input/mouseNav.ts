@@ -54,8 +54,12 @@ export function blockMouseNavigation(): void {
   }
 
   let armed = false;
-  const arm = (): void => {
+  const arm = (e: Event): void => {
     if (armed) return;
+    // Input on a link starts a navigation; our pushState would cancel it (the online
+    // error panel's "Main menu" stayed put). The next input elsewhere arms instead.
+    const target = e.target;
+    if (target instanceof Element && target.closest('a[href]')) return;
     armed = true;
     // After the input's own handling, so the browser has counted it for this page.
     window.setTimeout(() => {
