@@ -15,6 +15,7 @@ import { botDifficulties, cloneConfig, defaultConfig, type BotLevel } from '../s
 import { createInputCmd } from '../src/sim/input';
 import { FightStats } from './fightStats';
 import { SurvivalStats } from './survivalStats';
+import { ZoneStats } from './zoneStats';
 
 /** Bots per match, as ROYALE_BOTS in src/game/royaleSetup.ts (that module needs a browser). */
 const BOTS = 44;
@@ -41,6 +42,7 @@ let totalSeconds = 0;
 let totalZone = 0;
 const fights = new FightStats();
 const survival = new SurvivalStats();
+const zoneStats = new ZoneStats();
 const spread = Number(process.env.ROYALE_SPREAD ?? 1);
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
@@ -65,6 +67,7 @@ for (let m = 0; m < matches; m++) {
     skillOf,
   );
   survival.start(BOTS + 1);
+  zoneStats.start(BOTS + 1);
   const r = mode as unknown as RoyaleMode;
   const bots = Array.from({ length: BOTS + 1 }, (_, e) => match.botFor(e));
   r.onSupplyStart = () => {
@@ -82,6 +85,7 @@ for (let m = 0; m < matches; m++) {
   };
   r.onScore = (_k, _v, reason) => {
     outs[reason] = (outs[reason] ?? 0) + 1;
+    zoneStats.out(r.alive + 1, reason);
   };
   let ticks = 0;
   let worst = 0;
@@ -96,6 +100,7 @@ for (let m = 0; m < matches; m++) {
     fights.observe(match.session.world);
     fights.observePlans(bots);
     survival.observe(match.session.world, r.alive);
+    zoneStats.observe(match.session.world, (x, z) => r.zone.outside(x, z));
     ticks++;
   }
   survival.finish(talents);
@@ -131,3 +136,4 @@ console.log(
 console.log(fights.report());
 console.log(fights.plans());
 console.log(survival.report());
+console.log(zoneStats.report(matches));
