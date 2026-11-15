@@ -2574,3 +2574,29 @@ the proposed values and prices).
 - Tests: check 791 (new `economy.test.ts`, `skinShader.test.ts`), e2e `locker.spec.ts` (all 39
   pistol pictures ready, per-gun equip, contract progress, two-step buy, reload keeps it; a duel
   with a lava pistol and a holo SMG). Draw call budgets unchanged (`menus.spec.ts`).
+
+## Battle Royale island life and an end zone anywhere (2026-11-15, branch `claude/br-island-life`)
+
+User task: more life on the island, things to discover and live through (no new buildings, items,
+houses or trees), and an end zone that is not always in the middle. The user picked nine of
+twelve proposed experiences.
+
+- End zone: `royaleEndSpots.ts` lists end places on dry land (at least 30 m from water, room to
+  fight, reachable by all, centre on walkable ground); `royaleZone.ts` picks one from the match
+  seed. Over 300 seeds: 25 places, none above 12 % (before: 13 places, Brightwater 50 %, median
+  80 m from the middle). `royales` (4 hard matches after the merge): 6.1 min mean, 3.5 zone deaths,
+  ends in Brightwater 75 m, Northwatch 301 m, Ironworks 250 m, Shepherd's Rest 202 m.
+- Secrets in the sim (`royaleSecrets.ts`, `royaleFox.ts`, `levels/royale/secrets.ts`): bell (bots
+  come to look), three fire bowls -> beacon + gold chest, duck egg after 10 hits, fox trail to a
+  buried gold chest, saucer beam lift into a glide (everyone). Only the player's shots and walking
+  open rewards. Render and sound: `src/render/island/*`, `islandLife.ts`, `islandStorm.ts`,
+  `islandSounds.ts`, `islandAmbience.ts` (all synthesized). The duck and the tower's glow slab
+  left the static scenery so they can move; collision and bot paths unchanged.
+- Merge check (coordinator session): all `perf` fingerprints equal to main before the merge,
+  island brawl included (sum of means 0.379 vs 0.372 ms). `startperf` showed a new single stall
+  of 70-165 ms mid-match in 3 of 4 visits: the warm-up's `renderer.compile` skips hidden objects,
+  and the island's whales, fox, rain, lightning, beams and egg start hidden. `compileWithHidden`
+  (`src/render/compileHidden.ts`) shows them for the compile pass; after it no new shader program
+  appears in a 60 s match, and 2 of 10 visits keep one 85-110 ms frame (known issue).
+  `gpuperf`: island with 30 bots 95 -> 119 draw calls (locker +9, island life +15), frame times
+  unchanged.

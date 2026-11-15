@@ -40,7 +40,7 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
   (`artifacts/royale-map.png`; `-- --nav` adds the bot graph)
 - Island: `?level=royale`, `&at=<place id>` starts at a place, `&mode=brawl&bots=30` adds bots
 - Battle Royale: `?level=royale&mode=royale&bot=hard` (v4 M34; `&bots=<n>` changes the 30 bots,
-  `&seed=<n>` replays a match, `&tips=1` shows the key tips in test mode); F picks up, swaps and
+  `&seed=<n>` replays a match, `&tips=1` shows the key tips in test mode, `&storm=1|0` forces or stops the storm); F picks up, swaps and
   opens chests; 5/X heals, 6/V shields
 - Lookdev (graphics test scene, branch `graphics-modernization`): `?lookdev=1`; GPU time per
   frame for it and the game: `npx tsx tools/lookdevperf.ts`; plan in `docs/GRAFIK-MODERNISIERUNG.md`

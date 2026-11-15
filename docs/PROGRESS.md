@@ -130,13 +130,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   overlooks and first sights worked out during the start card and countdown
   (`src/game/botWarmup.ts`). `npm run startperf` (built game in Chrome: frames and long tasks
   from the load on) and `npm run royalestart` (sim ms per tick in a Battle Royale's first 50 s).
-- **Side mouse buttons (branch `claude/mouse-thumb-buttons`, 2026-11-15), awaiting the user's test:**
+- **Side mouse buttons (branch `claude/mouse-thumb-buttons`, merged 2026-11-15), awaiting the user's test:**
   Mouse 4/5 never leave the page in Firefox either, and are bindable there. Cause found with real
   Windows input (SendInput): Firefox never hands side buttons to pages and goes back itself, and
   it skipped the guard entry made at load (no input yet), so back left the game. Now
   `src/input/mouseNav.ts` adds three own entries after the first input and turns a back or
   forward into a short Mouse 4 / Mouse 5 press. Chrome: unchanged (mouse events cancelled).
-- **Locker, contracts, Bolts, daily shop (branch `claude/locker-shop`, 2026-11-15), awaiting the
+- **Locker, contracts, Bolts, daily shop (branch `claude/locker-shop`, merged 2026-11-15), awaiting the
   user's test:** the locker has Weapons (a skin per gun, big draggable preview, rendered skin
   pictures), Robot (frame by level, moved from the profile; finishes), Contracts (30 steps for
   today's modes with progress) and Shop (daily offers seeded by the date, rarities, two-step
@@ -145,12 +145,22 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   42 gun skins (31 procedural shader patterns, no extra draw calls), 14 robot finishes; Battle
   Royale bots wear finishes. Old unlocks carry over. Code: `src/game/economy/`,
   `src/render/skin*.ts`, `src/ui/locker/`. Details in HISTORY.
+- **Battle Royale island life (branch `claude/br-island-life`, merged 2026-11-15), awaiting the
+  user's test:** the end zone closes anywhere on the island's dry land (25 places over 300 seeds,
+  none above 12 %; before 13 places, Brightwater 50 %), same seed same zones. Secrets the player
+  opens with shots or by walking: chapel bell (bots come to look), three fire bowls -> lighthouse
+  beam + gold chest, the duck lays a golden egg after 10 hits, a fox leads along glowing paw
+  prints to a buried gold chest, the saucer's beam lifts anyone on the dome into a glide. Gulls
+  scatter, whales surface, Echo Mesa echoes shots, a storm in about 1 in 6 matches
+  (`?storm=1` / `?storm=0`). Code: `src/game/modes/royaleEndSpots.ts`, `royaleSecrets.ts`,
+  `royaleFox.ts`, `src/levels/royale/secrets.ts`, `src/render/island/`, `src/game/islandLife.ts`,
+  `islandStorm.ts`, `src/audio/islandSounds.ts`, `islandAmbience.ts`. Details in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
-- **Open with the user:** side mouse buttons, test on branch `claude/mouse-thumb-buttons`; privacy page must mention the friends list before deploying it.
+- **Open with the user:** test side mouse buttons, locker/shop and island life (merged 2026-11-15); privacy page must mention the friends list before deploying it.
 
 ## Decisions
 
@@ -357,6 +367,12 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Known issues
 
+- **Island life (2026-11-15):** with 30 bots on the island 119 draw calls (before the merge 95;
+  locker +9, island life +15), frame time unchanged (5.0 ms median, RTX 3060). A rare single
+  frame of 85-110 ms mid-match (2 of 10 `startperf` visits; before the merge none in 6) after the
+  hidden-object warm-up fix; no new shader programs appear in a match any more. Whales, gulls up
+  close, paw prints in real frames and sound levels not looked at yet. A far end zone can make a
+  match longer (one of 4 `royales` matches 8:42).
 - **Side mouse buttons (2026-11-15):** in Firefox, before the first click or key on a page, a
   side button (or a driver's back command) still goes back; held actions (sprint) on a side
   button only tap in Firefox. Tested with real Windows input in Chrome 2026-11 and Firefox
