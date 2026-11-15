@@ -22,6 +22,11 @@ export interface BoxGrid {
   /** Cell c holds items[start[c] .. start[c + 1]), box indices in ascending order. */
   readonly start: Int32Array;
   items: Int32Array;
+  /**
+   * Per cell: the highest box top in it (-Infinity when empty). A ray above it all the way
+   * through the cell hits none of them there (start-stutter fix: sight from the sky island).
+   */
+  readonly top: Float64Array;
   /** Per box: the id of the last query that looked at it (a box sits in several cells). */
   readonly stamp: Int32Array;
   query: number;
@@ -78,6 +83,7 @@ export function indexBoxes(boxes: readonly Box[], count = boxes.length): void {
     nz,
     start: new Int32Array(nx * nz + 1),
     items: new Int32Array(0),
+    top: new Float64Array(nx * nz).fill(-Infinity),
     stamp: new Int32Array(count),
     query: 0,
   };
@@ -94,8 +100,10 @@ export function indexBoxes(boxes: readonly Box[], count = boxes.length): void {
       for (let z = z0; z <= z1; z++) {
         for (let x = x0; x <= x1; x++) {
           const c = z * nx + x;
-          if (pass === 0) grid.start[c + 1] = (grid.start[c + 1] as number) + 1;
-          else {
+          if (pass === 0) {
+            grid.start[c + 1] = (grid.start[c + 1] as number) + 1;
+            if (b.max.y > (grid.top[c] as number)) grid.top[c] = b.max.y;
+          } else {
             grid.items[(grid.start[c] as number) + (fill[c] as number)] = i;
             fill[c] = (fill[c] as number) + 1;
           }

@@ -121,6 +121,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   shots fade from a near layer into a far one (`audio/enemyShots.ts`); enemy steps have a heel
   click and carry 40 m, enemy slides are heard. `?sounds=1` has 3D and slide rows,
   `npm run soundcheck` movement and 3D tables.
+
+- **Start stutter (branch `claude/start-stutter-3fb4a2`, 2026-11-15), awaiting the user's test:**
+  the stall 2 s after Fight in a Battle Royale (44 bots planning at once in the first tick,
+  65-115 ms frames) is gone, and the sky island and glide cost the bots a third of before.
+  Same matches (all fingerprints equal). Shared waypoint grid with exact ring search
+  (`src/bot/waypointGrid.ts`), rays skip grid cells they pass high above (`grid.top`),
+  overlooks and first sights worked out during the start card and countdown
+  (`src/game/botWarmup.ts`). `npm run startperf` (built game in Chrome: frames and long tasks
+  from the load on) and `npm run royalestart` (sim ms per tick in a Battle Royale's first 50 s).
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
@@ -146,6 +155,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   rides in `InputCmd.buttons` bits 12-14 (recordable); online clients now mask everything
   above bit 8 (F, X, V made a command the server refused). No new sounds for a refused key:
   `src/audio` belongs to another session at the moment.
+
+- **Start stutter (2026-11-15):** only work that gives the same answers moved or got faster:
+  the bots' tables are deterministic whenever they are filled, so the warm-up during the
+  start card changes nothing in the match (`royalestart` fingerprints with and without it).
+  Skipping the bots' thinking while they glide would have been cheaper still, but changes
+  matches; not done. The warm-up runs only while a start flow holds (3 ms per frame); test
+  mode without `flow=1` starts cold as before. The Fight click's 50-65 ms (creating the
+  AudioContext and the room reverb in `src/audio/engine.ts`) is left to the audio session
+  (note in the shared notes folder).
 
 - **Bots tougher (2026-11-14):** the Battle Royale talent alone did not decide who lasted
   (talent-placement rank correlation 0.03 over 12 hard matches, 0.12 even with double spread;
@@ -321,6 +339,12 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - A supply key held while another item key is pressed: the first in order wins (5 before 6),
   the second press is not seen until the first is let go.
 
+- Start stutter: the first click on Fight still gives one frame of 50-65 ms on a first visit
+  (audio setup, see Decisions). Headless Chrome on this machine sometimes paces frames at
+  24 FPS (41.7 ms) for whole runs, old and new code alike: `startperf` counts frames over
+  50 ms for that reason. The machine was busy (another checkout's dev server, TeamViewer):
+  compare only runs taken side by side.
+
 - BR map milestone: building the island takes about 130-180 ms instead of 30 ms (cover pass
   with its walk checks; first visit in `gpuperf` 4.9-6.5 s, same range as before). The Skyfield
   runway and the beach strip by the water stay the most open ground (beach 41 % with cover
@@ -464,15 +488,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 ## Next step
 
 - Merged into `main` (2026-11-15): bots tougher, sharp island loop and map pictures, subtler
-  slide and 3D audio, one key per Battle Royale supply. check 774, build and e2e green (the two
-  `onlineMenu` tests that fail only in a batch pass alone). Deploy from the main checkout with
-  `npm.cmd run deploy -- recoil` (client and server together: the bots run on the server
-  online). Then the user plays: Battle Royale on Medium/Hard/Insane (bots, heal retreat, last
-  fights), 5-8 and X/V for supplies, headphones for enemy direction and distance (`?sounds=1`
-  rows "Slides in a run" and "Other players in 3D"), the menu loop and map cards.
-- Start stutter (branch `claude/start-stutter-3fb4a2`): measured (Battle Royale: the bots,
-  first tick 78 ms, every 10th tick 10-25 ms on the sky island and in the glide), the plan waits
-  for the user's OK; merge into `main` when done.
+  slide and 3D audio, one key per Battle Royale supply, no stutter at the start of a Battle
+  Royale. check, build and e2e green (the two `onlineMenu` tests that fail only in a batch
+  pass alone). Deploy from the main checkout with `npm.cmd run deploy -- recoil` (client and
+  server together: the bots run on the server online). Then the user plays: Battle Royale on
+  Medium/Hard/Insane (bots, heal retreat, last fights, the start after Fight), 5-8 and X/V for
+  supplies, headphones for enemy direction and distance (`?sounds=1` rows "Slides in a run"
+  and "Other players in 3D"), the menu loop and map cards.
 - All branches are merged into `main` (2026-11-14) and the main checkout is on `main`: deploy
   with `npm.cmd run deploy -- recoil` from there (island fingerprint changed: client and server
   go together, which deploy does). Then the user plays the new cover, start spots and HUD and

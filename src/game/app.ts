@@ -72,10 +72,14 @@ import {
 } from '../input/fullscreen';
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 import { activeStyle } from '../render/style';
+import { BotWarmup } from './botWarmup';
 
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
 const FOG_FAR = 140;
+/** ms per frame the bots' warm-up may take while the start card and countdown show. */
+const WARMUP_MS = 3;
+
 /** Field of view while fully aimed, as a share of the normal one, by `WeaponId` (M16). */
 const ADS_ZOOM = [0.82, 0.3, 0.8];
 /** Render-side smoothing of aiming and of the view kick (s): sim values step at 60 Hz. */
@@ -457,6 +461,8 @@ export function startApp(
     };
   }
   const flow = duelFlow ?? brawlFlow ?? tdmFlow;
+  // The bots' first questions, worked out while the start card and the countdown show.
+  const botWarmup = flow ? new BotWarmup(session.world) : null;
   if (brawlFlow) {
     modes.onBrawlScore = (killer, victim, reason) => {
       if (killer === 0 && reason === 'kill') brawlFlow.stats.kills++;
@@ -881,7 +887,7 @@ export function startApp(
       for (let i = 0; i < ticks; i++) {
         stepAndRecord(heldInput ?? sampler.sample());
       }
-    }
+    } else if (flow?.holding) botWarmup?.step(WARMUP_MS);
     const p = session.player;
     const speed = Math.sqrt(p.vel.x * p.vel.x + p.vel.z * p.vel.z);
     const targetEye = p.crouched ? config.body.crouchEyeHeight : config.body.eyeHeight;

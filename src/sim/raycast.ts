@@ -8,6 +8,8 @@ export const rayHit = { hit: false, t: 0, nx: 0, ny: 0, nz: 0, entity: -1, box: 
 
 /** m of slack when deciding that the rest of the ray's cells are behind the nearest hit. */
 const WALK_SLACK = 0.02;
+/** m the ray must pass above a cell's highest box before that cell's boxes are skipped. */
+const TOP_SLACK = 0.01;
 
 // Scratch for one slab test.
 const slab = { t: 0, axis: -1, sign: 0 };
@@ -103,7 +105,9 @@ const walk = { tx: 0, tz: 0, x: 0, z: 0 };
  * The ray through the grid, cell by cell from its origin, testing each cell's boxes once.
  * The loop over all boxes kept the last of several boxes hit at the same distance; here the
  * order differs, so that rule is spelled out: nearer wins, and at equal distance the higher
- * index. It stops once the next cell starts beyond the nearest hit.
+ * index. It stops once the next cell starts beyond the nearest hit. A cell the ray crosses
+ * above its highest box is skipped: a box hit there would be hit inside another cell it sits
+ * in (where the ray is low enough), so the nearest hit stays the same.
  */
 function walkGrid(
   g: BoxGrid,
@@ -112,7 +116,7 @@ function walkGrid(
   boxes: readonly Box[],
   maxT: number,
 ): void {
-  const { cell, nx, nz, start, items, stamp } = g;
+  const { cell, nx, nz, start, items, stamp, top } = g;
   const maxX = g.minX + nx * cell;
   const maxZ = g.minZ + nz * cell;
   // Where the ray is inside the grid's rectangle: t0 .. t1.
@@ -147,10 +151,13 @@ function walkGrid(
   walk.tx = d.x === 0 ? Infinity : (g.minX + (cx + (d.x > 0 ? 1 : 0)) * cell - o.x) / d.x;
   walk.tz = d.z === 0 ? Infinity : (g.minZ + (cz + (d.z > 0 ? 1 : 0)) * cell - o.z) / d.z;
   const id = ++g.query;
-  let enter: number;
+  let enter = t0;
   for (;;) {
     const c = cz * nx + cx;
-    const end = start[c + 1] as number;
+    // The ray's lowest point while in this cell (borders known to float precision).
+    const exit = walk.tx < walk.tz ? walk.tx : walk.tz;
+    const low = o.y + d.y * (d.y < 0 ? exit + WALK_SLACK : enter - WALK_SLACK);
+    const end = low > (top[c] as number) + TOP_SLACK ? 0 : (start[c + 1] as number);
     for (let k = start[c] as number; k < end; k++) {
       const i = items[k] as number;
       if (stamp[i] === id) continue;

@@ -2,13 +2,12 @@ import type { GameConfig } from '../sim/config';
 import { raycastLevel } from '../sim/raycast';
 import type { Box, Vec3, Waypoint } from '../sim/types';
 import type { Prng } from '../sim/prng';
+import { floorDist, gridOf, type WaypointGrid } from './waypointGrid';
 
 /** Horizontal distance at which a waypoint counts as reached. */
 const REACHED = 1.2;
 /** Extra cost (m) for a waypoint the threat can see: flank routes avoid open ground. */
 const EXPOSED_COST = 14;
-/** m of flat distance one meter of height counts as, when finding the nearest waypoint. */
-const FLOOR_WEIGHT = 3;
 /** m under a waypoint at which it counts as on another floor. */
 const FLOOR_GAP = 1.5;
 /** Ticks under a waypoint before the path is planned again. */
@@ -22,8 +21,6 @@ const START_TRIES = 6;
  * planned with a heap. Arenas stay below it and work exactly as before.
  */
 const BIG_GRAPH = 512;
-/** m per bucket of a big graph's waypoints (for the nearest one to a point). */
-const NEAR_BUCKET = 24;
 /** m around a waypoint that count for its overlook on a big graph. */
 const OVERLOOK_REACH = 60;
 
@@ -34,10 +31,13 @@ function flatDist(a: Readonly<Vec3>, b: Readonly<Vec3>): number {
 const from = { x: 0, y: 0, z: 0 };
 const dir = { x: 0, y: 0, z: 0 };
 
-/** Which waypoints see each other, per waypoint list (with the boxes and eye height it was made for). */
+/**
+ * Which waypoints see each other, per waypoint list (with the boxes and eye height it was made
+ * for); on a big graph also each waypoint's overlook once asked (NaN until then).
+ */
 const seesCache = new WeakMap<
   readonly Waypoint[],
-  { boxes: readonly Box[]; eye: number; sees: Uint8Array }
+  { boxes: readonly Box[]; eye: number; sees: Uint8Array; overlook: Float64Array }
 >();
 
 /**
@@ -58,11 +58,15 @@ export class Navigator {
   private readonly dist: Float64Array;
   private readonly prev: Int32Array;
   private readonly done: Uint8Array;
+  /** Scratch: each waypoint's distance from where a walk starts. */
+  private readonly span: Float64Array;
+  /** Big graph: each waypoint's overlook once known (shared by the bots of a match). */
+  private readonly overlooks: Float64Array;
   /** Big graph: `sees` holds 0 unknown, 1 hidden, 2 visible, filled on demand. */
   private readonly lazy: boolean;
   private readonly eye: number;
-  /** Big graph: waypoint indices by bucket. */
-  private readonly near: Map<number, number[]> | null = null;
+  /** Big graph: waypoint buckets for the nearest one (shared by the bots of a match). */
+  private readonly grid: WaypointGrid | null = null;
   private heapKey = new Float64Array(0);
   private heapNode = new Int32Array(0);
 
@@ -76,31 +80,21 @@ export class Navigator {
     const eye = config?.body.eyeHeight ?? 1.6;
     this.eye = eye;
     this.lazy = n > BIG_GRAPH;
-    if (this.lazy) {
-      this.near = new Map();
-      for (let i = 0; i < n; i++) {
-        const q = (waypoints[i] as Waypoint).pos;
-        const k = Math.floor(q.z / NEAR_BUCKET) * 4096 + Math.floor(q.x / NEAR_BUCKET);
-        const list = this.near.get(k);
-        if (list) list.push(i);
-        else this.near.set(k, [i]);
-      }
-    }
-    // Every bot of a match asks for the same table: computed once, never written again.
-    const known = seesCache.get(waypoints);
-    if (known && known.boxes === boxes && known.eye === eye) {
-      this.sees = known.sees;
-      this.mul = new Float64Array(n).fill(1);
-      this.dist = new Float64Array(n);
-      this.prev = new Int32Array(n);
-      this.done = new Uint8Array(n);
-      return;
-    }
-    this.sees = new Uint8Array(n * n).fill(this.lazy ? 0 : 1);
+    if (this.lazy) this.grid = gridOf(waypoints);
     this.mul = new Float64Array(n).fill(1);
     this.dist = new Float64Array(n);
     this.prev = new Int32Array(n);
     this.done = new Uint8Array(n);
+    this.span = new Float64Array(this.lazy ? 0 : n);
+    // Every bot of a match asks for the same table: computed once, never written again.
+    const known = seesCache.get(waypoints);
+    if (known && known.boxes === boxes && known.eye === eye) {
+      this.sees = known.sees;
+      this.overlooks = known.overlook;
+      return;
+    }
+    this.sees = new Uint8Array(n * n).fill(this.lazy ? 0 : 1);
+    this.overlooks = new Float64Array(this.lazy ? n : 0).fill(NaN);
     for (let i = 0; i < (this.lazy ? 0 : n); i++) {
       for (let j = i + 1; j < n; j++) {
         const v = this.sight(i, j) ? 1 : 0;
@@ -108,7 +102,7 @@ export class Navigator {
         this.sees[j * n + i] = v;
       }
     }
-    seesCache.set(waypoints, { boxes, eye, sees: this.sees });
+    seesCache.set(waypoints, { boxes, eye, sees: this.sees, overlook: this.overlooks });
   }
 
   /** Nothing stands between the eyes of a body at waypoint `i` and the foot of waypoint `j`. */
@@ -145,17 +139,39 @@ export class Navigator {
   overlook(i: number): number {
     let n = 0;
     if (this.lazy) {
-      // On a big map: of the waypoints around it (nobody overlooks an island).
-      let near = 0;
-      for (let j = 0; j < this.n; j++) {
-        if (flatDist(this.pos(i), this.pos(j)) > OVERLOOK_REACH) continue;
-        near++;
-        if (this.canSee(i, j)) n++;
-      }
-      return near > 0 ? n / near : 0;
+      // On a big map: of the waypoints around it (nobody overlooks an island). The same for
+      // every bot and every time: worked out once (sight is cast the same whoever asks).
+      const known = this.overlooks[i] as number;
+      if (!Number.isNaN(known)) return known;
+      const grid = this.grid as WaypointGrid;
+      const near = grid.around(i, OVERLOOK_REACH);
+      const found = grid.aroundFound();
+      for (let k = 0; k < near; k++) if (this.canSee(i, found[k] as number)) n++;
+      const share = near > 0 ? n / near : 0;
+      this.overlooks[i] = share;
+      return share;
     }
     for (let j = 0; j < this.n; j++) n += this.sees[i * this.n + j] as number;
     return n / this.n;
+  }
+
+  /**
+   * Big graph: works out the overlook of waypoints `from` .. `from + count - 1` ahead, while
+   * nothing else runs (start-stutter fix: every bot asking for a dozen at once made the first
+   * tick of a Battle Royale take 50-80 ms). Returns the next one to do, `count` once all are
+   * done. The answers are the same whenever they are worked out. Small graphs know all.
+   */
+  prepareOverlooks(from: number, count: number): number {
+    if (!this.lazy) return this.n;
+    const end = Math.min(this.n, from + count);
+    for (let i = from; i < end; i++) this.overlook(i);
+    return end;
+  }
+
+  /** Big graph: all sight from waypoint `i` ahead (what a bot looking around there asks). */
+  prepareSight(i: number): void {
+    if (!this.lazy) return;
+    for (let j = 0; j < this.n; j++) this.canSee(i, j);
   }
 
   /** Do waypoints `a` and `b` see each other (eye height)? */
@@ -180,35 +196,13 @@ export class Navigator {
   }
 
   nearest(p: Readonly<Vec3>): number {
+    if (this.grid) return this.grid.nearest(p);
     let best = 0;
     let bestDist = Infinity;
-    if (this.near) {
-      // Big graph: the waypoints of the 3 x 3 buckets around the point. One of them within
-      // a bucket's width is the nearest of all (the others are further away on the flat).
-      const bx = Math.floor(p.x / NEAR_BUCKET);
-      const bz = Math.floor(p.z / NEAR_BUCKET);
-      for (let dz = -1; dz <= 1; dz++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const list = this.near.get((bz + dz) * 4096 + bx + dx);
-          if (!list) continue;
-          for (let k = 0; k < list.length; k++) {
-            const i = list[k] as number;
-            const wp = (this.waypoints[i] as Waypoint).pos;
-            const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
-            if (d < bestDist) {
-              bestDist = d;
-              best = i;
-            }
-          }
-        }
-      }
-      if (bestDist <= NEAR_BUCKET) return best;
-      bestDist = Infinity;
-    }
     for (let i = 0; i < this.n; i++) {
       const wp = (this.waypoints[i] as Waypoint).pos;
       // Another floor is far away, even straight overhead.
-      const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
+      const d = floorDist(wp, p);
       if (d < bestDist) {
         bestDist = d;
         best = i;
@@ -224,15 +218,25 @@ export class Navigator {
   private startNode(p: Readonly<Vec3>): number {
     let after = -1;
     let first = 0;
+    const grid = this.grid;
+    // Small graph: each distance measured once, not once per try. A big one asks its grid.
+    const span = this.span;
+    if (!grid) {
+      for (let i = 0; i < this.n; i++) span[i] = floorDist((this.waypoints[i] as Waypoint).pos, p);
+    }
     for (let tries = 0; tries < START_TRIES; tries++) {
       let best = -1;
       let bestDist = Infinity;
-      for (let i = 0; i < this.n; i++) {
-        const wp = (this.waypoints[i] as Waypoint).pos;
-        const d = flatDist(wp, p) + Math.abs(wp.y - p.y) * FLOOR_WEIGHT;
-        if (d > after && d < bestDist) {
-          bestDist = d;
-          best = i;
+      if (grid) {
+        best = grid.nearestBeyond(p, after);
+        bestDist = grid.lastDist;
+      } else {
+        for (let i = 0; i < this.n; i++) {
+          const d = span[i] as number;
+          if (d > after && d < bestDist) {
+            bestDist = d;
+            best = i;
+          }
         }
       }
       if (best < 0) break;
