@@ -109,7 +109,7 @@ export function weaponsHtml(v: WeaponsView, d: LockerData, stage: GunStage): str
         : own
           ? ''
           : s.source === 'contract'
-            ? `${LOCK_ICON} Contract`
+            ? `${LOCK_ICON} ${t('Contract')}`
             : LOCK_ICON;
       return `<button class="${cls}" data-skin="${s.id}" title="${t(s.name)}">${thumbHtml(stage, s, gun)}<b>${t(s.name)}</b><small>${note}</small></button>`;
     })

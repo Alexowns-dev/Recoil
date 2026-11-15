@@ -337,7 +337,7 @@ export function startMainMenu(root: HTMLElement): void {
     island.set(mode === 'royale');
     infoEl.innerHTML = `
       <div class="arena-name">${a.name}</div>
-      <p>${a.blurb}</p>`;
+      <p>${t(a.blurb)}</p>`;
     infoEl.classList.remove('enter');
     void infoEl.offsetWidth;
     infoEl.classList.add('enter');

@@ -17,8 +17,7 @@ function stored(): LangChoice {
 }
 
 function browserLang(): Lang {
-  const list =
-    typeof window === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
+  const list = typeof window === 'undefined' ? [] : (navigator.languages ?? [navigator.language]);
   return list.some((l) => /^de\b/i.test(l ?? '')) ? 'de' : 'en';
 }
 

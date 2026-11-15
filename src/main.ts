@@ -26,6 +26,7 @@ import { roomLevel } from './net/client/roomLevel';
 import type { LevelDef } from './sim/types';
 import { loadClip } from './game/clipStore';
 import type { LoadedClip } from './game/clipViewer';
+import { t } from './i18n/i18n';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('#app element missing');
@@ -55,7 +56,7 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
   }
   const quality = QUALITY[pickQuality(loadSettings().quality, isTestMode())];
   const texel = quality.lightTexel;
-  bootProgress(0.2, 'Loading map');
+  bootProgress(0.2, t('Loading map'));
   // Surfaces and light at the same time, each off the main thread.
   const surfaces = Promise.all([
     prepareSurfaces(quality.textureSize, level.theme ?? 'noon'),
@@ -66,15 +67,15 @@ async function play(level: LevelDef, clip: LoadedClip | null = null): Promise<vo
   ]).then(() => bootProgress(0.6));
   const light = level.chunk
     ? prebakeChunks(level, texel, (share) =>
-        bootProgress(0.3 + share * 0.45, 'Baking light (first time only)'),
+        bootProgress(0.3 + share * 0.45, t('Baking light (first time only)')),
       )
     : restoreBake(level, texel).then(async (had) => {
         if (had) return;
-        bootProgress(0.3, 'Baking light (first time only)');
+        bootProgress(0.3, t('Baking light (first time only)'));
         await prebakeLevel(level, texel);
       });
   await Promise.all([surfaces, light]);
-  bootProgress(0.8, 'Building scene');
+  bootProgress(0.8, t('Building scene'));
   // One frame for the bar to show its state before the build blocks.
   // (A hidden tab runs no frames: the timeout keeps it from waiting forever.)
   await new Promise((resolve) => {
@@ -113,8 +114,8 @@ if (params.get('lookdev')) {
         bootDone();
         new OnlineHud(root).setStatus({
           kind: 'error',
-          title: 'Unable to join this duel',
-          detail: error instanceof Error ? error.message : 'Unable to join the room.',
+          title: t('Unable to join this duel'),
+          detail: error instanceof Error ? error.message : t('Unable to join the room.'),
         });
       });
 } else if (levelParam === null && !isTestMode()) {

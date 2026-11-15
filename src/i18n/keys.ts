@@ -9,6 +9,7 @@ import { CROSSHAIR_STYLES } from '../ui/crosshair';
 import { TIER_NAMES } from '../game/modes/royaleLoot';
 import { SUPPLY_NAMES } from '../game/modes/royaleSupplies';
 import { TEAM_NAMES } from '../ui/tdmHud';
+import { ARENAS, ROYALE_INFO } from '../levels/arenas';
 
 /** Node only (tests and tools): every English text the game shows through `t()`. */
 
@@ -62,6 +63,7 @@ export function dataKeys(): Set<string> {
   for (const v of Object.values(QUALITY_LABELS)) keys.add(v);
   for (const [, label] of CROSSHAIR_STYLES) keys.add(label);
   for (const v of [...TIER_NAMES, ...SUPPLY_NAMES, ...TEAM_NAMES]) keys.add(v);
+  for (const a of [...ARENAS, ROYALE_INFO]) keys.add(a.blurb);
   for (const k of DATA_TEXTS) keys.add(k);
   return keys;
 }
