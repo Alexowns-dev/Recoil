@@ -40,6 +40,7 @@ import { xpBadgeHtml } from './xpLine';
 import { BOLT_ICON } from './icons';
 import { loadWallet } from '../game/economy/wallet';
 import { welcome } from '../game/economy/rewards';
+import { t } from '../i18n/i18n';
 
 const NAMES: Record<string, string> = {
   playground: 'Playground',
@@ -167,35 +168,35 @@ export function startMainMenu(root: HTMLElement): void {
     <div class="mm-fade"></div>
     <div class="mm-shade"></div>
     <header class="mm-top">
-      <div class="mm-brand"><b>RECOIL</b><small>Every shot moves you.</small></div>
+      <div class="mm-brand"><b>RECOIL</b><small>${t('Every shot moves you.')}</small></div>
       <nav class="mm-nav">
-        <button class="mm-tab active" data-click="play-tab" aria-current="page">Play</button>
-        <button class="mm-tab" data-click="locker">Locker</button>
-        <button class="mm-tab" data-click="clips">Clips</button>
-        ${onlineEnabled() ? '<button class="mm-tab" data-click="friends">Friends<span class="friends-count" hidden></span></button>' : ''}
-        <button class="mm-tab" data-click="guide">How to play${guideSeen() ? '' : ' <span class="new-badge">new</span>'}</button>
-        <button class="mm-tab" data-click="settings">Settings</button>
+        <button class="mm-tab active" data-click="play-tab" aria-current="page">${t('Play')}</button>
+        <button class="mm-tab" data-click="locker">${t('Locker')}</button>
+        <button class="mm-tab" data-click="clips">${t('Clips')}</button>
+        ${onlineEnabled() ? `<button class="mm-tab" data-click="friends">${t('Friends')}<span class="friends-count" hidden></span></button>` : ''}
+        <button class="mm-tab" data-click="guide">${t('How to play')}${guideSeen() ? '' : ` <span class="new-badge">${t('new')}</span>`}</button>
+        <button class="mm-tab" data-click="settings">${t('Settings')}</button>
       </nav>
-      <div class="mm-player"><button class="mm-bolts" data-click="bolts" title="Bolts: earned in matches and contracts, spent in the locker's daily shop">${boltsChipHtml()}</button><button class="mm-profile" data-click="profile" title="Profile">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
+      <div class="mm-player"><button class="mm-bolts" data-click="bolts" title="${t("Bolts: earned in matches and contracts, spent in the locker's daily shop")}">${boltsChipHtml()}</button><button class="mm-profile" data-click="profile" title="${t('Profile')}">${profileChipHtml()}${xpBadgeHtml()}</button><span class="mm-version">${VERSION}</span></div>
     </header>
     <aside class="mm-lobby">
-      <section class="lobby-card mode-bar" aria-label="Game mode">
-        <small>Game mode</small>
-        <div class="mode-switch" role="group" aria-label="Game mode">${modeSwitch()}</div>
+      <section class="lobby-card mode-bar" aria-label="${t('Game mode')}">
+        <small>${t('Game mode')}</small>
+        <div class="mode-switch" role="group" aria-label="${t('Game mode')}">${modeSwitch()}</div>
         <span class="lobby-mode-text"></span>
       </section>
         <div class="lobby-fight" data-view="fight">
           <button class="lobby-card map-pick" data-click="pick-map">
             <img class="lobby-map-img" alt="">
-            <small>Map</small><b class="lobby-map"></b><span class="lobby-map-text"></span><i>Change</i>
+            <small>${t('Map')}</small><b class="lobby-map"></b><span class="lobby-map-text"></span><i>${t('Change')}</i>
           </button>
-          <h3>Bot difficulty</h3>
+          <h3>${t('Bot difficulty')}</h3>
           <div class="segmented bot-levels">${BOT_LEVELS.map(
             (l) =>
               `<button class="seg-button${l === 'insane' ? ' insane' : ''}" data-bot="${l}">${title(l)}</button>`,
           ).join('')}</div>
           <button class="menu-button primary play-button" data-click="play">
-            <span class="play-main">Play</span><small class="play-sub"></small>
+            <span class="play-main">${t('Play')}</span><small class="play-sub"></small>
             <kbd class="play-key" aria-hidden="true">Enter</kbd>
           </button>
           ${onlineEnabled() ? ONLINE_ROW : ''}
@@ -206,7 +207,7 @@ export function startMainMenu(root: HTMLElement): void {
     ${legalLinksHtml('mm-legal')}
     <div class="mm-picker" data-picker="map" hidden>
       <div class="picker-panel wide">
-        <header><h2>Choose a map</h2><button class="picker-close" data-click="close-picker" aria-label="Close">×</button></header>
+        <header><h2>${t('Choose a map')}</h2><button class="picker-close" data-click="close-picker" aria-label="${t('Close')}">×</button></header>
         <div class="picker-grid maps arena-cards">${arenaCards(thumbs)}</div>
       </div>
     </div>`;
@@ -260,26 +261,26 @@ export function startMainMenu(root: HTMLElement): void {
     const brawl = mode === 'brawl';
     const tdm = mode === 'tdm';
     const royaleMode = mode === 'royale';
-    const where = pickRandom ? 'Random arena' : a.name;
+    const where = pickRandom ? t('Random arena') : a.name;
     const times = ARENA_ROUND_SECONDS[a.level.id];
     const duration = royaleMode
-      ? 'about 5 min'
+      ? t('about 5 min')
       : pickRandom
-        ? 'time by arena'
+        ? t('time by arena')
         : `${(times?.[fightOf(mode)] ?? 60) / 60} min`;
     const card = MODE_CARDS.find((m) => m.mode === mode);
     swapText(
       q('.lobby-mode-text'),
       // Battle Royale: one short line (v4 M37 playtest: a word broke onto a second line).
       royaleMode
-        ? `Last one of ${a.brawlBots + 1} standing · ${duration}`
+        ? `${t('Last one of {n} standing', { n: a.brawlBots + 1 })} · ${duration}`
         : `${card?.text ?? ''}${mode === 'practice' ? '' : ` · ${duration}`}`,
     );
     swapText(q('.lobby-map'), where);
     const [w, d] = royaleMode ? [650, 650] : footprint(a.level);
     swapText(
       q('.lobby-map-text'),
-      pickRandom ? 'A different arena each time' : `${a.size} · ${w}×${d} m · ${a.mood}`,
+      pickRandom ? t('A different arena each time') : `${t(a.size)} · ${w}×${d} m · ${t(a.mood)}`,
     );
     const img = q<HTMLImageElement>('.lobby-map-img');
     img.hidden = pickRandom;
@@ -292,17 +293,17 @@ export function startMainMenu(root: HTMLElement): void {
     }
     swapText(
       playMain,
-      royaleMode ? 'Drop in' : brawl ? 'Play Brawl' : tdm ? 'Play TDM' : 'Play Duel',
+      royaleMode ? t('Drop in') : brawl ? t('Play Brawl') : tdm ? t('Play TDM') : t('Play Duel'),
     );
     swapText(
       playSub,
       royaleMode
-        ? `${where} · ${a.brawlBots + 1} players · ${title(bot)} bots`
+        ? `${where} · ${t('{n} players', { n: a.brawlBots + 1 })} · ${t('{level} bots', { level: title(bot) })}`
         : brawl
-          ? `${where} · ${pickRandom ? 'bots by arena' : `you + ${a.brawlBots} bots`} · first to ${kills}`
+          ? `${where} · ${pickRandom ? t('bots by arena') : t('you + {n} bots', { n: a.brawlBots })} · ${t('first to {n}', { n: kills })}`
           : tdm
-            ? `${where} · ${pickRandom ? 'teams by arena' : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${title(bot)} bots · first to ${defaultConfig.rules.tdmKills}`
-            : `${where} · 1 vs 1 · ${title(bot)} bot`,
+            ? `${where} · ${pickRandom ? t('teams by arena') : `${a.tdmTeamSize ?? 4} vs ${a.tdmTeamSize ?? 4}`} · ${t('{level} bots', { level: title(bot) })} · ${t('first to {n}', { n: defaultConfig.rules.tdmKills })}`
+            : `${where} · 1 vs 1 · ${t('{level} bot', { level: title(bot) })}`,
     );
     const color = card?.color ?? '#ffc94a';
     menu.style.setProperty('--mode', color);

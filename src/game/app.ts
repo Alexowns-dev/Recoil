@@ -78,6 +78,7 @@ import {
 import { installTestHook, isTestMode, testHookEnabled, type KickflipTestHook } from './testHook';
 import { activeStyle } from '../render/style';
 import { BotWarmup } from './botWarmup';
+import { t } from '../i18n/i18n';
 
 const MAX_TICKS_PER_FRAME = 5;
 const FOG_NEAR = 40;
@@ -121,8 +122,9 @@ function botLabel(level: string): string {
   return level.charAt(0).toUpperCase() + level.slice(1);
 }
 
-const MOVE_TIP =
-  'Tip: jump and shoot the floor to fly higher; shoot behind you mid-air to dash forward.';
+const MOVE_TIP = t(
+  'Tip: jump and shoot the floor to fly higher; shoot behind you mid-air to dash forward.',
+);
 
 export function startApp(
   root: HTMLElement,
@@ -271,7 +273,9 @@ export function startApp(
   // can listen to the shots too.
   const muzzle = new Vector3();
   const nameOf = (e: number): string =>
-    e === 0 ? loadProfile().name : (modes.brawlNames?.name(e) ?? (online ? 'Opponent' : 'Bot'));
+    e === 0
+      ? loadProfile().name
+      : (modes.brawlNames?.name(e) ?? (online ? t('Opponent') : t('Bot')));
   const colorOf = (e: number): string =>
     e === 0 ? activeStyle().accent : (modes.brawlNames?.color(e) ?? activeStyle().opponentText);
   // Death and respawn (v3 M29 playtest): the view falls, a card names who got you, the
@@ -297,7 +301,7 @@ export function startApp(
       const by = event.other;
       const k = by >= 0 && by !== 0 ? session.world.entities[by] : undefined;
       killer = k
-        ? { name: nameOf(by), color: colorOf(by), weapon: GUN_NAMES[k.weapon] ?? '', hp: k.hp }
+        ? { name: nameOf(by), color: colorOf(by), weapon: t(GUN_NAMES[k.weapon] ?? ''), hp: k.hp }
         : null;
     };
   }
@@ -325,9 +329,9 @@ export function startApp(
           color: colorOf,
           detail: (e) =>
             e === 0
-              ? `Level ${levelFor(loadProfile().xp).level}`
+              ? t('Level {n}', { n: levelFor(loadProfile().xp).level })
               : online
-                ? 'Online'
+                ? t('Online')
                 : `${botLabel(parseBotLevel(botParam))} bot`,
         },
         ownReplayShot,
@@ -413,14 +417,14 @@ export function startApp(
   const brawlFlow =
     modes.brawl && modes.brawlNames && flowWanted
       ? new BrawlFlow(root, {
-          subtitle: `${levelName(level)} · vs ${modes.brawl.botCount} ${botLabel(parseBotLevel(botParam))} bots`,
+          subtitle: `${levelName(level)} · ${t('vs {n} {level} bots', { n: modes.brawl.botCount, level: botLabel(parseBotLevel(botParam)) })}`,
           ...(modes.royale
             ? {
-                title: 'Battle Royale',
+                title: t('Battle Royale'),
                 // The tips card from the loading screen stays up until the fight starts.
                 introHtml: () => {
                   if (!tipsWanted()) {
-                    return '<p class="flow-intro">Drop from the sky island, loot, outlast the zone. One life: be the last one standing.</p>';
+                    return `<p class="flow-intro">${t('Drop from the sky island, loot, outlast the zone. One life: be the last one standing.')}</p>`;
                   }
                   watchTipsBox();
                   return tipsHtml(royaleTips(settings.bindings, config.rules));
@@ -443,7 +447,7 @@ export function startApp(
   const duelFlow =
     modes.duel && !online && flowWanted
       ? new DuelFlow(root, {
-          subtitle: `${levelName(level)} · vs ${botLabel(parseBotLevel(botParam))} bot`,
+          subtitle: `${levelName(level)} · ${t('vs {level} bot', { level: botLabel(parseBotLevel(botParam)) })}`,
           gunKeys: () =>
             (['weapon1', 'weapon2', 'weapon3', 'weapon4'] as const).map((a) =>
               keyLabel(settings.bindings[a][0] ?? ''),
@@ -462,7 +466,7 @@ export function startApp(
   const tdmFlow =
     modes.tdm && modes.brawlNames && flowWanted
       ? new TdmFlow(root, {
-          subtitle: `${levelName(level)} · ${modes.tdm.teamSize} vs ${modes.tdm.teamSize} · ${botLabel(parseBotLevel(botParam))} bots`,
+          subtitle: `${levelName(level)} · ${modes.tdm.teamSize} vs ${modes.tdm.teamSize} · ${t('{level} bots', { level: botLabel(parseBotLevel(botParam)) })}`,
           teamSize: modes.tdm.teamSize,
           kills: config.rules.tdmKills,
           minutes: Math.round(config.rules.tdmDuration / 60),
@@ -578,13 +582,13 @@ export function startApp(
   const pauseMenu = new PauseMenu(
     root,
     online
-      ? `Online duel · ${levelName(level)}`
+      ? `${t('Online duel')} · ${levelName(level)}`
       : modes.royale
-        ? `Battle Royale · ${levelName(level)}`
+        ? `${t('Battle Royale')} · ${levelName(level)}`
         : modes.brawl
-          ? `Brawl · ${levelName(level)}`
+          ? `${t('Brawl')} · ${levelName(level)}`
           : modes.tdm
-            ? `Team Deathmatch · ${levelName(level)}`
+            ? `${t('Team Deathmatch')} · ${levelName(level)}`
             : levelName(level),
     {
       resume: () => {
@@ -619,7 +623,7 @@ export function startApp(
       },
     },
     online
-      ? { restartLabel: 'Rematch (after the round)', showTuning: false, hint: MOVE_TIP }
+      ? { restartLabel: t('Rematch (after the round)'), showTuning: false, hint: MOVE_TIP }
       : level.aim
         ? {}
         : { hint: MOVE_TIP },

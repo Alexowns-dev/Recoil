@@ -14,6 +14,7 @@ import type { Hud } from '../ui/hud';
 import { OnlineHud } from '../ui/onlineHud';
 import type { ModeSetup } from './modeSetup';
 import { noteMatch } from './economy/rewards';
+import { t } from '../i18n/i18n';
 
 const PING_EVERY_MS = 500;
 const BOT_ROOMS: Record<string, BotLevel> = {
@@ -56,8 +57,14 @@ export function createOnlineSetup(
   if (pipe) window.setInterval(() => pipe.pump(), 2);
   const net = new NetClient((msg) => (pipe ? pipe.send(msg) : sendNow(msg)), now, level);
   const onlineHud = new OnlineHud(root);
-  if (lag) onlineHud.pingNote = ` (simulated +${lag.lagMs}±${lag.jitterMs} each way)`;
-  const duelHud = new DuelHud(root, botLevel ? `BOT · ${botLevel.toUpperCase()}` : 'OPPONENT');
+  if (lag)
+    onlineHud.pingNote = ` ${t('(simulated +{a}±{b} each way)', { a: lag.lagMs, b: lag.jitterMs })}`;
+  const duelHud = new DuelHud(
+    root,
+    botLevel
+      ? `${t('BOT')} · ${t(botLevel.charAt(0).toUpperCase() + botLevel.slice(1)).toUpperCase()}`
+      : t('OPPONENT'),
+  );
   const bar = new EnemyBar(root);
   const oppPos = vec3();
   const idle: InputCmd = { tick: 0, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, buttons: 0 };
@@ -69,8 +76,8 @@ export function createOnlineSetup(
   root.classList.add('duel-mode');
   onlineHud.setStatus({
     kind: 'connecting',
-    title: 'Connecting…',
-    detail: 'Opening your private duel. This should only take a moment.',
+    title: t('Connecting…'),
+    detail: t('Opening your private duel. This should only take a moment.'),
   });
 
   const socket = new WebSocket(gameServerUrl());
@@ -78,15 +85,15 @@ export function createOnlineSetup(
   let transportClosed = false;
   let specificError = false;
   const unavailableDetail = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-    ? 'Could not reach the game server. Start it with npm.cmd run server, then try again.'
-    : 'Could not reach the game server. It may be offline. Please try again in a moment.';
+    ? t('Could not reach the game server. Start it with npm.cmd run server, then try again.')
+    : t('Could not reach the game server. It may be offline. Please try again in a moment.');
   const connectTimer = window.setTimeout(() => {
     if (welcomed || specificError) return;
     specificError = true;
     onlineHud.setStatus({
       kind: 'unreachable',
-      title: 'Server not responding',
-      detail: 'The game server did not respond. Try again in a moment.',
+      title: t('Server not responding'),
+      detail: t('The game server did not respond. Try again in a moment.'),
     });
     socket.close();
   }, 10000);
@@ -108,9 +115,9 @@ export function createOnlineSetup(
     if (specificError) return;
     onlineHud.setStatus({
       kind: welcomed ? 'disconnected' : 'unreachable',
-      title: welcomed ? 'Connection lost' : 'Server unavailable',
+      title: welcomed ? t('Connection lost') : t('Server unavailable'),
       detail: welcomed
-        ? 'Your connection to the game server ended. Try again to rejoin or start a new room.'
+        ? t('Your connection to the game server ended. Try again to rejoin or start a new room.')
         : unavailableDetail,
     });
   });
@@ -120,9 +127,9 @@ export function createOnlineSetup(
     clearTimeout(connectTimer);
     onlineHud.setStatus({
       kind: welcomed ? 'disconnected' : 'unreachable',
-      title: welcomed ? 'Connection lost' : 'Server unavailable',
+      title: welcomed ? t('Connection lost') : t('Server unavailable'),
       detail: welcomed
-        ? 'The connection was interrupted. Try again to reconnect.'
+        ? t('The connection was interrupted. Try again to reconnect.')
         : unavailableDetail,
     });
   });
@@ -131,15 +138,15 @@ export function createOnlineSetup(
   const showWaiting = (left = opponentLeft): void =>
     onlineHud.setStatus({
       kind: left ? 'opponent-left' : 'waiting',
-      title: left ? 'Your opponent left' : 'Waiting for an opponent…',
+      title: left ? t('Your opponent left') : t('Waiting for an opponent…'),
       detail: left
-        ? 'Your room is still open. Invite another player to start a fresh duel.'
-        : 'Your room is ready. Send the code or invite link to a friend.',
+        ? t('Your room is still open. Invite another player to start a fresh duel.')
+        : t('Your room is ready. Send the code or invite link to a friend.'),
       code: net.code,
     });
   // A rematch needs both players: say so instead of looking stuck after the key press.
   const endHint = (): string =>
-    rematchAsked && !botLevel ? 'Waiting for your opponent…' : 'R: rematch';
+    rematchAsked && !botLevel ? t('Waiting for your opponent…') : t('R: rematch');
   const askRematch = (): void => {
     if (!net.finished) return;
     rematchAsked = true;
@@ -160,7 +167,11 @@ export function createOnlineSetup(
   net.onError = (message) => {
     specificError = true;
     clearTimeout(connectTimer);
-    onlineHud.setStatus({ kind: 'error', title: 'Unable to join this duel', detail: message });
+    onlineHud.setStatus({
+      kind: 'error',
+      title: t('Unable to join this duel'),
+      detail: t(message),
+    });
   };
   net.onOpponentLeft = () => {
     opponentLeft = true;

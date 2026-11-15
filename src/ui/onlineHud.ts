@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { copyOnlineText, onlineInviteHref, onlineMenuHref } from './onlineLinks';
 
 export interface OnlineStatus {
@@ -23,7 +24,7 @@ export class OnlineHud {
     this.panel.hidden = true;
     this.panel.setAttribute('role', 'dialog');
     this.panel.setAttribute('aria-modal', 'true');
-    this.panel.setAttribute('aria-label', 'Online duel');
+    this.panel.setAttribute('aria-label', t('Online duel'));
     this.pingEl = document.createElement('div');
     this.pingEl.className = 'online-ping';
     parent.append(this.panel, this.pingEl);
@@ -65,21 +66,21 @@ export class OnlineHud {
       status.kind === 'unreachable' || status.kind === 'disconnected' || status.kind === 'error';
     this.panel.innerHTML = `
       <section class="menu-panel online-card">
-        <div class="online-eyebrow"><i></i> Online duel <span>1 vs 1</span></div>
+        <div class="online-eyebrow"><i></i> ${t('Online duel')} <span>1 vs 1</span></div>
         <h2 class="online-title"></h2>
         <p class="online-status" role="status" aria-live="polite"></p>
         ${
           status.code
             ? `<div class="online-room">
-          <span class="online-code-label">Room code</span><div class="online-code" tabindex="0"></div>
-          <div class="online-copy-actions"><button class="menu-button" data-copy="code">Copy code</button>
-          <button class="menu-button" data-copy="invite">Copy invite link</button></div>
-          <small class="online-copy-note" aria-live="polite">Share the code or link with a friend.</small>
+          <span class="online-code-label">${t('Room code')}</span><div class="online-code" tabindex="0"></div>
+          <div class="online-copy-actions"><button class="menu-button" data-copy="code">${t('Copy code')}</button>
+          <button class="menu-button" data-copy="invite">${t('Copy invite link')}</button></div>
+          <small class="online-copy-note" aria-live="polite">${t('Share the code or link with a friend.')}</small>
         </div>`
             : ''
         }
-        <div class="online-actions">${retry ? '<a class="menu-button primary online-retry">Try again</a>' : ''}
-          <a class="menu-button online-back">Main menu</a></div>
+        <div class="online-actions">${retry ? `<a class="menu-button primary online-retry">${t('Try again')}</a>` : ''}
+          <a class="menu-button online-back">${t('Main menu')}</a></div>
       </section>`;
     (this.panel.querySelector('.online-title') as HTMLElement).textContent = status.title;
     (this.panel.querySelector('.online-status') as HTMLElement).textContent = status.detail;
@@ -95,7 +96,7 @@ export class OnlineHud {
   private refreshNote(): void {
     if (this.note)
       this.note.textContent = this.status
-        ? `${this.status.title}${this.status.code ? ` · Room ${this.status.code}` : ''}`
+        ? `${this.status.title}${this.status.code ? ` · ${t('Room {code}', { code: this.status.code })}` : ''}`
         : '';
   }
 
@@ -103,6 +104,6 @@ export class OnlineHud {
     const rounded = Math.round(ms);
     if (rounded === this.shownPing) return;
     this.shownPing = rounded;
-    this.pingEl.textContent = `ping ${rounded} ms${this.pingNote}`;
+    this.pingEl.textContent = `${t('ping {n} ms', { n: rounded })}${this.pingNote}`;
   }
 }

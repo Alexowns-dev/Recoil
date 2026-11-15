@@ -4,6 +4,7 @@ import { ARENAS } from '../levels/arenas';
 import { ClipRecorder, CLIP_SECONDS } from './clipTape';
 import { saveClip, type ClipMeta } from './clipStore';
 import type { ViewSession } from './viewSession';
+import { t } from '../i18n/i18n';
 
 /** px of the menu's preview picture. */
 const THUMB_W = 320;
@@ -20,13 +21,13 @@ export function mapNameOf(level: LevelDef): string {
 /** The mode's name from the game's URL query. */
 export function modeNameOf(level: LevelDef, query: URLSearchParams): string {
   const mode = query.get('mode');
-  if (query.has('online')) return 'Online duel';
+  if (query.has('online')) return t('Online duel');
   if (mode === 'brawl') return 'Brawl';
   if (mode === 'tdm') return 'Team Deathmatch';
-  if (level.duel) return 'Duel';
-  if (level.course) return 'Parkour';
-  if (level.aim) return 'Aim training';
-  return 'Practice';
+  if (level.duel) return t('Duel');
+  if (level.course) return t('Parkour');
+  if (level.aim) return t('Aim training');
+  return t('Practice');
 }
 
 export interface ClipControl {
@@ -90,7 +91,7 @@ export function createClips(
     request: () => {
       if (busy || pending) return;
       pending = recorder.take();
-      if (!pending) say('Nothing to clip yet', false);
+      if (!pending) say(t('Nothing to clip yet'), false);
     },
     afterRender: (canvas) => {
       const track = pending;
@@ -127,8 +128,8 @@ export function createClips(
           busy = false;
           say(
             ok
-              ? `Clip saved · ${Math.min(seconds, CLIP_SECONDS)} s`
-              : 'Clip not saved (storage off)',
+              ? t('Clip saved · {n} s', { n: Math.min(seconds, CLIP_SECONDS) })
+              : t('Clip not saved (storage off)'),
             ok,
           );
         });

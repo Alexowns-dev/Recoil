@@ -1,8 +1,9 @@
+import { t } from '../i18n/i18n';
 import './shieldHits.css';
 
 /** HUD: crosshair, hit marker, kick charges and horizontal speed. */
 /** What the next kill would make, by the kills so far. */
-const STREAK_NEXT = ['', 'Double', 'Triple', 'Quad', 'Rampage', 'Rampage'];
+const STREAK_NEXT = ['', t('Double'), t('Triple'), t('Quad'), t('Rampage'), t('Rampage')];
 
 export class Hud {
   private readonly speedEl: HTMLDivElement;
@@ -39,8 +40,8 @@ export class Hud {
       <div class="hud-slides"></div>
       <div class="hud-damage"></div>
       <div class="streak-bar"><b></b><i><i></i></i></div>
-      <div class="hud-hp" hidden><span class="hud-hp-label">HP</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
-      <div class="hud-ringouts" hidden>Ring-outs <span class="hud-ringouts-value">0</span></div>
+      <div class="hud-hp" hidden><span class="hud-hp-label">${t('HP')}</span><span class="hud-hp-value">100</span><div class="hud-hp-bar"><div class="hud-hp-fill"></div></div></div>
+      <div class="hud-ringouts" hidden>${t('Ring-outs')} <span class="hud-ringouts-value">0</span></div>
       <div class="hud-speed"><span class="hud-speed-value">0.0</span><span class="hud-unit">m/s</span></div>`;
     parent.appendChild(hud);
     this.speedEl = hud.querySelector('.hud-speed-value') as HTMLDivElement;

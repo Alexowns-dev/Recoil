@@ -52,6 +52,13 @@ export class MenuStage {
     }
   }
 
+  /** Device pixels of the shared canvas (0 while not mounted). */
+  pixels(): { w: number; h: number } {
+    if (!this.mounted) return { w: 0, h: 0 };
+    const c = this.renderer.domElement;
+    return { w: c.width, h: c.height };
+  }
+
   /**
    * Renders a small picture into `out` (a 2D canvas, device pixels): drawn into the corner
    * of the shared canvas and copied before the frame's main draw covers it (locker thumbs).

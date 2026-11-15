@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** Display names by `WeaponId`. */
 export const GUN_NAMES = ['Pistol', 'Sniper', 'SMG', 'Knife'] as const;
 
@@ -72,7 +73,7 @@ export class WeaponHud {
     if (weapon !== this.shownWeapon) {
       this.shownWeapon = weapon;
       this.slots.forEach((s, i) => s.classList.toggle('on', i === weapon));
-      this.nameEl.textContent = GUN_NAMES[weapon] ?? '';
+      this.nameEl.textContent = t(GUN_NAMES[weapon] ?? '');
     }
     const text = ammo === -2 ? '—' : ammo < 0 ? '∞' : String(ammo);
     const key = `${text}/${magazine}`;

@@ -10,6 +10,7 @@ import {
   SUPPLY_NAMES,
 } from '../game/modes/royaleSupplies';
 import { SUPPLY_ICONS } from './supplyIcons';
+import { t } from '../i18n/i18n';
 
 /** One supply slot as the HUD shows it (br-supplies: one key per supply). */
 export interface SupplySlot {
@@ -41,12 +42,18 @@ export function supplySlots(
 
 /** What a supply gives, short: "+20 to 75", "+100", "+25", "+50". */
 export function supplyGain(kind: number, rules: RulesConfig): string {
-  if (kind === Supply.bandage) return `+${rules.royaleBandage} to ${rules.royaleBandageCap}`;
+  if (kind === Supply.bandage)
+    return t('+{a} to {b}', { a: rules.royaleBandage, b: rules.royaleBandageCap });
   if (kind === Supply.medkit) return `+${rules.royaleMedkit}`;
   return `+${kind === Supply.cell ? rules.royaleShieldCell : rules.royaleBattery}`;
 }
 
-const NONE_OF = ['No bandages', 'No medkits', 'No shield cells', 'No batteries'] as const;
+const NONE_OF = [
+  t('No bandages'),
+  t('No medkits'),
+  t('No shield cells'),
+  t('No batteries'),
+] as const;
 
 /** Why a supply key did nothing, in words (`pair`: a quick key, for its whole pair). */
 export function refusalText(
@@ -56,10 +63,11 @@ export function refusalText(
   rules: RulesConfig,
 ): string {
   if (reason === Refusal.none)
-    return pair ? (kind >= Supply.cell ? 'No shields' : 'No heals') : (NONE_OF[kind] ?? '');
-  if (reason === Refusal.hpFull) return 'Health is full';
-  if (reason === Refusal.capped) return `Bandages heal only up to ${rules.royaleBandageCap}`;
-  return 'Shield is full';
+    return pair ? (kind >= Supply.cell ? t('No shields') : t('No heals')) : (NONE_OF[kind] ?? '');
+  if (reason === Refusal.hpFull) return t('Health is full');
+  if (reason === Refusal.capped)
+    return t('Bandages heal only up to {n}', { n: rules.royaleBandageCap });
+  return t('Shield is full');
 }
 
 /** Share 0..1 of shield segment `i` (each holds one shield cell's worth). */

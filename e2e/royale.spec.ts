@@ -178,7 +178,6 @@ test('battle royale: tips while loading, vitals card, shield hits (HUD milestone
   await page.waitForTimeout(150);
   await page.screenshot({ path: 'artifacts/br-supplies-refused.png' });
 
-
   // A bot with 60 shield in front: hits mark blue until one breaks the shield.
   const hits = await page.evaluate(() => {
     const hook = window.__kickflip!;

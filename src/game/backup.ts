@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** Every stored key of the game starts with this (profile, stats, records, settings). */
 const PREFIX = 'kickflip.';
 const APP = 'recoil-progress';
@@ -36,7 +37,7 @@ export function importBackup(text: string): number | string {
   try {
     raw = JSON.parse(text);
   } catch {
-    return 'This is not a RECOIL progress file.';
+    return t('This is not a RECOIL progress file.');
   }
   const b = raw as Partial<Backup>;
   if (
@@ -46,10 +47,10 @@ export function importBackup(text: string): number | string {
     typeof b.data !== 'object' ||
     !b.data
   ) {
-    return 'This is not a RECOIL progress file.';
+    return t('This is not a RECOIL progress file.');
   }
   if (typeof b.version !== 'number' || b.version > VERSION) {
-    return 'This file is from a newer version of the game.';
+    return t('This file is from a newer version of the game.');
   }
   const entries = Object.entries(b.data).filter(
     ([k, v]) => k.startsWith(PREFIX) && typeof v === 'string' && v.length < 2_000_000,
@@ -57,7 +58,7 @@ export function importBackup(text: string): number | string {
   try {
     for (const [k, v] of entries) localStorage.setItem(k, v as string);
   } catch {
-    return 'The browser did not let the game store it.';
+    return t('The browser did not let the game store it.');
   }
   return entries.length;
 }

@@ -24,6 +24,7 @@ import { loadProfile } from './profile';
 import { MatchTally, recordMatch } from './stats';
 import { addXp, XP } from './xp';
 import { noteMatch } from './economy/rewards';
+import { t } from '../i18n/i18n';
 
 /** s the end card shows over the winner's orbit before the results. */
 const END_CARD = 6;
@@ -85,7 +86,7 @@ export function createRoyaleSetup(
   const first = session.firstBot;
   const names: BrawlNames = {
     name: (e) =>
-      e === 0 ? loadProfile().name : (BRAWL_NAMES[e - first] ?? `Bot ${e - first + 1}`),
+      e === 0 ? loadProfile().name : (BRAWL_NAMES[e - first] ?? `${t('Bot')} ${e - first + 1}`),
     color: (e) => (e === 0 ? '#ffc94a' : css(COLORS[(e - first) % COLORS.length] as number)),
   };
   root.classList.add('duel-mode', 'royale-mode');
@@ -153,23 +154,24 @@ export function createRoyaleSetup(
   mode.onMilestone = (alive) => {
     const text =
       alive === 2
-        ? 'Final two'
+        ? t('Final two')
         : alive === 3
-          ? 'Final three'
+          ? t('Final three')
           : alive === 5
-            ? 'Top five'
-            : 'Ten left';
+            ? t('Top five')
+            : t('Ten left');
     if (session.player.alive) royaleHud.announce(text, 'plain', performance.now());
   };
   // Island life: what a secret did, when it was the player's doing (the bell, a hit on the
   // duck and the fox showing up speak for themselves).
   mode.secrets.onSecret = (kind, n) => {
     const now = performance.now();
-    if (kind === 'bowl' && n < 3) royaleHud.announce(`Fire bowl lit · ${n}/3`, 'plain', now);
+    if (kind === 'bowl' && n < 3)
+      royaleHud.announce(t('Fire bowl lit · {n}/3', { n }), 'plain', now);
     else if (kind === 'beacon')
-      royaleHud.announce('The beacon burns · gold at Last Light', 'gold', now);
-    else if (kind === 'egg') royaleHud.announce('A golden egg!', 'gold', now);
-    else if (kind === 'foxChest') royaleHud.announce('The fox dug something up', 'gold', now);
+      royaleHud.announce(t('The beacon burns · gold at Last Light'), 'gold', now);
+    else if (kind === 'egg') royaleHud.announce(t('A golden egg!'), 'gold', now);
+    else if (kind === 'foxChest') royaleHud.announce(t('The fox dug something up'), 'gold', now);
   };
   setup.dropMarks = () => {
     marks.length = 0;
@@ -220,7 +222,7 @@ export function createRoyaleSetup(
   mode.onScore = (killer, victim, reason) => {
     tally.note(killer, victim);
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
-    feed.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
+    feed.onScore(killer, victim, reason, t(GUN_NAMES[k?.weapon ?? 0] ?? ''));
     setup.onBrawlScore?.(killer, victim, reason);
     if (killer >= 0) setup.onKill?.(killer, victim);
     if (victim === 0) {

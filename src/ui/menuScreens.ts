@@ -11,6 +11,7 @@ import { MenuStage } from './menuStage';
 import { SettingsMenu } from './settingsMenu';
 import type { MenuPreview } from './menuPreview';
 import { goOnline, leaveTo } from './menuNav';
+import { t } from '../i18n/i18n';
 
 /** The pages behind the top bar and the lobby's buttons. */
 export type MenuPage = 'settings' | 'guide' | 'profile' | 'clips' | 'friends' | 'locker' | 'online';
@@ -107,7 +108,7 @@ export class MenuScreens {
     this.deps.menu.hidden = true;
     if (page === 'online') {
       const map = this.deps.duelMap();
-      this.online.setVisible(true, map.random ? 'Random arena' : map.name);
+      this.online.setVisible(true, map.random ? t('Random arena') : map.name);
     } else if (page === 'friends') this.friends?.setVisible(true);
     else this[page].setVisible(true);
   }

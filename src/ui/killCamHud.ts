@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { KILLCAM_FADE } from '../game/killCam';
 
 export interface KillCamInfo {
@@ -33,11 +34,11 @@ export class KillCamHud {
       <div class="killcam-slow"></div>
       <div class="killcam-bar top"></div>
       <div class="killcam-bar bottom"></div>
-      <div class="killcam-title"><small>Round over</small><b>Final killcam</b><i></i></div>
+      <div class="killcam-title"><small>${t('Round over')}</small><b>${t('Final killcam')}</b><i></i></div>
       <div class="killcam-card" style="--who:${info.color}">
         <b>${info.killer}</b><small>${info.detail}</small><span>${info.weapon}</span>
       </div>
-      <div class="killcam-victim"><small>Eliminated</small><b>${info.victim}</b></div>
+      <div class="killcam-victim"><small>${t('Eliminated')}</small><b>${info.victim}</b></div>
       <div class="killcam-flash"></div>
       <div class="killcam-fade"></div>`;
     this.el.hidden = false;

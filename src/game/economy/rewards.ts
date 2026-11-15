@@ -245,6 +245,18 @@ export function noteAimRound(): void {
   });
 }
 
+/** The first look into the shop on a day pays `ECONOMY.dailyVisit` once; returns what it paid. */
+export function claimDailyVisit(day: string): number {
+  let paid = 0;
+  updateWallet((w) => {
+    if (w.visitDay === day) return;
+    w.visitDay = day;
+    paid = ECONOMY.dailyVisit;
+    credit(w, paid, 'Daily shop visit', clock());
+  });
+  return paid;
+}
+
 /** The one-time start credit: 500, plus 25 per level for players from before. */
 export function welcome(level: number): void {
   updateWallet((w) => {

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { ARENAS, arenasFor, type ArenaInfo, type ArenaMode } from '../levels/arenas';
 import { MOOD_COLORS } from './menuParts';
 
@@ -9,9 +10,9 @@ export interface VoteOption {
 }
 
 export const MODE_NAMES: Record<ArenaMode, string> = {
-  duel: 'Duel',
-  brawl: 'Brawl',
-  tdm: 'Team Deathmatch',
+  duel: t('Duel'),
+  brawl: t('Brawl'),
+  tdm: t('Team Deathmatch'),
 };
 
 /** s the "Next: ..." card shows before the next match loads. */
@@ -86,7 +87,7 @@ export class MatchVote {
     this.el = document.createElement('div');
     this.el.className = 'match-vote';
     this.el.innerHTML = `
-      <div class="vote-head"><b>Vote for the next match</b><span class="vote-clock"></span></div>
+      <div class="vote-head"><b>${t('Vote for the next match')}</b><span class="vote-clock"></span></div>
       <div class="vote-cards">${options.map((o, i) => this.card(o, i)).join('')}</div>
       <i class="vote-bar"><i></i></i>`;
     this.el.addEventListener('click', (e) => {
@@ -107,12 +108,12 @@ export class MatchVote {
   private card(o: VoteOption, i: number): string {
     if (o.random) {
       return `<button class="vote-card random" data-vote="${i}" style="--mood:#c9c2b2">
-        <b>Random</b><small>Any map</small><span class="vote-dots"></span></button>`;
+        <b>${t('Random')}</b><small>${t('Any map')}</small><span class="vote-dots"></span></button>`;
     }
     const a = arena(o.level);
     const mood = MOOD_COLORS[a?.mood ?? ''] ?? '#ffc94a';
     return `<button class="vote-card" data-vote="${i}" style="--mood:${mood}">
-      <b>${a?.name ?? o.level}</b><small>${MODE_NAMES[o.mode]} · ${a?.size ?? ''} · ${a?.mood ?? ''}</small><span class="vote-dots"></span></button>`;
+      <b>${a?.name ?? o.level}</b><small>${MODE_NAMES[o.mode]} · ${t(a?.size ?? '')} · ${t(a?.mood ?? '')}</small><span class="vote-dots"></span></button>`;
   }
 
   private vote(i: number): void {

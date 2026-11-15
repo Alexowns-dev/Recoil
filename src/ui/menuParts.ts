@@ -5,6 +5,7 @@ import { ARENAS, footprint } from '../levels/arenas';
 import { playground } from '../levels/playground';
 import { medalFor, type RecordStore } from '../game/records';
 import { formatTicks } from './raceHud';
+import { t } from '../i18n/i18n';
 
 /**
  * Pieces of the main menu's markup (v2 M27): the map tiles, the mode cards, the practice
@@ -26,7 +27,7 @@ export const MOOD_COLORS: Record<string, string> = {
 
 export const ONLINE_ROW = `
   <button class="menu-row online-row online-entry" data-click="online">
-    <span class="menu-row-text"><b>Play with a friend</b><small>Private online duel · create or join</small></span>
+    <span class="menu-row-text"><b>${t('Play with a friend')}</b><small>${t('Private online duel · create or join')}</small></span>
     <span class="menu-chevron" aria-hidden="true">↗</span>
   </button>`;
 
@@ -34,15 +35,15 @@ function courseMeta(level: LevelDef, records: RecordStore): string {
   const course = level.course;
   if (!course) return '';
   const best = records.load(level);
-  const gold = `gold ${course.medals.gold} s`;
-  if (!best) return `Time trial · no time yet · ${gold}`;
+  const gold = t('gold {s} s', { s: course.medals.gold });
+  if (!best) return `${t('Time trial')} · ${t('no time yet')} · ${gold}`;
   const medal = medalFor(best.ticks / TICK_RATE, course.medals);
-  const badge = medal ? ` <span class="medal-badge ${medal}">${medal}</span>` : '';
-  return `Time trial · best ${formatTicks(best.ticks)}${badge} · ${gold}`;
+  const badge = medal ? ` <span class="medal-badge ${medal}">${t(medal)}</span>` : '';
+  return `${t('Time trial')} · ${t('best {time}', { time: formatTicks(best.ticks) })}${badge} · ${gold}`;
 }
 
 export function title(level: string): string {
-  return `${level.charAt(0).toUpperCase()}${level.slice(1)}`;
+  return t(`${level.charAt(0).toUpperCase()}${level.slice(1)}`);
 }
 
 export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
@@ -54,17 +55,17 @@ export function arenaCards(thumbs: ReadonlyMap<string, string>): string {
     const mood = MOOD_COLORS[a.mood] ?? '#ffc94a';
     return `<button class="arena-card" data-arena="${a.level.id}" data-modes="${a.modes.join(' ')}" style="--mood:${mood}">
         <img alt="" class="loading" src="${thumbs.get(a.level.id) ?? ''}">
-        <b>${a.name}</b><small>${a.size} · ${w}×${d} m · ${a.mood}</small>
+        <b>${a.name}</b><small>${t(a.size)} · ${w}×${d} m · ${t(a.mood)}</small>
       </button>`;
   });
   // The Battle Royale island (v4 M36): its own card, only in that mode.
   cards.push(`<button class="arena-card" data-arena="royale" data-modes="royale" style="--mood:#c58cff">
         <img alt="" class="loading" src="${thumbs.get('royale') ?? ''}">
-        <b>Halcyon Isle</b><small>Island · 650×650 m · 21 places</small>
+        <b>Halcyon Isle</b><small>${t('Island · 650×650 m · 21 places')}</small>
       </button>`);
   cards.push(`<button class="arena-card random" data-arena="${RANDOM}" data-modes="duel brawl tdm" style="--mood:#c9c2b2">
       <span class="random-mark">?</span>
-      <b>Random</b><small>A different arena each time</small>
+      <b>${t('Random')}</b><small>${t('A different arena each time')}</small>
     </button>`);
   return cards.join('');
 }
@@ -78,33 +79,39 @@ export const MODE_CARDS: readonly {
   text: string;
   color: string;
 }[] = [
-  { mode: 'duel', name: 'Duel', short: 'Duel', text: '1 vs 1 against a bot', color: '#ffc94a' },
+  {
+    mode: 'duel',
+    name: t('Duel'),
+    short: t('Duel'),
+    text: t('1 vs 1 against a bot'),
+    color: '#ffc94a',
+  },
   {
     mode: 'brawl',
-    name: 'Brawl',
-    short: 'Brawl',
-    text: 'Free for all · first to 20',
+    name: t('Brawl'),
+    short: t('Brawl'),
+    text: t('Free for all · first to 20'),
     color: '#ff6a3d',
   },
   {
     mode: 'tdm',
-    name: 'Team Deathmatch',
-    short: 'TDM',
-    text: 'Team Deathmatch · 4 vs 4 · first to 50',
+    name: t('Team Deathmatch'),
+    short: t('TDM'),
+    text: t('Team Deathmatch · 4 vs 4 · first to 50'),
     color: '#5fb4ff',
   },
   {
     mode: 'royale',
-    name: 'Battle Royale',
-    short: 'Royale',
-    text: 'You + 44 bots · last one standing',
+    name: t('Battle Royale'),
+    short: t('Royale'),
+    text: t('You + 44 bots · last one standing'),
     color: '#c58cff',
   },
   {
     mode: 'practice',
-    name: 'Practice',
-    short: 'Practice',
-    text: 'Playground · time trials · aim',
+    name: t('Practice'),
+    short: t('Practice'),
+    text: t('Playground · time trials · aim'),
     color: '#8fe07a',
   },
 ];
@@ -121,7 +128,7 @@ export function practicePane(records: RecordStore): string {
   const courses = Object.values(levels).filter((l) => l.course);
   return `
     <button class="menu-row link" data-level="${playground.id}">
-      <span class="menu-row-text"><b>Playground</b><small>Free movement, recoil jumps, targets</small></span>
+      <span class="menu-row-text"><b>${t('Playground')}</b><small>${t('Free movement, recoil jumps, targets')}</small></span>
       <span class="menu-chevron">›</span>
     </button>
     ${courses
@@ -133,15 +140,15 @@ export function practicePane(records: RecordStore): string {
       )
       .join('')}
     <div class="menu-row">
-      <div class="menu-row-text"><b>Aim training</b><small>30-second warm-up rounds</small></div>
+      <div class="menu-row-text"><b>${t('Aim training')}</b><small>${t('30-second warm-up rounds')}</small></div>
       <div class="segmented">
-        <button class="seg-button" data-level="aim-range" data-aim="flick">Flick</button>
-        <button class="seg-button" data-level="aim-range" data-aim="tracking">Tracking</button>
+        <button class="seg-button" data-level="aim-range" data-aim="flick">${t('Flick')}</button>
+        <button class="seg-button" data-level="aim-range" data-aim="tracking">${t('Tracking')}</button>
       </div>
     </div>`;
 }
 
 /** Course names for the practice list. */
 function levelLabel(level: LevelDef): string {
-  return level.id === 'course-1' ? 'Course 1' : (level.name ?? level.id);
+  return level.id === 'course-1' ? t('Course 1') : (level.name ?? level.id);
 }

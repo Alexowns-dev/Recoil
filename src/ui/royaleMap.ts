@@ -1,5 +1,6 @@
 import type { EntityState, LevelDef } from '../sim/types';
 import type { RoyaleMode } from '../game/modes/royale';
+import { t } from '../i18n/i18n';
 
 /** px of the map picture per side. */
 const SIZE = 1024;
@@ -44,10 +45,10 @@ export class RoyaleMap {
     frame.append(base, this.live);
     const head = document.createElement('div');
     head.className = 'rm-head';
-    head.innerHTML = `<b>${level.name ?? 'Map'}</b><span class="rm-key"><kbd>M</kbd> close</span>`;
+    head.innerHTML = `<b>${level.name ?? t('Map')}</b><span class="rm-key"><kbd>M</kbd> ${t('close')}</span>`;
     const legend = document.createElement('div');
     legend.className = 'rm-legend';
-    legend.innerHTML = `<span><i class="rm-you"></i>You</span><span><i class="rm-zone"></i>Zone</span><span><i class="rm-next"></i>Next circle</span><span><i class="rm-drop"></i>Supply drop</span>`;
+    legend.innerHTML = `<span><i class="rm-you"></i>${t('You')}</span><span><i class="rm-zone"></i>${t('Zone')}</span><span><i class="rm-next"></i>${t('Next circle')}</span><span><i class="rm-drop"></i>${t('Supply drop')}</span>`;
     this.root.append(head, frame, legend);
     parent.appendChild(this.root);
     this.g = this.live.getContext('2d') as CanvasRenderingContext2D;

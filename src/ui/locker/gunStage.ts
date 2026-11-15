@@ -19,8 +19,12 @@ import type { MenuStage } from '../menuStage';
 
 /** Preview zoom per `WeaponId` (on top of each gun's own size). */
 const ZOOM = [1.75, 0.94, 1.55, 1.9];
-const THUMB_W = 192;
-const THUMB_H = 112;
+/**
+ * Picture sizes in CSS pixels: grid tiles and the shop's big offer. They render at this size
+ * times the screen's pixel ratio (up to 2), so they are never scaled up and stay sharp.
+ */
+export type ThumbSize = 'sm' | 'lg';
+const THUMB_CSS: Record<ThumbSize, [number, number]> = { sm: [232, 136], lg: [560, 300] };
 
 /**
  * The locker's 3D gun (locker milestone 2026-11-15): a big turning preview that can be
@@ -36,9 +40,9 @@ export class GunStage {
   private gun: WeaponId = WeaponId.pistol;
   private skin: GunSkin = GUN_SKINS[0] as GunSkin;
   private readonly thumbs = new Map<string, string>();
-  private readonly queue: { skin: GunSkin; gun: WeaponId }[] = [];
+  private readonly queue: { skin: GunSkin; gun: WeaponId; size: ThumbSize }[] = [];
   private readonly thumbCanvas = document.createElement('canvas');
-  private readonly thumbCamera = new PerspectiveCamera(24, THUMB_W / THUMB_H, 0.05, 20);
+  private readonly thumbCamera = new PerspectiveCamera(24, 1.7, 0.05, 20);
   private readonly box = new Box3();
   private readonly center = new Vector3();
   private readonly size = new Vector3();
@@ -59,8 +63,6 @@ export class GunStage {
     this.scene.add(rim);
     this.camera.position.set(0, 0.12, 1.9);
     this.camera.lookAt(0, 0, 0);
-    this.thumbCanvas.width = THUMB_W;
-    this.thumbCanvas.height = THUMB_H;
   }
 
   /** Lets the player turn the gun with the mouse on the canvas. */
@@ -146,17 +148,20 @@ export class GunStage {
     cam.lookAt(0, 0, 0);
   }
 
-  thumbKey(skin: GunSkin, gun: WeaponId): string {
-    return `${skin.id}@${gun}`;
+  thumbKey(skin: GunSkin, gun: WeaponId, size: ThumbSize = 'sm'): string {
+    return `${skin.id}@${gun}${size === 'lg' ? ':lg' : ''}`;
   }
 
   /** The picture of a skin on a gun if rendered, else null (and it is queued). */
-  thumb(skin: GunSkin, gun: WeaponId): string | null {
-    const key = this.thumbKey(skin, gun);
+  thumb(skin: GunSkin, gun: WeaponId, size: ThumbSize = 'sm'): string | null {
+    const key = this.thumbKey(skin, gun, size);
     const url = this.thumbs.get(key);
     if (url) return url;
-    if (!this.queue.some((q) => this.thumbKey(q.skin, q.gun) === key))
-      this.queue.push({ skin, gun });
+    if (!this.queue.some((q) => this.thumbKey(q.skin, q.gun, q.size) === key)) {
+      // The big picture first: it is the one the eye goes to.
+      if (size === 'lg') this.queue.unshift({ skin, gun, size });
+      else this.queue.push({ skin, gun, size });
+    }
     return null;
   }
 
@@ -216,16 +221,24 @@ export class GunStage {
     if (next.skin.pattern === 'aurora') animateSkin(m, t);
     m.group.rotation.set(0.1, Math.PI / 2 - 0.35, 0);
     this.scene.add(m.group);
+    // Shown size x pixel ratio, but never larger than the canvas it is drawn in first.
+    const [cw, ch] = THUMB_CSS[next.size];
+    const room = this.stage.pixels();
+    const ratio = Math.min(2, window.devicePixelRatio || 1, room.w / cw, room.h / ch);
+    this.thumbCanvas.width = Math.max(1, Math.floor(cw * ratio));
+    this.thumbCanvas.height = Math.max(1, Math.floor(ch * ratio));
+    this.thumbCamera.aspect = cw / ch;
+    this.thumbCamera.updateProjectionMatrix();
     this.frameThumb(m);
-    const ok = this.stage.snapshot(this.scene, this.thumbCamera, this.thumbCanvas);
+    const ok = ratio > 0.2 && this.stage.snapshot(this.scene, this.thumbCamera, this.thumbCanvas);
     this.scene.remove(m.group);
     if (main) main.visible = true;
     if (!ok) {
       this.queue.unshift(next);
       return;
     }
-    const key = this.thumbKey(next.skin, next.gun);
-    const url = this.thumbCanvas.toDataURL('image/webp', 0.9);
+    const key = this.thumbKey(next.skin, next.gun, next.size);
+    const url = this.thumbCanvas.toDataURL('image/webp', 0.95);
     this.thumbs.set(key, url);
     this.onThumb?.(key, url);
   }

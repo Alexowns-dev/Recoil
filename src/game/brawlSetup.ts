@@ -15,6 +15,7 @@ import type { BrawlScore } from './modes/brawl';
 import type { ModeSetup } from './modeSetup';
 import { addXp, XP } from './xp';
 import { noteMatch } from './economy/rewards';
+import { t } from '../i18n/i18n';
 
 /** The player's own name on tags and in the feed (v3 M30). */
 const playerName = (): string => loadProfile().name;
@@ -89,7 +90,7 @@ export function createBrawlSetup(
   match.mode.onScore = (killer, victim, reason) => {
     tally.note(killer, victim);
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
-    brawlHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '');
+    brawlHud.onScore(killer, victim, reason, t(GUN_NAMES[k?.weapon ?? 0] ?? ''));
     setup.onBrawlScore?.(killer, victim, reason);
     if (killer === 0 && reason === 'ringOut') setup.onOwnRingOut?.();
     if (killer >= 0) setup.onKill?.(killer, victim);

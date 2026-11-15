@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { Vector3, type PerspectiveCamera } from 'three';
 import type { AudioEngine } from '../audio/engine';
 import type { GameAudio, SoundPlayer } from '../audio/gameAudio';
@@ -118,22 +119,22 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
   bar.innerHTML = `
     <div class="clip-title"><b></b><small></small></div>
     <div class="clip-controls">
-      <button class="clip-btn clip-toggle" data-click="toggle" aria-label="Play or pause"></button>
+      <button class="clip-btn clip-toggle" data-click="toggle" aria-label="${t('Play or pause')}"></button>
       <span class="clip-time">0:00</span>
-      <input class="clip-seek" type="range" min="0" max="1000" value="0" aria-label="Timeline">
+      <input class="clip-seek" type="range" min="0" max="1000" value="0" aria-label="${t('Timeline')}">
       <span class="clip-total"></span>
       <button class="clip-btn" data-click="speed">1×</button>
-      <button class="clip-btn" data-click="camera">Eyes</button>
-      <button class="clip-btn primary" data-click="download">Download video</button>
-      <button class="clip-btn" data-click="back">Back</button>
+      <button class="clip-btn" data-click="camera">${t('Eyes')}</button>
+      <button class="clip-btn primary" data-click="download">${t('Download video')}</button>
+      <button class="clip-btn" data-click="back">${t('Back')}</button>
     </div>
-    <div class="clip-export" hidden><i></i><span>Recording video…</span></div>`;
+    <div class="clip-export" hidden><i></i><span>${t('Recording video…')}</span></div>`;
   d.root.appendChild(bar);
   // Browsers hold sound back until a click: then the clip waits, or its sound is lost.
   const gate = document.createElement('button');
   gate.className = 'clip-start';
   gate.hidden = true;
-  gate.innerHTML = '<i></i><b>Click to play with sound</b>';
+  gate.innerHTML = `<i></i><b>${t('Click to play with sound')}</b>`;
   d.root.appendChild(gate);
   const q = <T extends HTMLElement>(sel: string): T => bar.querySelector(sel) as T;
   q('.clip-title b').textContent = d.clip.meta.mapName;
@@ -225,7 +226,7 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
       recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 8_000_000 });
     } catch {
       stopTracks();
-      return 'This browser cannot record video.';
+      return t('This browser cannot record video.');
     }
     const parts: Blob[] = [];
     recorder.ondataavailable = (e) => {
@@ -262,12 +263,14 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     stopTracks();
     if (outcome === 'hidden') return 'Stopped: keep this tab open while it records.';
     if (outcome === 'late') return 'Stopped: recording took too long.';
-    if (parts.length === 0) return 'The recording came out empty.';
+    if (parts.length === 0) return t('The recording came out empty.');
     const ext = type.startsWith('video/mp4') ? 'mp4' : 'webm';
     const stamp = new Date(d.clip.meta.createdAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
     const name = `recoil-${d.clip.meta.levelId}-${stamp}.${ext}`;
     downloadBlob(name, new Blob(parts, { type: type.split(';')[0] ?? type }));
-    return sound ? `Saved ${name}` : `Saved ${name} (no sound: the browser held it back)`;
+    return sound
+      ? t('Saved {name}', { name })
+      : t('Saved {name} (no sound: the browser held it back)', { name });
   };
 
   const download = async (): Promise<void> => {
@@ -275,14 +278,14 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
     const type = FORMATS.find((f) => MediaRecorder.isTypeSupported(f));
     exportEl.hidden = false;
     if (!type) {
-      say('This browser cannot record video.');
+      say(t('This browser cannot record video.'));
       return;
     }
     exporting = true;
     gate.hidden = true;
     bar.classList.add('exporting');
-    say('Recording video…');
-    let result = 'The recording failed.';
+    say(t('Recording video…'));
+    let result = t('The recording failed.');
     try {
       result = await record(type);
     } catch {
@@ -334,7 +337,7 @@ export function createClipViewer(d: ClipViewerDeps): ClipViewer {
   if (d.exportFirst) {
     player.playing = false;
     exportEl.hidden = false;
-    q('.clip-export span').textContent = 'Click Download video to save it.';
+    q('.clip-export span').textContent = t('Click Download video to save it.');
     q('[data-click="download"]').classList.add('pulse');
   } else void startWithSound();
 

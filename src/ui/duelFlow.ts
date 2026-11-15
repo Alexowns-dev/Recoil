@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
 import { showModeIntro } from './modeIntro';
@@ -125,20 +126,20 @@ export class DuelFlow {
   }
 
   private render(scores?: readonly [number, number]): void {
-    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">Duel</h2>`;
+    let head = `<div class="flow-kicker">${this.deps.subtitle}</div><h2 class="flow-title">${t('Duel')}</h2>`;
     if (!scores && showModeIntro('duel')) {
       const keys = this.deps.gunKeys();
       const guns = DUEL_GUNS.map(
-        (name, i) => `<span class="flow-arm"><kbd>${keys[i] ?? ''}</kbd>${name}</span>`,
+        (name, i) => `<span class="flow-arm"><kbd>${keys[i] ?? ''}</kbd>${t(name)}</span>`,
       ).join('');
-      head += `<div class="flow-sub">Every gun in hand: switch with the keys or the mouse wheel</div>
+      head += `<div class="flow-sub">${t('Every gun in hand: switch with the keys or the mouse wheel')}</div>
         <div class="flow-arms">${guns}</div>`;
     }
-    let actions = `<button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button>`;
+    let actions = `<button class="menu-button primary flow-go" data-flow="go">${t('Fight')} <kbd>Enter</kbd></button>`;
     if (scores) {
       const [you, them] = scores;
       const result = you > them ? 'win' : you < them ? 'loss' : 'draw';
-      const title = result === 'win' ? 'Victory' : result === 'loss' ? 'Defeat' : 'Draw';
+      const title = result === 'win' ? t('Victory') : result === 'loss' ? t('Defeat') : t('Draw');
       const s = this.stats;
       const accuracy = s.shots > 0 ? `${Math.round((s.hits / s.shots) * 100)} %` : '–';
       head = `
@@ -147,15 +148,15 @@ export class DuelFlow {
         <div class="flow-score">${you} <i>:</i> ${them}</div>
         ${xpLineHtml()}
         <dl class="flow-stats">
-          <div><dt>Kills</dt><dd>${s.kills}</dd></div>
-          <div><dt>Ring-outs</dt><dd>${s.ringOuts}</dd></div>
-          <div><dt>Deaths</dt><dd>${s.deaths}</dd></div>
-          <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
-          <div><dt>Headshots</dt><dd>${s.headshots}</dd></div>
+          <div><dt>${t('Kills')}</dt><dd>${s.kills}</dd></div>
+          <div><dt>${t('Ring-outs')}</dt><dd>${s.ringOuts}</dd></div>
+          <div><dt>${t('Deaths')}</dt><dd>${s.deaths}</dd></div>
+          <div><dt>${t('Accuracy')}</dt><dd>${accuracy}</dd></div>
+          <div><dt>${t('Headshots')}</dt><dd>${s.headshots}</dd></div>
         </dl>`;
       actions = `
-        <button class="menu-button primary flow-go" data-flow="go">Rematch <kbd>R</kbd></button>
-        <button class="menu-button flow-menu" data-flow="menu">Main menu <kbd>M</kbd></button>`;
+        <button class="menu-button primary flow-go" data-flow="go">${t('Rematch')} <kbd>R</kbd></button>
+        <button class="menu-button flow-menu" data-flow="menu">${t('Main menu')} <kbd>M</kbd></button>`;
     }
     this.root.innerHTML = `
       <div class="flow-panel${scores ? ' result' : ''}">

@@ -10,19 +10,20 @@ import { levelFor } from '../game/xp';
 import { downloadBlob } from './download';
 import { LOCK_ICON as LOCK } from './icons';
 import { formatTicks } from './raceHud';
+import { t } from '../i18n/i18n';
 
 // The robot moved to the locker (locker milestone 2026-11-15).
 type Tab = 'card' | 'records' | 'stats' | 'backup';
 const TABS: [Tab, string][] = [
-  ['card', 'Card'],
-  ['records', 'Records'],
-  ['stats', 'Stats'],
-  ['backup', 'Backup'],
+  ['card', t('Card')],
+  ['records', t('Records')],
+  ['stats', t('Stats')],
+  ['backup', t('Backup')],
 ];
 const MODE_NAMES: Record<StatMode, string> = {
-  duel: 'Duel',
-  brawl: 'Brawl',
-  tdm: 'Team Deathmatch',
+  duel: t('Duel'),
+  brawl: t('Brawl'),
+  tdm: t('Team Deathmatch'),
 };
 
 function escapeHtml(text: string): string {
@@ -51,8 +52,8 @@ export class ProfileMenu {
     this.root.innerHTML = `
       <div class="menu-panel wide profile-panel">
         <div class="set-header">
-          <h2>Profile</h2>
-          <button class="menu-button primary set-back" data-click="back">Back</button>
+          <h2>${t('Profile')}</h2>
+          <button class="menu-button primary set-back" data-click="back">${t('Back')}</button>
         </div>
         <div class="profile-head"></div>
         <nav class="profile-tabs">${TABS.map(([id, label]) => `<button class="chip" data-tab="${id}">${label}</button>`).join('')}</nav>
@@ -118,7 +119,7 @@ export class ProfileMenu {
       if (note) note.textContent = result;
       return;
     }
-    if (note) note.textContent = `Restored ${result} entries. Reloading…`;
+    if (note) note.textContent = t('Restored {n} entries. Reloading…', { n: result });
     window.setTimeout(() => window.location.reload(), 700);
   }
 
@@ -129,7 +130,7 @@ export class ProfileMenu {
     const pct = Math.round((info.into / info.need) * 100);
     this.head.innerHTML = `${cardHtml(p, info.level)}
       <div class="profile-who">
-        <label>Name <input class="profile-name" maxlength="${NAME_MAX}" value="${escapeHtml(p.name)}" spellcheck="false"></label>
+        <label>${t('Name')} <input class="profile-name" maxlength="${NAME_MAX}" value="${escapeHtml(p.name)}" spellcheck="false"></label>
         <div class="profile-xp"><span>Level ${info.level}</span><span class="xp-bar"><i style="width:${pct}%"></i></span><small>${info.into} / ${info.need} XP</small></div>
       </div>`;
     this.root
@@ -152,19 +153,24 @@ export class ProfileMenu {
       this.body.innerHTML =
         row(
           'background',
-          'Background',
+          t('Background'),
           cardParts.background,
           (x) =>
             `<span class="swatch" style="background:${(x as (typeof cardParts.background)[number]).css}"></span>`,
         ) +
         row(
           'emblem',
-          'Emblem',
+          t('Emblem'),
           cardParts.emblem,
           (x) =>
             `<svg viewBox="0 0 24 24"><path d="${(x as (typeof cardParts.emblem)[number]).path}"/></svg>`,
         ) +
-        row('title', 'Title', cardParts.title, (x) => `<span class="title-face">${x.name}</span>`);
+        row(
+          'title',
+          t('Title'),
+          cardParts.title,
+          (x) => `<span class="title-face">${x.name}</span>`,
+        );
     } else if (this.tab === 'records') {
       const records = new RecordStore();
       const rows = Object.values(levels)
@@ -177,8 +183,8 @@ export class ProfileMenu {
             <td class="dim">${course.medals.gold} / ${course.medals.silver} / ${course.medals.bronze} s</td></tr>`;
         })
         .join('');
-      this.body.innerHTML = `<table class="profile-table"><tr><th>Course</th><th>Best</th><th>Medal</th><th>Gold / Silver / Bronze</th></tr>${rows}</table>
-        <p class="dim">Best runs keep their ghost: race it on the course.</p>`;
+      this.body.innerHTML = `<table class="profile-table"><tr><th>${t('Course')}</th><th>${t('Best')}</th><th>${t('Medal')}</th><th>${t('Gold / Silver / Bronze')}</th></tr>${rows}</table>
+        <p class="dim">${t('Best runs keep their ghost: race it on the course.')}</p>`;
     } else if (this.tab === 'stats') {
       const s = loadStats();
       const rows = (Object.keys(MODE_NAMES) as StatMode[])
@@ -195,21 +201,21 @@ export class ProfileMenu {
             .map(
               (
                 h,
-              ) => `<li class="${h.result}"><b>${h.result === 'win' ? 'Win' : h.result === 'draw' ? 'Draw' : 'Loss'}</b>
+              ) => `<li class="${h.result}"><b>${h.result === 'win' ? t('Win') : h.result === 'draw' ? t('Draw') : t('Loss')}</b>
               <span>${MODE_NAMES[h.mode]} · ${escapeHtml(h.map)}</span><span>${escapeHtml(h.score)}</span>
               <span>${h.kills} / ${h.deaths}</span><small>${new Date(h.at).toLocaleDateString()}</small></li>`,
             )
             .join('')
-        : '<li class="dim">No matches yet.</li>';
-      this.body.innerHTML = `<table class="profile-table"><tr><th>Mode</th><th>Played</th><th>Won</th><th>Win rate</th><th>Kills</th><th>Deaths</th><th>K/D</th><th>Best streak</th></tr>${rows}</table>
-        <p class="dim">Head shots: ${p.headshots} · opponents defeated: ${p.kills}</p>
-        <h3>Last matches</h3><ul class="history">${history}</ul>`;
+        : `<li class="dim">${t('No matches yet.')}</li>`;
+      this.body.innerHTML = `<table class="profile-table"><tr><th>${t('Mode')}</th><th>${t('Played')}</th><th>${t('Won')}</th><th>${t('Win rate')}</th><th>${t('Kills')}</th><th>${t('Deaths')}</th><th>K/D</th><th>${t('Best streak')}</th></tr>${rows}</table>
+        <p class="dim">${t('Head shots: {a} · opponents defeated: {b}', { a: p.headshots, b: p.kills })}</p>
+        <h3>${t('Last matches')}</h3><ul class="history">${history}</ul>`;
     } else {
-      this.body.innerHTML = `<p>Your progress is kept in this browser on this device. Clearing the browser's data or a private window loses it.</p>
-        <p>The file also holds your friend code's secret, so keep it private.</p>
-        <p>Save it as a file to keep a copy or to take it to another PC: level, XP, unlocks, card, stats, best times with ghosts and settings (clips stay out: download them as videos).</p>
-        <div class="backup-actions"><button class="menu-button primary" data-click="export">Save progress file</button>
-        <button class="menu-button" data-click="import">Load progress file</button></div>
+      this.body.innerHTML = `<p>${t("Your progress is kept in this browser on this device. Clearing the browser's data or a private window loses it.")}</p>
+        <p>${t("The file also holds your friend code's secret, so keep it private.")}</p>
+        <p>${t('Save it as a file to keep a copy or to take it to another PC: level, XP, unlocks, card, stats, best times with ghosts and settings (clips stay out: download them as videos).')}</p>
+        <div class="backup-actions"><button class="menu-button primary" data-click="export">${t('Save progress file')}</button>
+        <button class="menu-button" data-click="import">${t('Load progress file')}</button></div>
         <p class="backup-note dim"></p>`;
     }
   }

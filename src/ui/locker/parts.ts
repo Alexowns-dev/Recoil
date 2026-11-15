@@ -1,3 +1,4 @@
+import { num, t } from '../../i18n/i18n';
 import type { GunSkin, RobotFinish } from '../../game/economy/catalog';
 import type { Rarity } from '../../game/economy/config';
 import { BOLT_ICON } from '../icons';
@@ -15,13 +16,13 @@ export function hex(n: number): string {
 
 /** Bolts with the nut icon, thousands grouped. */
 export function bolts(n: number): string {
-  return `<span class="lk-bolts">${BOLT_ICON}${n.toLocaleString('en-US')}</span>`;
+  return `<span class="lk-bolts">${BOLT_ICON}${num(n)}</span>`;
 }
 
 export function rarityTag(r: Rarity | null, contract = false): string {
-  if (contract) return '<em class="lk-tag contract">Contract</em>';
-  if (!r) return '<em class="lk-tag free">Standard</em>';
-  return `<em class="lk-tag ${r}">${RARITY_NAMES[r]}</em>`;
+  if (contract) return `<em class="lk-tag contract">${t('Contract')}</em>`;
+  if (!r) return `<em class="lk-tag free">${t('Standard')}</em>`;
+  return `<em class="lk-tag ${r}">${t(RARITY_NAMES[r])}</em>`;
 }
 
 export function rarityClass(r: Rarity | null, contract = false): string {

@@ -32,6 +32,8 @@ export const ECONOMY = {
   aimRound: 5,
   aimRoundsPerDay: 20,
   firstWinOfDay: 100,
+  /** First look into the daily shop each day (2026-11-15: 0 -> 50). */
+  dailyVisit: 50,
   /** One-time start credit, plus this much per player level for existing players. */
   welcome: 500,
   welcomePerLevel: 25,

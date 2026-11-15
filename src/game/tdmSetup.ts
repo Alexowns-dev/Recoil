@@ -16,6 +16,7 @@ import type { ModeSetup } from './modeSetup';
 import { TDM_NAMES, TdmMatch } from './tdmMatch';
 import { addXp, XP } from './xp';
 import { noteMatch } from './economy/rewards';
+import { t } from '../i18n/i18n';
 
 /** The player's own name on tags and in the feed (v3 M30). */
 const playerName = (): string => loadProfile().name;
@@ -97,7 +98,7 @@ export function createTdmSetup(
     tally.note(killer, victim);
     const k = killer >= 0 ? (session.world.entities[killer] as EntityState) : null;
     const mine = assists.includes(0);
-    tdmHud.onScore(killer, victim, reason, GUN_NAMES[k?.weapon ?? 0] ?? '', mine);
+    tdmHud.onScore(killer, victim, reason, t(GUN_NAMES[k?.weapon ?? 0] ?? ''), mine);
     if (mine) addXp(XP.assist);
     setup.onTdmScore?.(killer, victim, mine);
     if (killer === 0 && reason === 'ringOut') setup.onOwnRingOut?.();

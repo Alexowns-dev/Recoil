@@ -1,3 +1,4 @@
+import { lang, t } from '../i18n/i18n';
 import { MULTI_WINDOW } from '../game/killStreak';
 import { TICK_RATE } from '../sim/config';
 import type { BrawlReason, BrawlScore } from '../game/modes/brawl';
@@ -5,10 +6,15 @@ import type { BrawlReason, BrawlScore } from '../game/modes/brawl';
 /** s a killfeed line stays. */
 const FEED_TIME = 5;
 const FEED_LINES = 5;
-const MULTI_NAMES = ['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Rampage'];
-const SPREE_NAMES: Record<number, string> = { 5: 'Killing spree', 8: 'Unstoppable', 12: 'Godlike' };
+const MULTI_NAMES = ['', '', t('Double kill'), t('Triple kill'), t('Quad kill'), t('Rampage')];
+const SPREE_NAMES: Record<number, string> = {
+  5: t('Killing spree'),
+  8: t('Unstoppable'),
+  12: t('Godlike'),
+};
 
 function ordinal(n: number): string {
+  if (lang() === 'de') return `${n}.`;
   if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
   return `${n}${['th', 'st', 'nd', 'rd'][n % 10] ?? 'th'}`;
 }
@@ -51,7 +57,7 @@ export class BrawlHud {
       <div class="brawl-feed"></div>
       <div class="brawl-banner"></div>
       <div class="brawl-board" hidden></div>
-      <div class="duel-respawn" hidden>Respawning…</div>`;
+      <div class="duel-respawn" hidden>${t('Respawning…')}</div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLDivElement => this.root.querySelector(c) as HTMLDivElement;
     this.top = q('.brawl-top');
@@ -93,10 +99,10 @@ export class BrawlHud {
       const pct = (k: number): number => Math.min(100, (k / this.target) * 100);
       this.top.classList.toggle('leading', leading);
       this.top.innerHTML = `
-        <div class="bt-cell bt-place"><b>${ordinal(place)}</b><small>of ${ranking.length}</small></div>
-        <div class="bt-cell bt-you"><b>${mine}</b><small>Your kills</small></div>
-        <div class="bt-cell bt-lead"><b>${leading ? `+${other}` : other}</b><small>${leading ? 'Lead' : 'Leader'}</small></div>
-        <div class="bt-bar" title="First to ${this.target}"><i class="bt-bar-lead" style="width:${pct(lead?.kills ?? 0)}%"></i><i class="bt-bar-you" style="width:${pct(mine)}%"></i></div>
+        <div class="bt-cell bt-place"><b>${ordinal(place)}</b><small>${t('of {n}', { n: ranking.length })}</small></div>
+        <div class="bt-cell bt-you"><b>${mine}</b><small>${t('Your kills')}</small></div>
+        <div class="bt-cell bt-lead"><b>${leading ? `+${other}` : other}</b><small>${leading ? t('Lead') : t('Leader')}</small></div>
+        <div class="bt-bar" title="${t('First to {n}', { n: this.target })}"><i class="bt-bar-lead" style="width:${pct(lead?.kills ?? 0)}%"></i><i class="bt-bar-you" style="width:${pct(mine)}%"></i></div>
         <div class="bt-clock">${clock} · first to ${this.target}</div>`;
       this.respawn.hidden = playerAlive;
     }
@@ -176,7 +182,7 @@ export class BrawlHud {
     if (me >= 12)
       rows += `<div class="board-row gap"><span>⋯</span></div>${row(ranking[me] as BrawlScore, me)}`;
     this.board.innerHTML =
-      '<div class="board-row head"><span>#</span><span>Player</span><span>Kills</span><span>Deaths</span></div>' +
+      `<div class="board-row head"><span>#</span><span>${t('Player')}</span><span>${t('Kills')}</span><span>${t('Deaths')}</span></div>` +
       rows;
   }
 }

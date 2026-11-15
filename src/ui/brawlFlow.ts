@@ -1,3 +1,4 @@
+import { lang, t } from '../i18n/i18n';
 import type { BrawlScore } from '../game/modes/brawl';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
@@ -27,7 +28,7 @@ function ordinal(n: number): string {
   const one = n % 10;
   const end =
     tens >= 11 && tens <= 13 ? 'th' : one === 1 ? 'st' : one === 2 ? 'nd' : one === 3 ? 'rd' : 'th';
-  return `${n}${end}`;
+  return lang() === 'de' ? `${n}.` : `${n}${end}`;
 }
 /** Rows of the result board (more fighters than this: the top and your own row). */
 const BOARD_ROWS = 8;
@@ -79,16 +80,16 @@ export class BrawlFlow {
     this.root.innerHTML = `
       <div class="flow-panel">
         <div class="flow-kicker">${this.deps.subtitle}</div>
-        <h2 class="flow-title">${this.deps.title ?? 'Brawl'}</h2>
-        ${this.deps.introHtml ? this.deps.introHtml() : this.deps.intro ? `<p class="flow-intro">${this.deps.intro}</p>` : showModeIntro('brawl') ? `<p class="flow-intro">Everyone against everyone. First to <b>${this.deps.kills}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.</p>` : ''}
-        <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Fight <kbd>Enter</kbd></button></div>
+        <h2 class="flow-title">${this.deps.title ?? t('Brawl')}</h2>
+        ${this.deps.introHtml ? this.deps.introHtml() : this.deps.intro ? `<p class="flow-intro">${this.deps.intro}</p>` : showModeIntro('brawl') ? `<p class="flow-intro">${t('Everyone against everyone. First to <b>{n}</b> kills, or the most kills after 5 minutes. All guns and the knife (1-4). Ring-outs count for whoever hit last. Hold <kbd>Tab</kbd> for the scores.', { n: this.deps.kills })}</p>` : ''}
+        <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">${t('Fight')} <kbd>Enter</kbd></button></div>
       </div>`;
   }
 
   finish(ranking: readonly BrawlScore[]): void {
     this.state = 'over';
     const place = ranking.findIndex((s) => s.entity === 0);
-    const title = place === 0 ? 'Victory' : `${ordinal(place + 1)} place`;
+    const title = place === 0 ? t('Victory') : t('{n} place', { n: ordinal(place + 1) });
     const result = place === 0 ? 'win' : place < 3 ? 'draw' : 'loss';
     const s = this.stats;
     const accuracy = s.shots > 0 ? `${Math.round((s.hits / s.shots) * 100)} %` : '–';
@@ -104,16 +105,16 @@ export class BrawlFlow {
       <div class="flow-panel result">
         <div class="flow-kicker">${this.deps.subtitle}</div>
         <h2 class="flow-title flow-${result}">${title}</h2>
-        <div class="brawl-board result-board"><div class="board-row head"><span>#</span><span>Player</span><span>Kills</span><span>Deaths</span></div>${rows}</div>
+        <div class="brawl-board result-board"><div class="board-row head"><span>#</span><span>${t('Player')}</span><span>${t('Kills')}</span><span>${t('Deaths')}</span></div>${rows}</div>
         ${xpLineHtml()}
         <dl class="flow-stats">
-          <div><dt>Ring-outs</dt><dd>${s.ringOuts}</dd></div>
-          <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
-          <div><dt>Headshots</dt><dd>${s.headshots}</dd></div>
+          <div><dt>${t('Ring-outs')}</dt><dd>${s.ringOuts}</dd></div>
+          <div><dt>${t('Accuracy')}</dt><dd>${accuracy}</dd></div>
+          <div><dt>${t('Headshots')}</dt><dd>${s.headshots}</dd></div>
         </dl>
         <div class="flow-actions">
-          <button class="menu-button primary flow-go" data-flow="go">Rematch <kbd>R</kbd></button>
-          <button class="menu-button flow-menu" data-flow="menu">Main menu <kbd>M</kbd></button>
+          <button class="menu-button primary flow-go" data-flow="go">${t('Rematch')} <kbd>R</kbd></button>
+          <button class="menu-button flow-menu" data-flow="menu">${t('Main menu')} <kbd>M</kbd></button>
         </div>
       </div>`;
     this.deps.releaseLock();

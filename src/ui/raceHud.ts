@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { TICK_RATE } from '../sim/config';
 import type { Medal } from '../game/records';
 
@@ -44,7 +45,7 @@ export class RaceHud {
       <div class="race-time">00:00.000</div>
       <div class="race-cp"></div>
       <div class="race-split" hidden></div>
-      <div class="race-tuned" hidden>TUNED CONFIG - no records</div>
+      <div class="race-tuned" hidden>${t('TUNED CONFIG - no records')}</div>
       <div class="race-finish" hidden></div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLDivElement => this.root.querySelector(c) as HTMLDivElement;
@@ -60,7 +61,7 @@ export class RaceHud {
     if (ticks !== this.shownTicks) {
       this.shownTicks = ticks;
       this.timeEl.textContent = formatTicks(ticks);
-      this.cpEl.textContent = `Checkpoint ${passed}/${total}`;
+      this.cpEl.textContent = t('Checkpoint {a}/{b}', { a: passed, b: total });
     }
     if (!this.splitEl.hidden && nowMs > this.splitUntil) this.splitEl.hidden = true;
   }
@@ -80,19 +81,19 @@ export class RaceHud {
 
   showFinish(info: FinishInfo): void {
     const medal = info.medal
-      ? `<div class="race-medal ${info.medal}">${info.medal.toUpperCase()}${info.medalsProvisional ? ' <small>(provisional times)</small>' : ''}</div>`
-      : '<div class="race-medal none">no medal</div>';
+      ? `<div class="race-medal ${info.medal}">${info.medal.toUpperCase()}${info.medalsProvisional ? ` <small>${t('(provisional times)')}</small>` : ''}</div>`
+      : `<div class="race-medal none">${t('no medal')}</div>`;
     let best = '';
-    if (info.tuned) best = '<div class="race-best">tuned config: not saved</div>';
-    else if (info.newBest) best = '<div class="race-best new">NEW BEST</div>';
+    if (info.tuned) best = `<div class="race-best">${t('tuned config: not saved')}</div>`;
+    else if (info.newBest) best = `<div class="race-best new">${t('NEW BEST')}</div>`;
     else if (info.bestTicks !== null) {
       best = `<div class="race-best">best ${formatTicks(info.bestTicks)} (${formatDiff(info.ticks - info.bestTicks)})</div>`;
     }
     this.finishEl.innerHTML = `
-      <div class="race-finish-title">FINISH</div>
+      <div class="race-finish-title">${t('FINISH')}</div>
       <div class="race-finish-time">${formatTicks(info.ticks)}</div>
       ${medal}${best}
-      <div class="race-finish-hint">R to restart</div>`;
+      <div class="race-finish-hint">${t('R to restart')}</div>`;
     this.finishEl.hidden = false;
   }
 

@@ -6,6 +6,7 @@ import type { ModeTag } from './contracts';
 import { rewardEvents, type KillInfo } from './rewards';
 import { showRewardToast } from '../../ui/xpLine';
 import { BOLT_ICON } from '../../ui/icons';
+import { t } from '../../i18n/i18n';
 
 /** The contract mode tag of a running game (null: playground and other practice). */
 export function rewardTag(
@@ -35,10 +36,14 @@ export function rewardTag(
  */
 export function rewardToasts(hud: HTMLElement, royale: boolean): void {
   rewardEvents.onStep = (c) => {
-    const reward = c.step.skin ? ` · skin unlocked` : c.step.finish ? ` · finish unlocked` : '';
+    const reward = c.step.skin
+      ? ` · ${t('skin unlocked')}`
+      : c.step.finish
+        ? ` · ${t('finish unlocked')}`
+        : '';
     showRewardToast(
       hud,
-      `<small>Contract ${c.line.title} ${c.index}/${c.line.steps.length}</small><b>${c.step.text}</b><span>${BOLT_ICON} +${c.step.bolts}${reward}</span>`,
+      `<small>${t('Contract {line} {a}/{b}', { line: t(c.line.title), a: c.index, b: c.line.steps.length })}</small><b>${t(c.step.text, { n: c.step.goal })}</b><span>${BOLT_ICON} +${c.step.bolts}${reward}</span>`,
     );
   };
   rewardEvents.onMatch = royale

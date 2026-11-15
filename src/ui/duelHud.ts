@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { TICK_RATE } from '../sim/config';
 
 /** Duel HUD: score and clock at the top, respawn notice, final result. */
@@ -13,9 +14,9 @@ export class DuelHud {
     this.root = document.createElement('div');
     this.root.className = 'duel-hud';
     this.root.innerHTML = `
-      <div class="duel-score"><span class="you">YOU</span><b class="s0">0</b><i>:</i><b class="s1">0</b><span class="bot">${opponentLabel}</span></div>
+      <div class="duel-score"><span class="you">${t('YOU')}</span><b class="s0">0</b><i>:</i><b class="s1">0</b><span class="bot">${opponentLabel}</span></div>
       <div class="duel-clock">1:00</div>
-      <div class="duel-respawn" hidden>Respawning…</div>
+      <div class="duel-respawn" hidden>${t('Respawning…')}</div>
       <div class="duel-end" hidden></div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLDivElement => this.root.querySelector(c) as HTMLDivElement;
@@ -47,9 +48,9 @@ export class DuelHud {
   }
 
   /** `hint` replaces the default line under the score (online: weapon keys, rematch). */
-  showEnd(scores: readonly [number, number], hint = 'R to play again'): void {
+  showEnd(scores: readonly [number, number], hint = t('R to play again')): void {
     const [you, bot] = scores;
-    const title = you > bot ? 'YOU WIN' : you < bot ? 'YOU LOSE' : 'DRAW';
+    const title = you > bot ? t('YOU WIN') : you < bot ? t('YOU LOSE') : t('DRAW');
     this.endEl.className = `duel-end ${you > bot ? 'win' : you < bot ? 'loss' : 'draw'}`;
     this.endEl.innerHTML = `
       <div class="duel-end-title">${title}</div>

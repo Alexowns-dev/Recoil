@@ -10,8 +10,15 @@ import {
   loadLoadout,
   updateLoadout,
 } from '../../game/economy/loadout';
-import { derivedCounters, welcome } from '../../game/economy/rewards';
-import { buy, dailyShop, msToNextDay, offerKey } from '../../game/economy/shop';
+import { claimDailyVisit, derivedCounters, welcome } from '../../game/economy/rewards';
+import {
+  buy,
+  dailyShop,
+  markSeen,
+  msToNextDay,
+  offerKey,
+  seenOffers,
+} from '../../game/economy/shop';
 import { dayKey } from '../../game/economy/store';
 import { loadWallet } from '../../game/economy/wallet';
 import { loadProfile, updateProfile } from '../../game/profile';
@@ -21,7 +28,8 @@ import type { RobotId } from '../../render/robots';
 import { previewWork } from '../previewWork';
 import type { MenuStage } from '../menuStage';
 import { RobotPreview } from '../robotPreview';
-import { contractsHtml } from './contractsTab';
+import { contractsHtml, defaultLine } from './contractsTab';
+import { t } from '../../i18n/i18n';
 import { GunStage } from './gunStage';
 import { bolts } from './parts';
 import { robotHtml, wornFrame, type RobotView } from './robotTab';
@@ -52,7 +60,15 @@ export class Locker {
   private data!: LockerData;
   private readonly weapons: WeaponsView = { gun: WeaponId.pistol, shown: [], filter: 'all' };
   private robotView: RobotView = { frame: 'standard', finish: 'factory' };
-  private shopView: ShopView = { selected: '', confirming: false, note: '' };
+  private shopView: ShopView = {
+    selected: '',
+    confirming: false,
+    note: '',
+    fresh: new Set(),
+    visit: 0,
+  };
+  /** The contract line shown on the right ('' until the tab opens: the closest one). */
+  private line = '';
   private running = false;
   private preparation: Promise<void> | null = null;
   private lastCountdown = '';
@@ -69,10 +85,10 @@ export class Locker {
     this.root.innerHTML = `
       <div class="menu-panel lk-panel">
         <div class="lk-head">
-          <div class="menu-heading"><span class="menu-eyebrow">Your arsenal</span><h2>Locker</h2></div>
-          <nav class="lk-tabs">${TABS.map(([id, label]) => `<button class="lk-tab" data-tab="${id}">${label}</button>`).join('')}</nav>
-          <div class="lk-wallet" title="Bolts: earned in matches and contracts, spent in the daily shop"></div>
-          <button class="menu-button primary set-back" data-click="back">Back</button>
+          <div class="menu-heading"><span class="menu-eyebrow">${t('Your arsenal')}</span><h2>${t('Locker')}</h2></div>
+          <nav class="lk-tabs">${TABS.map(([id, label]) => `<button class="lk-tab" data-tab="${id}">${t(label)}</button>`).join('')}</nav>
+          <div class="lk-wallet" title="${t('Bolts: earned in matches and contracts, spent in the daily shop')}"></div>
+          <button class="menu-button primary set-back" data-click="back">${t('Back')}</button>
         </div>
         <div class="lk-body"></div>
         <canvas class="lk-canvas"></canvas>
@@ -152,7 +168,12 @@ export class Locker {
       derived: derivedCounters(),
     };
     if (!allOffers(this.data).some((o) => offerKey(o) === this.shopView.selected)) {
-      this.shopView = { selected: offerKey(this.data.shop.featured), confirming: false, note: '' };
+      this.shopView = {
+        ...this.shopView,
+        selected: offerKey(this.data.shop.featured),
+        confirming: false,
+        note: '',
+      };
     }
   }
 
@@ -200,6 +221,7 @@ export class Locker {
     if (ds.tab) {
       this.tab = ds.tab as Tab;
       this.shopView.confirming = false;
+      if (this.tab === 'shop') this.openShop();
       this.guns.clearQueue();
     } else if (ds.gun !== undefined) {
       this.weapons.gun = Number(ds.gun) as WeaponId;
@@ -220,9 +242,12 @@ export class Locker {
       updateLoadout((l) => equipRobotFinish(l, ds.wearfinish as string));
     } else if (ds.goshop) {
       this.tab = 'shop';
-      this.shopView = { selected: ds.goshop, confirming: false, note: '' };
+      this.openShop();
+      this.select(ds.goshop);
     } else if (ds.offer) {
-      this.shopView = { selected: ds.offer, confirming: false, note: '' };
+      this.select(ds.offer);
+    } else if (ds.line) {
+      this.line = ds.line;
     } else if (ds.ask) {
       this.shopView.confirming = true;
     } else if (ds.cancel) {
@@ -235,6 +260,26 @@ export class Locker {
     this.refresh();
   }
 
+  /** The shop tab opens: today's unseen offers, the daily visit's Bolts (once a day). */
+  private openShop(): void {
+    const day = dayKey(new Date());
+    const seen = seenOffers(day);
+    this.shopView.fresh = new Set(
+      allOffers(this.data)
+        .map((o) => offerKey(o))
+        .filter((k) => !seen.has(k)),
+    );
+    this.shopView.visit = claimDailyVisit(day);
+    markSeen(day, this.shopView.selected);
+  }
+
+  private select(key: string): void {
+    this.shopView.selected = key;
+    this.shopView.confirming = false;
+    this.shopView.note = '';
+    markSeen(dayKey(new Date()), key);
+  }
+
   private buy(key: string): void {
     const offer = allOffers(this.data).find((o) => offerKey(o) === key);
     if (!offer) return;
@@ -243,12 +288,12 @@ export class Locker {
     this.shopView.confirming = false;
     this.shopView.note =
       result === 'bought'
-        ? `${name} is yours.`
+        ? t('{name} is yours.', { name })
         : result === 'poor'
-          ? 'Not enough Bolts.'
+          ? t('Not enough Bolts.')
           : result === 'owned'
-            ? 'You already own it.'
-            : 'This offer is gone: the shop turned over.';
+            ? t('You already own it.')
+            : t('This offer is gone: the shop turned over.');
   }
 
   /** Equips a just bought (or owned) shop item and shows it in its tab. */
@@ -281,8 +326,10 @@ export class Locker {
     let html: string;
     if (this.tab === 'weapons') html = weaponsHtml(this.weapons, d, this.guns);
     else if (this.tab === 'robot') html = robotHtml(this.robotView, d, p);
-    else if (this.tab === 'contracts') html = contractsHtml(d, this.guns);
-    else html = shopHtml(this.shopView, d, w, this.guns, countdown(msToNextDay(new Date())));
+    else if (this.tab === 'contracts') {
+      if (!this.line) this.line = defaultLine(d);
+      html = contractsHtml(d, this.guns, this.line);
+    } else html = shopHtml(this.shopView, d, w, this.guns, countdown(msToNextDay(new Date())));
     this.body.innerHTML = html;
     this.body.dataset.tab = this.tab;
     const slot = this.body.querySelector('.lk-canvas-slot');
