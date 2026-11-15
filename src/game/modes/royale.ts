@@ -494,6 +494,7 @@ export class RoyaleMode extends BrawlMode {
       const shot = world.shots[i];
       if (shot && !shot.pierced) this.bots.noise(shot.origin.x, shot.origin.z, world.tick);
     }
+    this.bots.alive = this.alive;
     // A new skill only when the floor moves (a few times per match, never per tick; back
     // down on a restart).
     const floor = endgameFloor(this.alive);

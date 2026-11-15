@@ -13,8 +13,18 @@ const LOOT_REACH = 75;
 const TIER_PULL = 18;
 /** m: a supply drop this close is worth a detour (bots hear it land). */
 const DROP_REACH = 140;
-/** s before the zone moves on at which a bot outside the next circle heads in. */
+/** s before the zone moves on at which a bot outside the next circle heads in (at least). */
 const ZONE_EARLY = 25;
+/**
+ * m/s a bot is reckoned to make on its way in, and s it keeps in hand (a rat less): it leaves
+ * when the time left gets short for the way (bots-endgame: the end zone may close anywhere on
+ * the island, 200-400 m away, and bots left 25 s before, too late).
+ */
+const ZONE_PACE = 5;
+const ZONE_SPARE = 15;
+const ZONE_SPARE_RAT = 5;
+/** Fighters left from which a rat stops waiting on the zone's edge (the last fights). */
+const RAT_FINAL = 5;
 /** s after which a bot gives up on a gun it cannot reach (upstairs, behind a wall). */
 const GIVE_UP = 20;
 /** m around itself a roaming bot looks for its next spot. */
@@ -99,6 +109,8 @@ export class RoyaleBots {
   private readonly skip = new Map<number, number>();
   /** Per entity: its style. */
   readonly styles: RoyaleStyle[] = [];
+  /** Fighters still in the match (set by the match each tick). */
+  alive = Infinity;
   /** Recent shots: where and when (a hunter's leads). */
   private readonly noiseX = new Float64Array(32);
   private readonly noiseZ = new Float64Array(32);
@@ -157,8 +169,13 @@ export class RoyaleBots {
     if (!grounded || !me.alive) {
       bot.errand = null;
       bot.errandUrgent = false;
+      bot.keepIn = null;
       return;
     }
+    // Its retreats look for cover inside the zone (the next circle once it is near).
+    const zone = this.zone;
+    const near = zone.shrinking || (zone.ticksToNext >= 0 && zone.ticksToNext < ZONE_EARLY * 60);
+    bot.keepIn = near ? zone.next() : zone.now;
     const err = (this.errands[e] ??= {
       kind: 'none',
       item: -1,
@@ -181,25 +198,46 @@ export class RoyaleBots {
     bot.errandUrgent = this.urgent(err, me);
   }
 
-  /** A zone run that cannot wait for a fight: outside the zone, or the next while it shrinks. */
+  /**
+   * A zone run that cannot wait for a fight: outside the zone, outside the next while it
+   * shrinks, or the way into the next takes about all the time left.
+   */
   private urgent(err: Errand, me: EntityState): boolean {
     if (err.kind !== 'zone') return false;
     const zone = this.zone;
     if (zone.outside(me.pos.x, me.pos.z)) return true;
     const next = zone.next();
-    return zone.shrinking && Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r;
+    const off = Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r;
+    return off && (zone.shrinking || this.tight(me, ZONE_SPARE_RAT));
+  }
+
+  /** s it takes to walk into the next circle (its `margin` share), from where it is. */
+  private wayIn(me: EntityState, margin: number): number {
+    const next = this.zone.next();
+    const d = Math.hypot(me.pos.x - next.x, me.pos.z - next.z) - next.r * margin;
+    return Math.max(0, d) / ZONE_PACE;
+  }
+
+  /** The zone moves on before it could walk in with `spare` s in hand. */
+  private tight(me: EntityState, spare: number, margin = 0.85): boolean {
+    const left = this.zone.ticksToNext;
+    return left >= 0 && left < (this.wayIn(me, margin) + spare) * 60;
   }
 
   private choose(err: Errand, e: number, me: EntityState, tick: number): void {
     const zone = this.zone;
     const next = zone.next();
-    const soon = zone.shrinking || (zone.ticksToNext >= 0 && zone.ticksToNext < ZONE_EARLY * 60);
     const out = zone.outside(me.pos.x, me.pos.z);
-    const style = this.styleOf(e);
-    // A rat waits on the zone's edge as long as it can; the others go in early.
+    // A rat waits on the zone's edge as long as it can, but not in the last fights; the
+    // others go in early, earlier the further they have to go.
+    const style = this.alive <= RAT_FINAL ? 'looter' : this.styleOf(e);
     const margin = style === 'rat' ? 0.97 : 0.85;
+    const soon =
+      zone.shrinking ||
+      (zone.ticksToNext >= 0 && zone.ticksToNext < ZONE_EARLY * 60) ||
+      this.tight(me, ZONE_SPARE, margin);
     const outNext = Math.hypot(me.pos.x - next.x, me.pos.z - next.z) > next.r * margin;
-    const late = style === 'rat' ? zone.shrinking : soon;
+    const late = style === 'rat' ? zone.shrinking || this.tight(me, ZONE_SPARE_RAT, margin) : soon;
     if (out || (late && outNext)) {
       const circle = soon ? next : zone.now;
       // Keep the spot it runs to while it still lies well inside (a new one each time made it
