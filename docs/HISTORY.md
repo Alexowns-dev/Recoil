@@ -2347,3 +2347,45 @@ pull back fast, heal, shield up and fight on.
 - Tests: `botTalent.test.ts` (seeded, spread, Insane cap, floor, Easy unchanged),
   `botMend.test.ts` (when it breaks off and comes back). check 754, build green, e2e green in
   parts (two `onlineMenu` tests failed once under load and passed alone).
+
+### Start stutter (2026-11-15, branch `claude/start-stutter-3fb4a2`)
+
+User after a playtest: "der anfangs Ruckler nervt auch etwas".
+
+- Measured first: `npm run startperf` (new) plays the production build in Chrome on the GPU as a
+  player does (load, 2 s on the start card, Fight, 50 s more), first and repeat visit. Battle
+  Royale before: frames of 70 ms at the first frame, 45-65 ms at the Fight click and 65-115 ms
+  2.1 s later (long task 68-79 ms in every visit), nothing at the throw or the glide. Arenas:
+  only the Fight click (35-80 ms). Menu: 40-60 ms once in the first 5 s. The JS profile named
+  the causes: the countdown's end is the first sim tick, when 44 bots plan at once (new
+  navigators, walk starts over all 2419 waypoints, overlooks with sight rays); the Fight click
+  creates the AudioContext and its reverb (`src/audio`, other session). `npm run royalestart`
+  (new, sim only) showed the sky island and glide also cost 2.2-4.8 ms per tick with every 10th
+  tick at 10-41 ms: high above the island the bucket search for the nearest waypoint failed, so
+  every bot scanned all waypoints every tick, and sight rays from 220 m up tested every box under
+  them.
+- Fixes, all with the same answers (fingerprints of `perf` and `royalestart` unchanged):
+  - `src/sim/grid.ts`/`raycast.ts`: each grid cell knows its highest box top; the walk skips the
+    boxes of a cell the ray crosses above it. A box hit there sits in another cell where the ray
+    is low enough, and the walk can only go further, never stop earlier. `boxGrid.test.ts`
+    now also compares 1500 bot-like sight lines per level (eye height, from far above) with the
+    loop over all boxes; skipping 1.5 m too early fails 16 of 17 levels.
+  - `src/bot/waypointGrid.ts`: one bucket grid per waypoint list, shared by all navigators (each
+    bot built three). Nearest waypoint: the 3 x 3 buckets as before, else rings of buckets
+    outward with a lower bound per bucket (its box of waypoints), ties to the lowest index as
+    the full scan. Walk starts ask it for the nearest beyond a distance; overlook neighbors
+    come from it; overlooks are cached per graph. `src/levels/waypointGrid.test.ts` compares it
+    with the old code on 3000 points (ground, bucket borders, up to the sky island, over the sea).
+  - `src/game/botWarmup.ts`: while the start card and countdown show, 3 ms per frame build the
+    shared tables, the first look-around of every fighter and all overlooks (about 90 ms in all).
+- Measured after. `royalestart` (fastest of 3 fresh runs per tick, seeds 7 and 8): first tick
+  70-146 -> 16-19 ms, sky island 2.4-4.8 -> 0.6 ms mean, sky + throw + glide 2.3-4.5 -> 0.9 ms
+  mean, worst later tick 20-41 -> 11 ms. `perf`: island 0.74 -> 0.59 ms, arenas equal.
+  `startperf`, main and this branch side by side (two runs each, Battle Royale): long task at
+  the countdown's end 68-79 ms -> none; frames over 50 ms per visit 3 / 1 -> 1 / 0 (the one left
+  is the Fight click on a first visit, 60-65 ms). Load to the first frame first visit
+  3774-4061 -> 3825-3872 ms, repeat 1307-1761 -> 1397-1558 ms (equal within noise); heap
+  260-302 -> 240-268 MB. Arenas and menu after: no frame over 50 ms except the menu's 51 ms once.
+- Tests: check 756, build green, e2e green in parts against this worktree's own dev server
+  (port 5183; another checkout's server on 5173 would have been reused): game modes 16,
+  second part 53, third 43 (two `onlineMenu` tests failed under load and passed alone), solo 10.

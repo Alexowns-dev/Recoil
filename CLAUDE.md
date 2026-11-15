@@ -31,6 +31,9 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Brawl: `?level=foundry&mode=brawl&bot=hard` (v2 M24; any duel arena works)
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
 - `npm run perf`: sim + bot cost per tick on every arena, with match fingerprints that must stay equal
+- `npm run startperf`: built game in Chrome from the load on (first and repeat visit): frames, long
+  tasks, heap; `ONLY=royale`, `PROFILE=1` names what ran in each stall. `npm run royalestart`: sim
+  ms per tick in a Battle Royale's first 50 s, with fingerprints
 - `npm run gpuperf`: built game in Chrome on the real GPU: first frame, JS heap, frame times, draw calls
   (`npm run build` first; `-- --island` tours the island and writes screenshots)
 - `npm run royalemap`: builds the Battle Royale island, prints its numbers, draws it from above
