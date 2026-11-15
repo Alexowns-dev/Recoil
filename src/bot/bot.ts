@@ -15,7 +15,7 @@ import { BotAim } from './aim';
 import { Fighter } from './fight';
 import { groundAhead, keepOnGround, moveAxes, safeAround } from './ground';
 import { BotMemory } from './memory';
-import { Navigator } from './navigation';
+import { Navigator, type KeepCircle } from './navigation';
 import { GUN_SLOTS, slotFor } from '../sim/inventory';
 import { eyeOf, visibleHeight } from './perception';
 import { personalityNamed, pickWeapon, rollPersonality, type Personality } from './personality';
@@ -23,6 +23,7 @@ import { Mode, Tactics } from './tactics';
 import { Plan } from './engage';
 import { ClimbPhase, Climber } from './climb';
 import { findPerches } from './perches';
+import { Unstuck } from './unstuck';
 
 const DEG = Math.PI / 180;
 
@@ -39,8 +40,8 @@ function armedMask(me: EntityState): number {
 }
 /** m from an errand's spot inside which a bot walks straight at it. */
 const ERRAND_STRAIGHT = 3;
-/** Ticks without progress on an errand before a bot hops (three times that: another way). */
-const ERRAND_STUCK = 40;
+/** Ticks an errand walk may be set aside before its way is planned again. */
+const ERRAND_STALE = 30;
 /** Ticks of target positions kept for the tracking lag and the read of its velocity. */
 const HISTORY = 40;
 /** Ticks over which it reads the target's velocity. */
@@ -130,6 +131,11 @@ export class Bot {
    */
   alertWhenHit = false;
   /**
+   * The circle it must stay in (Battle Royale: the zone, the next one while it shrinks or
+   * soon): a retreat looks for cover inside it only. Set by the match; null: anywhere.
+   */
+  keepIn: Readonly<KeepCircle> | null = null;
+  /**
    * 0..1: how careful its Battle Royale style is (bot milestone): a careful bot breaks off
    * fights it is losing, peeks more and pushes less. Set by the match.
    */
@@ -140,8 +146,14 @@ export class Bot {
   private errandNav: Navigator | null = null;
   /** The guns it carries (Battle Royale), rebuilt when `owned` changes. */
   private ownedArms: number[] = [];
-  /** Ticks an errand made no progress (stuck on a corner): it hops and tries another way. */
-  private errandStuck = 0;
+  /** Stuck on an errand (a roof, a corner): it hops, tries another way, runs straight. */
+  private readonly unstuck = new Unstuck();
+  /**
+   * Ticks its errand walk was set aside (a fight, a retreat): after a while it plans the way
+   * again from where it is now (bots-endgame: an old way led through a wall when a fight
+   * had taken it upstairs, and the zone killed it).
+   */
+  private errandIdle = 0;
   /** The errand's next point is below it (a roof, a ledge): it may step off. */
   private errandDown = false;
   private ownedMask = -1;
@@ -345,9 +357,10 @@ export class Bot {
     errand: { x: number; y: number; z: number },
     world: World,
   ): { x: number; y: number; z: number } {
-    // No progress while it means to walk: after a moment hop, then try another way.
-    this.errandStuck = Math.hypot(me.vel.x, me.vel.z) < 1 && me.onGround ? this.errandStuck + 1 : 0;
     if (Math.hypot(errand.x - me.pos.x, errand.z - me.pos.z) < ERRAND_STRAIGHT) {
+      this.errandNav?.replan();
+      this.errandIdle = 0;
+      this.unstuck.reset(me.pos);
       this.errandDown = errand.y < me.pos.y - 1.5;
       return errand;
     }
@@ -356,9 +369,17 @@ export class Bot {
       world.level.boxes,
       world.config,
     ));
-    if (this.errandStuck > ERRAND_STUCK * 3) {
-      this.errandStuck = 0;
-      en.reroll(this.rng, 0.8);
+    if (this.errandIdle > ERRAND_STALE) {
+      en.replan();
+      this.unstuck.reset(me.pos);
+    }
+    this.errandIdle = 0;
+    // No progress while it means to walk: hop, then avoid the waypoint it is stuck at, then
+    // run straight at the goal a moment (off roofs and ledges too).
+    if (this.unstuck.update(me.pos)) en.avoid(en.next);
+    if (this.unstuck.straight > 0) {
+      this.errandDown = true;
+      return errand;
     }
     en.setGoal(me.pos, en.nearest(errand));
     const wp = en.steer(me.pos);
@@ -508,6 +529,7 @@ export class Bot {
 
     this.lastVisible = visible;
     tactics.caution = this.caution;
+    tactics.keep = this.keepIn;
     const maxHealth = maxHp + (me.inventory ? config.rules.royaleMaxShield : 0);
     tactics.decide(reacting, visible, me, foe, maxHp, maxHealth, gun.magazine);
     const push = tactics.fightPlan === Plan.push;
@@ -519,6 +541,7 @@ export class Bot {
     // An errand (Battle Royale) takes over the walk whenever it is not fighting.
     const errand = !reacting || this.errandUrgent ? this.errand : null;
     const holding = mode === Mode.hold && !errand;
+    if (!errand) this.errandIdle++;
     const waypoint = errand
       ? this.errandStep(me, errand, world)
       : holding
@@ -690,7 +713,7 @@ export class Bot {
     // a roof or ledge down to the ground it steps off (Battle Royale: they landed up there).
     const down = errand !== null && this.errandDown;
     if (!climbing && !down && keepOnGround(level.boxes, me, wish, waypoint)) this.fighter.flip();
-    if (errand && this.errandStuck > ERRAND_STUCK) c.buttons |= Buttons.jump;
+    if (errand && this.unstuck.hop) c.buttons |= Buttons.jump;
     moveAxes(c, this.aim.yaw, wish);
     // On its way it sprints like a player holding Shift (and now and then slides); while
     // fighting or holding an angle it walks, like a player who wants to hit.

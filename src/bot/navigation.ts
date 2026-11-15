@@ -6,6 +6,23 @@ import { floorDist, gridOf, type WaypointGrid } from './waypointGrid';
 
 /** Horizontal distance at which a waypoint counts as reached. */
 const REACHED = 1.2;
+/** A circle to stay in (x, z, radius in m; Battle Royale: the zone). */
+export interface KeepCircle {
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** Share of a keep circle's radius cover must lie within (not right on the zone's edge). */
+const KEEP_INSIDE = 0.85;
+
+/** `p` lies well inside `keep`. */
+export function inside(p: Readonly<Vec3>, keep: Readonly<KeepCircle>): boolean {
+  return Math.hypot(p.x - keep.x, p.z - keep.z) <= keep.r * KEEP_INSIDE;
+}
+
+/** Cost factor on a waypoint a Battle Royale bot got stuck at (bots-endgame). */
+const AVOID_COST = 25;
 /** Extra cost (m) for a waypoint the threat can see: flank routes avoid open ground. */
 const EXPOSED_COST = 14;
 /** m under a waypoint at which it counts as on another floor. */
@@ -195,6 +212,25 @@ export class Navigator {
     this.path.length = 0;
   }
 
+  /** Waypoint `i` costs much more from now on (stuck there); the next `setGoal` plans anew. */
+  avoid(i: number): void {
+    if (i < 0 || i >= this.n) return;
+    this.mul[i] = (this.mul[i] as number) * AVOID_COST;
+    this.goal = -1;
+    this.path.length = 0;
+  }
+
+  /** The next `setGoal` plans anew from where it is (an old way may be wrong now). */
+  replan(): void {
+    this.goal = -1;
+    this.path.length = 0;
+  }
+
+  /** The waypoint it walks to next (-1: none). */
+  get next(): number {
+    return this.path[0] ?? -1;
+  }
+
   nearest(p: Readonly<Vec3>): number {
     if (this.grid) return this.grid.nearest(p);
     let best = 0;
@@ -286,14 +322,22 @@ export class Navigator {
    * Closest waypoint to `near` (within `maxDist` m) that waypoint `threat` cannot see:
    * cover to fall back to. -1 if there is none.
    */
-  coverFrom(threat: number, near: Readonly<Vec3>, maxDist: number): number {
+  coverFrom(
+    threat: number,
+    near: Readonly<Vec3>,
+    maxDist: number,
+    /** Only cover inside this circle (Battle Royale: the zone). */
+    keep: Readonly<KeepCircle> | null = null,
+  ): number {
     let best = -1;
     let bestDist = maxDist;
     for (let i = 0; i < this.n; i++) {
       if (i === threat) continue;
       // Distance first (cheap), sight second: the same pick, far fewer sight checks.
       const d = flatDist(this.pos(i), near);
-      if (d >= bestDist || this.canSee(threat, i)) continue;
+      if (d >= bestDist) continue;
+      if (keep && !inside(this.pos(i), keep)) continue;
+      if (this.canSee(threat, i)) continue;
       bestDist = d;
       best = i;
     }
