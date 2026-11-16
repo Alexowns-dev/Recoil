@@ -2659,3 +2659,30 @@ whole game in German, switchable. Plan approved with the daily visit bonus.
   KICK/SLIDE labels by CSS for `lang="de"`, the loading screen's first word by `bootProgress`.
 - Tests: check 811, build, e2e in parts green (`i18n.spec.ts` new: German menu, locker, guide,
   settings and the switch back; a duel in German), solo 10.
+
+## Crew robots (2026-11-16, branch `claude/robots-v9`)
+
+The user made new robots with Codex ("RECOIL-SCULPT-V9-KI.zip") and asked to replace the old
+ones everywhere, adapt every animation and the finishes, keep hit boxes, collisions and the game
+feel exactly. The zip held no models: a TypeScript render patch (based on main's render files),
+tests, logs and a picture. Plan approved with glowing eyes (variant A).
+
+- Analysis: same technique as before (blocks merged into one mesh per figure, posed in the
+  vertex shader); new: two elbow joints, tailored cross-section meshes (`garmentGeometry`),
+  beveled boxes, plates, cylinders, a 1024x1024 procedural detail texture and shader code for
+  fabric, paint, metal, rubber and glass; three outfits on the six robot ids; no glow at all.
+  The patch also changed the first-person guns (left out).
+- Code: `crew.ts` (outfits as plain lists), `figureParts.ts` (parts, pivots, block type, gun
+  blocks), `figureShapes.ts`, `figureShader.ts` (`posable`, dye uniforms `crewTint`),
+  `crewSurfaces.ts` (texture from sine tables: about 5 ms instead of 25), `figures.ts` (build,
+  pieces with paint and dye). `robotFinish.ts`: `dyeCrew`, `FINISH_DYE` 0.78. `entities.ts`:
+  role/team color as dye, emissive hit flash (`CREW_FLASH` 0.55), pieces in their paint
+  (`figureDebris.ts`: 144 pieces, was 72).
+- Animation (`figureAnimator.ts`): elbows (aim 0.35 rad, relaxed 0.12, + 0.55 in a sprint, slide
+  0.45 on the bracing arm; the upper arm turns back by as much so the gun keeps its aim); the
+  landing knee bend uses the fall speed of the frame before touching down (the sim zeroes it on
+  landing, so the old bend was always the minimum); a forward lean in fast flight; the body's
+  drop on a critically damped spring (22/s); frames over 50 ms count as 50 ms.
+- Fixes to the patch: hit flash was invisible (white on white), `setColor` was ignored (Brawl
+  and TDM colors lost), no glow (finish glows and animated finishes invisible), cap above 1.8 m,
+  sleeves 2 mm past the body's allowance, debris pieces in the figure color instead of paint.
