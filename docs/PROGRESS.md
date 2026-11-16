@@ -206,14 +206,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   The robot draws in its own small scene over the arena (same depth, own key and rim light,
   compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
   `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
-- **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** in Firefox
-  the menu stood still 4.4-4.8 s right after the loading screen (Firefox has no
-  `KHR_parallel_shader_compile`, so `compileAsync` queued the lobby robot's, the locker gun's and
-  31 skin programs at once and the robot's first draw waited for all). `src/render/pacedCompile.ts`:
-  without that extension one object's new programs per step, waited for, a frame between; Chrome
-  keeps `compileAsync` unchanged. Firefox skips the locker's skin prewarm (a skin compiles on its
-  first show). Firefox worst menu frame after loading 4.4-4.8 s -> 150-170 ms. `npx tsx
-  tools/menufreeze.ts` measures the menu start in Chrome (clicks every 150 ms, kept profile).
+- **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** the menu
+  hung after loading, reloading and coming back from a round (each is a page load). Firefox: 4.4-4.8 s
+  (no `KHR_parallel_shader_compile`: 38 programs queued at once, the lobby robot's first draw
+  waited); now `src/render/pacedCompile.ts` builds one object's programs per step there, worst
+  frame 140-175 ms. Chrome on a 4x slower CPU: the robot's detail texture is made in idle slices,
+  the locker's previews and skins come after the robot one by one, browser storage is read and
+  written in a worker (`storeWorker.ts`), and the menu only looks up the island's kept bake
+  instead of reading it; repeat visit longest task 154-163 -> 92-95 ms, blocked 834-904 -> 356-439
+  ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
@@ -222,15 +223,18 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
-- **Load freeze (2026-11-16):** not reproducible in Chrome (built and dev, headless and
-  headed, 1x and 4x CPU, stored skins and Ultra: worst menu frame after loading 60-290 ms, before
-  and after alike). In Firefox (measured with a page probe and timed WebGL calls, no Playwright
-  Firefox here) one `bufferData` in `LobbyStage.draw` waited 4.3 s for the GPU process: 5 robot,
-  2 locker-gun and 31 skin programs queued within 70 ms. Paced compiling instead of one batch
-  keeps the cost (about 0.03-0.16 s per program in Firefox) but spreads it; programs are waited
-  for in the step (`getProgramParameter` LINK_STATUS), so no later draw pays for a queue. Each
-  step runs inside a wrapper that sets the grade, tone mapping or robot theme again, since the
-  steps run frames apart and the grade lives in a global shader chunk.
+- **Load freeze (2026-11-16):** the user sees it more in Firefox but also in Chrome, live and
+  local, after loading and after a round (a page load). Firefox (page probe and timed WebGL calls,
+  no Playwright Firefox here): one `bufferData` in `LobbyStage.draw` waited 4.3 s for 38 queued
+  programs. Paced compiling keeps the cost (0.03-0.16 s per program) but spreads it and waits for
+  each program in its step; every step runs in a wrapper that sets the grade, tone mapping or robot
+  theme again (the grade is a global shader chunk, steps run frames apart). Chrome keeps
+  `compileAsync`. Chrome at 4x CPU (no freeze of seconds on this PC): the first frames dressed the
+  robot (1024² texture), compiled the locker gun and all 31 skins in one task, and 2 s later the
+  menu read the island's kept bake (~170 ms structured clone) though it never draws the island and
+  Play loads a new page. Now: texture slices per idle callback (same texels, test), skins one per
+  idle step, locker after the robot, IndexedDB in a worker (reads come back transferred, writes are
+  copied), island bake only looked up (`count`), its parts worked out one chunk per calm moment.
 
 
 - **Magazine change (2026-11-16):** the first-person reload is a real magazine change
@@ -494,10 +498,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
-- Load freeze: in Firefox the menu still hitches 130-170 ms once per arena program while it
-  prepares the other arenas in calm moments (2-10 s after loading), and 350 ms of environment
-  shader before the first frame (behind the loading screen). Edge, Safari and Firefox on other
-  GPUs untested; Firefox CPU throttling was not measured.
+- Load freeze: in Firefox the menu still hitches 80-150 ms three or four times per arena while it
+  prepares the other arenas in calm moments (2-8 s after loading, only without input); in Chrome
+  at 4x CPU that preparation is a 60-110 ms task per arena. 350 ms of environment shader before the
+  first frame (behind the loading screen). Edge, Safari and Firefox on other GPUs untested;
+  Firefox CPU throttling not measured.
 
 
 - Crew robots: dark finishes (Graphite, Midnight Gold, Molten, Nebula, Spectrum) barely change

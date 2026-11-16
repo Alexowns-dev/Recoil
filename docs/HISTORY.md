@@ -2847,3 +2847,14 @@ arenas, the lobby robot and `MenuStage` (locker); no skin prewarm without the ex
 worst gap 152-169 ms (3 runs), the robot still appears; the steps of the arena warm-up show as
 single 130-160 ms frames 2-10 s in. Chrome unchanged (same calls). `startperf` royale and duel-1:
 worst frame after Fight 54-79 ms as before. perf fingerprints equal.
+
+Second round (same day): the user sees it also in Chrome, live and local, and after a round (a page
+load: `location.href = pathname`). Chrome at 4x CPU (`RATE=4 npm run startperf`, menu, no input,
+main and branch taking turns, 3 rounds): repeat visit longest task after the first frame 154-163 ->
+92-95 ms, sum 834-904 -> 356-439 ms, first frame 1108-1120 -> 944-963 ms, heap 206 -> 144 MB; first
+visit longest 184-335 -> 118-136 ms, sum 1310-1376 -> 805-859 ms. `menufreeze` (clicks every 150 ms,
+so no calm work runs): 4x repeat worst gap 137-166 -> 66-68 ms. Firefox 160 after: worst gap 140-175
+ms (3 visits, the 2nd and 3rd reloads). Causes and changes: `crewDetailTexture` (40-60 ms at 1x) now
+`prepareCrewDetail` in 128-row slices; `GunStage.prewarm` one pattern per idle step; locker warm-up
+after the robot shows; `bakeStore` talks to `storeWorker.ts` (IndexedDB code in `bakeDb.ts`); menu
+island bake via `prebakeChunksQuietly` (parts one chunk per calm moment, then `hasEntry`).
