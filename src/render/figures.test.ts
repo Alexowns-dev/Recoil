@@ -35,7 +35,10 @@ describe('figures', () => {
     expect(f.body.getAttribute('aPivot').count).toBe(part.count);
     const used = new Set<number>();
     for (let i = 0; i < part.count; i++) used.add(part.getX(i));
-    expect([...used].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); // knees, guns
+    // Knees, guns and (crew robots) elbows.
+    expect([...used].sort((a, b) => a - b)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
+    ]);
     expect(f.pieces.length).toBeGreaterThan(10); // blocks for the break-apart effect
   });
 
@@ -101,8 +104,10 @@ describe('figure animation', () => {
       for (let t = 0; t < 60; t++) a.update(1 / 60, input(over), p);
       return p;
     };
-    expect(pose({ velZ: -5 })[Part.armR]!).toBeGreaterThan(1.3);
-    expect(Math.abs(pose({ velZ: -8.5 })[Part.armR]!)).toBeLessThan(1);
+    // The forearm (and the gun in its hand) points along upper arm plus elbow bend.
+    const forearm = (p: Float32Array): number => p[Part.armR]! + p[Part.forearmR]!;
+    expect(forearm(pose({ velZ: -5 }))).toBeGreaterThan(1.3);
+    expect(Math.abs(forearm(pose({ velZ: -8.5 })))).toBeLessThan(1);
   });
 
   const run = (over: Partial<AnimInput>, seconds = 1): Float32Array[] => {

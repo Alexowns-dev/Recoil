@@ -1,4 +1,5 @@
-import { ARM_YAW_L, ARM_YAW_R, FIRST_GUN, Part, PART_COUNT, TWIST, type Pose } from './figures';
+import { ARM_YAW_L, ARM_YAW_R, FIRST_GUN, LAST_GUN, PART_COUNT, Part, TWIST } from './figureParts';
+import type { Pose } from './figures';
 
 /**
  * m per full step cycle at walking and at sprinting speed (two steps). M15: longer strides
@@ -24,7 +25,30 @@ const HOLD_YAW_R = 0.28;
 const POSE_TAU = 0.075;
 const HIP_TAU = 0.12;
 const AIM_TAU = 0.045;
-const DROP_TAU = 0.09;
+/** 1/s: the critically damped spring that lowers and raises the body (crouch, landing). */
+const DROP_SPRING = 22;
+/**
+ * rad the elbows bend (crew robots, 2026-11-16): holding the gun up, hanging relaxed, extra
+ * in a sprint, and the bracing left arm in a slide. The upper arm turns back by as much,
+ * so the forearm (and the gun) still points where it did without an elbow.
+ */
+const ELBOW_AIM = 0.35;
+const ELBOW_RELAXED = 0.12;
+const ELBOW_SPRINT = 0.55;
+const ELBOW_SLIDE = 0.45;
+/** rad per (m/s / sprint speed) the body leans forward in fast flight (recoil jumps). */
+const FLIGHT_LEAN = 0.035;
+const MAX_FLIGHT_LEAN = 0.16;
+/**
+ * Standing still, the weight shifts slowly from foot to foot (rad of roll) and the head drifts
+ * a little (rad of pitch); both fade out as the figure starts to move. Rates in rad/s.
+ */
+const IDLE_SWAY = 0.022;
+const IDLE_SWAY_RATE = 0.55;
+const IDLE_HEAD = 0.035;
+const IDLE_HEAD_RATE = 0.31;
+/** s: frames longer than this count as this long (a tab switch must not fling the pose). */
+const MAX_DT = 0.05;
 /** rad: the upper body twists at most this far from where the legs point. */
 const MAX_TWIST = 1.1;
 /** rad: standing still, the feet only turn once the aim is this far off (like a shuffle). */
@@ -84,11 +108,14 @@ export class FigureAnimator {
   /** Smoothed acceleration along the hip direction (m/s^2), for the weight shift. */
   private accel = 0;
   private lastAlong = 0;
+  private lastVertical = 0;
+  private dropVelocity = 0;
   private armYawL = 0;
   private armYawR = 0;
   private readonly target = new Float32Array(PART_COUNT);
 
-  update(dt: number, s: AnimInput, pose: Pose): void {
+  update(frameDt: number, s: AnimInput, pose: Pose): void {
+    const dt = Math.max(0, Math.min(MAX_DT, frameDt));
     const speed = Math.sqrt(s.velX * s.velX + s.velZ * s.velZ);
     if (!this.started) {
       this.bodyYaw = s.yaw;
@@ -133,12 +160,16 @@ export class FigureAnimator {
     const amount = Math.min(1, speed / s.walkSpeed);
     const t = this.target;
     const breathe = Math.sin(s.time * 1.8) * 0.02;
+    const idle = s.onGround && !s.sliding ? 1 - amount : 0;
     const aimArm = Math.PI / 2 + s.pitch * 0.85;
-    const holdsAim = s.aims && sprint < 0.5;
+    const holdsAim = s.aims && (!s.onGround || sprint < 0.5);
 
-    // Landing: a short knee bend scaled by the fall speed.
-    if (s.onGround && !this.wasOnGround) this.landing = Math.min(0.18, -s.velY * 0.02 + 0.05);
+    // Landing: a short knee bend scaled by the fall speed (the frame before touching down:
+    // the sim zeroes the vertical speed on landing).
+    if (s.onGround && !this.wasOnGround)
+      this.landing = Math.min(0.18, Math.max(0, -this.lastVertical) * 0.02 + 0.05);
     this.wasOnGround = s.onGround;
+    this.lastVertical = s.velY;
     this.landing *= Math.exp(-dt / 0.12);
 
     let bounce = 0;
@@ -156,8 +187,12 @@ export class FigureAnimator {
     } else if (!s.onGround) {
       // Tucked while rising, legs reaching down while falling.
       const rising = s.velY > 0;
+      const flightLean = Math.min(
+        MAX_FLIGHT_LEAN,
+        (speed / Math.max(1, s.sprintSpeed)) * FLIGHT_LEAN,
+      );
       this.dropTarget = 0;
-      t[Part.torso] = 0.12 + s.pitch * 0.25;
+      t[Part.torso] = 0.12 + s.pitch * 0.25 - flightLean;
       t[Part.head] = s.pitch * 0.6;
       t[Part.legL] = rising ? 0.75 : 0.3;
       t[Part.legR] = rising ? -0.25 : -0.05;
@@ -184,7 +219,8 @@ export class FigureAnimator {
         lean +
         breathe +
         s.pitch * 0.25;
-      t[Part.head] = s.pitch * 0.6 - sprint * 0.1;
+      t[Part.head] =
+        s.pitch * 0.6 - sprint * 0.1 + idle * IDLE_HEAD * Math.sin(s.time * IDLE_HEAD_RATE + 1);
       t[Part.legL] = crouchBase + swing * (s.crouched ? 0.4 : 1);
       t[Part.legR] = crouchBase - swing * (s.crouched ? 0.4 : 1);
       // The knee bends most while a leg swings back up behind the body; harder in a sprint.
@@ -197,8 +233,14 @@ export class FigureAnimator {
       t[Part.armL] = holdsAim ? aimArm * 0.82 : -swing * (0.8 + 0.4 * sprint);
       t[Part.armR] = holdsAim ? aimArm : swing * (0.8 + 0.4 * sprint);
     }
+    const elbow = holdsAim ? ELBOW_AIM : ELBOW_RELAXED + sprint * ELBOW_SPRINT;
+    const elbowL = s.sliding ? ELBOW_SLIDE : elbow;
+    t[Part.forearmL] = elbowL;
+    t[Part.forearmR] = elbow;
+    t[Part.armL] = (t[Part.armL] as number) - elbowL;
+    t[Part.armR] = (t[Part.armR] as number) - elbow;
     t[Part.fixed] = 0;
-    for (let g = FIRST_GUN; g < PART_COUNT; g++) t[g] = g - FIRST_GUN === s.weapon ? 1 : 0;
+    for (let g = FIRST_GUN; g <= LAST_GUN; g++) t[g] = g - FIRST_GUN === s.weapon ? 1 : 0;
     // Landing: knees give way for a moment.
     t[Part.legL] = (t[Part.legL] as number) + this.landing * 3;
     t[Part.legR] = (t[Part.legR] as number) + this.landing * 3;
@@ -218,11 +260,21 @@ export class FigureAnimator {
     // The upper body blades a little to the right so the gun, turned in with the right
     // arm, still points along the aim.
     pose[TWIST] = this.twist - this.armYawR;
-    const kDrop = 1 - Math.exp(-dt / DROP_TAU);
-    this.drop += (this.dropTarget + this.landing - this.drop) * kDrop;
+
+    // The body's weight settles on an exact critically damped spring (the same at any frame
+    // rate, no overshoot from rest).
+    const targetDrop = this.dropTarget + this.landing;
+    const offset = this.drop - targetDrop;
+    const impulse = this.dropVelocity + DROP_SPRING * offset;
+    const decay = Math.exp(-DROP_SPRING * dt);
+    this.drop = targetDrop + (offset + impulse * dt) * decay;
+    this.dropVelocity = (this.dropVelocity - DROP_SPRING * impulse * dt) * decay;
     this.bounce += (bounce - this.bounce) * k;
     const rollTarget =
-      s.onGround && !s.sliding ? Math.max(-0.12, Math.min(0.12, -side * 0.015)) : 0;
+      s.onGround && !s.sliding
+        ? Math.max(-0.12, Math.min(0.12, -side * 0.015)) +
+          idle * IDLE_SWAY * Math.sin(s.time * IDLE_SWAY_RATE)
+        : 0;
     this.roll += (rollTarget - this.roll) * kHip;
   }
 
@@ -234,8 +286,12 @@ export class FigureAnimator {
     this.aimYaw = yaw;
     this.twist = 0;
     this.drop = this.dropTarget;
+    this.dropVelocity = 0;
     this.accel = 0;
     this.lastAlong = 0;
+    this.lastVertical = 0;
+    this.wasOnGround = true;
+    this.landing = 0;
     this.armYawL = 0;
     this.armYawR = 0;
   }

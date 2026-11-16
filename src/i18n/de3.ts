@@ -2,11 +2,9 @@
 export const DE3: Readonly<Record<string, string>> = {
   'Scorched red, a fire core.': 'Verbranntes Rot, ein Feuerkern.',
   'Score 25 in Flick': 'Erreiche 25 Punkte in Flick',
-  Scout: 'Scout',
   'Send it to a friend, they add you with it.':
     'Schick ihn einem Freund, damit fügt er dich hinzu.',
   'Send request': 'Anfrage senden',
-  Sentinel: 'Wächter',
   'Server not responding': 'Server antwortet nicht',
   'Server unavailable': 'Server nicht erreichbar',
   Settings: 'Einstellungen',
@@ -27,7 +25,8 @@ export const DE3: Readonly<Record<string, string>> = {
   'Show FPS': 'FPS anzeigen',
   Size: 'Größe',
   'Sky Diver': 'Himmelsspringer',
-  'Slim plates, two round eyes, an antenna.': 'Schlanke Platten, zwei runde Augen, eine Antenne.',
+  'Teal jersey, cream trim and dark shorts.':
+    'Petrolfarbenes Trikot, cremefarbene Kanten und dunkle Shorts.',
   Small: 'Klein',
   Sniper: 'Sniper',
   'Sniper sensitivity': 'Empfindlichkeit Sniper',
@@ -72,7 +71,8 @@ export const DE3: Readonly<Record<string, string>> = {
   'The browser did not let the game store it.': 'Der Browser hat das Speichern nicht erlaubt.',
   'The camera bobs while walking': 'Die Kamera wippt beim Gehen',
   'The camera dips on hard landings': 'Die Kamera sackt bei harten Landungen ab',
-  'The classic stone plate frame.': 'Der klassische Steinplatten-Rahmen.',
+  'Violet jacket, an ice-blue stripe and a backpack.':
+    'Violette Jacke, ein eisblauer Streifen und ein Rucksack.',
   'The connection was interrupted. Try again to reconnect.':
     'Die Verbindung wurde unterbrochen. Versuch es erneut, um dich wieder zu verbinden.',
   'The duel request ended.': 'Die Duell-Anfrage ist beendet.',
@@ -153,7 +153,8 @@ export const DE3: Readonly<Record<string, string>> = {
     'Lauf über Waffen, um sie zu nehmen. Tausch deine Waffe oder öffne eine Truhe.',
   Walnut: 'Walnuss',
   'Wants to be friends': 'Möchte befreundet sein',
-  Warden: 'Wärter',
+  'Gold cargo trousers with side pockets, a neck warmer and a hip bag.':
+    'Goldene Cargohose mit Seitentaschen, ein Halswärmer und eine Hüfttasche.',
   Watch: 'Ansehen',
   'Waves of plasma rolling over it.': 'Plasmawellen, die darüber rollen.',
   Weapons: 'Waffen',

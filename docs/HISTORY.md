@@ -2659,3 +2659,49 @@ whole game in German, switchable. Plan approved with the daily visit bonus.
   KICK/SLIDE labels by CSS for `lang="de"`, the loading screen's first word by `bootProgress`.
 - Tests: check 811, build, e2e in parts green (`i18n.spec.ts` new: German menu, locker, guide,
   settings and the switch back; a duel in German), solo 10.
+
+## Crew robots (2026-11-16, branch `claude/robots-v9`)
+
+The user made new robots with Codex ("RECOIL-SCULPT-V9-KI.zip") and asked to replace the old
+ones everywhere, adapt every animation and the finishes, keep hit boxes, collisions and the game
+feel exactly. The zip held no models: a TypeScript render patch (based on main's render files),
+tests, logs and a picture. Plan approved with glowing eyes (variant A).
+
+- Analysis: same technique as before (blocks merged into one mesh per figure, posed in the
+  vertex shader); new: two elbow joints, tailored cross-section meshes (`garmentGeometry`),
+  beveled boxes, plates, cylinders, a 1024x1024 procedural detail texture and shader code for
+  fabric, paint, metal, rubber and glass; three outfits on the six robot ids; no glow at all.
+  The patch also changed the first-person guns (left out).
+- Code: `crew.ts` (outfits as plain lists), `figureParts.ts` (parts, pivots, block type, gun
+  blocks), `figureShapes.ts`, `figureShader.ts` (`posable`, dye uniforms `crewTint`),
+  `crewSurfaces.ts` (texture from sine tables: about 5 ms instead of 25), `figures.ts` (build,
+  pieces with paint and dye). `robotFinish.ts`: `dyeCrew`, `FINISH_DYE` 0.78. `entities.ts`:
+  role/team color as dye, emissive hit flash (`CREW_FLASH` 0.55), pieces in their paint
+  (`figureDebris.ts`: 144 pieces, was 72).
+- Animation (`figureAnimator.ts`): elbows (aim 0.35 rad, relaxed 0.12, + 0.55 in a sprint, slide
+  0.45 on the bracing arm; the upper arm turns back by as much so the gun keeps its aim); the
+  landing knee bend uses the fall speed of the frame before touching down (the sim zeroes it on
+  landing, so the old bend was always the minimum); a forward lean in fast flight; the body's
+  drop on a critically damped spring (22/s); frames over 50 ms count as 50 ms.
+- Fixes to the patch: hit flash was invisible (white on white), `setColor` was ignored (Brawl
+  and TDM colors lost), no glow (finish glows and animated finishes invisible), cap above 1.8 m,
+  sleeves 2 mm past the body's allowance, debris pieces in the figure color instead of paint.
+- Measurements: triangles per robot 2400-2650 (were 470-530 plus about 100 of glow), still two
+  draw calls each (body, glow). 30 robots in a fan before the camera, Full HD, real GPU (timer
+  query, `artifacts/crowd.scratch.ts`, not committed): island 0.72 -> 0.81 ms GPU per frame,
+  Foundry 0.39 -> 0.51 ms; draw calls 146 -> 149 and 113 -> 104 (same scene, the count follows
+  what is in view). `npm run perf`: all 12 fingerprints equal. `gpuperf --island`: place draw
+  calls unchanged, frames at the headless cap (5.0 ms). `startperf ONLY=royale`: first visit worst
+  frame 70 -> 60 ms, again 25 -> 30 ms, no frame over 33 ms on the repeat visit either way.
+- Tests: check 827 (new `crew.test.ts`: hit box per robot, head plate and eyes, closed garments,
+  paint on pieces, finish dye, texture, elbows, landing, frame spikes), build, e2e in parts green
+  (119 chromium, solo 10); `locker.spec.ts` clicks "Be the Flip".
+- Improvements on the user's word before the merge: six own silhouettes (`OutfitExtra`: the
+  Deep Teal jersey gets sleeves, a headset band at 1.8 m and wristbands; the violet jacket a
+  backpack and straps; Patch Gold drops the cap for a neck warmer, side pockets and a hip bag
+  on a diagonal strap); glowing piping (sole edge on every robot, jersey emblem rim, jacket
+  stripe edges and zipper pull, hoodie drawstrings, pack and bag lights); garments shaded
+  smooth up to 50 degrees between faces (`toCreasedNormals`, caps stay crisp); standing still,
+  a slow weight shift (roll 0.022 rad at 0.55 rad/s) and head drift (0.035 rad at 0.31 rad/s)
+  that fade out with speed. Same draw calls; 30 robots before the camera: island 0.81 ms GPU,
+  Foundry 0.52 ms (unchanged); perf fingerprints equal; check 829, e2e subsets green.
