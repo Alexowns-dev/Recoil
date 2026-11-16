@@ -6,13 +6,15 @@ export type Lang = 'en' | 'de';
 export type LangChoice = 'auto' | Lang;
 
 const KEY = 'kickflip.lang';
+/** Nothing saved yet: the game starts in English (user decision 2026-11-16). */
+const DEFAULT_CHOICE: LangChoice = 'en';
 
 function stored(): LangChoice {
   try {
     const v = localStorage.getItem(KEY);
-    return v === 'de' || v === 'en' ? v : 'auto';
+    return v === 'de' || v === 'en' || v === 'auto' ? v : DEFAULT_CHOICE;
   } catch {
-    return 'auto';
+    return DEFAULT_CHOICE;
   }
 }
 
@@ -41,11 +43,15 @@ export function langChoice(): LangChoice {
   return stored();
 }
 
+/** The browser's language (what "Automatic" picks). */
+export function browserLanguage(): Lang {
+  return browserLang();
+}
+
 /** Saves the choice; the page reloads to rebuild every text in the new language. */
 export function setLangChoice(choice: LangChoice): void {
   try {
-    if (choice === 'auto') localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, choice);
+    localStorage.setItem(KEY, choice);
   } catch {
     // Storage blocked: the choice lasts for this page.
   }

@@ -20,11 +20,13 @@ import type { MenuStage } from '../menuStage';
 /** Preview zoom per `WeaponId` (on top of each gun's own size). */
 const ZOOM = [1.75, 0.94, 1.55, 1.9];
 /**
- * Picture sizes in CSS pixels: grid tiles and the shop's big offer. They render at this size
- * times the screen's pixel ratio (up to 2), so they are never scaled up and stay sharp.
+ * Picture sizes in CSS pixels: grid tiles, and the shop's offer cards (wide, 2026-11-16: a
+ * card's picture area is about 2.4 : 1, so a long gun fills it whole instead of being cropped
+ * or shrunk). They render at this size times the screen's pixel ratio (up to 2), so they are
+ * never scaled up and stay sharp.
  */
 export type ThumbSize = 'sm' | 'lg';
-const THUMB_CSS: Record<ThumbSize, [number, number]> = { sm: [232, 136], lg: [560, 300] };
+const THUMB_CSS: Record<ThumbSize, [number, number]> = { sm: [232, 136], lg: [360, 150] };
 
 /**
  * The locker's 3D gun (locker milestone 2026-11-15): a big turning preview that can be
@@ -206,6 +208,7 @@ export class GunStage {
       p.rotation.x = Math.sin(now / 2100) * 0.12;
     }
     if (draw) {
+      this.stage.fitAspect(this.camera);
       this.fitMain();
       this.stage.draw(this.scene, this.camera);
     }

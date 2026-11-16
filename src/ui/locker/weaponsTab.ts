@@ -15,7 +15,7 @@ import type { DailyShop } from '../../game/economy/shop';
 import { activeStyle } from '../../render/style';
 import { LOCK_ICON } from '../icons';
 import { GUN_NAMES } from '../weaponHud';
-import type { GunStage } from './gunStage';
+import type { GunStage, ThumbSize } from './gunStage';
 import { bar, bolts, rarityClass, rarityTag, skinSwatch } from './parts';
 
 export type SkinFilter = 'all' | 'owned' | 'contract';
@@ -43,12 +43,17 @@ export function skinsFor(gun: WeaponId): GunSkin[] {
 }
 
 /** The thumbnail element of a skin: its 3D picture, or a flat swatch until it is rendered. */
-export function thumbHtml(stage: GunStage, skin: GunSkin, gun: WeaponId): string {
-  const url = stage.thumb(skin, gun);
+export function thumbHtml(
+  stage: GunStage,
+  skin: GunSkin,
+  gun: WeaponId,
+  size: ThumbSize = 'sm',
+): string {
+  const url = stage.thumb(skin, gun, size);
   const bg = url
     ? `background-image:url(${url})`
     : `background:${skinSwatch(skin, activeStyle().weapon)}`;
-  return `<span class="lk-thumb${url ? ' ready' : ''}" data-thumb="${stage.thumbKey(skin, gun)}" style="${bg}"></span>`;
+  return `<span class="lk-thumb${url ? ' ready' : ''}" data-thumb="${stage.thumbKey(skin, gun, size)}" style="${bg}"></span>`;
 }
 
 /** Where an unowned skin comes from, as one line (and a bar for contracts). */

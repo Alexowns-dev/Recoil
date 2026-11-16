@@ -89,7 +89,7 @@
 .lk-weapons,
 .lk-robot {
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr) 340px;
+  grid-template-columns: 200px minmax(0, 1fr) 356px;
   gap: var(--sp-5);
   height: 100%;
   min-height: 0;
@@ -108,8 +108,9 @@
   grid-template-columns: 64px 1fr;
   grid-template-rows: auto auto;
   column-gap: var(--sp-3);
+  row-gap: 2px;
   align-items: center;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background: var(--lk-card);
@@ -123,13 +124,25 @@
   width: 64px;
   height: 38px;
 }
+.lk-gun,
+.lk-frame,
+.lk-crow {
+  line-height: 1.3;
+}
 .lk-gun b,
 .lk-frame b {
+  align-self: end;
+  min-width: 0;
   font-size: var(--fs-md);
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .lk-gun small,
 .lk-frame small {
+  align-self: start;
+  min-width: 0;
   color: var(--ui-muted);
   font-size: var(--fs-xs);
   white-space: nowrap;
@@ -147,6 +160,9 @@
 }
 .lk-frame {
   grid-template-columns: 14px 1fr;
+}
+.lk-frame b {
+  white-space: normal;
 }
 .lk-frame i {
   grid-row: 1 / 3;
@@ -206,13 +222,15 @@
 }
 .lk-stage-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-3);
+  gap: var(--sp-2) var(--sp-3);
 }
 .lk-stage-title h3 {
   margin: 0;
   font-size: var(--fs-xl);
   font-weight: 650;
+  line-height: 1.2;
   letter-spacing: 0.01em;
 }
 .lk-what {
@@ -220,9 +238,11 @@
   font-size: var(--fs-sm);
 }
 .lk-stage-info > p {
+  max-width: 68ch;
   margin: 0;
   color: var(--ui-muted);
   font-size: var(--fs-sm);
+  line-height: 1.45;
 }
 .lk-stage-action {
   display: flex;
@@ -248,6 +268,7 @@
   gap: 6px;
   flex: 1;
   font-size: var(--fs-sm);
+  line-height: 1.4;
 }
 .lk-source > span {
   color: var(--ui-muted);
@@ -263,7 +284,9 @@
 
 /* Rarity tags and edges. */
 .lk-tag {
+  flex: none;
   padding: 3px 8px;
+  line-height: 1.3;
   border-radius: 999px;
   font-size: var(--fs-xs);
   font-style: normal;
@@ -326,24 +349,25 @@
 }
 .lk-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
   gap: var(--sp-2);
   align-content: start;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 4px;
 }
 .lk-tile {
   position: relative;
   display: grid;
+  grid-template-rows: auto auto 1fr;
   gap: 4px;
-  padding: 6px 6px 8px;
+  padding: 8px 7px 10px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background: var(--lk-card);
   color: var(--text);
   text-align: left;
   font-family: inherit;
+  line-height: 1.3;
   cursor: pointer;
   box-shadow: inset 0 -2px 0 var(--rc, transparent);
 }
@@ -355,14 +379,19 @@
   background: color-mix(in srgb, var(--rc, var(--gold)) 10%, transparent);
 }
 .lk-tile b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  margin-top: 2px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .lk-tile small {
-  min-height: 12px;
+  align-self: end;
+  min-height: 13px;
   color: var(--ui-muted);
   font-size: 10px;
 }
@@ -448,32 +477,42 @@
   transform-origin: left;
 }
 
-/* Scroll areas: a thin bar that keeps its distance and only shows on hover, soft fades. */
-.locker-menu .lk-scroll,
-.locker-menu .lk-grid,
-.locker-menu .lk-guns,
-.locker-menu .lk-frames {
+/*
+ * Scroll areas: a thin bar that keeps its distance and only shows on hover. Soft fades only at
+ * an edge with more to scroll to (scrollMemory.ts sets the classes), so a first card is never
+ * faded or looks cut off (2026-11-16). 2px of room keeps a selected card's border whole.
+ */
+.locker-menu :is(.lk-grid, .lk-guns, .lk-frames, .lk-clist, .lk-cdetail) {
+  --fade-up: 0px;
+  --fade-down: 0px;
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
   scrollbar-gutter: stable;
-  padding-right: 12px;
+  padding: 2px 10px 2px 2px;
+  margin: -2px -2px -2px -2px;
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent 0,
-    #000 10px,
-    #000 calc(100% - 22px),
+    #000 var(--fade-up),
+    #000 calc(100% - var(--fade-down)),
     transparent
   );
   mask-image: linear-gradient(
     to bottom,
     transparent 0,
-    #000 10px,
-    #000 calc(100% - 22px),
+    #000 var(--fade-up),
+    #000 calc(100% - var(--fade-down)),
     transparent
   );
-  padding-bottom: 18px;
 }
-.locker-menu :is(.lk-scroll, .lk-grid, .lk-guns, .lk-frames):hover {
+.locker-menu :is(.lk-grid, .lk-guns, .lk-frames, .lk-clist, .lk-cdetail).lk-more-up {
+  --fade-up: 18px;
+}
+.locker-menu :is(.lk-grid, .lk-guns, .lk-frames, .lk-clist, .lk-cdetail).lk-more-down {
+  --fade-down: 28px;
+  padding-bottom: 16px;
+}
+.locker-menu :is(.lk-grid, .lk-guns, .lk-frames, .lk-clist, .lk-cdetail):hover {
   scrollbar-color: rgba(255, 238, 214, 0.22) transparent;
 }
 
@@ -527,6 +566,7 @@
 }
 .lk-crow small {
   grid-column: 1 / -1;
+  line-height: 1.35;
   color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
@@ -651,6 +691,7 @@
 }
 .lk-timeline li p {
   margin: 0;
+  line-height: 1.4;
 }
 .lk-timeline li small {
   color: var(--ui-muted);
@@ -683,6 +724,8 @@
 }
 .lk-hint {
   margin: auto 0 0;
+  padding-top: var(--sp-3);
+  line-height: 1.45;
   color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
@@ -770,7 +813,7 @@
   align-items: end;
   gap: 4px 8px;
   min-height: 0;
-  padding: 8px 10px 10px;
+  padding: 10px 12px 12px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background:
@@ -801,6 +844,7 @@
   height: 100%;
   min-height: 0;
   aspect-ratio: auto;
+  margin-top: 16px;
   background-size: contain;
   background-color: transparent;
 }
@@ -808,18 +852,27 @@
   display: grid;
   min-width: 0;
 }
+.lk-offer-text {
+  line-height: 1.3;
+}
 .lk-offer-text b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: var(--fs-sm);
   font-weight: 650;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  hyphens: auto;
 }
 .lk-offer-text small {
   color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
 .lk-price {
+  flex: none;
+  white-space: nowrap;
+  line-height: 1.3;
   padding: 4px 9px;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.35);
@@ -828,6 +881,11 @@
 }
 .lk-price.owned {
   color: var(--r-contract);
+}
+.lk-offer .lk-chip-paint {
+  width: auto;
+  height: min(40px, 72%);
+  aspect-ratio: 1;
 }
 .lk-offer .lk-flag,
 .lk-offer .lk-new {
@@ -860,6 +918,7 @@
 .lk-ledger li {
   display: flex;
   justify-content: space-between;
+  gap: var(--sp-3);
   padding: 5px 0;
   border-top: 1px solid var(--lk-line);
   color: var(--ui-muted);
@@ -984,7 +1043,7 @@
   fill: currentColor;
 }
 .lk-offer .lk-thumb.ready {
-  background-size: cover;
+  background-size: contain;
 }
 .lk-offer .lk-thumb:not(.ready):not(.paint) {
   opacity: 0.2;

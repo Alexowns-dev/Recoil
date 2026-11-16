@@ -75,6 +75,8 @@ export const DE3: Readonly<Record<string, string>> = {
     'Violette Jacke, ein eisblauer Streifen und ein Rucksack.',
   'The connection was interrupted. Try again to reconnect.':
     'Die Verbindung wurde unterbrochen. Versuch es erneut, um dich wieder zu verbinden.',
+  'The game starts in English. Automatic follows your browser. Changing it reloads the page.':
+    'Das Spiel startet auf Englisch. Automatisch folgt deinem Browser. Beim Ändern lädt die Seite neu.',
   'The duel request ended.': 'Die Duell-Anfrage ist beendet.',
   'The duel request ended: someone started a match.':
     'Die Duell-Anfrage ist beendet: Jemand hat ein Match gestartet.',
