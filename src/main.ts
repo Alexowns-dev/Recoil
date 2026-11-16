@@ -94,6 +94,10 @@ if (params.get('lookdev')) {
   // Graphics test scene (glTF/PBR lookdev), loaded only on this URL: not part of any mode.
   bootDone();
   void import('./lookdev/main').then((m) => m.startLookdev(root));
+} else if (params.get('cover')) {
+  // Website cover pictures (`npm run covers`), loaded only on this URL: not part of any mode.
+  bootDone();
+  void import('./cover/main').then((m) => m.startCover(root, params.get('cover') ?? ''));
 } else if (params.get('sounds')) {
   bootDone();
   startSoundTest(root);

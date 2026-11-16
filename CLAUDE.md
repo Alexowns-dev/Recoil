@@ -46,6 +46,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
   opens chests; 5/X heals, 6/V shields
 - Lookdev (graphics test scene, branch `graphics-modernization`): `?lookdev=1`; GPU time per
   frame for it and the game: `npx tsx tools/lookdevperf.ts`; plan in `docs/GRAFIK-MODERNISIERUNG.md`
+- `npm run covers`: website cover pictures (`?cover=<id>` scenes in `src/cover/`, 5 sizes, with and
+  without title) to `artifacts/covers/`; `-- --preview` one quick look per shot, `-- <id>` only that one
 - `npm run royalecover`: how open the island is (cover within 6 m, sight lines, open squares,
   `artifacts/royale-cover.png`)
 - `npm run royales`: whole Battle Royale matches without a player (length, outs, pickups, ms/tick,
