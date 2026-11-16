@@ -2686,3 +2686,13 @@ tests, logs and a picture. Plan approved with glowing eyes (variant A).
 - Fixes to the patch: hit flash was invisible (white on white), `setColor` was ignored (Brawl
   and TDM colors lost), no glow (finish glows and animated finishes invisible), cap above 1.8 m,
   sleeves 2 mm past the body's allowance, debris pieces in the figure color instead of paint.
+- Measurements: triangles per robot 2400-2650 (were 470-530 plus about 100 of glow), still two
+  draw calls each (body, glow). 30 robots in a fan before the camera, Full HD, real GPU (timer
+  query, `artifacts/crowd.scratch.ts`, not committed): island 0.72 -> 0.81 ms GPU per frame,
+  Foundry 0.39 -> 0.51 ms; draw calls 146 -> 149 and 113 -> 104 (same scene, the count follows
+  what is in view). `npm run perf`: all 12 fingerprints equal. `gpuperf --island`: place draw
+  calls unchanged, frames at the headless cap (5.0 ms). `startperf ONLY=royale`: first visit worst
+  frame 70 -> 60 ms, again 25 -> 30 ms, no frame over 33 ms on the repeat visit either way.
+- Tests: check 827 (new `crew.test.ts`: hit box per robot, head plate and eyes, closed garments,
+  paint on pieces, finish dye, texture, elbows, landing, frame spikes), build, e2e in parts green
+  (119 chromium, solo 10); `locker.spec.ts` clicks "Be the Flip".
