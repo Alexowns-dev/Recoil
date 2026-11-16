@@ -11,14 +11,20 @@ import {
 const SIZE = 1024;
 let packedDetail: DataTexture | undefined;
 
-/**
- * The crew robots' shared material detail (2026-11-16), one texture for all figures: R a
- * woven fabric, G paint grain, B brushed metal, A broad variation. Made once (about 5 ms:
- * the sines come from per-row and per-column tables), deterministic.
- */
-export function crewDetailTexture(): DataTexture {
-  if (packedDetail) return packedDetail;
-  const pixels = new Uint8Array(SIZE * SIZE * 4);
+/** The texture being filled row by row (`prepareCrewDetail`), with where it stands. */
+interface Fill {
+  pixels: Uint8Array;
+  thread: Float32Array;
+  broadX: Float32Array;
+  broadY: Float32Array;
+  brushed: Float32Array;
+  row: number;
+  seed: number;
+}
+let fill: Fill | undefined;
+
+function startFill(): Fill {
+  if (fill) return fill;
   const thread = new Float32Array(SIZE);
   const broadX = new Float32Array(SIZE);
   const broadY = new Float32Array(SIZE);
@@ -29,8 +35,24 @@ export function crewDetailTexture(): DataTexture {
     broadY[i] = Math.sin((i * Math.PI) / 256);
     brushed[i] = Math.sin((i * Math.PI) / 2) * 25 + Math.sin((i * Math.PI) / 32) * 14;
   }
-  let seed = 0x7265636f;
-  for (let y = 0; y < SIZE; y++) {
+  fill = {
+    pixels: new Uint8Array(SIZE * SIZE * 4),
+    thread,
+    broadX,
+    broadY,
+    brushed,
+    row: 0,
+    seed: 0x7265636f,
+  };
+  return fill;
+}
+
+/** Fills the next `rows` rows (in order: the noise runs on from row to row). */
+function fillRows(f: Fill, rows: number): void {
+  const { pixels, thread, broadX, broadY, brushed } = f;
+  let seed = f.seed;
+  const last = Math.min(SIZE, f.row + rows);
+  for (let y = f.row; y < last; y++) {
     const threadY = thread[y] as number;
     const by = broadY[y] as number;
     const metal = brushed[y] as number;
@@ -48,7 +70,35 @@ export function crewDetailTexture(): DataTexture {
       pixels[offset + 3] = 128 + broad * 35 + noise * 12;
     }
   }
-  packedDetail = new DataTexture(pixels, SIZE, SIZE, RGBAFormat, UnsignedByteType);
+  f.seed = seed;
+  f.row = last;
+}
+
+/**
+ * Makes the detail texture a slice at a time, one per idle moment, before the first robot
+ * compiles (load freeze, 2026-11-16: in one piece it held the menu 40-60 ms, 150-240 ms on a
+ * 4x slower CPU, right after the menu showed). The same texels as `crewDetailTexture`.
+ */
+export async function prepareCrewDetail(slice: () => Promise<void>): Promise<void> {
+  if (packedDetail) return;
+  const f = startFill();
+  while (f.row < SIZE && !packedDetail) {
+    await slice();
+    fillRows(f, 128);
+  }
+}
+
+/**
+ * The crew robots' shared material detail (2026-11-16), one texture for all figures: R a
+ * woven fabric, G paint grain, B brushed metal, A broad variation. Made once (what
+ * `prepareCrewDetail` has not filled yet, at once), deterministic.
+ */
+export function crewDetailTexture(): DataTexture {
+  if (packedDetail) return packedDetail;
+  const f = startFill();
+  fillRows(f, SIZE);
+  packedDetail = new DataTexture(f.pixels, SIZE, SIZE, RGBAFormat, UnsignedByteType);
+  fill = undefined;
   packedDetail.name = 'crew detail: fabric, paint, brushed metal';
   packedDetail.anisotropy = 4;
   packedDetail.wrapS = packedDetail.wrapT = RepeatWrapping;

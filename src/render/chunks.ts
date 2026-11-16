@@ -10,7 +10,7 @@ import {
 import { Group, ShaderMaterial, type BufferAttribute, type Mesh, type Vector3 } from 'three';
 import type { Box, LevelDef, SceneryDef, Vec3 } from '../sim/types';
 import type { BakeRequest } from './bakeWorker';
-import { loadEntry, saveEntry } from './bakeStore';
+import { hasEntry, loadEntry, saveEntry } from './bakeStore';
 import { levelTrims } from './decor';
 import { createLevelMaterial, type GroundMaps } from './levelMaterial';
 import { richLayer } from './groundSurfaces';
@@ -130,13 +130,63 @@ function partsOf(level: LevelDef, style: StyleDef, texel: number): ChunkParts[] 
 }
 
 function buildParts(level: LevelDef, style: StyleDef, texel: number): ChunkParts[] {
-  return chunksOf(level).map((chunk, i) => {
-    const sub = part(level, `${level.id}#${i}`, chunk.near);
-    const trims = style.world ? levelTrims(sub, style, new Set(chunk.drawn)) : [];
-    const boxes = [...toColored(chunk.drawn, style), ...trims];
-    const key = bakeKey(sub, texel, style, boxes.length);
-    return { chunk, boxes, key };
-  });
+  return chunksOf(level).map((chunk, i) => buildPart(level, style, texel, chunk, i));
+}
+
+function buildPart(
+  level: LevelDef,
+  style: StyleDef,
+  texel: number,
+  chunk: ReturnType<typeof chunksOf>[number],
+  i: number,
+): ChunkParts {
+  const sub = part(level, `${level.id}#${i}`, chunk.near);
+  const trims = style.world ? levelTrims(sub, style, new Set(chunk.drawn)) : [];
+  const boxes = [...toColored(chunk.drawn, style), ...trims];
+  const key = bakeKey(sub, texel, style, boxes.length);
+  return { chunk, boxes, key };
+}
+
+/** The store key of a map's chunk bakes (one entry for the whole map). */
+function chunkStoreKey(level: LevelDef, texel: number, parts: ChunkParts[]): string {
+  let hash = 2166136261;
+  for (const p of parts)
+    for (let i = 0; i < p.key.length; i++) hash = Math.imul(hash ^ p.key.charCodeAt(i), 16777619);
+  return `chunks:${level.id}:${texel}:${(hash >>> 0).toString(36)}`;
+}
+
+/**
+ * The menu's background bake of a big map (load freeze, 2026-11-16): its parts are worked out
+ * one chunk per `pause` (in one piece 40 ms, 155 ms on a 4x slower CPU), and a bake kept
+ * from an earlier visit is only looked up, not read: the menu never draws the map, and Play
+ * loads a new page that reads it anyway (reading it cost the menu another 170 ms there).
+ */
+export async function prebakeChunksQuietly(
+  level: LevelDef,
+  lightTexel: number,
+  pause: () => Promise<void>,
+): Promise<void> {
+  const style = themedStyle(level);
+  const texel = chunkTexel(lightTexel);
+  if (texel <= 0 || !style.world || typeof Worker === 'undefined') return;
+  const sig = `${texel}|${style.sky}|${style.edgeColor}|${style.world ? 1 : 0}|${level.theme ?? ''}`;
+  let byLevel = partsCache.get(level);
+  if (!byLevel) partsCache.set(level, (byLevel = new Map()));
+  let parts = byLevel.get(sig);
+  if (!parts) {
+    await pause();
+    const chunks = chunksOf(level);
+    const built: ChunkParts[] = [];
+    for (let i = 0; i < chunks.length; i++) {
+      await pause();
+      built.push(buildPart(level, style, texel, chunks[i] as (typeof chunks)[number], i));
+    }
+    parts = byLevel.get(sig) ?? built;
+    byLevel.set(sig, parts);
+  }
+  if (parts.every((p) => bakeCache.has(p.key))) return;
+  if (await hasEntry(chunkStoreKey(level, texel, parts))) return;
+  await prebakeChunks(level, lightTexel);
 }
 
 /** The baked light's texel size on a chunked level for a quality preset's `lightTexel`. */
@@ -199,10 +249,7 @@ async function bakeChunks(
   if (texel <= 0 || !style.world || typeof Worker === 'undefined') return;
   const parts = partsOf(level, style, texel);
   if (parts.every((p) => bakeCache.has(p.key))) return;
-  let hash = 2166136261;
-  for (const p of parts)
-    for (let i = 0; i < p.key.length; i++) hash = Math.imul(hash ^ p.key.charCodeAt(i), 16777619);
-  const storeKey = `chunks:${level.id}:${texel}:${(hash >>> 0).toString(36)}`;
+  const storeKey = chunkStoreKey(level, texel, parts);
   const stored = await loadEntry<StoredChunks>(storeKey);
   if (stored) {
     stored.bakes.forEach(keep);

@@ -11,7 +11,7 @@
  * and hides some GPU stalls); `ONLY=royale` runs the scenarios whose URL contains it;
  * `TRACE=1` writes a Chrome trace per run to `artifacts/startperf-<n>.json`; `PROFILE=1`
  * builds unminified and prints, per burst of main-thread work over 40 ms, the functions that
- * took the time (JS sampling profiler).
+ * took the time (JS sampling profiler); `RATE=4` slows the CPU down 4x.
  */
 import { writeFileSync } from 'node:fs';
 import { build, preview } from 'vite';
@@ -57,6 +57,8 @@ interface Result {
 }
 
 const PROFILE = Boolean(process.env.PROFILE);
+/** `RATE=4`: CPU slowed down 4x (CDP), like a weak PC. */
+const RATE = Number(process.env.RATE ?? 1);
 if (!process.argv.includes('--nobuild')) {
   await build({
     logLevel: 'warn',
@@ -86,6 +88,10 @@ try {
     for (const visit of ['first', 'again']) {
       if (process.env.TRACE) await browser.startTracing(page, { screenshots: false });
       const cdp = PROFILE ? await startProfile(page) : null;
+      if (RATE !== 1) {
+        const t = await page.context().newCDPSession(page);
+        await t.send('Emulation.setCPUThrottlingRate', { rate: RATE });
+      }
       await page.goto(`${base}${s ? `?${s}` : ''}`);
       const first = await page.evaluate<number>(FIRST_FRAME);
       await play(page, first);

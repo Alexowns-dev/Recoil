@@ -82,8 +82,11 @@ export class LobbyStage {
     camera: PerspectiveCamera,
     theme: string,
     env: Texture | null,
+    /** Sets the arena's grade again before each step (steps may run frames apart). */
+    grade: () => void = () => undefined,
   ): Promise<unknown> {
     return compilePaced(renderer, this.scene, camera, (compile) => {
+      grade();
       const shown = this.theme;
       this.keyMaterials();
       this.useTheme(theme);

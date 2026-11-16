@@ -9,7 +9,7 @@ import {
 import type { LevelDef, LevelTheme } from '../sim/types';
 import { useGrading } from '../render/grading';
 import { setSurfaceSetup, updateLevelMaterial } from '../render/levelMaterial';
-import { prebakeChunks } from '../render/chunks';
+import { prebakeChunks, prebakeChunksQuietly } from '../render/chunks';
 import { prebakeLevel as prebakeArena } from '../render/prebake';
 import type { QualityPreset } from '../render/quality';
 import { buildWorldScene, type WorldScene } from '../render/scene';
@@ -177,7 +177,9 @@ export class MenuPreview {
     // The robot's shaders compile in this arena's grade, next to the arena's: no stall later.
     const robot =
       this.lobby.dressed && LOBBY_SHOTS[level.id]
-        ? this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment)
+        ? this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment, () => {
+            if (activeStyle().world) useGrading(this.renderer, theme);
+          })
         : null;
     // Each compile step in this arena's grade (in Firefox the steps run over several frames).
     const arena = compilePaced(this.renderer, world.scene, this.camera, (compile) => {
@@ -229,7 +231,10 @@ export class MenuPreview {
   warmBake(level: () => LevelDef): void {
     void (async () => {
       await this.calm();
-      await prebakeLevel(level(), this.quality.lightTexel);
+      const big = level();
+      // Only looked up when an earlier visit kept it; the steps wait for calm moments.
+      if (big.chunk) await prebakeChunksQuietly(big, this.quality.lightTexel, () => this.calm());
+      else await prebakeLevel(big, this.quality.lightTexel);
     })();
   }
 
@@ -291,18 +296,24 @@ export class MenuPreview {
     }, SWAP_MS / 2);
   }
 
-  /** Dresses the lobby robot (again after the locker: only what changed is rebuilt). */
-  setLobbyLook(look: LobbyLook): void {
+  /**
+   * Dresses the lobby robot (again after the locker: only what changed is rebuilt); resolves
+   * once it shows.
+   */
+  setLobbyLook(look: LobbyLook): Promise<void> {
     this.lobby.setLook(look);
     const c = this.current;
+    let shown = Promise.resolve();
     if (c) {
       // A new skin or frame compiles in the shown arena's grade.
-      if (activeStyle().world) useGrading(this.renderer, c.theme);
-      void this.lobby
-        .compile(this.renderer, this.camera, c.theme, c.world.scene.environment)
+      shown = this.lobby
+        .compile(this.renderer, this.camera, c.theme, c.world.scene.environment, () => {
+          if (activeStyle().world) useGrading(this.renderer, c.theme);
+        })
         .then(() => this.lobby.reveal(performance.now()));
     }
     this.placeRobot();
+    return shown;
   }
 
   /** The lobby shot of the shown arena (the camera flies to it even before the robot shows). */
