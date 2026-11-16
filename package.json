@@ -36,7 +36,8 @@
     "gpuperf": "tsx tools/gpuperf.ts",
     "royales": "tsx tools/royales.ts",
     "royalecover": "tsx tools/royalecover.ts",
-    "botfight": "tsx tools/botfight.ts"
+    "botfight": "tsx tools/botfight.ts",
+    "lobbyshots": "tsx tools/lobbyshots.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

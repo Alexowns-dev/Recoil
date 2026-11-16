@@ -6,7 +6,7 @@ import {
   type Mesh,
   type Texture,
 } from 'three';
-import type { LevelDef } from '../sim/types';
+import type { LevelDef, LevelTheme } from '../sim/types';
 import { useGrading } from '../render/grading';
 import { setSurfaceSetup, updateLevelMaterial } from '../render/levelMaterial';
 import { prebakeChunks } from '../render/chunks';
@@ -16,6 +16,10 @@ import { buildWorldScene, type WorldScene } from '../render/scene';
 import { activeStyle, useLevelTheme } from '../render/style';
 import { footprint } from '../levels/arenas';
 import { DEFAULT_FOV_H_DEG, horizontalToVerticalFovDeg } from '../render/fov';
+import type { LobbyLook } from '../render/lobbyFigure';
+import type { LobbyShot } from '../render/lobbyShot';
+import { LOBBY_SHOTS } from '../render/lobbyShots';
+import { LobbyStage } from '../render/lobbyStage';
 
 interface Prepared {
   id: string;
@@ -23,6 +27,7 @@ interface Prepared {
   radius: number;
   ready: Promise<void>;
   compiled: boolean;
+  theme: LevelTheme;
 }
 
 /** The light bake of any level: an arena in one piece, a big map (the island) chunk by chunk. */
@@ -106,6 +111,8 @@ export class MenuPreview {
   /** The arena last asked for (a quick run of hovers swaps in only the last). */
   private wanted = '';
   private readonly thumbCamera = new PerspectiveCamera(48, THUMB_W / THUMB_H, 0.05, 500);
+  /** The player's robot, standing on the shown arena (lobby, 2026-11-16). */
+  private readonly lobby = new LobbyStage();
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -164,9 +171,14 @@ export class MenuPreview {
       radius: level.chunk ? 230 : Math.max(w, d) * 0.62 + 18,
       ready: Promise.resolve(),
       compiled: false,
+      theme,
     };
-    prepared.ready = this.renderer
-      .compileAsync(world.scene, this.camera)
+    // The robot's shaders compile in this arena's grade, next to the arena's: no stall later.
+    const robot =
+      this.lobby.dressed && LOBBY_SHOTS[level.id]
+        ? this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment)
+        : null;
+    prepared.ready = Promise.all([this.renderer.compileAsync(world.scene, this.camera), robot])
       .then(
         () =>
           new Promise<void>((done) => {
@@ -267,9 +279,32 @@ export class MenuPreview {
           if (this.wanted !== level.id) return;
           this.current = this.scenes.get(level.id) ?? this.current;
           this.shownAt = performance.now();
+          this.placeRobot();
           this.fade.classList.remove('dim');
         });
     }, SWAP_MS / 2);
+  }
+
+  /** Dresses the lobby robot (again after the locker: only what changed is rebuilt). */
+  setLobbyLook(look: LobbyLook): void {
+    this.lobby.setLook(look);
+    const c = this.current;
+    if (c) {
+      // A new skin or frame compiles in the shown arena's grade.
+      if (activeStyle().world) useGrading(this.renderer, c.theme);
+      void this.lobby.compile(this.renderer, this.camera, c.theme, c.world.scene.environment);
+    }
+    this.placeRobot();
+  }
+
+  /** The lobby shot of the shown arena, if it has one and the robot is dressed. */
+  private get shot(): LobbyShot | null {
+    return (this.lobby.dressed && this.current && LOBBY_SHOTS[this.current.id]) || null;
+  }
+
+  private placeRobot(): void {
+    const shot = this.shot;
+    if (shot && this.current) this.lobby.place(shot, this.current.theme);
   }
 
   /** Per frame: a slow cinematic orbit; a new arena flies in from further out and higher. */
@@ -296,9 +331,12 @@ export class MenuPreview {
     // Look a little left of the arena: the menu's left column covers that side.
     const shift = c.radius * 0.28;
     this.camera.lookAt(-Math.cos(a) * shift, 2, Math.sin(a) * shift);
+    const shot = this.shot;
+    if (shot) this.lobby.moveCamera(this.camera, shot, now - this.shownAt);
     c.world.scenery?.update(this.camera, now / 1000);
     updateLevelMaterial(c.world.levelMaterial, this.camera.position);
     this.renderer.render(c.world.scene, this.camera);
+    if (shot) this.lobby.draw(this.renderer, this.camera, c.world.scene.environment, now);
   }
 
   get environment(): Texture | null {
