@@ -4,7 +4,8 @@
  * the fighters went out (kills, zone, falls), guns picked up and supply drops taken, zone
  * phase at the end, the sim + bot cost per tick and where the zone closed. `npm run royales -- 6 hard` plays 6
  * matches with hard bots (default 4, hard). Each bot gets its match talent (src/bot/talent.ts);
- * `ROYALE_SPREAD=0` plays every bot at the bare level (the talents are still ranked).
+ * `ROYALE_SPREAD=0` plays every bot at the bare level (the talents are still ranked);
+ * `ROYALE_SEED=125` starts at seed 125 instead of 101.
  */
 import { performance } from 'node:perf_hooks';
 import { BrawlMatch } from '../src/game/brawlMatch';
@@ -47,7 +48,7 @@ const spread = Number(process.env.ROYALE_SPREAD ?? 1);
 for (let m = 0; m < matches; m++) {
   const config = cloneConfig(defaultConfig);
   let mode: RoyaleMode | null = null;
-  const seed = 101 + m;
+  const seed = Number(process.env.ROYALE_SEED ?? 101) + m;
   const talents = Array.from({ length: BOTS + 1 }, (_, e) => talentOf(seed, e));
   const skillOf = royaleSkillOf(level, seed, spread);
   const match = new BrawlMatch(

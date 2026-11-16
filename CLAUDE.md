@@ -48,6 +48,8 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
   `artifacts/royale-cover.png`)
 - `npm run royales`: whole Battle Royale matches without a player (length, outs, pickups, ms/tick,
   how fights end, gunfight plans)
+- `npm run royalespread`: how spread out the Battle Royale bots stand in a match's first minute
+  (sky island and ground; cells, largest group, mean distance)
 - `npm run botfight`: bot vs a standing, strafing or moving target per level, gun, distance
 - `npm run roomcost`: CPU and bandwidth per online room, per arena
 - `npm run deploy -- <ssh-host> [commit]`: put a commit on the VPS and restart it

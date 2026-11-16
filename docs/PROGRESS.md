@@ -181,9 +181,17 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   team and role colors dye it fully; hits flash through emissive. Same body, joints, hit box
   and head plate; sim untouched (perf fingerprints equal). Code: `src/render/crew.ts`,
   `figureParts.ts`, `figureShapes.ts`, `figureShader.ts`, `crewSurfaces.ts`. Details in HISTORY.
+- **Battle Royale: bots spread out on the sky island (branch `claude/royale-bot-spread-3763aa`,
+  2026-11-16), awaiting the user's test:** before their jump the bots bunched at one rim (they
+  saw each other, went into fight modes and walked toward the ground waypoint under the island;
+  after 10 s 83 % stood within 3 m of one spot). Now each strolls between free spots of the
+  island's top (rolled from the seed, away from spots others picked, stays 2-8 s), does not
+  fight up there, and 4 s before its jump walks to the rim on its landing spot's side
+  (largest group after 10 s: 23 -> 3 bots). After landing nothing changed. Code:
+  `src/game/modes/royaleSkyWait.ts`, `Bot.errandDirect`; `npm run royalespread` measures it.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 829 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
