@@ -26,7 +26,7 @@ export const DE3: Readonly<Record<string, string>> = {
   Size: 'Größe',
   'Sky Diver': 'Himmelsspringer',
   'Teal jersey, cream trim and dark shorts.':
-    'Petrol Trikot, cremefarbene Kanten und dunkle Shorts.',
+    'Petrolfarbenes Trikot, cremefarbene Kanten und dunkle Shorts.',
   Small: 'Klein',
   Sniper: 'Sniper',
   'Sniper sensitivity': 'Empfindlichkeit Sniper',

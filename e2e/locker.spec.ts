@@ -54,7 +54,7 @@ test('locker: a skin per gun, robot, contracts with progress, buying in the dail
   // Robot: free frames can be worn, locked ones say their level; finishes preview.
   await lk.locator('[data-tab="robot"]').click();
   await lk.locator('[data-frame="scout"]').click();
-  await lk.getByRole('button', { name: 'Be the Scout' }).click();
+  await lk.getByRole('button', { name: 'Be the Flip' }).click();
   await expect(lk.locator('[data-frame="scout"]')).toHaveClass(/on/);
   await expect(lk.locator('[data-frame="warden"]')).toHaveClass(/locked/);
   await lk.locator('[data-finish="cobalt"]').click();
