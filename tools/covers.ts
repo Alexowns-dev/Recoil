@@ -19,6 +19,7 @@ const SIZES: readonly [string, number, number][] = [
   ['banner-1920x600', 1920, 600],
   ['og-1200x630', 1200, 630],
   ['square-1080x1080', 1080, 1080],
+  ['mobile-1080x1920', 1080, 1920],
 ];
 const OUT = 'artifacts/covers';
 const args = process.argv.slice(2);
