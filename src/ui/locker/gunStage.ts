@@ -174,6 +174,9 @@ export class GunStage {
 
   /** Compiles every pattern's program in the background, so clicking through never stalls. */
   async prewarm(): Promise<void> {
+    // Without background compiling (Firefox) 31 programs would cost seconds of stutter in
+    // the menu (load freeze, 2026-11-16): each skin compiles on its first show instead.
+    if (!this.stage.parallel) return;
     const box = new BoxGeometry(0.01, 0.01, 0.01);
     const meshes: Mesh[] = [];
     for (const skin of GUN_SKINS) {

@@ -20,6 +20,7 @@ import type { LobbyLook } from '../render/lobbyFigure';
 import type { LobbyShot } from '../render/lobbyShot';
 import { LOBBY_SHOTS } from '../render/lobbyShots';
 import { LobbyStage } from '../render/lobbyStage';
+import { compilePaced } from '../render/pacedCompile';
 
 interface Prepared {
   id: string;
@@ -178,7 +179,12 @@ export class MenuPreview {
       this.lobby.dressed && LOBBY_SHOTS[level.id]
         ? this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment)
         : null;
-    prepared.ready = Promise.all([this.renderer.compileAsync(world.scene, this.camera), robot])
+    // Each compile step in this arena's grade (in Firefox the steps run over several frames).
+    const arena = compilePaced(this.renderer, world.scene, this.camera, (compile) => {
+      if (activeStyle().world) useGrading(this.renderer, theme);
+      compile();
+    });
+    prepared.ready = Promise.all([arena, robot])
       .then(
         () =>
           new Promise<void>((done) => {

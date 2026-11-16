@@ -11,6 +11,7 @@ import {
 import { LobbyFigure, type LobbyLook } from './lobbyFigure';
 import { aimAt, cameraAt, flyAt, ROBOT_TURN, SHOT_SWING, type LobbyShot } from './lobbyShot';
 import { robotInfo } from './robots';
+import { compilePaced } from './pacedCompile';
 
 /** ms of the fly-in down to the robot, and of one slow swing of the settled camera. */
 const FLY_MS = 2800;
@@ -82,13 +83,17 @@ export class LobbyStage {
     theme: string,
     env: Texture | null,
   ): Promise<unknown> {
-    const shown = this.theme;
-    this.keyMaterials();
-    this.useTheme(theme);
-    this.scene.environment = env;
-    const done = renderer.compileAsync(this.scene, camera);
-    this.useTheme(shown);
-    return done;
+    return compilePaced(renderer, this.scene, camera, (compile) => {
+      const shown = this.theme;
+      this.keyMaterials();
+      this.useTheme(theme);
+      this.scene.environment = env;
+      try {
+        compile();
+      } finally {
+        this.useTheme(shown);
+      }
+    });
   }
 
   /** Stands the robot on `shot`, turned three-quarters to the camera; lights follow. */

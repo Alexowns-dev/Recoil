@@ -5,6 +5,7 @@ import {
   type Texture,
   type WebGLRenderer,
 } from 'three';
+import { compilePaced, compilesInParallel } from '../render/pacedCompile';
 
 /** A modal borrows the menu's existing canvas/context; no second GPU startup or light bake. */
 export class MenuStage {
@@ -41,15 +42,22 @@ export class MenuStage {
     this.mounted = false;
   }
 
+  /** Shaders build in the background here (no long stall when many compile at once). */
+  get parallel(): boolean {
+    return compilesInParallel(this.renderer);
+  }
+
   compile(scene: Scene, camera: PerspectiveCamera): Promise<void> {
-    scene.environment = this.environment();
-    const tone = this.renderer.toneMapping;
-    this.renderer.toneMapping = NeutralToneMapping;
-    try {
-      return this.renderer.compileAsync(scene, camera).then(() => undefined);
-    } finally {
-      this.renderer.toneMapping = tone;
-    }
+    return compilePaced(this.renderer, scene, camera, (compile) => {
+      scene.environment = this.environment();
+      const tone = this.renderer.toneMapping;
+      this.renderer.toneMapping = NeutralToneMapping;
+      try {
+        compile();
+      } finally {
+        this.renderer.toneMapping = tone;
+      }
+    });
   }
 
   /** Device pixels of the shared canvas (0 while not mounted). */
