@@ -365,8 +365,12 @@ export function createChunkedLevel(level: LevelDef, lightTexel: number): Chunked
       if (u.uFogFar) u.uFogFar.value = far;
       if (u.uFogNear) u.uFogNear.value = near;
       const reach = far + size * 0.75;
+      const reach2 = reach * reach;
       for (const it of items) {
-        const show = Math.hypot(it.x - camera.x, it.z - camera.z) < reach;
+        // Squared distance: Math.hypot allocates its arguments on every call (per frame).
+        const dx = it.x - camera.x;
+        const dz = it.z - camera.z;
+        const show = dx * dx + dz * dz < reach2;
         for (const m of it.meshes) m.visible = show;
       }
     },

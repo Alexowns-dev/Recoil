@@ -50,6 +50,8 @@ export class FigureShadows {
   private readonly unturn = new Quaternion();
   private readonly center = new Vector3();
   private readonly texel: number;
+  /** Nothing was drawn into the map last frame (it holds only the clear). */
+  private empty = false;
 
   constructor(
     private readonly size: number,
@@ -84,9 +86,15 @@ export class FigureShadows {
     this.camera.position.copy(c).addScaledVector(this.sun, BACK);
     this.camera.updateMatrixWorld();
     renderer.setRenderTarget(this.target);
-    renderer.clear(true, true, false);
+    // A map left empty last frame is still clear: no need to clear it again.
+    if (!this.empty) renderer.clear(true, true, false);
+    const before = renderer.info.autoReset ? 0 : renderer.info.render.calls;
     renderer.render(casterScene, this.camera);
     renderer.setRenderTarget(null);
+    // No stand-in drawn (no figure near, the usual case on the island): the map is clear and
+    // every lookup in it would answer "lit", so the shaders skip their four taps.
+    this.empty = renderer.info.render.calls === before;
+    figureShadowUniforms.uFigShadowOn.value = this.empty ? 0 : 1;
     figureShadowUniforms.uFigShadowMatrix.value
       .copy(this.reversed ? BIAS_REVERSED : BIAS)
       .multiply(this.camera.projectionMatrix)

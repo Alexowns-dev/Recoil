@@ -189,6 +189,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   fight up there, and 4 s before its jump walks to the rim on its landing spot's side
   (largest group after 10 s: 23 -> 3 bots). After landing nothing changed. Code:
   `src/game/modes/royaleSkyWait.ts`, `Bot.errandDirect`; `npm run royalespread` measures it.
+- **Office PC pass (branch `claude/perf-office-8c44e6`, 2026-11-16), awaiting the user's test:**
+  nothing visible changed (A/B of the same frozen frame: 0 pixels differ). The figure shadow
+  pass skips its clear and the shaders their four shadow taps while no figure is near (most
+  of a Battle Royale): GPU per frame -10 to -29 % in fixed island views. Enemy health bars test
+  the screen before their two sight rays (off-screen bots cost no rays). `npx tsx
+  tools/officeperf.ts`: built game in Chrome at 1280x720, 1x and 4x CPU throttling, frame CPU and
+  GPU ms, long frames, draw calls; `--views` fixed island views, `--profile`, `--alloc`, `--trace`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
@@ -211,6 +218,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   their scroll on redraw. Start language is English unless one is saved ('auto' is now saved
   too). Version lives in package.json only (`__APP_VERSION__` via Vite `define`): 0.37.0 =
   still in development (0.x), minor = last milestone M37, patch = fixes after it.
+- **Office PC pass (2026-11-16):** only work that leaves every pixel and the sim alone. An
+  empty figure shadow map answers "lit" in every lookup, so switching the lookup off then gives
+  the same image (checked bit for bit). Not done (would change the look or needs the user):
+  instancing the figures (each is two draw calls, 125+ with 30 bots in view; same look but a
+  shader rework), dynamic resolution or an auto step down on slow frames, MSAA off on Low.
+  The rare 100+ ms frames mid-match were not caught in about 3 min of traces; `npm run perf`'s
+  island worst (116 ms) is the cold first tick (11 ms on a second pass).
+
 - **Crew robots (2026-11-16):** the Codex patch's weapon changes (reload animation, gun texture)
   were left out (not part of the robot task; the user may ask for them). Its robot code was
   rewritten as plain block lists (a test compared every block with the patch's output: equal)

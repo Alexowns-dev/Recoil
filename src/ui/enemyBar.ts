@@ -87,14 +87,16 @@ export class EnemyBar {
       this.chip.style.transform = `scaleX(${this.chipHp})`;
     }
 
-    let visible = alive && this.inSight(feet, height, camera, boxes);
+    let visible = alive;
     if (visible) {
       const top = feet.y + height + ABOVE;
-      // Behind the camera or off screen: hidden.
+      // Behind the camera or off screen: hidden. Tested before the sight line: most
+      // opponents are off screen, and that test is far cheaper than the two rays.
       const behind = behindCamera(feet.x, top, feet.z, camera);
       head.set(feet.x, top, feet.z).project(camera);
       visible = !behind && Math.abs(head.x) < 1.1 && Math.abs(head.y) < 1.1;
     }
+    if (visible) visible = this.inSight(feet, height, camera, boxes);
     if (visible !== this.on) {
       this.on = visible;
       this.el.classList.toggle('on', visible);
