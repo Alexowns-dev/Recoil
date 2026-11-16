@@ -11,7 +11,6 @@ import {
 } from 'three';
 import { createFigure, createPose, FIRST_GUN, Part, posable } from '../render/figures';
 import { robotBlocks, robotInfo, type RobotId } from '../render/robots';
-import { activeStyle } from '../render/style';
 import { disposePreview } from '../render/disposePreview';
 import { animateGlow, paintFigure, type FinishLook } from '../render/robotFinish';
 import { previewWork } from './previewWork';
@@ -92,11 +91,14 @@ export class RobotPreview {
       }
       const geometry = createFigure('robot', WIDTH, HEIGHT, robotBlocks(id));
       const pose = createPose();
-      // A relaxed stance with the pistol at the side.
-      pose[Part.armR] = 0.25;
-      pose[Part.armL] = -0.1;
+      // A relaxed stance with the pistol at the side, elbows a little bent.
+      pose[Part.armR] = 0.1;
+      pose[Part.forearmR] = 0.15;
+      pose[Part.armL] = -0.22;
+      pose[Part.forearmL] = 0.12;
       pose[FIRST_GUN] = 1;
-      const color = new Color(activeStyle().accent);
+      // A crew robot shows its own paint (the finish dyes its garment).
+      const color = new Color(0xffffff);
       const body = new Mesh(
         geometry.body,
         posable(
@@ -110,7 +112,7 @@ export class RobotPreview {
         this.glow = posable(new MeshBasicMaterial({ color: robotInfo(id).glow }), pose, HEIGHT);
         body.add(new Mesh(geometry.glow, this.glow));
       }
-      if (this.finish) paintFigure(body.material.color, body.material, this.glow, this.finish);
+      if (this.finish) paintFigure(color, body.material, this.glow, this.finish, true);
       this.model = new Group();
       this.model.add(body);
       this.scene.add(this.model);

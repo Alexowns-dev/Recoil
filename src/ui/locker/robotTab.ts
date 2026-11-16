@@ -8,9 +8,8 @@ import { equippedFinish, ownsRobotFinish } from '../../game/economy/loadout';
 import type { Profile } from '../../game/profile';
 import { robotUnlocked } from '../../game/unlocks';
 import { robotInfo, ROBOTS, type RobotId } from '../../render/robots';
-import { activeStyle } from '../../render/style';
 import { LOCK_ICON } from '../icons';
-import { bar, bolts, finishChip, rarityClass, rarityTag } from './parts';
+import { bar, bolts, finishChip, hex, rarityClass, rarityTag } from './parts';
 import type { LockerData } from './weaponsTab';
 
 export interface RobotView {
@@ -42,7 +41,6 @@ function finishSource(f: RobotFinish, d: LockerData): string {
 
 /** The Robot tab: the frame you are (from your level) and its finish (shop, contracts). */
 export function robotHtml(v: RobotView, d: LockerData, p: Profile): string {
-  const style = activeStyle();
   const worn = wornFrame(p);
   const wornFinish = equippedFinish(d.loadout);
   const frames = ROBOTS.map((r) => {
@@ -54,7 +52,7 @@ export function robotHtml(v: RobotView, d: LockerData, p: Profile): string {
   const finishes = ROBOT_FINISHES.map((f) => {
     const own = ownsRobotFinish(d.loadout, f);
     const cls = `lk-tile paint rar-${rarityClass(f.rarity, f.source === 'contract')}${own ? '' : ' locked'}${f.id === wornFinish.id ? ' on' : ''}${f.id === v.finish ? ' sel' : ''}`;
-    return `<button class="${cls}" data-finish="${f.id}"><span class="lk-thumb paint">${finishChip(f, style.accent, robotInfo(v.frame).glow)}</span>
+    return `<button class="${cls}" data-finish="${f.id}"><span class="lk-thumb paint">${finishChip(f, hex(robotInfo(v.frame).outfit.jacket), robotInfo(v.frame).glow)}</span>
       <b>${t(f.name)}</b><small>${f.id === wornFinish.id ? t('Worn') : own ? '' : LOCK_ICON}</small></button>`;
   }).join('');
   const frame = robotInfo(v.frame);

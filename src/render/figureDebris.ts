@@ -9,9 +9,11 @@ import {
   Vector3,
   type Scene,
 } from 'three';
+import type { CrewTint } from './figureShader';
 import type { FigureGeometry } from './figures';
 
-const MAX_PIECES = 72;
+/** Room for about three crew robots (47 pieces each) breaking at once. */
+const MAX_PIECES = 144;
 /** s a piece lives. */
 const LIFE = 1.6;
 /** s at the end of the life in which pieces shrink away. */
@@ -75,6 +77,8 @@ export class FigureDebris {
     color: Color,
     /** Height of the ground the pieces land on. */
     floor: number,
+    /** A crew robot's dye: painted pieces keep their paint, the garment takes the dye. */
+    tint: CrewTint | null = null,
   ): void {
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -100,7 +104,10 @@ export class FigureDebris {
       piece.angle = 0;
       piece.size.set(...p.size);
       piece.floor = floor;
-      this.mesh.setColorAt(i, this.c.copy(color).multiplyScalar(p.shade));
+      if (p.paint === null) this.c.copy(color).multiplyScalar(p.shade);
+      else this.c.setHex(p.paint);
+      if (p.dye && tint) this.c.lerp(tint.color.value, tint.strength.value);
+      this.mesh.setColorAt(i, this.c);
     }
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }

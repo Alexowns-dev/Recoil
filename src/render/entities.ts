@@ -23,7 +23,8 @@ import { FigureDebris } from './figureDebris';
 import { createFigure, createPose, posable, type FigureGeometry, type Pose } from './figures';
 import { robotBlocks, robotInfo, type RobotId } from './robots';
 import { activeStyle } from './style';
-import { animateGlow, paintFigure, type FinishLook } from './robotFinish';
+import { animateGlow, dyeCrew, paintFigure, type FinishLook } from './robotFinish';
+import { crewTint } from './figureShader';
 import { MAX_CASTERS, casterScene, figureShadowsOn } from './figureShadows';
 
 /** Color factor of a figure in a building's shade, and how far the sun ray looks (m). */
@@ -34,6 +35,9 @@ const FLASH_COLOR = new Color(0xffffff);
 const HEAD_FLASH_COLOR = new Color(0xffe0d0);
 /** Spawn protection (M22): the figure pulses toward this while it cannot be hurt. */
 const SHIELD_COLOR = new Color(0x9fe8ff);
+/** A crew robot keeps its own paint (white base): its flash glows instead (emissive share). */
+const CREW_FLASH = 0.55;
+const WHITE = new Color(0xffffff);
 /** s after a respawn in which `invulnerable` shows as the shield shimmer (not dummies). */
 const SHIELD_SHOW_TIME = 2.5;
 /** s a hit flash lasts. */
@@ -84,7 +88,10 @@ interface Figure {
   beam: Mesh<BoxGeometry, MeshBasicMaterial>;
   pose: Pose;
   animator: FigureAnimator;
+  /** Its own color (role, team, finish); a crew robot's garment takes it as its dye. */
   color: Color;
+  /** A crew robot (painted parts, dyed garment), not a figure of one color. */
+  crew: boolean;
   aims: boolean;
   wasAlive: boolean;
   /** performance.now() of the last respawn (materialize), -Infinity if none. */
@@ -209,6 +216,8 @@ export class EntityView {
       const robot = robotOf && style.figure === 'robot' ? robotOf(i) : null;
       const geometry = geometryOf(robot);
       const body = new Mesh(geometry.body, material);
+      // Crew robots keep their own paint; their garment shows the role or team color.
+      if (robot) dyeCrew(material, color.getHex(), 1);
       if (this.liveShadows) {
         // Its stand-in for the figure shadow map: same geometry and pose (the shadow
         // animates), an unlit material that writes only depth, in the shadow pass's own
@@ -247,6 +256,7 @@ export class EntityView {
         pose,
         animator: new FigureAnimator(),
         color,
+        crew: robot !== null,
         aims: bot || i === 0,
         wasAlive: true,
         spawnedAt: -Infinity,
@@ -271,14 +281,17 @@ export class EntityView {
 
   /** A figure's own color (Brawl: every bot looks different). */
   setColor(index: number, hex: number): void {
-    this.figures[index]?.color.setHex(hex);
+    const f = this.figures[index];
+    if (!f) return;
+    f.color.setHex(hex);
+    if (f.crew) dyeCrew(f.body.material, hex, 1);
   }
 
   /** A robot finish on a figure (locker milestone: the player's own, Battle Royale bots). */
   setFinish(index: number, look: FinishLook): void {
     const f = this.figures[index];
     if (!f) return;
-    paintFigure(f.color, f.body.material, f.glow, look);
+    paintFigure(f.color, f.body.material, f.glow, look, f.crew);
     f.glowMotion = look.animated;
   }
 
@@ -340,7 +353,8 @@ export class EntityView {
         // The pieces land on the real ground: in the air, feet height is no floor.
         const pos = this.pos;
         const floor = floorBelow(this.session.world.dynamic.solids, pos.x, pos.y + 0.5, pos.z);
-        this.debris.burst(f.geometry, pos, e.yaw, e.vel, f.color, floor ?? -Infinity);
+        const tint = f.crew ? crewTint(body.material) : null;
+        this.debris.burst(f.geometry, pos, e.yaw, e.vel, f.color, floor ?? -Infinity, tint);
       }
     } else if (!f.wasAlive && e.alive) {
       f.spawnedAt = now;
@@ -375,9 +389,10 @@ export class EntityView {
     const k = Math.max(0, 1 - (now - (this.flashAt[i] as number)) / 1000 / FLASH_TIME);
     const grow = Math.min(1, (now - f.spawnedAt) / 1000 / MATERIALIZE_TIME);
     body.scale.set(1 + SQUASH * k, (1 - SQUASH * k) * grow, 1 + SQUASH * k);
-    body.material.color
-      .copy(f.color)
-      .lerp(this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR, Math.max(k, 1 - grow));
+    const flashColor = this.flashHead[i] ? HEAD_FLASH_COLOR : FLASH_COLOR;
+    const flash = Math.max(k, 1 - grow);
+    body.material.color.copy(f.crew ? WHITE : f.color).lerp(flashColor, flash);
+    if (f.crew) body.material.emissive.copy(flashColor).multiplyScalar(flash * CREW_FLASH);
     if (e.invulnerable && (now - f.spawnedAt) / 1000 < SHIELD_SHOW_TIME) {
       body.material.color.lerp(SHIELD_COLOR, 0.35 + 0.25 * Math.sin(now / 70));
     }

@@ -7,7 +7,8 @@ export const DE1: Readonly<Record<string, string>> = {
   ', change it in the main menu': ', änderbar im Hauptmenü',
   '1 vs 1 against a bot': '1 gegen 1 gegen einen Bot',
   '30-second warm-up rounds': '30-Sekunden-Aufwärmrunden',
-  'A crested helm and a cape plate.': 'Ein Kammhelm und eine Umhangplatte.',
+  Block: 'Block',
+  'Block • Deep Teal': 'Block • Tiefpetrol',
   'A dark edge keeps it visible on bright ground':
     'Ein dunkler Rand hält es auf hellem Grund sichtbar',
   'A different arena each time': 'Jedes Mal eine andere Arena',
@@ -39,7 +40,6 @@ export const DE1: Readonly<Record<string, string>> = {
   'Automatic ({lang})': 'Automatisch ({lang})',
   'Automatic follows your browser. Changing it reloads the page.':
     'Automatisch folgt deinem Browser. Beim Ändern lädt die Seite neu.',
-  Automaton: 'Automat',
   BOT: 'BOT',
   Back: 'Zurück',
   Background: 'Hintergrund',
@@ -75,8 +75,11 @@ export const DE1: Readonly<Record<string, string>> = {
   'Bot difficulty': 'Bot-Stärke',
   'Bought {name}': '{name} gekauft',
   Brawl: 'Brawl',
-  'Broad shoulders and a heavy jaw.': 'Breite Schultern und ein schwerer Kiefer.',
-  Brute: 'Koloss',
+  'Cropped red jacket, diagonal stripe and relaxed trousers.':
+    'Kurze rote Jacke, diagonaler Streifen und lockere Hose.',
+  'Dark jacket, yellow hood, blue cap and cargo trousers.':
+    'Dunkle Jacke, gelbe Kapuze, blaue Cap und Cargohose.',
+  'Deep teal jersey with warm cream trim.': 'Tiefpetrol Trikot mit warmen cremefarbenen Kanten.',
   'Busy with another request.': 'Gerade mit einer anderen Anfrage beschäftigt.',
   Buy: 'Kaufen',
   'Camera & effects': 'Kamera & Effekte',
@@ -255,7 +258,8 @@ export const DE1: Readonly<Record<string, string>> = {
   'Friends confirm your request before they appear.':
     'Freunde bestätigen deine Anfrage, bevor sie erscheinen.',
   Frost: 'Frost',
-  'Full armor, a visor grid and a mast.': 'Volle Panzerung, ein Visiergitter und ein Mast.',
+  Flip: 'Flip',
+  'Flip • Violet': 'Flip • Violett',
   Fullscreen: 'Vollbild',
   'Game by': 'Spiel von',
   'Game language': 'Spielsprache',
