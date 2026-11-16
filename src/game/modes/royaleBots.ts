@@ -166,6 +166,7 @@ export class RoyaleBots {
 
   /** Sets `bot.errand` for a bot on the ground (`grounded`), clears it otherwise. */
   steer(bot: Bot, e: number, me: EntityState, grounded: boolean, tick: number): void {
+    bot.errandDirect = false;
     if (!grounded || !me.alive) {
       bot.errand = null;
       bot.errandUrgent = false;

@@ -35,6 +35,7 @@
     "royalemap": "tsx tools/royalemap.ts",
     "gpuperf": "tsx tools/gpuperf.ts",
     "royales": "tsx tools/royales.ts",
+    "royalespread": "tsx tools/royalespread.ts",
     "royalecover": "tsx tools/royalecover.ts",
     "botfight": "tsx tools/botfight.ts"
   },
