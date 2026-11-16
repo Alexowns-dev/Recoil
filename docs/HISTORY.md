@@ -2705,3 +2705,27 @@ tests, logs and a picture. Plan approved with glowing eyes (variant A).
   a slow weight shift (roll 0.022 rad at 0.55 rad/s) and head drift (0.035 rad at 0.31 rad/s)
   that fade out with speed. Same draw calls; 30 robots before the camera: island 0.81 ms GPU,
   Foundry 0.52 ms (unchanged); perf fingerprints equal; check 829, e2e subsets green.
+
+## Magazine change on reload (2026-11-16, branch `claude/reload-mag-b05d68`)
+
+Playtest feedback: the reload only dipped and tilted the whole gun. Now it is a magazine change.
+
+- `gunModels.ts`: the magazine is its own part on every gun (`ReloadRig` on `GunModel`: magazine
+  with rest pose and insert axis, left arm, slide or bolt). Pistol: a steel magazine in the grip
+  with the old base plate; the slide with its serrations moves. SMG: the curved magazine with
+  plate and ribs. Sniper: new short box magazine (dark body, steel plate and side lines) in front
+  of the trigger guard, below the receiver (no effect on the scope); bolt handle and knob turn
+  and pull back.
+- `viewArms.ts`: one mesh per arm, one shared material (`armMaterial`: vertex colors, `armPbr`
+  attribute for roughness, metalness and glow, injected with `onBeforeCompile`), same colors and
+  values as before. The left arm is a group pivoting at its hand. The knife's arms use it too.
+- `reloadMotion.ts`: shares of the reload: 0-0.12 the gun turns its left side and the well to
+  the view, 0.10-0.33 old magazine slides out and falls toward the view's down (tumbling), the
+  left hand goes down out of view and comes back with a new one (0.36-0.53), pushes it in, bump
+  at 0.60; pistol racks the slide (0.62-0.785), sniper lifts, pulls and closes the bolt
+  (0.62-0.84); gun returns from 0.86. The sniper comes up less (its stock filled the view).
+- Draw calls per gun in the weapon pass (meshes): pistol 10 -> 10, SMG 8 -> 8, sniper 10 -> 11,
+  knife 18 -> 14. `npm run perf`: all 12 fingerprints equal. No allocations per frame.
+- Tests: check 829 green, build, e2e `reload` (new: 8 phases per gun to `artifacts/reload-*`,
+  draw calls < 100), `weapons`, `aim`, `locker` green.
+

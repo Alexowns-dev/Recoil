@@ -8,6 +8,7 @@ import {
   Mesh,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Scene,
   ShaderMaterial,
   Vector3,
@@ -23,6 +24,7 @@ import { animateSkin, createGunModels, type GunLook, type GunModel } from './gun
 import { skinClock } from './skinShader';
 import { activeStyle } from './style';
 import { KnifeMotion } from './knifeMotion';
+import { poseReload, type ReloadPose } from './reloadMotion';
 import { SupplyView } from './supplyView';
 
 /** Hip position of the gun in view space, and its scale (M19: smaller, hands in view). */
@@ -138,6 +140,10 @@ export class WeaponView {
   /** s since the gun was drawn on a respawn (Infinity: not drawing). */
   private drawAge = Infinity;
   private readonly switchPose: SwitchPose = { x: 0, y: 0, pitch: 0, yaw: 0, roll: 0 };
+  private readonly reloadPose: ReloadPose = { x: 0, y: 0, z: 0, pitch: 0, yaw: 0, roll: 0 };
+  /** The view's down in model space (last frame's pose), for falling magazines. */
+  private readonly down = new Vector3(0, -1, 0);
+  private readonly invRoot = new Quaternion();
   private readonly ndc = new Vector3();
   private readonly ray = new Vector3();
   private readonly pos = new Vector3();
@@ -296,7 +302,10 @@ export class WeaponView {
       const left = m.switching * m.switchTime;
       switchPose('draw', m.switching > 0 ? 1 - Math.min(1, left / total) : 1, pose);
     }
-    const reload = Math.sin(Math.PI * Math.min(1, m.reloading * 1.15)) * (m.reloading > 0 ? 1 : 0);
+    // The magazine change (reload milestone): tilt, magazine out, new one in, slide or bolt.
+    const reload = this.reloadPose;
+    if (model.reload) poseReload(model.reload, m.reloading, this.down, reload);
+    else reload.x = reload.y = reload.z = reload.pitch = reload.yaw = reload.roll = 0;
     // A supply in use: the gun goes down out of view, the hands take over.
     this.stow += ((m.supply >= 0 ? 1 : 0) - this.stow) * (1 - Math.exp(-dt / 0.07));
     this.supplies.update(dt, m.supply, m.supplyProgress);
@@ -304,26 +313,28 @@ export class WeaponView {
     // Hip and aimed positions blend; kick pushes back along the view.
     const a = this.pos.copy(BASE).lerp(model.adsOffset, m.ads);
     this.root.position.set(
-      a.x + this.swayX + bobX + this.lower * 0.02 * hip + reload * 0.03 + pose.x,
+      a.x + this.swayX + bobX + this.lower * 0.02 * hip + reload.x + pose.x,
       a.y +
         this.swayY +
         bobY +
         this.kick * 0.015 * (0.4 + 0.6 * hip) -
         this.lower * 0.045 +
-        pose.y -
-        reload * 0.07 -
+        pose.y +
+        reload.y -
         this.stow * 0.32,
-      a.z + this.kick * 0.09 * (0.5 + 0.5 * hip),
+      a.z + this.kick * 0.09 * (0.5 + 0.5 * hip) + reload.z,
     );
     this.root.rotation.set(
       this.kick * 0.2 * (0.35 + 0.65 * hip) -
         this.lower * 0.35 +
-        pose.pitch -
-        reload * 0.35 -
+        pose.pitch +
+        reload.pitch -
         this.stow * 0.9,
-      this.lower * 0.25 + HIP_YAW * hip + pose.yaw,
-      -this.swayX * 2 * hip + this.lower * 0.2 + reload * 0.55 + pose.roll,
+      this.lower * 0.25 + HIP_YAW * hip + pose.yaw + reload.yaw,
+      -this.swayX * 2 * hip + this.lower * 0.2 + reload.roll + pose.roll,
     );
+    this.invRoot.setFromEuler(this.root.rotation).invert();
+    this.down.set(0, -1, 0).applyQuaternion(this.invRoot);
     if (model.knifeWrist && model.knifeFlip && model.knifeFingers) {
       this.knifeMotion.update(
         dt,

@@ -1,8 +1,9 @@
 import {
+  BufferAttribute,
+  Color,
   CylinderGeometry,
   Group,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   Vector3,
@@ -105,18 +106,29 @@ function arm(pose: ArmPose, out: ArmParts, side: number): void {
 /**
  * First-person hands for a gun model (M19): the right hand on the grip, the left one on
  * the fore-end or under the pistol grip. They are part of the model, so they follow every
- * pose (aim, switch, reload, kick). Merged per material: four draw calls for both arms.
+ * pose (aim, switch, kick). One mesh per arm (reload milestone): the left arm is its own
+ * group, pivoting at its hand, so the reload can move it. Returns that group (null: none).
  */
 export function addViewArms(
   gun: Group,
   right: ArmPose,
   left: ArmPose | null,
   glowColor: number,
-): void {
+): Group | null {
   const parts: ArmParts = { glove: [], sleeve: [], plate: [], glow: [] };
   arm(right, parts, 1);
-  if (left) arm(left, parts, -1);
   addArmMeshes(gun, parts, glowColor);
+  if (!left) return null;
+  const leftParts: ArmParts = { glove: [], sleeve: [], plate: [], glow: [] };
+  arm(left, leftParts, -1);
+  const group = new Group();
+  group.position.set(...left.hand);
+  for (const list of Object.values(leftParts) as BufferGeometry[][]) {
+    for (const geo of list) geo.translate(-left.hand[0], -left.hand[1], -left.hand[2]);
+  }
+  addArmMeshes(group, leftParts, glowColor);
+  gun.add(group);
+  return group;
 }
 
 /** A closed hammer grip, moving forearm and a relaxed left hand below the blade. */
@@ -143,17 +155,80 @@ export function addKnifeArms(
   return { fingers, sleeve: new KnifeSleeve(armRoot, joint) };
 }
 
-function addArmMeshes(gun: Group, parts: ArmParts, glowColor: number): void {
-  const add = (
-    geos: BufferGeometry[],
-    material: MeshStandardMaterial | MeshBasicMaterial,
-  ): void => {
-    if (geos.length === 0) return;
-    const merged = mergeGeometries(geos);
-    if (merged) gun.add(new Mesh(merged, material));
+/** Roughness, metalness and glow per arm part (v2 M27 materials, now per vertex). */
+const LOOKS = {
+  glove: { color: GLOVE, pbr: [0.75, 0.05, 0] },
+  sleeve: { color: SLEEVE, pbr: [0.85, 0, 0] },
+  plate: { color: PLATE, pbr: [0.35, 0.8, 0] },
+  glow: { color: 0, pbr: [1, 0, 1] },
+} as const;
+
+let shared: MeshStandardMaterial | null = null;
+
+/**
+ * One material for every arm part: color from the vertices, roughness, metalness and glow
+ * from the `armPbr` attribute (reload milestone: one draw call per arm instead of four).
+ */
+function armMaterial(): MeshStandardMaterial {
+  if (shared) return shared;
+  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute vec3 armPbr;
+varying vec3 vArmPbr;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+vArmPbr = armPbr;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vArmPbr;`,
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        `#include <metalnessmap_fragment>
+roughnessFactor = vArmPbr.x;
+metalnessFactor = vArmPbr.y;`,
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+totalEmissiveRadiance += diffuseColor.rgb * vArmPbr.z;
+diffuseColor.rgb *= 1.0 - vArmPbr.z;`,
+      );
   };
-  add(parts.glove, new MeshStandardMaterial({ color: GLOVE, roughness: 0.75, metalness: 0.05 }));
-  add(parts.sleeve, new MeshStandardMaterial({ color: SLEEVE, roughness: 0.85, metalness: 0 }));
-  add(parts.plate, new MeshStandardMaterial({ color: PLATE, roughness: 0.35, metalness: 0.8 }));
-  add(parts.glow, new MeshBasicMaterial({ color: glowColor }));
+  material.customProgramCacheKey = () => 'view-arm';
+  shared = material;
+  return material;
+}
+
+function addArmMeshes(gun: Group, parts: ArmParts, glowColor: number): void {
+  const geos: BufferGeometry[] = [];
+  const color = new Color();
+  for (const key of ['glove', 'sleeve', 'plate', 'glow'] as const) {
+    const look = LOOKS[key];
+    color.setHex(key === 'glow' ? glowColor : look.color);
+    for (const geo of parts[key]) {
+      const n = geo.getAttribute('position').count;
+      const colors = new Float32Array(n * 3);
+      const pbr = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        color.toArray(colors, i * 3);
+        pbr.set(look.pbr, i * 3);
+      }
+      geo.setAttribute('color', new BufferAttribute(colors, 3));
+      geo.setAttribute('armPbr', new BufferAttribute(pbr, 3));
+      geos.push(geo);
+    }
+  }
+  if (geos.length === 0) return;
+  const merged = mergeGeometries(geos);
+  if (merged) gun.add(new Mesh(merged, armMaterial()));
 }

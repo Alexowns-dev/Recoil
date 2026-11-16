@@ -55,6 +55,75 @@ export interface GunModel {
   port?: Vector3;
   /** Its materials (an animated skin recolors them every frame). */
   parts: { stone: MeshStandardMaterial; dark: MeshStandardMaterial; metal: MeshStandardMaterial };
+  /** Moving parts for the magazine change (reload milestone; none on the knife). */
+  reload?: ReloadRig;
+}
+
+/**
+ * The parts a reload moves, each a group at its rest pose (model space). The magazine's
+ * origin sits where it enters the gun, its local -Y axis points out of the well.
+ */
+export interface ReloadRig {
+  mag: Group;
+  magRest: Vector3;
+  magTilt: number;
+  /** Unit direction out of the well (model space). */
+  magOut: Vector3;
+  /** From the top of the magazine to its base plate. */
+  magLen: number;
+  /** The left arm, pivoting at its hand (null: built without arms). */
+  arm: Group | null;
+  armRest: Vector3;
+  /** Pistol slide (racks back along +Z) or sniper bolt (lifts, then pulls back). */
+  action: Group | null;
+  actionRest: Vector3;
+  kind: 'slide' | 'bolt' | 'none';
+  /** How far the gun comes up toward the middle (the sniper's stock would fill the view). */
+  lift: number;
+}
+
+/** Moves meshes into a group that pivots at `pivot` and merges them per material. */
+function part(meshes: Mesh[], pivot: Vector3): Group {
+  const group = new Group();
+  for (const mesh of meshes) {
+    mesh.position.sub(pivot);
+    group.add(mesh);
+  }
+  mergeStatic(group, []);
+  group.position.copy(pivot);
+  return group;
+}
+
+/** A magazine built in its own space (top at the origin), seated at `at`, tilted by `tilt`. */
+function magazine(meshes: Mesh[], at: Vector3, tilt: number): Group {
+  const group = part(meshes, new Vector3());
+  group.position.copy(at);
+  group.rotation.x = tilt;
+  return group;
+}
+
+function rig(
+  mag: Group,
+  magLen: number,
+  arm: Group | null,
+  action: Group | null,
+  kind: ReloadRig['kind'],
+  lift = 1,
+): ReloadRig {
+  const tilt = mag.rotation.x;
+  return {
+    mag,
+    magRest: mag.position.clone(),
+    magTilt: tilt,
+    magOut: new Vector3(0, -Math.cos(tilt), -Math.sin(tilt)),
+    magLen,
+    arm,
+    armRest: arm ? arm.position.clone() : new Vector3(),
+    action,
+    actionRest: action ? action.position.clone() : new Vector3(),
+    kind,
+    lift,
+  };
 }
 
 const tmp = new Color();
@@ -188,14 +257,13 @@ function mergeStatic(g: Group, keep: readonly Mesh[]): void {
 function pistol(p: Parts, core: Color): GunModel {
   const g = new Group();
   const sightY = 0.113;
-  const slide = chamferedBox(p.dark, 0.1, 0.044, 0.36, 0.007);
-  slide.position.y = 0.065;
+  const slideBody = chamferedBox(p.dark, 0.1, 0.044, 0.36, 0.007);
+  slideBody.position.y = 0.065;
   const grip = chamferedBox(p.dark, 0.06, 0.14, 0.07, 0.006);
   grip.position.set(0, -0.11, 0.1);
   grip.rotation.x = -0.25;
   g.add(
     chamferedBox(p.stone, 0.095, 0.11, 0.34, 0.01),
-    slide,
     grip,
     tube(p.dark, 0.03, 0.28, 0, 0.012, -0.3, 0.038),
   );
@@ -203,12 +271,23 @@ function pistol(p: Parts, core: Color): GunModel {
   for (const x of [-0.049, 0.049]) g.add(box(p.core, 0.004, 0.014, 0.19, x, 0, -0.035));
   // v2 M23 details: slide serrations, ejection port, trigger guard and trigger, a rail
   // under the barrel, the magazine's base plate, a muzzle crown.
-  for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 6, x, 0.07, 0.09, 0.17, 0.028));
+  // The slide and its serrations move as one (reload milestone: it racks).
+  const slideParts = [slideBody];
+  for (const x of [-0.0505, 0.0505]) {
+    slideParts.push(...ribs(p.dark, 6, x, 0.07, 0.09, 0.17, 0.028));
+  }
   const guard = box(p.dark, 0.012, 0.012, 0.075, 0, -0.088, -0.015);
   const trigger = box(p.metal, 0.008, 0.035, 0.008, 0, -0.07, 0.012);
   trigger.rotation.x = 0.3;
-  const plate = box(p.metal, 0.066, 0.014, 0.078, 0, -0.178, 0.12);
-  plate.rotation.x = -0.25;
+  // The magazine in the grip (reload milestone): a steel body inside, its base plate below.
+  const mag = magazine(
+    [
+      box(p.metal, 0.048, 0.13, 0.056, 0, -0.07, 0),
+      box(p.metal, 0.066, 0.014, 0.078, 0, -0.141, 0),
+    ],
+    new Vector3(0, -0.042, 0.083),
+    -0.25,
+  );
   g.add(
     box(p.stone, 0.003, 0.019, 0.078, 0.051, 0.069, 0),
     box(p.metal, 0.003, 0.006, 0.062, 0.053, 0.063, 0),
@@ -217,7 +296,6 @@ function pistol(p: Parts, core: Color): GunModel {
     trigger,
     box(p.dark, 0.05, 0.016, 0.16, 0, -0.064, -0.13),
     ...ribs(p.metal, 4, 0, -0.074, -0.2, -0.06, 0.006, 0.052),
-    plate,
     tube(p.metal, 0.039, 0.01, 0, 0.012, -0.443),
     tube(p.dark, 0.031, 0.012, 0, 0.012, -0.45, 0.035),
   );
@@ -232,6 +310,8 @@ function pistol(p: Parts, core: Color): GunModel {
     box(p.metal, 0.022, 0.03, 0.018, 0, 0.075, 0.18),
     box(p.metal, 0.003, 0.008, 0.3, 0.0485, -0.035, -0.01),
     box(p.metal, 0.003, 0.008, 0.3, -0.0485, -0.035, -0.01),
+  );
+  slideParts.push(
     ...ribs(p.dark, 3, 0.0505, 0.07, -0.16, -0.11, 0.024),
     ...ribs(p.dark, 3, -0.0505, 0.07, -0.16, -0.11, 0.024),
   );
@@ -242,16 +322,20 @@ function pistol(p: Parts, core: Color): GunModel {
   ]);
   g.add(...cr);
   mergeStatic(g, cr);
+  const slide = part(slideParts, new Vector3());
+  g.add(slide, mag);
   // Both hands on the grip: the left one cups the right from below.
-  if (p.arms)
-    addViewArms(
-      g,
-      { hand: [0, -0.1, 0.1], elbow: [0.2, -0.5, 0.46] },
-      { hand: [-0.035, -0.13, 0.075], elbow: [-0.26, -0.5, 0.4] },
-      core.getHex(),
-    );
+  const arm = !p.arms
+    ? null
+    : addViewArms(
+        g,
+        { hand: [0, -0.1, 0.1], elbow: [0.2, -0.5, 0.46] },
+        { hand: [-0.035, -0.13, 0.075], elbow: [-0.26, -0.5, 0.4] },
+        core.getHex(),
+      );
   return {
     group: g,
+    reload: rig(mag, 0.141, arm, slide, 'slide'),
     coreMaterial: p.core,
     parts: p,
     crystals: cr,
@@ -285,14 +369,14 @@ function sniper(p: Parts, core: Color): GunModel {
   // brake with slots, a folded bipod, a cheek rest and a butt pad, trigger and guard.
   const knob = new Mesh(new SphereGeometry(0.014, 10, 8), p.metal);
   knob.position.set(0.075, 0.02, 0.15);
-  const bolt = tube(p.metal, 0.007, 0.06, 0.05, 0.02, 0.15);
-  bolt.rotation.set(0, 0, Math.PI / 2);
+  const boltHandle = tube(p.metal, 0.007, 0.06, 0.05, 0.02, 0.15);
+  boltHandle.rotation.set(0, 0, Math.PI / 2);
+  // Handle and knob turn up around the bore, then pull back (reload milestone).
+  const bolt = part([boltHandle, knob], new Vector3(0.02, 0.02, 0.15));
   const guard = box(p.dark, 0.012, 0.012, 0.08, 0, -0.08, 0.06);
   const turret = tube(p.metal, 0.014, 0.02, 0, 0.14, -0.04);
   turret.rotation.x = 0;
   g.add(
-    bolt,
-    knob,
     turret,
     tube(p.metal, 0.012, 0.02, 0.04, 0.1, -0.04),
     tube(p.dark, 0.038, 0.04, 0, 0.1, 0.12),
@@ -329,16 +413,33 @@ function sniper(p: Parts, core: Color): GunModel {
   ]);
   g.add(...cr);
   mergeStatic(g, cr);
+  // A short box magazine under the receiver, in front of the trigger guard (reload
+  // milestone): a dark body with steel side lines and a steel base plate.
+  const mag = magazine(
+    [
+      box(p.dark, 0.048, 0.078, 0.06, 0, -0.034, 0),
+      box(p.metal, 0.056, 0.01, 0.068, 0, -0.077, 0),
+      box(p.metal, 0.003, 0.05, 0.006, 0.0245, -0.038, -0.016),
+      box(p.metal, 0.003, 0.05, 0.006, 0.0245, -0.038, 0.016),
+      box(p.metal, 0.003, 0.05, 0.006, -0.0245, -0.038, -0.016),
+      box(p.metal, 0.003, 0.05, 0.006, -0.0245, -0.038, 0.016),
+    ],
+    new Vector3(0, -0.045, -0.058),
+    0,
+  );
+  g.add(bolt, mag);
   // Right hand on the grip, left hand under the fore-end.
-  if (p.arms)
-    addViewArms(
-      g,
-      { hand: [0, -0.1, 0.12], elbow: [0.2, -0.48, 0.5] },
-      { hand: [0, -0.06, -0.3], elbow: [-0.24, -0.46, 0.02] },
-      core.getHex(),
-    );
+  const arm = !p.arms
+    ? null
+    : addViewArms(
+        g,
+        { hand: [0, -0.1, 0.12], elbow: [0.2, -0.48, 0.5] },
+        { hand: [0, -0.06, -0.3], elbow: [-0.24, -0.46, 0.02] },
+        core.getHex(),
+      );
   return {
     group: g,
+    reload: rig(mag, 0.082, arm, bolt, 'bolt', 0.2),
     coreMaterial: p.core,
     parts: p,
     crystals: cr,
@@ -356,17 +457,22 @@ function smg(p: Parts, core: Color): GunModel {
   const grip = chamferedBox(p.dark, 0.055, 0.13, 0.065, 0.005);
   grip.position.set(0, -0.11, 0.09);
   grip.rotation.x = -0.2;
-  const mag = chamferedBox(p.stone, 0.05, 0.19, 0.07, 0.006);
-  mag.position.set(0, -0.14, -0.1);
-  mag.rotation.x = 0.25;
-  const magPlate = box(p.dark, 0.056, 0.012, 0.076, 0, -0.235, -0.124);
-  magPlate.rotation.x = mag.rotation.x;
+  // The curved magazine (reload milestone: its own part, top at the well).
+  const magBody = chamferedBox(p.stone, 0.05, 0.19, 0.07, 0.006);
+  magBody.position.y = -0.08;
+  const mag = magazine(
+    [
+      magBody,
+      box(p.dark, 0.056, 0.012, 0.076, 0, -0.178, 0),
+      ...ribs(p.dark, 4, 0.0255, -0.08, -0.03, 0.03, 0.15),
+    ],
+    new Vector3(0, -0.0625, -0.08),
+    0.25,
+  );
   g.add(
     chamferedBox(p.stone, 0.1, 0.12, 0.36, 0.01),
     box(p.dark, 0.06, 0.03, 0.3, 0, 0.075, -0.02),
     grip,
-    mag,
-    magPlate,
     box(p.dark, 0.062, 0.024, 0.092, 0, -0.057, -0.081),
     tube(p.dark, 0.028, 0.16, 0, 0.015, -0.25, 0.032),
     box(p.dark, 0.04, 0.09, 0.04, 0, -0.09, -0.15),
@@ -376,13 +482,7 @@ function smg(p: Parts, core: Color): GunModel {
   // v2 M23 details: vents along the shroud, magazine ribs, charging handle, a compensator
   // with ports, trigger and guard.
   for (const x of [-0.0505, 0.0505]) g.add(...ribs(p.dark, 7, x, 0.035, -0.17, 0.06, 0.012));
-  const magRibs = ribs(p.dark, 4, 0.0255, -0.14, -0.13, -0.07, 0.15);
-  for (const r of magRibs) {
-    r.rotation.x = 0.25;
-    r.position.y -= (r.position.z + 0.1) * 0.25;
-  }
   g.add(
-    ...magRibs,
     box(p.metal, 0.03, 0.014, 0.02, 0.06, 0.05, 0.08),
     box(p.dark, 0.044, 0.044, 0.07, 0, 0.015, -0.355),
     tube(p.metal, 0.019, 0.01, 0, 0.015, -0.392),
@@ -406,16 +506,19 @@ function smg(p: Parts, core: Color): GunModel {
     box(p.metal, 0.003, 0.008, 0.3, -0.0505, -0.045, -0.01),
   );
   mergeStatic(g, []);
+  g.add(mag);
   // Right hand on the grip, left hand on the front grip.
-  if (p.arms)
-    addViewArms(
-      g,
-      { hand: [0, -0.1, 0.09], elbow: [0.2, -0.49, 0.46] },
-      { hand: [0, -0.115, -0.15], elbow: [-0.24, -0.47, 0.12] },
-      core.getHex(),
-    );
+  const arm = !p.arms
+    ? null
+    : addViewArms(
+        g,
+        { hand: [0, -0.1, 0.09], elbow: [0.2, -0.49, 0.46] },
+        { hand: [0, -0.115, -0.15], elbow: [-0.24, -0.47, 0.12] },
+        core.getHex(),
+      );
   return {
     group: g,
+    reload: rig(mag, 0.184, arm, null, 'none'),
     coreMaterial: p.core,
     parts: p,
     crystals: [],
