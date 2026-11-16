@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { levelFor, roundGain, type LevelInfo } from '../game/xp';
 import { loadProfile } from '../game/profile';
 import { boltsGained } from '../game/economy/wallet';
@@ -14,7 +15,8 @@ function boltsHtml(): string {
   const bolts = boltsGained();
   const steps = roundSteps
     .map(
-      (c) => `<li>${c.line.title} ${c.index}/${c.line.steps.length} done · +${c.step.bolts}</li>`,
+      (c) =>
+        `<li>${t('{line} {a}/{b} done', { line: t(c.line.title), a: c.index, b: c.line.steps.length })} · +${c.step.bolts}</li>`,
     )
     .join('');
   if (bolts <= 0 && !steps) return '';
@@ -24,7 +26,7 @@ function boltsHtml(): string {
 /** Result screens (v2 M26): level, its bar and the XP and Bolts this round brought. */
 export function xpLineHtml(): string {
   const { gained, info, before } = roundGain();
-  const up = info.level > before.level ? ' <em>Level up!</em>' : '';
+  const up = info.level > before.level ? ` <em>${t('Level up!')}</em>` : '';
   return `<div class="xp-line"><span class="xp-level">LV ${info.level}</span>${bar(info)}<b>+${gained} XP</b>${up}</div>${boltsHtml()}`;
 }
 
@@ -32,7 +34,7 @@ export function xpLineHtml(): string {
 export function xpBadgeHtml(): string {
   const xp = loadProfile().xp;
   const info = levelFor(xp);
-  return `<div class="xp-badge" title="${info.into} / ${info.need} XP to level ${info.level + 1}"><span class="xp-level">LV ${info.level}</span>${bar(info)}</div>`;
+  return `<div class="xp-badge" title="${t('{a} / {b} XP to level {n}', { a: info.into, b: info.need, n: info.level + 1 })}"><span class="xp-level">LV ${info.level}</span>${bar(info)}</div>`;
 }
 
 /** A short toast for modes without a result panel of their own (time trial, aim). */
@@ -42,7 +44,7 @@ export function showXpToast(parent: HTMLElement, gained: number): void {
   const before = levelFor(loadProfile().xp - gained);
   const el = document.createElement('div');
   el.className = 'xp-toast';
-  const up = info.level > before.level ? ' <em>Level up!</em>' : '';
+  const up = info.level > before.level ? ` <em>${t('Level up!')}</em>` : '';
   const bolts = boltsGained();
   const b = bolts > 0 ? `<b class="bolt-tag">${BOLT_ICON} +${bolts}</b>` : '';
   el.innerHTML = `<span class="xp-level">LV ${info.level}</span>${bar(info)}<b>+${gained} XP</b>${b}${up}`;

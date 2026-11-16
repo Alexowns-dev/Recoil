@@ -7954,3 +7954,11 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* German labels of the HUD's charge rows (2026-11-15). */
+:root[lang='de'] .hud-charges::before {
+  content: 'STOSS';
+}
+:root[lang='de'] .hud-slides::before {
+  content: 'RUTSCHEN';
+}

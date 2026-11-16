@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import type { TdmScore } from '../game/modes/tdm';
 import { markRound } from '../game/xp';
 import { xpLineHtml } from './xpLine';
@@ -68,16 +69,16 @@ export class TdmFlow {
     this.root.innerHTML = `
       <div class="flow-panel">
         <div class="flow-kicker">${this.deps.subtitle}</div>
-        <h2 class="flow-title">Team Deathmatch</h2>
-        ${showModeIntro('tdm') ? `<p class="flow-intro">You and ${this.deps.teamSize - 1} bots on <b class="team-blue">Blue</b> against ${this.deps.teamSize} on <b class="team-red">Red</b>. Every kill scores for the team: first to <b>${this.deps.kills}</b>, or the lead after ${this.deps.minutes} minutes. No friendly fire. Teammates show through walls, enemies on the minimap when they fire. Hold <kbd>Tab</kbd> for the scores.</p>` : ''}
-        <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">Deploy <kbd>Enter</kbd></button></div>
+        <h2 class="flow-title">${t('Team Deathmatch')}</h2>
+        ${showModeIntro('tdm') ? `<p class="flow-intro">${t('You and {mates} bots on <b class="team-blue">Blue</b> against {foes} on <b class="team-red">Red</b>. Every kill scores for the team: first to <b>{kills}</b>, or the lead after {min} minutes. No friendly fire. Teammates show through walls, enemies on the minimap when they fire. Hold <kbd>Tab</kbd> for the scores.', { mates: this.deps.teamSize - 1, foes: this.deps.teamSize, kills: this.deps.kills, min: this.deps.minutes })}</p>` : ''}
+        <div class="flow-actions"><button class="menu-button primary flow-go" data-flow="go">${t('Deploy')} <kbd>Enter</kbd></button></div>
       </div>`;
   }
 
   /** `winner`: 0 the player's team, 1 the other, -1 a draw. */
   finish(winner: number, teamKills: readonly number[], scores: readonly TdmScore[]): void {
     this.state = 'over';
-    const title = winner === 0 ? 'Victory' : winner === 1 ? 'Defeat' : 'Draw';
+    const title = winner === 0 ? t('Victory') : winner === 1 ? t('Defeat') : t('Draw');
     const result = winner === 0 ? 'win' : winner === 1 ? 'loss' : 'draw';
     const s = this.stats;
     const accuracy = s.shots > 0 ? `${Math.round((s.hits / s.shots) * 100)} %` : '–';
@@ -89,13 +90,13 @@ export class TdmFlow {
         <div class="tdm-board result-board">${teamTables(scores, teamKills, this.deps.names)}</div>
         ${xpLineHtml()}
         <dl class="flow-stats">
-          <div><dt>Assists</dt><dd>${this.assists}</dd></div>
-          <div><dt>Accuracy</dt><dd>${accuracy}</dd></div>
-          <div><dt>Headshots</dt><dd>${s.headshots}</dd></div>
+          <div><dt>${t('Assists')}</dt><dd>${this.assists}</dd></div>
+          <div><dt>${t('Accuracy')}</dt><dd>${accuracy}</dd></div>
+          <div><dt>${t('Headshots')}</dt><dd>${s.headshots}</dd></div>
         </dl>
         <div class="flow-actions">
-          <button class="menu-button primary flow-go" data-flow="go">Rematch <kbd>R</kbd></button>
-          <button class="menu-button flow-menu" data-flow="menu">Main menu <kbd>M</kbd></button>
+          <button class="menu-button primary flow-go" data-flow="go">${t('Rematch')} <kbd>R</kbd></button>
+          <button class="menu-button flow-menu" data-flow="menu">${t('Main menu')} <kbd>M</kbd></button>
         </div>
       </div>`;
     this.deps.releaseLock();

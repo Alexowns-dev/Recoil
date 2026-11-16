@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { ARENAS } from '../levels/arenas';
 import type { ActiveInvite, FriendsClient } from '../net/client/friendsClient';
 
@@ -22,7 +23,7 @@ export class InviteCard {
     this.root.hidden = true;
     this.root.setAttribute('role', 'alert');
     this.root.innerHTML = `
-      <span class="menu-eyebrow">Duel request</span>
+      <span class="menu-eyebrow">${t('Duel request')}</span>
       <b class="invite-title"></b>
       <small class="invite-detail"></small>
       <div class="invite-actions"></div>
@@ -60,13 +61,16 @@ export class InviteCard {
     this.detail.textContent = map;
     this.actions.replaceChildren();
     if (invite.kind === 'in') {
-      this.title.textContent = `${invite.name} wants to duel`;
-      this.actions.append(this.button('Accept', 'accept', true), this.button('Decline', 'decline'));
+      this.title.textContent = t('{name} wants to duel', { name: invite.name });
+      this.actions.append(
+        this.button(t('Accept'), 'accept', true),
+        this.button(t('Decline'), 'decline'),
+      );
     } else if (invite.kind === 'out') {
-      this.title.textContent = `Waiting for ${invite.name}…`;
-      this.actions.append(this.button('Cancel', 'cancel'));
+      this.title.textContent = t('Waiting for {name}…', { name: invite.name });
+      this.actions.append(this.button(t('Cancel'), 'cancel'));
     } else {
-      this.title.textContent = 'Starting the duel…';
+      this.title.textContent = t('Starting the duel…');
     }
     // The time left runs out as a line; restart the animation for this request.
     this.bar.style.animation = 'none';

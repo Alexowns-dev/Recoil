@@ -2634,3 +2634,28 @@ anywhere on the island (200-400 m from the middle).
   fingerprint equal (arenas and island), sum of means 0.40 ms, island 0.58 ms.
 - Tests: `botUnstuck.test.ts` (hop, avoid, straight run; pacing is stuck, walking never).
   check 809, build green, e2e royale + brawl green.
+
+## Locker polish and German (2026-11-15, branch `claude/locker-polish`)
+
+User feedback after the locker: the scrollbar sticks to the cards, contracts are hard to read,
+the shop should be cleaner and something to look forward to, skin pictures are blurry; then the
+whole game in German, switchable. Plan approved with the daily visit bonus.
+
+- Pictures: rendered at their shown size (tiles 232x136, the shop's large one 560x300 CSS px)
+  times the pixel ratio (up to 2, never above the canvas), the large one first in the queue.
+- Scroll areas: `scrollbar-width: thin`, transparent until hover, a stable gutter and 12 px of
+  room, soft fades top and bottom.
+- Contracts (`contractsTab.ts`): a list of every line (Almost done, Weapons, Modes) with
+  "Step a/b · value/goal" and a thin bar; one line on the right: "Now", the step as one sentence
+  with its goal (`{n}` in every step text), where it counts, a big bar, the reward; the other
+  steps as a short timeline; the prize picture in the corner. Opens on the line closest to pay.
+- Shop (`shopTab.ts`): header with the countdown and the daily visit line, the chosen offer large
+  in 3D on a glow of its rarity, six even cards (price pill, Featured, New), the last three
+  Bolts lines. Fits 1280x720 without scrolling. `claimDailyVisit` (wallet `visitDay`),
+  `seenOffers`/`markSeen`.
+- German: `src/i18n/` (`i18n.ts`, `de1-4.ts`, `keys.ts`, test), `tools/i18nmissing.ts`. About 70
+  files changed mechanically (text into `t()`); sentences with inline tags are whole
+  translations with places. Ordinals in German as "2.", numbers grouped with dots, the HUD's
+  KICK/SLIDE labels by CSS for `lang="de"`, the loading screen's first word by `bootProgress`.
+- Tests: check 811, build, e2e in parts green (`i18n.spec.ts` new: German menu, locker, guide,
+  settings and the switch back; a duel in German), solo 10.

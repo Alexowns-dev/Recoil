@@ -22,6 +22,8 @@ export interface Wallet {
   firstWin: boolean;
   /** The one-time start credit was paid. */
   welcomed: boolean;
+  /** Day of the last paid shop visit. */
+  visitDay: string;
 }
 
 const KEY = 'kickflip.wallet.v1';
@@ -38,6 +40,7 @@ export function emptyWallet(): Wallet {
     aimRounds: 0,
     firstWin: false,
     welcomed: false,
+    visitDay: '',
   };
 }
 
@@ -52,6 +55,7 @@ export function sanitizeWallet(raw: unknown): Wallet {
   w.aimRounds = count(r.aimRounds);
   w.firstWin = r.firstWin === true;
   w.welcomed = r.welcomed === true;
+  if (typeof r.visitDay === 'string') w.visitDay = r.visitDay;
   if (typeof r.day === 'string') w.day = r.day;
   if (Array.isArray(r.ledger)) {
     for (const e of r.ledger.slice(0, ECONOMY.ledgerSize)) {

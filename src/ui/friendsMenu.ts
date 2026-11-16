@@ -1,11 +1,12 @@
+import { t } from '../i18n/i18n';
 import type { FriendsClient } from '../net/client/friendsClient';
 import { normalizeFriendCode, type FriendEntry, type FriendStatus } from '../net/friendsProtocol';
 import { copyOnlineText } from './onlineLinks';
 
 const STATUS_TEXT: Record<FriendStatus, string> = {
-  online: 'Online',
-  busy: 'In a match',
-  offline: 'Offline',
+  online: t('Online'),
+  busy: t('In a match'),
+  offline: t('Offline'),
 };
 const STATUS_ORDER: Record<FriendStatus, number> = { online: 0, busy: 1, offline: 2 };
 
@@ -63,30 +64,30 @@ export class FriendsMenu {
     this.root.hidden = true;
     this.root.innerHTML = `
       <section class="menu-panel friends-panel">
-        <header class="set-header"><div class="menu-heading"><span class="menu-eyebrow">Play together</span>
-          <h2>Friends</h2></div><button class="menu-button set-back" data-click="back">Back</button></header>
+        <header class="set-header"><div class="menu-heading"><span class="menu-eyebrow">${t('Play together')}</span>
+          <h2>${t('Friends')}</h2></div><button class="menu-button set-back" data-click="back">${t('Back')}</button></header>
         <p class="friends-status" role="status" hidden></p>
         <div class="friends-me">
-          <div><span class="menu-eyebrow">Your friend code</span><div class="friends-code" tabindex="0"></div>
-            <small class="friends-copy-note" aria-live="polite">Send it to a friend, they add you with it.</small></div>
-          <button class="menu-button" data-click="copy">Copy</button>
+          <div><span class="menu-eyebrow">${t('Your friend code')}</span><div class="friends-code" tabindex="0"></div>
+            <small class="friends-copy-note" aria-live="polite">${t('Send it to a friend, they add you with it.')}</small></div>
+          <button class="menu-button" data-click="copy">${t('Copy')}</button>
         </div>
         <form class="friends-add">
-          <label class="friends-label" for="friend-code">Add a friend</label>
+          <label class="friends-label" for="friend-code">${t('Add a friend')}</label>
           <div class="friends-add-row">
             <input id="friend-code" class="online-code-input" type="text" maxlength="9" autocomplete="off"
-              spellcheck="false" placeholder="XXXX-XXXX">
-            <button class="menu-button primary" type="submit" disabled>Send request</button>
+              spellcheck="false" placeholder="${t('XXXX-XXXX')}">
+            <button class="menu-button primary" type="submit" disabled>${t('Send request')}</button>
           </div>
           <small class="friends-notice" role="status" aria-live="polite"></small>
         </form>
         <div class="friends-requests"></div>
-        <div class="friends-list-head"><span class="menu-eyebrow">Your friends</span>
-          <small>Duels start on <b class="friends-arena"></b>, change it in the main menu</small></div>
+        <div class="friends-list-head"><span class="menu-eyebrow">${t('Your friends')}</span>
+          <small>${t('Duels start on')} <b class="friends-arena"></b>${t(', change it in the main menu')}</small></div>
         <ul class="friends-list"></ul>
         <footer class="friends-foot">
-          <small>Your friends list is tied to this browser. To take it to another PC, use the progress file in your profile.</small>
-          <button class="menu-link" data-click="delete">Delete my friend data</button>
+          <small>${t('Your friends list is tied to this browser. To take it to another PC, use the progress file in your profile.')}</small>
+          <button class="menu-link" data-click="delete">${t('Delete my friend data')}</button>
         </footer>
       </section>`;
     parent.append(this.root);
@@ -168,15 +169,15 @@ export class FriendsMenu {
     if (this.root.hidden) return;
     const c = this.client;
     this.status.hidden = c.connected;
-    this.status.textContent = c.connected ? '' : 'Connecting to the game server…';
+    this.status.textContent = c.connected ? '' : t('Connecting to the game server…');
     this.code.textContent = c.code || '····-····';
     this.notice.textContent =
-      c.notice?.message ?? 'Friends confirm your request before they appear.';
+      c.notice?.message ?? t('Friends confirm your request before they appear.');
     this.notice.classList.toggle('bad', c.notice?.ok === false);
     this.arenaName.textContent = this.arena().name;
     this.deleteButton.textContent = this.confirmDelete
-      ? 'Really delete? Your code and friends are gone for good'
-      : 'Delete my friend data';
+      ? t('Really delete? Your code and friends are gone for good')
+      : t('Delete my friend data');
     this.renderRequests();
     this.renderFriends();
   }
@@ -185,24 +186,24 @@ export class FriendsMenu {
     const { incoming, outgoing } = this.client;
     this.requests.replaceChildren();
     if (incoming.length === 0 && outgoing.length === 0) return;
-    this.requests.append(el('span', 'menu-eyebrow', 'Requests'));
+    this.requests.append(el('span', 'menu-eyebrow', t('Requests')));
     const list = el('ul', 'friends-list');
     for (const r of incoming) {
       const row = el('li', 'friend-row');
       const who = el('div', 'friend-who');
-      who.append(el('b', '', r.name), el('small', '', 'Wants to be friends'));
+      who.append(el('b', '', r.name), el('small', '', t('Wants to be friends')));
       row.append(
         who,
-        actionButton('Accept', 'accept', r.id, true),
-        actionButton('Decline', 'decline', r.id),
+        actionButton(t('Accept'), 'accept', r.id, true),
+        actionButton(t('Decline'), 'decline', r.id),
       );
       list.append(row);
     }
     for (const r of outgoing) {
       const row = el('li', 'friend-row');
       const who = el('div', 'friend-who');
-      who.append(el('b', '', r.name), el('small', '', 'Request sent'));
-      row.append(who, actionButton('Cancel', 'cancel-request', r.id));
+      who.append(el('b', '', r.name), el('small', '', t('Request sent')));
+      row.append(who, actionButton(t('Cancel'), 'cancel-request', r.id));
       list.append(row);
     }
     this.requests.append(list);
@@ -213,7 +214,7 @@ export class FriendsMenu {
     this.list.replaceChildren();
     if (friends.length === 0) {
       this.list.append(
-        el('li', 'friends-empty', 'No friends yet. Share your code to get started.'),
+        el('li', 'friends-empty', t('No friends yet. Share your code to get started.')),
       );
       return;
     }
@@ -230,12 +231,12 @@ export class FriendsMenu {
     dot.setAttribute('aria-hidden', 'true');
     const who = el('div', 'friend-who');
     who.append(el('b', '', f.name), el('small', '', STATUS_TEXT[f.status]));
-    const duel = actionButton('Duel', 'duel', f.id, true);
+    const duel = actionButton(t('Duel'), 'duel', f.id, true);
     duel.disabled = f.status !== 'online' || requestOpen;
     const asking = this.confirmRemove === f.id;
-    const remove = actionButton(asking ? 'Remove?' : '×', 'remove', f.id);
+    const remove = actionButton(asking ? t('Remove?') : '×', 'remove', f.id);
     remove.classList.add('friend-remove');
-    remove.setAttribute('aria-label', `Remove ${f.name}`);
+    remove.setAttribute('aria-label', t('Remove {name}', { name: f.name }));
     row.append(dot, who, duel, remove);
     return row;
   }

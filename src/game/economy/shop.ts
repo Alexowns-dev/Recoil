@@ -11,6 +11,7 @@ import {
 } from './catalog';
 import { ECONOMY, RARITIES, type Rarity } from './config';
 import { GUNS, grant, loadLoadout, ownsGunSkin, ownsRobotFinish, saveLoadout } from './loadout';
+import { readStore, writeStore } from './store';
 import { debit, updateWallet } from './wallet';
 
 export type Offer =
@@ -166,4 +167,20 @@ export function buy(o: Offer, day: string, at: number): BuyResult {
 export function msToNextDay(now: Date): number {
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return next.getTime() - now.getTime();
+}
+
+const SEEN_KEY = 'kickflip.shopSeen.v1';
+
+/** Offer keys of `day` the player has looked at (the rest show "New today"). */
+export function seenOffers(day: string): Set<string> {
+  const raw = readStore(SEEN_KEY) as { day?: unknown; keys?: unknown } | null;
+  if (!raw || raw.day !== day || !Array.isArray(raw.keys)) return new Set();
+  return new Set(raw.keys.filter((k): k is string => typeof k === 'string'));
+}
+
+export function markSeen(day: string, key: string): void {
+  const keys = seenOffers(day);
+  if (keys.has(key)) return;
+  keys.add(key);
+  writeStore(SEEN_KEY, { day, keys: [...keys] });
 }

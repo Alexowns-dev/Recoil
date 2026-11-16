@@ -1,6 +1,8 @@
 import { gunSkin, robotFinish } from '../../game/economy/catalog';
+import { ECONOMY } from '../../game/economy/config';
 import { offerKey, offerOwned, type Offer } from '../../game/economy/shop';
 import type { Wallet } from '../../game/economy/wallet';
+import { num, t } from '../../i18n/i18n';
 import { activeStyle } from '../../render/style';
 import { GUN_NAMES } from '../weaponHud';
 import type { GunStage } from './gunStage';
@@ -14,15 +16,19 @@ export interface ShopView {
   confirming: boolean;
   /** Last purchase result shown under the button. */
   note: string;
+  /** Offer keys not looked at yet today. */
+  fresh: Set<string>;
+  /** Bolts the first visit today paid (shown once). */
+  visit: number;
 }
 
 export function offerName(o: Offer): string {
-  if (o.kind === 'gun') return gunSkin(o.skin)?.name ?? o.skin;
-  return robotFinish(o.finish)?.name ?? o.finish;
+  if (o.kind === 'gun') return t(gunSkin(o.skin)?.name ?? o.skin);
+  return t(robotFinish(o.finish)?.name ?? o.finish);
 }
 
 export function offerWhat(o: Offer): string {
-  return o.kind === 'gun' ? (GUN_NAMES[o.gun] ?? '') : 'Robot finish';
+  return o.kind === 'gun' ? t(GUN_NAMES[o.gun] ?? '') : t('Robot finish');
 }
 
 export function allOffers(d: LockerData): Offer[] {
@@ -37,6 +43,16 @@ export function countdown(ms: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+/** A ledger line in the player's language (stored in English, some with a name in them). */
+export function ledgerText(reason: string): string {
+  const contract = /^Contract: (.+) (\d+)$/.exec(reason);
+  if (contract)
+    return t('Contract: {line} {n}', { line: t(contract[1] ?? ''), n: contract[2] ?? '' });
+  const bought = /^Bought (.+)$/.exec(reason);
+  if (bought) return t('Bought {name}', { name: t(bought[1] ?? '') });
+  return t(reason);
+}
+
 function picture(o: Offer, stage: GunStage): string {
   if (o.kind === 'gun') {
     const skin = gunSkin(o.skin);
@@ -49,6 +65,11 @@ function picture(o: Offer, stage: GunStage): string {
     : '';
 }
 
+/**
+ * The daily shop (polished 2026-11-15): the chosen offer large in 3D with its rarity's glow
+ * behind it, the six offers as even cards beside it, a countdown, "New today" on what the
+ * player has not looked at, and the daily visit's Bolts. Fits 1280 x 720 without scrolling.
+ */
 export function shopHtml(
   v: ShopView,
   d: LockerData,
@@ -59,54 +80,68 @@ export function shopHtml(
   const offers = allOffers(d);
   const sel = offers.find((o) => offerKey(o) === v.selected) ?? (offers[0] as Offer);
   const owned = offerOwned(sel);
-  const tiles = offers
+  const cards = offers
     .map((o, i) => {
+      const key = offerKey(o);
       const own = offerOwned(o);
-      const cls = `lk-offer rar-${o.rarity}${i === 0 ? ' featured' : ''}${offerKey(o) === offerKey(sel) ? ' sel' : ''}${own ? ' owned' : ''}`;
-      return `<button class="${cls}" data-offer="${offerKey(o)}">
-        ${i === 0 ? '<em class="lk-flag">Featured</em>' : ''}${picture(o, stage)}
-        <b>${offerName(o)}</b><small>${offerWhat(o)}</small>
-        <span class="lk-price">${own ? 'Owned' : bolts(o.price)}</span></button>`;
+      const cls = `lk-offer rar-${o.rarity}${key === offerKey(sel) ? ' sel' : ''}${own ? ' owned' : ''}`;
+      const flag = i === 0 ? `<em class="lk-flag">${t('Featured')}</em>` : '';
+      const fresh = v.fresh.has(key) && !own ? `<em class="lk-new">${t('New')}</em>` : '';
+      const price = own
+        ? `<span class="lk-price owned">${t('Owned')}</span>`
+        : `<span class="lk-price">${bolts(o.price)}</span>`;
+      return `<button class="${cls}" data-offer="${key}">${flag}${fresh}${picture(o, stage)}
+        <span class="lk-offer-text"><b>${offerName(o)}</b><small>${offerWhat(o)}</small></span>${price}</button>`;
     })
     .join('');
-  const after = w.balance - sel.price;
   let action: string;
   if (owned) {
-    action =
+    const label =
       sel.kind === 'gun'
-        ? `<span class="lk-status">Owned</span><button class="menu-button" data-wear="${offerKey(sel)}">Equip on the ${GUN_NAMES[sel.gun]}</button>`
-        : `<span class="lk-status">Owned</span><button class="menu-button" data-wear="${offerKey(sel)}">Equip finish</button>`;
+        ? t('Equip on the {gun}', { gun: t(GUN_NAMES[sel.gun] ?? '') })
+        : t('Wear finish');
+    action = `<span class="lk-status">${t('Owned')}</span><button class="menu-button" data-wear="${offerKey(sel)}">${label}</button>`;
   } else if (v.confirming) {
-    action = `<button class="menu-button primary" data-buy="${offerKey(sel)}">Confirm: ${bolts(sel.price)}</button>
-      <button class="menu-button" data-cancel="1">Cancel</button><small>Balance after: ${bolts(after)}</small>`;
+    action = `<button class="menu-button primary" data-buy="${offerKey(sel)}">${t('Confirm')} · ${bolts(sel.price)}</button>
+      <button class="menu-button" data-cancel="1">${t('Cancel')}</button>
+      <small>${t('Balance after')}: ${bolts(w.balance - sel.price)}</small>`;
   } else if (w.balance < sel.price) {
-    action = `<button class="menu-button" disabled>Buy for ${bolts(sel.price)}</button><small>You need ${bolts(sel.price - w.balance)} more. Play matches and contracts to earn Bolts.</small>`;
+    action = `<button class="menu-button" disabled>${t('Buy')} · ${bolts(sel.price)}</button>
+      <small>${t('{n} Bolts to go. Matches and contracts earn them.', { n: num(sel.price - w.balance) })}</small>`;
   } else {
-    action = `<button class="menu-button primary" data-ask="${offerKey(sel)}">Buy for ${bolts(sel.price)}</button>`;
+    action = `<button class="menu-button primary" data-ask="${offerKey(sel)}">${t('Buy')} · ${bolts(sel.price)}</button>`;
   }
-  const ledger = w.ledger
-    .slice(0, 6)
+  const blurb =
+    sel.kind === 'gun' ? t(gunSkin(sel.skin)?.blurb ?? '') : t('Paint and glow for your robot.');
+  const recent = w.ledger
+    .slice(0, 3)
     .map(
       (e) =>
-        `<li><span>${escapeHtml(e.reason)}</span><b class="${e.amount < 0 ? 'neg' : ''}">${e.amount > 0 ? '+' : ''}${e.amount.toLocaleString('en-US')}</b></li>`,
+        `<li><span>${escapeHtml(ledgerText(e.reason))}</span><b class="${e.amount < 0 ? 'neg' : ''}">${e.amount > 0 ? '+' : ''}${num(e.amount)}</b></li>`,
     )
     .join('');
-  const blurb =
-    sel.kind === 'gun' ? (gunSkin(sel.skin)?.blurb ?? '') : 'Paint and glow for your robot.';
+  const visit =
+    v.visit > 0
+      ? `<p class="lk-visit fresh">${bolts(v.visit)} ${t('for your first visit today')}</p>`
+      : `<p class="lk-visit">${t('Come back tomorrow: new offers and {n} Bolts for the first visit.', { n: ECONOMY.dailyVisit })}</p>`;
+  const selFresh =
+    v.fresh.has(offerKey(sel)) && !owned ? `<em class="lk-new">${t('New today')}</em>` : '';
   return `<div class="lk-shop">
-    <section class="lk-stage">
+    <header class="lk-shophead">
+      <div><span class="menu-eyebrow">${t('Daily shop')}</span>${visit}</div>
+      <div class="lk-timer"><small>${t('New offers in')}</small><b class="lk-countdown">${left}</b></div>
+    </header>
+    <section class="lk-stage lk-hero rar-${sel.rarity}">
       <div class="lk-canvas-slot"></div>
       <div class="lk-stage-info">
-        <div class="lk-stage-title"><h3>${offerName(sel)}</h3>${rarityTag(sel.rarity)}<span class="lk-what">${offerWhat(sel)}</span></div>
-        <p>${blurb}</p>
+        <div class="lk-stage-title"><h3>${offerName(sel)}</h3>${rarityTag(sel.rarity)}${selFresh}</div>
+        <p><b>${offerWhat(sel)}</b> · ${blurb}</p>
         <div class="lk-stage-action">${action}${v.note ? `<small class="lk-note">${v.note}</small>` : ''}</div>
       </div>
     </section>
     <aside class="lk-shop-side">
-      <header><h4>Daily shop</h4><small>New offers in <b class="lk-countdown">${left}</b></small></header>
-      <div class="lk-offers">${tiles}</div>
-      <h4>Recent Bolts</h4>
-      <ul class="lk-ledger">${ledger || '<li><span>Nothing yet: finish a match.</span></li>'}</ul>
+      <div class="lk-offers">${cards}</div>
+      ${recent ? `<ul class="lk-ledger"><li class="lk-ledger-head"><span>${t('Recent Bolts')}</span></li>${recent}</ul>` : ''}
     </aside>
   </div>`;
 }

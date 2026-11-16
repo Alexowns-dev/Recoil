@@ -10,6 +10,7 @@ import {
   type QualitySetting,
 } from '../render/quality';
 import { createRenderContext, type RenderContext, type RenderOptions } from '../render/scene';
+import { t } from '../i18n/i18n';
 
 /** The quality preset for this page's GPU and settings (a probe context reads the GPU name). */
 export function pickQuality(setting: QualitySetting, testMode: boolean): QualityId {
@@ -106,7 +107,9 @@ export class FrameMonitor {
         const id = this.ctx.quality.id;
         if (fps < AUTO_MIN_FPS && id !== 'low') {
           const next = stepDownAuto(id);
-          this.showNotice(`Graphics set to ${QUALITY_LABELS[next]} (Auto) from the next map`);
+          this.showNotice(
+            t('Graphics set to {q} (Auto) from the next map', { q: t(QUALITY_LABELS[next]) }),
+          );
         }
       }
     }

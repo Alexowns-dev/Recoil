@@ -87,16 +87,12 @@
 
 /* Weapons, robot and shop share one layout: list | stage | grid. */
 .lk-weapons,
-.lk-robot,
-.lk-shop {
+.lk-robot {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr) 340px;
   gap: var(--sp-5);
   height: 100%;
   min-height: 0;
-}
-.lk-shop {
-  grid-template-columns: minmax(0, 1fr) 400px;
 }
 .lk-guns,
 .lk-frames {
@@ -452,187 +448,64 @@
   transform-origin: left;
 }
 
-/* Contracts: cards per gun and per mode, steps as a short list. */
-.lk-contracts {
-  height: 100%;
-  overflow-y: auto;
-  padding-right: 6px;
+/* Scroll areas: a thin bar that keeps its distance and only shows on hover, soft fades. */
+.locker-menu .lk-scroll,
+.locker-menu .lk-grid,
+.locker-menu .lk-guns,
+.locker-menu .lk-frames {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+  padding-right: 12px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 22px),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 10px,
+    #000 calc(100% - 22px),
+    transparent
+  );
+  padding-bottom: 18px;
 }
-.lk-lead {
-  margin: 0 0 var(--sp-4);
-  color: var(--ui-muted);
-  font-size: var(--fs-sm);
-}
-.lk-lead b {
-  color: var(--text);
-}
-.lk-contracts h4 {
-  margin: var(--sp-4) 0 var(--sp-2);
-}
-.lk-cgrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-  gap: var(--sp-3);
-}
-.lk-contract {
-  display: grid;
-  align-content: start;
-  gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
-  border: 1px solid var(--lk-line);
-  border-radius: var(--r-md);
-  background: var(--lk-card);
-}
-.lk-contract.complete {
-  border-color: rgba(63, 217, 191, 0.35);
-}
-.lk-contract header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  min-height: 44px;
-}
-.lk-contract header b {
-  display: block;
-  font-size: var(--fs-md);
-}
-.lk-contract header small {
-  color: var(--ui-muted);
-  font-size: var(--fs-xs);
-}
-.lk-prize {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  width: 78px;
-}
-.lk-prize .lk-thumb {
-  width: 78px;
-}
-.lk-prize .lk-chip-paint {
-  width: 26px;
-  height: 26px;
-}
-.lk-prize small {
-  color: var(--r-contract);
-  font-size: 10px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.lk-contract ol {
-  display: grid;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.lk-contract li {
-  display: grid;
-  grid-template-columns: 22px 1fr auto;
-  gap: var(--sp-2);
-  align-items: start;
-  padding: 8px 0;
-  border-top: 1px solid var(--lk-line);
-}
-.lk-step-no {
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  border: 1px solid var(--lk-line);
-  color: var(--ui-muted);
-  font-size: 10px;
-  font-weight: 700;
-}
-.lk-step-no svg {
-  width: 14px;
-  height: 14px;
-  fill: var(--r-contract);
-}
-li.done .lk-step-no {
-  border-color: rgba(63, 217, 191, 0.5);
-}
-li.active .lk-step-no {
-  border-color: var(--gold);
-  color: var(--gold);
-}
-.lk-step {
-  display: grid;
-  gap: 5px;
-  min-width: 0;
-}
-.lk-step p {
-  margin: 0;
-  font-size: var(--fs-sm);
-  line-height: 1.35;
-}
-li.done .lk-step p {
-  color: var(--ui-muted);
-  text-decoration: line-through;
-  text-decoration-color: rgba(255, 255, 255, 0.2);
-}
-li.next {
-  opacity: 0.62;
-}
-.lk-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.lk-modes span {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--ui-muted);
-  font-size: 10px;
-}
-.lk-reward {
-  max-width: 110px;
-  color: var(--ui-muted);
-  font-size: var(--fs-xs);
-  text-align: right;
-}
-li.active .lk-reward {
-  color: var(--text);
+.locker-menu :is(.lk-scroll, .lk-grid, .lk-guns, .lk-frames):hover {
+  scrollbar-color: rgba(255, 238, 214, 0.22) transparent;
 }
 
-/* Shop. */
-.lk-shop-side {
+/* Contracts: every line on the left, one line large on the right. */
+.lk-contracts {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: var(--sp-5);
+  height: 100%;
+  min-height: 0;
+}
+.lk-clist {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: 6px;
   min-height: 0;
   overflow-y: auto;
-  padding-right: 4px;
 }
-.lk-shop-side header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-}
-.lk-shop-side header h4 {
-  margin: 0;
-}
-.lk-shop-side header small {
+.lk-ccount {
+  margin: 0 0 var(--sp-2);
   color: var(--ui-muted);
   font-size: var(--fs-sm);
 }
-.lk-countdown {
-  color: var(--text);
-  font-variant-numeric: tabular-nums;
+.lk-clist h4 {
+  margin: var(--sp-3) 0 2px;
 }
-.lk-offers {
+.lk-crow {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-2);
-}
-.lk-offer {
-  position: relative;
-  display: grid;
-  gap: 3px;
-  padding: 8px 8px 10px;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 10px 12px;
   border: 1px solid transparent;
   border-radius: var(--r-md);
   background: var(--lk-card);
@@ -640,47 +513,330 @@ li.active .lk-reward {
   text-align: left;
   font-family: inherit;
   cursor: pointer;
-  box-shadow: inset 0 -2px 0 var(--rc);
 }
-.lk-offer.featured {
+.lk-crow:hover {
+  background: var(--lk-card-hover);
+}
+.lk-crow.sel {
+  border-color: rgba(230, 188, 120, 0.45);
+  background: rgba(230, 188, 120, 0.08);
+}
+.lk-crow b {
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.lk-crow small {
   grid-column: 1 / -1;
-  background: linear-gradient(
-    120deg,
-    color-mix(in srgb, var(--rc) 16%, transparent),
-    var(--lk-card) 60%
-  );
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
 }
-.lk-offer.featured .lk-thumb {
-  aspect-ratio: 192 / 90;
+.lk-crow .lk-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+}
+.lk-crow.done b {
+  color: var(--ui-muted);
+}
+.lk-ccheck svg,
+.lk-step-no svg {
+  width: 16px;
+  height: 16px;
+  fill: var(--r-contract);
+}
+.lk-cdetail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-height: 0;
+  overflow-y: auto;
+}
+.lk-cdetail > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.lk-cdetail > header h2 {
+  margin: 2px 0 0;
+  font-size: var(--fs-xl);
+}
+.lk-prize {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.lk-prize .lk-thumb {
+  width: 150px;
+}
+.lk-prize.paint .lk-chip-paint {
+  width: 44px;
+  height: 44px;
+}
+.lk-prize small {
+  color: var(--r-contract);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+.lk-now {
+  display: grid;
+  gap: var(--sp-3);
+  padding: var(--sp-5);
+  border: 1px solid rgba(230, 188, 120, 0.3);
+  border-radius: var(--r-lg);
+  background: linear-gradient(135deg, rgba(230, 188, 120, 0.1), rgba(255, 244, 228, 0.02) 60%);
+}
+.lk-now.complete {
+  border-color: rgba(63, 217, 191, 0.4);
+  background: rgba(63, 217, 191, 0.06);
+}
+.lk-now small {
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-now h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.lk-now-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.lk-now-bar .lk-bar {
+  height: 10px;
+  border-radius: 5px;
+}
+.lk-now-bar b {
+  min-width: 70px;
+  font-size: var(--fs-lg);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lk-now-reward {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.lk-now-reward > span:first-child {
+  color: var(--ui-muted);
+  font-weight: 400;
+}
+.lk-now-reward span span,
+.lk-reward span {
+  color: var(--r-contract);
+}
+.lk-cdetail h4 {
+  margin: 0;
+}
+.lk-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lk-timeline li {
+  display: grid;
+  grid-template-columns: 26px 1fr auto auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 12px 0;
+  border-top: 1px solid var(--lk-line);
+  font-size: var(--fs-sm);
+}
+.lk-timeline li p {
+  margin: 0;
+}
+.lk-timeline li small {
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.lk-timeline li.done p {
+  color: var(--ui-muted);
+}
+.lk-timeline li.next {
+  opacity: 0.75;
+}
+.lk-step-no {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--lk-line);
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+}
+.lk-reward {
+  display: inline-flex;
+  gap: 6px;
+  min-width: 90px;
+  justify-content: flex-end;
+  color: var(--text);
+  font-weight: 600;
+}
+.lk-hint {
+  margin: auto 0 0;
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+}
+
+/* Shop: a header with the countdown, the chosen offer large, six even cards. */
+.lk-shop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--sp-4) var(--sp-5);
+  height: 100%;
+  min-height: 0;
+}
+.lk-shophead {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+.lk-visit {
+  margin: 4px 0 0;
+  color: var(--ui-muted);
+  font-size: var(--fs-sm);
+}
+.lk-visit.fresh {
+  color: var(--text);
+  font-weight: 600;
+}
+.lk-timer {
+  display: grid;
+  justify-items: end;
+}
+.lk-timer small {
+  color: var(--ui-muted);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lk-timer b {
+  font-size: var(--fs-xl);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.lk-hero {
+  background:
+    radial-gradient(
+      ellipse at 50% 45%,
+      color-mix(in srgb, var(--rc) 22%, transparent),
+      transparent 62%
+    ),
+    rgba(0, 0, 0, 0.2);
+  border-color: color-mix(in srgb, var(--rc) 35%, var(--lk-line));
+}
+.lk-new {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #3fd9bf;
+  color: #06231d;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.lk-shop-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+}
+.lk-offers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  gap: var(--sp-2);
+  flex: 1;
+  min-height: 0;
+}
+.lk-offer {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 4px 8px;
+  min-height: 0;
+  padding: 8px 10px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  background:
+    radial-gradient(
+      ellipse at 50% 30%,
+      color-mix(in srgb, var(--rc) 14%, transparent),
+      transparent 70%
+    ),
+    var(--lk-card);
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 var(--rc);
+  overflow: hidden;
 }
 .lk-offer:hover {
   background-color: var(--lk-card-hover);
+  transform: translateY(-1px);
 }
 .lk-offer.sel {
-  border-color: color-mix(in srgb, var(--rc) 70%, transparent);
+  border-color: color-mix(in srgb, var(--rc) 75%, transparent);
 }
-.lk-offer b {
+.lk-offer .lk-thumb {
+  grid-column: 1 / -1;
+  align-self: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  aspect-ratio: auto;
+  background-size: contain;
+  background-color: transparent;
+}
+.lk-offer-text {
+  display: grid;
+  min-width: 0;
+}
+.lk-offer-text b {
   font-size: var(--fs-sm);
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.lk-offer small {
+.lk-offer-text small {
   color: var(--ui-muted);
   font-size: var(--fs-xs);
 }
 .lk-price {
-  position: absolute;
-  right: 10px;
-  bottom: 9px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
   font-size: var(--fs-sm);
-  font-weight: 600;
+  font-weight: 650;
 }
-.lk-offer.owned .lk-price {
+.lk-price.owned {
   color: var(--r-contract);
 }
-.lk-flag {
+.lk-offer .lk-flag,
+.lk-offer .lk-new {
   position: absolute;
-  top: 12px;
-  left: 14px;
+  top: 8px;
   z-index: 1;
+}
+.lk-flag {
+  left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--rc);
@@ -691,20 +847,28 @@ li.active .lk-reward {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.lk-offer .lk-new {
+  right: 8px;
+}
 .lk-ledger {
   display: grid;
-  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
 }
 .lk-ledger li {
   display: flex;
   justify-content: space-between;
-  padding: 6px 0;
+  padding: 5px 0;
   border-top: 1px solid var(--lk-line);
   color: var(--ui-muted);
+}
+.lk-ledger .lk-ledger-head {
+  border-top: 0;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .lk-ledger b {
   color: var(--text);
@@ -713,14 +877,16 @@ li.active .lk-reward {
 .lk-ledger b.neg {
   color: #f0a08a;
 }
-
 @media (max-width: 1100px) {
   .lk-weapons,
   .lk-robot {
     grid-template-columns: 170px minmax(0, 1fr) 280px;
   }
   .lk-shop {
-    grid-template-columns: minmax(0, 1fr) 330px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+  .lk-contracts {
+    grid-template-columns: 220px minmax(0, 1fr);
   }
 }
 
@@ -816,4 +982,10 @@ li.active .lk-reward {
 }
 .menu-button.primary svg.bolt {
   fill: currentColor;
+}
+.lk-offer .lk-thumb.ready {
+  background-size: cover;
+}
+.lk-offer .lk-thumb:not(.ready):not(.paint) {
+  opacity: 0.2;
 }

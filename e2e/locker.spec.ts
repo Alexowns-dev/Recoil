@@ -64,10 +64,13 @@ test('locker: a skin per gun, robot, contracts with progress, buying in the dail
 
   // Contracts: what to do, where, how far.
   await lk.locator('[data-tab="contracts"]').click();
-  const pistol = lk.locator('.lk-contract').first();
-  await expect(pistol).toContainText('Get kills with the pistol');
-  await expect(pistol.locator('li.active')).toContainText('7 / 15');
-  await expect(lk.locator('.lk-contract')).toHaveCount(11);
+  // The line closest to its payout opens first: the pistol, 7 of 15.
+  await expect(lk.locator('.lk-now')).toContainText('Get 15 kills with the pistol');
+  await expect(lk.locator('.lk-now')).toContainText('7 / 15');
+  // Every line once, plus the pistol under Almost done.
+  await expect(lk.locator('.lk-crow')).toHaveCount(12);
+  await lk.locator('.lk-crow[data-line="royale"]').click();
+  await expect(lk.locator('.lk-now')).toContainText('Finish in the top 10 in 3 matches');
   await page.screenshot({ path: 'artifacts/locker-contracts.png' });
 
   // Shop: buy the cheapest gun offer with a confirm step; it then counts as owned.
@@ -87,7 +90,8 @@ test('locker: a skin per gun, robot, contracts with progress, buying in the dail
   await lk.locator('[data-buy]').click();
   await expect(lk.locator('.lk-offer').nth(cheapest)).toHaveClass(/owned/);
   await expect(lk.locator('.lk-wallet')).toContainText(
-    (4000 - (prices[cheapest] ?? 0)).toLocaleString('en-US'),
+    // 50 Bolts came with the first shop visit of the day.
+    (4000 + 50 - (prices[cheapest] ?? 0)).toLocaleString('en-US'),
   );
   await expect(lk.locator('.lk-ledger')).toContainText('Bought');
 

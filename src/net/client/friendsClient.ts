@@ -7,6 +7,7 @@ import {
   type OwnStatus,
   type RequestEntry,
 } from '../friendsProtocol';
+import { t } from '../../i18n/i18n';
 
 const STORAGE_KEY = 'kickflip.identity.v1';
 /** s between connection attempts; the last one repeats. */
@@ -46,11 +47,11 @@ function saveIdentity(identity: Identity | null): void {
 }
 
 const END_TEXT: Record<InviteEnd, (name: string) => string> = {
-  declined: (n) => `${n} declined the duel.`,
-  expired: () => 'The duel request ran out.',
-  cancelled: (n) => `${n} cancelled the duel request.`,
-  busy: () => 'The duel request ended: someone started a match.',
-  removed: () => 'The duel request ended.',
+  declined: (n) => t('{name} declined the duel.', { name: n }),
+  expired: () => t('The duel request ran out.'),
+  cancelled: (n) => t('{name} cancelled the duel request.', { name: n }),
+  busy: () => t('The duel request ended: someone started a match.'),
+  removed: () => t('The duel request ended.'),
 };
 
 /**
@@ -137,7 +138,7 @@ export class FriendsClient {
         this.outgoing = msg.outgoing;
         break;
       case 'f.notice':
-        this.notice = { ok: msg.ok, message: msg.message };
+        this.notice = { ok: msg.ok, message: t(msg.message) };
         break;
       case 'f.inviteIn':
       case 'f.inviteOut':
@@ -166,7 +167,10 @@ export class FriendsClient {
         this.incoming = [];
         this.outgoing = [];
         this.invite = null;
-        this.notice = { ok: true, message: 'Your friend data is gone. This is a new friend code.' };
+        this.notice = {
+          ok: true,
+          message: t('Your friend data is gone. This is a new friend code.'),
+        };
         // Back in as somebody new.
         this.socket?.close();
         break;

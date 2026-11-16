@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /**
  * Imprint and privacy links (shown in the main menu and the pause menu). They live on the
  * portfolio site, not in the game; both open in a new tab and never touch saved data.
@@ -12,5 +13,5 @@ export function legalLinksHtml(className: string): string {
   const links = LEGAL_LINKS.map(
     (l) => `<a href="${l.href}" target="_blank" rel="noopener">${l.label}</a>`,
   ).join('');
-  return `<nav class="${className}" aria-label="Legal">${links}</nav>`;
+  return `<nav class="${className}" aria-label="${t('Legal')}">${links}</nav>`;
 }

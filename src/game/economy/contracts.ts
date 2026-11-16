@@ -16,6 +16,7 @@ export const MODE_LABELS: Record<ModeTag, string> = {
 
 export interface ContractStep {
   id: string;
+  /** English, through `t()`; `{n}` is the goal. */
   text: string;
   modes: readonly ModeTag[];
   /** The counter it reads (see `rewards.ts`) and the count it needs. */
@@ -57,9 +58,9 @@ export const GUN_CONTRACTS: readonly ContractLine[] = [
     title: 'Pistol',
     gun: WeaponId.pistol,
     steps: [
-      step('pistol-1', 'Get kills with the pistol', FIGHT, 'kills.0', 15, 150),
-      step('pistol-2', 'Get headshot kills with the pistol', FIGHT, 'head.0', 10, 200),
-      step('pistol-3', 'Get pistol kills while you are in the air', FIGHT, 'air.0', 5, 300),
+      step('pistol-1', 'Get {n} kills with the pistol', FIGHT, 'kills.0', 15, 150),
+      step('pistol-2', 'Get {n} headshot kills with the pistol', FIGHT, 'head.0', 10, 200),
+      step('pistol-3', 'Get {n} pistol kills while you are in the air', FIGHT, 'air.0', 5, 300),
       step(
         'pistol-4',
         'Place top 3 in Brawl or top 10 in Battle Royale with 3 pistol kills in that match',
@@ -76,10 +77,10 @@ export const GUN_CONTRACTS: readonly ContractLine[] = [
     title: 'Sniper',
     gun: WeaponId.sniper,
     steps: [
-      step('sniper-1', 'Get kills with the sniper', FIGHT, 'kills.1', 10, 150),
-      step('sniper-2', 'Get sniper kills from 50 m or more', FIGHT, 'far.1', 5, 250),
-      step('sniper-3', 'Get headshot kills with the sniper', FIGHT, 'head.1', 10, 300),
-      step('sniper-4', 'Get sniper kills while you are in the air', FIGHT, 'air.1', 3, 400, {
+      step('sniper-1', 'Get {n} kills with the sniper', FIGHT, 'kills.1', 10, 150),
+      step('sniper-2', 'Get {n} sniper kills from 50 m or more', FIGHT, 'far.1', 5, 250),
+      step('sniper-3', 'Get {n} headshot kills with the sniper', FIGHT, 'head.1', 10, 300),
+      step('sniper-4', 'Get {n} sniper kills while you are in the air', FIGHT, 'air.1', 3, 400, {
         skin: 'deadeye',
       }),
     ],
@@ -89,9 +90,9 @@ export const GUN_CONTRACTS: readonly ContractLine[] = [
     title: 'SMG',
     gun: WeaponId.smg,
     steps: [
-      step('smg-1', 'Get kills with the SMG', FIGHT, 'kills.2', 25, 150),
-      step('smg-2', 'Get 3 SMG kills in one life', FIGHT, 'life3.2', 3, 250),
-      step('smg-3', 'Get SMG kills in Battle Royale', ['royale'], 'royale.2', 10, 300),
+      step('smg-1', 'Get {n} kills with the SMG', FIGHT, 'kills.2', 25, 150),
+      step('smg-2', 'Get 3 SMG kills in one life, {n} times', FIGHT, 'life3.2', 3, 250),
+      step('smg-3', 'Get {n} SMG kills in Battle Royale', ['royale'], 'royale.2', 10, 300),
       step('smg-4', 'Win a Team Deathmatch with 8 SMG kills', ['tdm'], 'tdmSmg8', 1, 400, {
         skin: 'overdrive',
       }),
@@ -102,10 +103,10 @@ export const GUN_CONTRACTS: readonly ContractLine[] = [
     title: 'Knife',
     gun: WeaponId.knife,
     steps: [
-      step('knife-1', 'Get kills with the knife', FIGHT, 'kills.3', 5, 200),
-      step('knife-2', 'Get knife kills from behind', FIGHT, 'behind.3', 3, 300),
+      step('knife-1', 'Get {n} kills with the knife', FIGHT, 'kills.3', 5, 200),
+      step('knife-2', 'Get {n} knife kills from behind', FIGHT, 'behind.3', 3, 300),
       step('knife-3', 'Get 2 knife kills in one match', FIGHT, 'knife2', 1, 300),
-      step('knife-4', 'Get knife kills in Battle Royale', ['royale'], 'royale.3', 3, 400, {
+      step('knife-4', 'Get {n} knife kills in Battle Royale', ['royale'], 'royale.3', 3, 400, {
         skin: 'phantomedge',
       }),
     ],
@@ -117,8 +118,8 @@ export const MODE_CONTRACTS: readonly ContractLine[] = [
     id: 'royale',
     title: 'Battle Royale',
     steps: [
-      step('royale-1', 'Finish in the top 10', ['royale'], 'royale.top10', 3, 200),
-      step('royale-2', 'Finish in the top 3', ['royale'], 'royale.top3', 3, 250),
+      step('royale-1', 'Finish in the top 10 in {n} matches', ['royale'], 'royale.top10', 3, 200),
+      step('royale-2', 'Finish in the top 3 in {n} matches', ['royale'], 'royale.top3', 3, 250),
       step('royale-3', 'Win a Battle Royale', ['royale'], 'royale.win', 1, 500, {
         finish: 'victor',
       }),
@@ -128,14 +129,14 @@ export const MODE_CONTRACTS: readonly ContractLine[] = [
     id: 'brawl',
     title: 'Brawl',
     steps: [
-      step('brawl-1', 'Finish in the top 3', ['brawl'], 'brawl.top3', 5, 200),
+      step('brawl-1', 'Finish in the top 3 in {n} matches', ['brawl'], 'brawl.top3', 5, 200),
       step('brawl-2', 'Win a Brawl on Hard or Insane', ['brawl'], 'brawl.winHard', 1, 300),
     ],
   },
   {
     id: 'tdm',
     title: 'Team Deathmatch',
-    steps: [step('tdm-1', 'Win Team Deathmatches', ['tdm'], 'tdm.wins', 5, 250)],
+    steps: [step('tdm-1', 'Win {n} Team Deathmatches', ['tdm'], 'tdm.wins', 5, 250)],
   },
   {
     id: 'duel',
@@ -158,7 +159,7 @@ export const MODE_CONTRACTS: readonly ContractLine[] = [
     id: 'online',
     title: 'Online',
     steps: [
-      step('online-1', 'Play online matches', ['online'], 'online.played', 3, 150),
+      step('online-1', 'Play {n} online matches', ['online'], 'online.played', 3, 150),
       step(
         'online-2',
         'Win an online duel against a person',

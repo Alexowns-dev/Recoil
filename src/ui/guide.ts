@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { keyLabel, type Action } from '../input/bindings';
 import { loadSettings } from '../game/settings';
 import { GUIDE_ART } from './guideArt';
@@ -13,64 +14,76 @@ interface Page {
   art: string;
 }
 
-const MOUSE_LEFT = { label: 'Mouse L' };
-const MOUSE_RIGHT = { label: 'Mouse R' };
+const MOUSE_LEFT = { label: t('Mouse L') };
+const MOUSE_RIGHT = { label: t('Mouse R') };
 
 const PAGES: Page[] = [
   {
-    title: 'Walk and sprint',
-    text: 'Move with the keys, hold Sprint to run faster. Jump with Space.',
+    title: t('Walk and sprint'),
+    text: t('Move with the keys, hold Sprint to run faster. Jump with Space.'),
     keys: ['forward', 'left', 'back', 'right', 'sprint', 'jump'],
     art: GUIDE_ART.move,
   },
   {
-    title: 'Recoil jump',
-    text: 'Every shot pushes you away from where you aim: jump, look down and shoot to fly up. You get two strong kicks per jump, back when you land.',
+    title: t('Recoil jump'),
+    text: t(
+      'Every shot pushes you away from where you aim: jump, look down and shoot to fly up. You get two strong kicks per jump, back when you land.',
+    ),
     keys: ['jump', MOUSE_LEFT],
     art: GUIDE_ART.recoil,
   },
   {
-    title: 'Neon slide',
-    text: 'While sprinting, press Crouch to slide fast in any direction you hold, two in stock. Jump out of it to keep the speed.',
+    title: t('Neon slide'),
+    text: t(
+      'While sprinting, press Crouch to slide fast in any direction you hold, two in stock. Jump out of it to keep the speed.',
+    ),
     keys: ['sprint', 'crouch', 'jump'],
     art: GUIDE_ART.slide,
   },
   {
-    title: 'Air control',
-    text: 'In the air, hold A or D and turn the mouse with it to curve your flight. It steers you, it does not make you faster.',
+    title: t('Air control'),
+    text: t(
+      'In the air, hold A or D and turn the mouse with it to curve your flight. It steers you, it does not make you faster.',
+    ),
     keys: ['left', 'right'],
     art: GUIDE_ART.air,
   },
   {
-    title: 'Weapons and classes',
-    text: 'Pistol for big jumps, Sniper for one-shot head shots (aim with the right button), SMG up close. In a duel you pick a class: Pistol + Sniper or Pistol + SMG.',
+    title: t('Weapons and classes'),
+    text: t(
+      'Pistol for big jumps, Sniper for one-shot head shots (aim with the right button), SMG up close. In a duel you pick a class: Pistol + Sniper or Pistol + SMG.',
+    ),
     keys: ['weapon1', 'weapon2', 'weapon3', MOUSE_RIGHT],
     art: GUIDE_ART.guns,
   },
   {
-    title: 'Knock them out',
-    text: 'Every hit pushes the enemy back. Knock them off the island for a ring-out: it counts as a kill.',
+    title: t('Knock them out'),
+    text: t(
+      'Every hit pushes the enemy back. Knock them off the island for a ring-out: it counts as a kill.',
+    ),
     keys: [MOUSE_LEFT],
     art: GUIDE_ART.knock,
   },
   {
-    title: 'Three ways to fight',
-    text: 'Duel: you against one bot, round by round. Brawl: everyone against everyone; TDM: four against four, first team to 50.',
+    title: t('Three ways to fight'),
+    text: t(
+      'Duel: you against one bot, round by round. Brawl: everyone against everyone; TDM: four against four, first team to 50.',
+    ),
     keys: [],
     art: GUIDE_ART.modes,
   },
 ];
 
 const KEYS: [Cap[], string][] = [
-  [['forward', 'left', 'back', 'right'], 'Move'],
-  [[MOUSE_LEFT, MOUSE_RIGHT], 'Shoot · aim'],
-  [['jump'], 'Jump'],
-  [['sprint'], 'Sprint (hold)'],
-  [['crouch'], 'Crouch · slide while sprinting'],
-  [['weapon1', 'weapon2', 'weapon3', 'weapon4'], 'Pistol · Sniper · SMG · Knife'],
-  [['lastWeapon'], 'Last weapon'],
-  [['restart'], 'Reload (duel) · restart (practice)'],
-  [[{ label: 'Esc' }], 'Pause'],
+  [['forward', 'left', 'back', 'right'], t('Move')],
+  [[MOUSE_LEFT, MOUSE_RIGHT], t('Shoot · aim')],
+  [['jump'], t('Jump')],
+  [['sprint'], t('Sprint (hold)')],
+  [['crouch'], t('Crouch · slide while sprinting')],
+  [['weapon1', 'weapon2', 'weapon3', 'weapon4'], t('Pistol · Sniper · SMG · Knife')],
+  [['lastWeapon'], t('Last weapon')],
+  [['restart'], t('Reload (duel) · restart (practice)')],
+  [[{ label: t('Esc') }], t('Pause')],
 ];
 
 /** The player's key for `cap` (settings may have changed it), as a key cap. */
@@ -102,18 +115,18 @@ export class Guide {
     this.root.innerHTML = `
       <div class="menu-panel guide-panel">
         <div class="set-header">
-          <h2>How to play</h2>
-          <button class="menu-button primary set-back" data-click="back">Back</button>
+          <h2>${t('How to play')}</h2>
+          <button class="menu-button primary set-back" data-click="back">${t('Back')}</button>
         </div>
         <div class="guide-stage"></div>
         <div class="guide-nav">
-          <button class="menu-button guide-prev" data-click="prev" aria-label="Previous">&larr;</button>
+          <button class="menu-button guide-prev" data-click="prev" aria-label="${t('Previous')}">&larr;</button>
           <div class="guide-dots">${Array.from(
             { length: this.count },
             (_, i) =>
-              `<button class="guide-dot" data-page="${i}" aria-label="Page ${i + 1}"></button>`,
+              `<button class="guide-dot" data-page="${i}" aria-label="${t('Page {n}', { n: i + 1 })}"></button>`,
           ).join('')}</div>
-          <button class="menu-button primary guide-next" data-click="next">Next &rarr;</button>
+          <button class="menu-button primary guide-next" data-click="next">${t('Next')} &rarr;</button>
         </div>
       </div>`;
     parent.appendChild(this.root);
@@ -163,9 +176,9 @@ export class Guide {
           <div class="guide-caps">${p.keys.map(cap).join('')}</div>
         </article>`
       : `<article class="guide-page guide-keys">
-          <h3><span>${index + 1}</span>Controls</h3>
+          <h3><span>${index + 1}</span>${t('Controls')}</h3>
           <dl>${KEYS.map(([caps, what]) => `<dt>${caps.map(cap).join('')}</dt><dd>${what}</dd>`).join('')}</dl>
-          <p class="guide-hint">Keys can be changed in Settings.</p>
+          <p class="guide-hint">${t('Keys can be changed in Settings.')}</p>
         </article>`;
     const page = this.stage.firstElementChild as HTMLElement;
     page.classList.add(fresh ? 'enter' : forward ? 'enter-next' : 'enter-prev');
@@ -173,6 +186,6 @@ export class Guide {
       .querySelectorAll('.guide-dot')
       .forEach((d, i) => d.classList.toggle('active', i === index));
     this.prev.disabled = index === 0;
-    this.next.innerHTML = index === this.count - 1 ? 'Done' : 'Next &rarr;';
+    this.next.innerHTML = index === this.count - 1 ? t('Done') : `${t('Next')} &rarr;`;
   }
 }

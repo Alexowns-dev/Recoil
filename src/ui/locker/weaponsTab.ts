@@ -1,3 +1,5 @@
+import { stepText } from './contractsTab';
+import { t } from '../../i18n/i18n';
 import type { WeaponId } from '../../sim/config';
 import { GUN_SKINS, fitsGun, gunSkin, type GunSkin } from '../../game/economy/catalog';
 import { ECONOMY, RARITIES } from '../../game/economy/config';
@@ -57,23 +59,25 @@ function source(skin: GunSkin, gun: WeaponId, d: LockerData): string {
     const value = stepValue(d.contracts, d.derived, giver.step);
     const n = giver.line.steps.length;
     const before = lineStage(d.contracts, giver.line) < n - 1;
-    const wait = before ? `<small>Pays after steps 1-${n - 1} (see Contracts)</small>` : '';
-    return `<div class="lk-source"><span>${giver.line.title} contract, last step</span>
-      <p>${giver.step.text}</p><div class="lk-progress">${bar(value / giver.step.goal)}<small>${Math.min(value, giver.step.goal)} / ${giver.step.goal}</small></div>${wait}</div>`;
+    const wait = before
+      ? `<small>${t('Pays after steps 1-{n} (see Contracts)', { n: n - 1 })}</small>`
+      : '';
+    return `<div class="lk-source"><span>${t('{line} contract, last step', { line: t(giver.line.title) })}</span>
+      <p>${stepText(giver.step)}</p><div class="lk-progress">${bar(value / giver.step.goal)}<small>${Math.min(value, giver.step.goal)} / ${giver.step.goal}</small></div>${wait}</div>`;
   }
   const offers = [d.shop.featured, ...d.shop.offers];
   const here = offers.find((o) => o.kind === 'gun' && o.skin === skin.id && o.gun === gun);
   if (here) {
-    return `<div class="lk-source"><span>In today's shop</span><button class="menu-button primary" data-goshop="${skin.id}@${gun}">Buy for ${bolts(here.price)}</button></div>`;
+    return `<div class="lk-source"><span>${t("In today's shop")}</span><button class="menu-button primary" data-goshop="${skin.id}@${gun}">${t('Buy')} · ${bolts(here.price)}</button></div>`;
   }
   const other = offers.find((o) => o.kind === 'gun' && o.skin === skin.id);
   if (other && other.kind === 'gun') {
-    return `<div class="lk-source"><span>Today in the shop for the ${GUN_NAMES[other.gun]}</span></div>`;
+    return `<div class="lk-source"><span>${t('Today in the shop for the {gun}', { gun: t(GUN_NAMES[other.gun] ?? '') })}</span></div>`;
   }
   const price = skin.rarity ? ECONOMY.gunPrice[skin.rarity] : 0;
   const luck =
-    skin.rarity === 'legendary' ? ' Legendaries show up only as the featured offer.' : '';
-  return `<div class="lk-source"><span>Comes by in the daily shop · ${bolts(price)}</span><small>${luck}</small></div>`;
+    skin.rarity === 'legendary' ? t('Legendaries show up only as the featured offer.') : '';
+  return `<div class="lk-source"><span>${t('Comes by in the daily shop')} · ${bolts(price)}</span><small>${luck}</small></div>`;
 }
 
 export function weaponsHtml(v: WeaponsView, d: LockerData, stage: GunStage): string {
@@ -85,7 +89,7 @@ export function weaponsHtml(v: WeaponsView, d: LockerData, stage: GunStage): str
   const guns = GUNS.map((g) => {
     const s = equippedSkin(l, g);
     return `<button class="lk-gun${g === gun ? ' active' : ''}" data-gun="${g}">
-      ${thumbHtml(stage, s, g)}<b>${GUN_NAMES[g]}</b><small>${s.name}</small></button>`;
+      ${thumbHtml(stage, s, g)}<b>${t(GUN_NAMES[g] ?? '')}</b><small>${t(s.name)}</small></button>`;
   }).join('');
   const all = skinsFor(gun);
   const list = all.filter((s) =>
@@ -101,20 +105,20 @@ export function weaponsHtml(v: WeaponsView, d: LockerData, stage: GunStage): str
       const on = s.id === equipped.id;
       const cls = `lk-tile rar-${rarityClass(s.rarity, s.source === 'contract')}${own ? '' : ' locked'}${on ? ' on' : ''}${s.id === shown.id ? ' sel' : ''}`;
       const note = on
-        ? 'Equipped'
+        ? t('Equipped')
         : own
           ? ''
           : s.source === 'contract'
-            ? `${LOCK_ICON} Contract`
+            ? `${LOCK_ICON} ${t('Contract')}`
             : LOCK_ICON;
-      return `<button class="${cls}" data-skin="${s.id}" title="${s.name}">${thumbHtml(stage, s, gun)}<b>${s.name}</b><small>${note}</small></button>`;
+      return `<button class="${cls}" data-skin="${s.id}" title="${t(s.name)}">${thumbHtml(stage, s, gun)}<b>${t(s.name)}</b><small>${note}</small></button>`;
     })
     .join('');
   const ownedCount = all.filter((s) => ownsGunSkin(l, s, gun)).length;
   const action = owned
     ? shown.id === equipped.id
-      ? `<span class="lk-status">Equipped on the ${GUN_NAMES[gun]}</span>`
-      : `<button class="menu-button primary" data-equip="${shown.id}">Equip on the ${GUN_NAMES[gun]}</button>`
+      ? `<span class="lk-status">${t('Equipped on the {gun}', { gun: t(GUN_NAMES[gun] ?? '') })}</span>`
+      : `<button class="menu-button primary" data-equip="${shown.id}">${t('Equip on the {gun}', { gun: t(GUN_NAMES[gun] ?? '') })}</button>`
     : source(shown, gun, d);
   const chip = (f: SkinFilter, label: string): string =>
     `<button class="lk-filter${v.filter === f ? ' active' : ''}" data-filter="${f}">${label}</button>`;
@@ -123,14 +127,14 @@ export function weaponsHtml(v: WeaponsView, d: LockerData, stage: GunStage): str
     <section class="lk-stage">
       <div class="lk-canvas-slot"></div>
       <div class="lk-stage-info">
-        <div class="lk-stage-title"><h3>${shown.name}</h3>${rarityTag(shown.rarity, shown.source === 'contract')}</div>
-        <p>${shown.blurb}</p>
+        <div class="lk-stage-title"><h3>${t(shown.name)}</h3>${rarityTag(shown.rarity, shown.source === 'contract')}</div>
+        <p>${t(shown.blurb)}</p>
         <div class="lk-stage-action">${action}</div>
       </div>
     </section>
     <aside class="lk-skins">
-      <div class="lk-filters">${chip('all', 'All')}${chip('owned', `Owned ${ownedCount}/${all.length}`)}${chip('contract', 'Contract')}</div>
-      <div class="lk-grid">${tiles || '<p class="lk-empty">Nothing here yet.</p>'}</div>
+      <div class="lk-filters">${chip('all', t('All'))}${chip('owned', `${t('Owned')} ${ownedCount}/${all.length}`)}${chip('contract', t('Contract'))}</div>
+      <div class="lk-grid">${tiles || `<p class="lk-empty">${t('Nothing here yet.')}</p>`}</div>
     </aside>
   </div>`;
 }

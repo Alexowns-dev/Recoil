@@ -32,9 +32,10 @@ import {
   type SectionItem,
   type Tab,
 } from './settingsSections';
+import { lang, langChoice, setLangChoice, t } from '../i18n/i18n';
 
 /** Shown at the bottom of the settings (M18). */
-const CREDITS = `RECOIL ${VERSION} · Game by Alexandros Gaitanidis`;
+const CREDITS = `RECOIL ${VERSION} · ${t('Game by')} Alexandros Gaitanidis`;
 
 function format(key: NumberKey, v: number): string {
   if (key === 'fovDeg') return `${v.toFixed(0)}°`;
@@ -85,7 +86,13 @@ export class SettingsMenu {
         this.render();
         this.body().scrollTop = 0; // a new tab starts at its top
       } else if (what === 'reset') this.update({ ...defaultSettings }, true);
-      else if (what === 'chstyle' && isCrosshairStyle(el.dataset.value)) {
+      else if (what === 'lang') {
+        const v = el.dataset.value;
+        if ((v === 'auto' || v === 'de' || v === 'en') && v !== langChoice()) {
+          setLangChoice(v);
+          window.location.reload();
+        }
+      } else if (what === 'chstyle' && isCrosshairStyle(el.dataset.value)) {
         this.update({ crosshairStyle: el.dataset.value }, true);
       } else if (what === 'quality' && isQualitySetting(el.dataset.value)) {
         this.update({ quality: el.dataset.value }, true);
@@ -165,7 +172,7 @@ export class SettingsMenu {
     const s = this.settings;
     const styles = CROSSHAIR_STYLES.map(
       ([id, label]) =>
-        `<button class="chip${id === s.crosshairStyle ? ' active' : ''}" data-click="chstyle" data-value="${id}">${label}</button>`,
+        `<button class="chip${id === s.crosshairStyle ? ' active' : ''}" data-click="chstyle" data-value="${id}">${t(label)}</button>`,
     ).join('');
     const colors = CROSSHAIR_COLORS.map(
       ([id, hex]) =>
@@ -173,8 +180,27 @@ export class SettingsMenu {
     ).join('');
     return `
       <div class="ch-preview">${CROSSHAIR_MARKUP}</div>
-      <div class="set-row"><span class="set-label">Shape</span><span class="chip-row">${styles}</span></div>
-      <div class="set-row"><span class="set-label">Color</span><span class="chip-row">${colors}</span></div>`;
+      <div class="set-row"><span class="set-label">${t('Shape')}</span><span class="chip-row">${styles}</span></div>
+      <div class="set-row"><span class="set-label">${t('Color')}</span><span class="chip-row">${colors}</span></div>`;
+  }
+
+  /** Language (2026-11-15): follow the browser, or one language; the page reloads. */
+  private languagePicker(): string {
+    const choice = langChoice();
+    const auto = t('Automatic ({lang})', { lang: lang() === 'de' ? 'Deutsch' : 'English' });
+    const chips = (
+      [
+        ['auto', auto],
+        ['de', 'Deutsch'],
+        ['en', 'English'],
+      ] as const
+    )
+      .map(
+        ([id, label]) =>
+          `<button class="chip${id === choice ? ' active' : ''}" data-click="lang" data-value="${id}">${label}</button>`,
+      )
+      .join('');
+    return `<div class="set-row"><span class="set-label">${t('Game language')}<small>${t('Automatic follows your browser. Changing it reloads the page.')}</small></span><span class="chip-row">${chips}</span></div>`;
   }
 
   /** Video tab: the graphics preset, each with the kind of PC it suits (next map load). */
@@ -183,11 +209,11 @@ export class SettingsMenu {
     const cards = (['auto', ...QUALITY_IDS] as const)
       .map(
         (id) =>
-          `<button class="quality-card${id === s.quality ? ' active' : ''}" data-click="quality" data-value="${id}" aria-pressed="${id === s.quality}"><b>${QUALITY_LABELS[id]}</b><small>${QUALITY_HINTS[id]}</small></button>`,
+          `<button class="quality-card${id === s.quality ? ' active' : ''}" data-click="quality" data-value="${id}" aria-pressed="${id === s.quality}"><b>${t(QUALITY_LABELS[id])}</b><small>${QUALITY_HINTS[id]}</small></button>`,
       )
       .join('');
     return `
-      <div class="quality-pick"><span class="set-label">Graphics preset<small>Applies when the next map loads</small></span><div class="quality-cards">${cards}</div></div>`;
+      <div class="quality-pick"><span class="set-label">${t('Graphics preset')}<small>${t('Applies when the next map loads')}</small></span><div class="quality-cards">${cards}</div></div>`;
   }
 
   /** One entry of a section: a slider, a switch or a picker. */
@@ -195,6 +221,7 @@ export class SettingsMenu {
     const s = this.settings;
     if (item === 'quality') return this.qualityPicker();
     if (item === 'crosshairLook') return this.crosshairPicker();
+    if (item === 'language') return this.languagePicker();
     if (isNumberKey(item)) {
       const [label, min, max, step] = SLIDERS[item];
       return `
@@ -236,21 +263,25 @@ export class SettingsMenu {
     const keys =
       tab !== 'controls'
         ? ''
-        : `<section class="set-group"><h3 class="set-heading set-group-title">Keys</h3>` +
+        : `<section class="set-group"><h3 class="set-heading set-group-title">${t('Keys')}</h3>` +
           ACTIONS.map((action) => {
             const slots = Array.from({ length: MAX_KEYS_PER_ACTION }, (_, slot) => {
               const waiting = this.capture?.action === action && this.capture.slot === slot;
               const code = s.bindings[action][slot];
-              const text = waiting ? 'press a key or mouse button…' : code ? keyLabel(code) : '—';
+              const text = waiting
+                ? t('press a key or mouse button…')
+                : code
+                  ? keyLabel(code)
+                  : '—';
               const clear =
                 code && !waiting
-                  ? `<span class="key-clear" data-click="clear" data-action="${action}" data-slot="${slot}" title="Remove">×</span>`
+                  ? `<span class="key-clear" data-click="clear" data-action="${action}" data-slot="${slot}" title="${t('Remove')}">×</span>`
                   : '';
               return `<span class="key-slot"><button class="key-button${waiting ? ' waiting' : ''}" data-click="bind" data-action="${action}" data-slot="${slot}">${text}</button>${clear}</span>`;
             }).join('');
-            return `<div class="set-row set-keys"><span class="set-label">${ACTION_LABELS[action]}</span>${slots}</div>`;
+            return `<div class="set-row set-keys"><span class="set-label">${t(ACTION_LABELS[action])}</span>${slots}</div>`;
           }).join('') +
-          '<p class="set-note">Shoot: left mouse button · Aim: right mouse button · Pause: Esc. Middle and side mouse buttons can be bound too.</p></section>';
+          `<p class="set-note">${t('Shoot: left mouse button · Aim: right mouse button · Pause: Esc. Middle and side mouse buttons can be bound too.')}</p></section>`;
     const tabs = TABS.map(
       ([id, label]) =>
         `<button class="set-tab${id === tab ? ' active' : ''}" data-click="tab" data-tab="${id}">${label}</button>`,
@@ -258,13 +289,13 @@ export class SettingsMenu {
     this.root.innerHTML = `
       <div class="menu-panel settings-panel">
         <div class="set-header">
-          <div class="menu-heading"><span class="menu-eyebrow">Your setup</span><h2>Settings</h2></div>
-          <button class="menu-button primary set-back" data-click="back">Back</button>
+          <div class="menu-heading"><span class="menu-eyebrow">${t('Your setup')}</span><h2>${t('Settings')}</h2></div>
+          <button class="menu-button primary set-back" data-click="back">${t('Back')}</button>
         </div>
         <nav class="set-tabs">${tabs}</nav>
         <div class="set-body"><h3 class="set-section-title">${TAB_DETAILS[tab][0]}</h3><p class="set-section-hint">${TAB_DETAILS[tab][1]}</p>${sections}${keys}</div>
         <div class="set-footer">
-          <button class="menu-link" data-click="reset">Reset all to defaults</button>
+          <button class="menu-link" data-click="reset">${t('Reset all to defaults')}</button>
           <span class="set-credits">${CREDITS}</span>
         </div>
       </div>`;

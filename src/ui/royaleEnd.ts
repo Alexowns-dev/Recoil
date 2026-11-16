@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** Facts for the end card of a Battle Royale (v4 M36). */
 export interface RoyaleEndFacts {
   won: boolean;
@@ -36,7 +37,7 @@ export class RoyaleEnd {
       this.spectate.hidden = true;
       return;
     }
-    const html = `<small>You placed #${place} · spectating</small><b style="color:${color}">${name}</b><span>${kills} kills</span><em><kbd>Space</kbd> next · <kbd>Enter</kbd> results</em>`;
+    const html = `<small>${t('You placed #{n} · spectating', { n: place })}</small><b style="color:${color}">${name}</b><span>${t('{n} kills', { n: kills })}</span><em><kbd>Space</kbd> ${t('next')} · <kbd>Enter</kbd> ${t('results')}</em>`;
     if (this.spectate.innerHTML !== html) this.spectate.innerHTML = html;
     this.spectate.hidden = false;
   }
@@ -55,13 +56,13 @@ export class RoyaleEnd {
     this.root.innerHTML = `
       <div class="re-confetti">${confetti}</div>
       <div class="re-card${f.won ? ' won' : ''}">
-        <small>${f.won ? 'Last one standing' : 'Match over'}</small>
-        <h1>${f.won ? '#1 Champion' : `<span style="color:${f.winnerColor}">${f.winnerName}</span> wins`}</h1>
+        <small>${f.won ? t('Last one standing') : t('Match over')}</small>
+        <h1>${f.won ? t('#1 Champion') : t('{name} wins', { name: `<span style="color:${f.winnerColor}">${f.winnerName}</span>` })}</h1>
         <div class="re-stats">
           <div><b>#${f.place}</b><span>of ${f.of}</span></div>
-          <div><b>${f.kills}</b><span>Kills</span></div>
-          <div><b>${time}</b><span>Survived</span></div>
-          <div><b>${f.pickups}</b><span>Items</span></div>
+          <div><b>${f.kills}</b><span>${t('Kills')}</span></div>
+          <div><b>${time}</b><span>${t('Survived')}</span></div>
+          <div><b>${f.pickups}</b><span>${t('Items')}</span></div>
         </div>
       </div>`;
     this.root.hidden = false;

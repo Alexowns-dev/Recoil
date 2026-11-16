@@ -7,6 +7,7 @@ import { KillCamHud } from '../ui/killCamHud';
 import { GUN_NAMES } from '../ui/weaponHud';
 import { KillCam, type KillCamShot } from './killCam';
 import type { ViewSession } from './viewSession';
+import { t } from '../i18n/i18n';
 
 /** Tracer weight per `WeaponId` (as in feedback.ts; the knife leaves none). */
 const TRACER_WEIGHT = [1, 1.6, 0.4, 0];
@@ -80,7 +81,7 @@ export function createKillCam(
             color: names.color(cam.killer),
             detail: names.detail(cam.killer),
             victim: names.name(cam.victim),
-            weapon: GUN_NAMES[cam.weapon] ?? '',
+            weapon: t(GUN_NAMES[cam.weapon] ?? ''),
           });
         } else {
           view.setView(session, 0);

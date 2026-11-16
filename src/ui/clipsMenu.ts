@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { deleteClip, listClips, MAX_CLIPS, pinClip, type ClipMeta } from '../game/clipStore';
 
 /** "3 Nov, 14:05". */
@@ -39,10 +40,10 @@ export class ClipsMenu {
     this.root.innerHTML = `
       <div class="menu-panel wide clips-panel">
         <div class="set-header">
-          <h2>Clips <small class="clips-count"></small></h2>
-          <button class="menu-button primary set-back" data-click="back">Back</button>
+          <h2>${t('Clips')} <small class="clips-count"></small></h2>
+          <button class="menu-button primary set-back" data-click="back">${t('Back')}</button>
         </div>
-        <p class="clips-hint">Press <kbd>K</kbd> in a match to keep the last 30 seconds.</p>
+        <p class="clips-hint">${t('Press <kbd>K</kbd> in a match to keep the last 30 seconds.')}</p>
         <div class="clips-grid"></div>
       </div>`;
     parent.appendChild(this.root);
@@ -93,13 +94,13 @@ export class ClipsMenu {
   private render(): void {
     this.count.textContent = `${this.clips.length} / ${MAX_CLIPS}`;
     if (this.clips.length === 0) {
-      this.grid.innerHTML = '<div class="clips-empty">No clips yet.</div>';
+      this.grid.innerHTML = `<div class="clips-empty">${t('No clips yet.')}</div>`;
       return;
     }
     this.grid.innerHTML = this.clips
       .map(
         (c) => `<article class="clip-card${c.pinned ? ' pinned' : ''}" data-clip="${c.id}">
-          <button class="clip-thumb" data-click="watch" aria-label="Watch">
+          <button class="clip-thumb" data-click="watch" aria-label="${t('Watch')}">
             <img src="${c.thumb}" alt="" decoding="async"><span class="clip-len">${c.seconds} s</span>
             <i class="clip-play"></i>
           </button>
@@ -108,10 +109,10 @@ export class ClipsMenu {
             <small>${escapeHtml(c.modeName)} · ${when(c.createdAt)}</small>
           </div>
           <div class="clip-actions">
-            <button class="chip" data-click="watch">Watch</button>
-            <button class="chip" data-click="download">Download</button>
-            <button class="chip icon${c.pinned ? ' on' : ''}" data-click="pin" title="${c.pinned ? 'Unpin' : 'Pin: never dropped'}">&#9733;</button>
-            <button class="chip icon danger" data-click="delete" title="Delete">${this.confirming === c.id ? 'Sure?' : '&#10005;'}</button>
+            <button class="chip" data-click="watch">${t('Watch')}</button>
+            <button class="chip" data-click="download">${t('Download')}</button>
+            <button class="chip icon${c.pinned ? ' on' : ''}" data-click="pin" title="${c.pinned ? t('Unpin') : t('Pin: never dropped')}">&#9733;</button>
+            <button class="chip icon danger" data-click="delete" title="${t('Delete')}">${this.confirming === c.id ? 'Sure?' : '&#10005;'}</button>
           </div>
         </article>`,
       )

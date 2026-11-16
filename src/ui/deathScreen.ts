@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 /** What the death card says about the one who got you. */
 export interface KillerInfo {
   name: string;
@@ -45,8 +46,8 @@ export class DeathScreen {
     if (!alive && !this.dead) {
       this.dead = true;
       this.card.innerHTML = killer
-        ? `<i class="death-bar"></i><small>Eliminated by</small><b style="color:${killer.color}">${escapeHtml(killer.name)}</b><span>${escapeHtml(killer.weapon)}${killer.hp >= 0 ? ` <em>${killer.hp} HP left</em>` : ''}</span>`
-        : '<i class="death-bar"></i><small>Eliminated</small><b>You fell</b>';
+        ? `<i class="death-bar"></i><small>${t('Eliminated by')}</small><b style="color:${killer.color}">${escapeHtml(killer.name)}</b><span>${escapeHtml(killer.weapon)}${killer.hp >= 0 ? ` <em>${killer.hp} HP left</em>` : ''}</span>`
+        : `<i class="death-bar"></i><small>${t('Eliminated')}</small><b>${t('You fell')}</b>`;
       this.root.classList.remove('spawn');
       this.root.classList.add('dead');
       this.root.parentElement?.classList.add('player-dead');

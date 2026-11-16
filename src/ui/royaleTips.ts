@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import './royaleTips.css';
 import type { RulesConfig } from '../sim/config';
 import { keyLabel, type Action, type Bindings } from '../input/bindings';
@@ -36,7 +37,7 @@ function firstKeys(b: Bindings, actions: readonly Action[]): string[] {
 /** " X picks for you." for a quick key, empty when it has no key. */
 function quick(b: Bindings, action: 'heal' | 'shieldUp'): string {
   const keys = keysOf(b, action);
-  return keys.length > 0 ? ` ${keys.join(' / ')} picks for you.` : '';
+  return keys.length > 0 ? ` ${t('{keys} picks for you.', { keys: keys.join(' / ') })}` : '';
 }
 
 /**
@@ -51,46 +52,48 @@ export function royaleTips(b: Bindings, rules: RulesConfig): Tip[] {
     {
       keys: [],
       icon: GLIDE_ICON,
-      title: 'Drop in',
-      text: `Walk off the sky island, steer while you glide, hold ${crouch} to dive.`,
+      title: t('Drop in'),
+      text: t('Walk off the sky island, steer while you glide, hold {key} to dive.', {
+        key: crouch,
+      }),
     },
     {
       keys: keysOf(b, 'use'),
-      title: 'Loot',
-      text: 'Walk over guns to take them. Swap your gun or open a chest.',
+      title: t('Loot'),
+      text: t('Walk over guns to take them. Swap your gun or open a chest.'),
     },
     {
       keys: firstKeys(b, ['bandage', 'medkit']),
       sep: ' ',
       icon: SUPPLY_ICONS[1],
       tone: 'heal',
-      title: 'Heal',
-      text: `Bandage +${rules.royaleBandage} (up to ${rules.royaleBandageCap}), medkit +${rules.royaleMedkit}.${quick(b, 'heal')}`,
+      title: t('Heal'),
+      text: `${t('Bandage +{a} (up to {b}), medkit +{c}.', { a: rules.royaleBandage, b: rules.royaleBandageCap, c: rules.royaleMedkit })}${quick(b, 'heal')}`,
     },
     {
       keys: firstKeys(b, ['shieldCell', 'battery']),
       sep: ' ',
       icon: SUPPLY_ICONS[2],
       tone: 'shield',
-      title: 'Shield',
-      text: `Cell +${rules.royaleShieldCell}, battery +${rules.royaleBattery}, up to ${rules.royaleMaxShield}.${quick(b, 'shieldUp')}`,
+      title: t('Shield'),
+      text: `${t('Cell +{a}, battery +{b}, up to {c}.', { a: rules.royaleShieldCell, b: rules.royaleBattery, c: rules.royaleMaxShield })}${quick(b, 'shieldUp')}`,
     },
     {
       keys: guns,
       sep: ' ',
-      title: 'Guns',
-      text: 'Three slots. Blue and gold guns hit harder and hold more.',
+      title: t('Guns'),
+      text: t('Three slots. Blue and gold guns hit harder and hold more.'),
     },
     {
       keys: keysOf(b, 'map'),
-      title: 'Map',
-      text: 'The island, the zone and the supply drops.',
+      title: t('Map'),
+      text: t('The island, the zone and the supply drops.'),
     },
     {
       keys: [],
       icon: ZONE_ICON,
-      title: 'Zone',
-      text: 'It shrinks and hurts outside. One life: be the last one standing.',
+      title: t('Zone'),
+      text: t('It shrinks and hurts outside. One life: be the last one standing.'),
     },
   ];
 }
@@ -116,7 +119,7 @@ export function tipsHtml(tips: readonly Tip[]): string {
       return `<li class="${t.tone ?? ''}"><span class="rt-keys">${keys || `<span class="rt-pic">${t.icon ?? ''}</span>`}</span><b>${t.title}</b><span class="rt-text">${t.text}</span></li>`;
     })
     .join('');
-  return `<div class="royale-tips"><div class="rt-head">How to play</div><ul>${rows}</ul><label class="rt-off"><input type="checkbox" data-tips-off> Don't show again</label></div>`;
+  return `<div class="royale-tips"><div class="rt-head">${t('How to play')}</div><ul>${rows}</ul><label class="rt-off"><input type="checkbox" data-tips-off> ${t("Don't show again")}</label></div>`;
 }
 
 let listening = false;

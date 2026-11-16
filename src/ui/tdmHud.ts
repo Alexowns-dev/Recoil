@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { MULTI_WINDOW } from '../game/killStreak';
 import { TICK_RATE } from '../sim/config';
 import type { TdmReason, TdmScore } from '../game/modes/tdm';
@@ -6,8 +7,12 @@ import type { BrawlNames } from './brawlHud';
 /** s a killfeed line stays. */
 const FEED_TIME = 5;
 const FEED_LINES = 6;
-const MULTI_NAMES = ['', '', 'Double kill', 'Triple kill', 'Quad kill', 'Rampage'];
-const SPREE_NAMES: Record<number, string> = { 5: 'Killing spree', 8: 'Unstoppable', 12: 'Godlike' };
+const MULTI_NAMES = ['', '', t('Double kill'), t('Triple kill'), t('Quad kill'), t('Rampage')];
+const SPREE_NAMES: Record<number, string> = {
+  5: t('Killing spree'),
+  8: t('Unstoppable'),
+  12: t('Godlike'),
+};
 
 /** Team names and colors (v3 M28): the player's team is always blue. */
 export const TEAM_NAMES = ['Blue', 'Red'] as const;
@@ -46,14 +51,14 @@ export class TdmHud {
     this.root.className = 'brawl-hud tdm-hud';
     this.root.innerHTML = `
       <div class="tdm-top">
-        <div class="tdm-team blue"><small>${TEAM_NAMES[0]}</small><b>0</b><i class="tdm-bar"><i></i></i></div>
+        <div class="tdm-team blue"><small>${t(TEAM_NAMES[0])}</small><b>0</b><i class="tdm-bar"><i></i></i></div>
         <div class="tdm-clock"><b>8:00</b><small>first to ${target}</small></div>
-        <div class="tdm-team red"><small>${TEAM_NAMES[1]}</small><b>0</b><i class="tdm-bar"><i></i></i></div>
+        <div class="tdm-team red"><small>${t(TEAM_NAMES[1])}</small><b>0</b><i class="tdm-bar"><i></i></i></div>
       </div>
       <div class="brawl-feed"></div>
       <div class="brawl-banner"></div>
       <div class="brawl-board tdm-board" hidden></div>
-      <div class="duel-respawn" hidden>Respawning…</div>`;
+      <div class="duel-respawn" hidden>${t('Respawning…')}</div>`;
     parent.appendChild(this.root);
     const q = (c: string): HTMLDivElement => this.root.querySelector(c) as HTMLDivElement;
     this.top = q('.tdm-top');
@@ -132,7 +137,7 @@ export class TdmHud {
       this.spree = 0;
       this.multi = 0;
     }
-    if (assisted && killer !== 0) this.showBanner('Assist', true);
+    if (assisted && killer !== 0) this.showBanner(t('Assist'), true);
     if (killer !== 0) return;
     this.multi = now - this.lastKillAt <= MULTI_WINDOW ? this.multi + 1 : 1;
     this.lastKillAt = now;
@@ -190,7 +195,7 @@ export function teamTables(
         .join('');
       return `<div class="tdm-table ${team === 0 ? 'blue' : 'red'}">
         <div class="tdm-table-head"><b>${TEAM_NAMES[team]}</b><span>${teamKills[team] ?? 0}</span></div>
-        <div class="board-row head"><span>Player</span><span>K</span><span>A</span><span>D</span></div>${rows}</div>`;
+        <div class="board-row head"><span>${t('Player')}</span><span>K</span><span>A</span><span>D</span></div>${rows}</div>`;
     })
     .join('');
 }

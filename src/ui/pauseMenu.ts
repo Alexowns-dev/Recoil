@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { legalLinksHtml } from './legalLinks';
 
 export interface PauseMenuActions {
@@ -35,7 +36,7 @@ export class PauseMenu {
     actions: PauseMenuActions,
     options: PauseMenuOptions = {},
   ) {
-    const { restartLabel = 'Restart run', showTuning = true, hint } = options;
+    const { restartLabel = t('Restart run'), showTuning = true, hint } = options;
     this.root = document.createElement('div');
     this.root.className = 'pause-overlay';
     this.root.innerHTML = `
@@ -44,13 +45,13 @@ export class PauseMenu {
         <p class="pause-level">${levelName}</p>
         <div class="pause-note"></div>
         <div class="menu-list">
-          <button class="menu-button primary" data-click="resume">Click to play</button>
+          <button class="menu-button primary" data-click="resume">${t('Click to play')}</button>
           <button class="menu-button" data-click="restart">${restartLabel}</button>
-          <button class="menu-button" data-click="settings">Settings</button>
-          <button class="menu-button" data-click="guide">How to play</button>
-          <button class="menu-button subtle pause-fullscreen" data-click="fullscreen">Fullscreen</button>
-          ${showTuning ? '<button class="menu-button subtle" data-click="tuning">Tuning (developer)</button>' : ''}
-          <button class="menu-button subtle" data-click="mainMenu">Main menu</button>
+          <button class="menu-button" data-click="settings">${t('Settings')}</button>
+          <button class="menu-button" data-click="guide">${t('How to play')}</button>
+          <button class="menu-button subtle pause-fullscreen" data-click="fullscreen">${t('Fullscreen')}</button>
+          ${showTuning ? `<button class="menu-button subtle" data-click="tuning">${t('Tuning (developer)')}</button>` : ''}
+          <button class="menu-button subtle" data-click="mainMenu">${t('Main menu')}</button>
         </div>
         ${hint ? `<p class="pause-tip">${hint}</p>` : ''}
         <p class="pause-error" hidden></p>
@@ -66,7 +67,7 @@ export class PauseMenu {
     });
     const fullscreen = this.root.querySelector('.pause-fullscreen') as HTMLButtonElement;
     const showFullscreenState = (): void => {
-      fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
+      fullscreen.textContent = document.fullscreenElement ? t('Exit fullscreen') : t('Fullscreen');
     };
     document.addEventListener('fullscreenchange', showFullscreenState);
     showFullscreenState();

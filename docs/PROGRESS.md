@@ -151,6 +151,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   42 gun skins (31 procedural shader patterns, no extra draw calls), 14 robot finishes; Battle
   Royale bots wear finishes. Old unlocks carry over. Code: `src/game/economy/`,
   `src/render/skin*.ts`, `src/ui/locker/`. Details in HISTORY.
+- **Locker polish and German (branch `claude/locker-polish`, 2026-11-15), awaiting the user's
+  test:** Contracts as a list of lines plus one line large ("Now": one sentence with the goal,
+  where it counts, a big bar, the reward); the Shop with the chosen offer large in 3D, six even
+  cards, a countdown, "New today" and 50 Bolts for the first visit of a day; skin pictures at
+  their shown size x pixel ratio (were 192x112 scaled up); thin scrollbars that keep their
+  distance. The whole game in German or English: `t()` in `src/i18n/i18n.ts` (the English text
+  is the key, tables `src/i18n/de1-4.ts`, 782 texts), follows the browser, Settings > Controls >
+  Language (reload), `?lang=de|en`. `npx tsx tools/i18nmissing.ts` lists texts without German.
 - **Battle Royale island life (branch `claude/br-island-life`, merged 2026-11-15), awaiting the
   user's test:** the end zone closes anywhere on the island's dry land (25 places over 300 seeds,
   none above 12 %; before 13 places, Brightwater 50 %), same seed same zones. Secrets the player
@@ -164,7 +172,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   `islandStorm.ts`, `src/audio/islandSounds.ts`, `islandAmbience.ts`. Details in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 745 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 811 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** test side mouse buttons, locker/shop and island life (merged 2026-11-15); privacy page must mention the friends list before deploying it.
@@ -180,6 +188,18 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   ground" (each hop reset that). Leaving for the zone by distance assumes 5 m/s (sprint 7.4,
   minus detours). In the last five a rat plays the zone like the others. Arena and island
   `perf` fingerprints unchanged (only Battle Royale errands and `me.inventory` paths changed).
+- **German (2026-11-15):** the English text stays the key in the code (`t('Get {n} kills with the
+  pistol', { n })`), so the code reads as before and a missing entry falls back to English; a
+  test fails on any `t('...')` without a German entry, any unused entry and any lost `{place}`.
+  Texts that reach `t()` as data (skin names, contract steps, arena blurbs, server messages)
+  are listed in `src/i18n/keys.ts`. Changing the language reloads the page: every screen builds
+  its text once. Map and island place names, bot names, key names and developer panels (tuning,
+  sound test, debug overlay) stay English. Terms: Locker -> Spind, Contracts -> Aufträge,
+  Playground -> Übungsplatz, Time Trial -> Zeitrennen, Aim Training -> Zieltraining; Kill,
+  Brawl, Battle Royale, Bolts stay (user approved the plan). The server is unchanged: the
+  client translates its messages.
+- **Locker polish (2026-11-15):** a daily visit bonus (0 -> 50 Bolts, approved) so a look into the
+  shop pays every day; "New today" is per day and per offer (`kickflip.shopSeen.v1`).
 
 - **Sound: slide and 3D (2026-11-14):** the HRTF alone gave bass-heavy shots only 2-3 dB
   between the ears at 20 m to the side, so a stereo pan after it (0.4 x how far to the side)
@@ -383,6 +403,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+
+- German: texts built while a module loads (mode cards, settings tables) take the language of
+  the page load, which is why switching reloads. A text added later without `t()` stays English
+  silently; the scan in `keys.ts` only sees literal `t('...')` calls. In this worktree Vite's
+  watcher missed edits more than once (stale modules until a restart with `--force`).
 
 - **Island life (2026-11-15):** with 30 bots on the island 119 draw calls (before the merge 95;
   locker +9, island life +15), frame time unchanged (5.0 ms median, RTX 3060). A rare single

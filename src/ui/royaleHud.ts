@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n';
 import { TICK_RATE, type RulesConfig } from '../sim/config';
 import { freeSlot, GUN_SLOTS } from '../sim/inventory';
 import type { EntityState } from '../sim/types';
@@ -102,10 +103,17 @@ export class RoyaleHud {
   picked(item: LootItem, now: number): void {
     this.toast.innerHTML =
       item.kind === 'gun'
-        ? `<b style="color:${TIER_COLORS[item.tier]}">${TIER_NAMES[item.tier]} ${GUN_NAMES[item.weapon] ?? ''}</b> picked up`
+        ? t('{item} picked up', {
+            item: `<b style="color:${TIER_COLORS[item.tier]}">${t(TIER_NAMES[item.tier] ?? '')} ${t(GUN_NAMES[item.weapon] ?? '')}</b>`,
+          })
         : item.kind === 'ammo'
-          ? `<b class="rg-ammo">+${item.amount}</b> ${GUN_NAMES[item.weapon] ?? ''} rounds`
-          : `<b class="${item.kind === 'medkit' ? 'rg-heal' : 'rg-shield'}">${item.amount > 1 ? `${item.amount} × ` : ''}${SUPPLY_NAMES[supplyOf(item.kind, item.tier)] ?? ''}</b> picked up`;
+          ? t('{n} {gun} rounds', {
+              n: `<b class="rg-ammo">+${item.amount}</b>`,
+              gun: t(GUN_NAMES[item.weapon] ?? ''),
+            })
+          : t('{item} picked up', {
+              item: `<b class="${item.kind === 'medkit' ? 'rg-heal' : 'rg-shield'}">${item.amount > 1 ? `${item.amount} × ` : ''}${t(SUPPLY_NAMES[supplyOf(item.kind, item.tier)] ?? '')}</b>`,
+            });
     this.toast.hidden = false;
     this.toast.classList.remove('pop');
     void this.toast.offsetWidth;
@@ -121,12 +129,12 @@ export class RoyaleHud {
       if (k >= 0) {
         this.useText.textContent =
           k === Supply.bandage
-            ? 'Applying bandage'
+            ? t('Applying bandage')
             : k === Supply.medkit
-              ? 'Using medkit'
+              ? t('Using medkit')
               : k === Supply.cell
-                ? 'Charging shield'
-                : 'Charging battery';
+                ? t('Charging shield')
+                : t('Charging battery');
         this.use.classList.toggle('blue', k >= Supply.cell);
         (this.use.querySelector('.ru-icon') as HTMLElement).innerHTML = SUPPLY_ICONS[k] ?? '';
       }
@@ -135,7 +143,7 @@ export class RoyaleHud {
       const total = useTicksOf(k, rules);
       const done = Math.min(1, me.useTicks / total);
       this.useArc.style.strokeDashoffset = String(RING * (1 - done));
-      this.useLeft.textContent = `${((total - me.useTicks) / TICK_RATE).toFixed(1)} s · fire cancels`;
+      this.useLeft.textContent = `${((total - me.useTicks) / TICK_RATE).toFixed(1)} s · ${t('fire cancels')}`;
     }
   }
 
@@ -157,7 +165,7 @@ export class RoyaleHud {
   /** Fighters left, own kills and the zone's clock (built when one of them changed). */
   private updateTop(mode: RoyaleMode, kills: number): void {
     const zone = mode.zone;
-    this.top.innerHTML = `<div class="rt-cell"><b>${mode.alive}</b><small>Alive</small></div><div class="rt-cell"><b>${kills}</b><small>Kills</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zone.ticksToNext < 0 ? '–' : clock(zone.ticksToNext)}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
+    this.top.innerHTML = `<div class="rt-cell"><b>${mode.alive}</b><small>${t('Alive')}</small></div><div class="rt-cell"><b>${kills}</b><small>${t('Kills')}</small></div><div class="rt-cell rt-zone${zone.shrinking ? ' closing' : ''}"><b>${zone.ticksToNext < 0 ? '–' : clock(zone.ticksToNext)}</b><small>${zone.shrinking ? 'Zone closing' : zone.ticksToNext < 0 ? 'Final' : 'Zone shrinks in'}</small></div>`;
   }
 
   private updateHint(
@@ -175,11 +183,15 @@ export class RoyaleHud {
     const hint = !me.alive
       ? ''
       : stage === Stage.sky
-        ? `Walk off the edge to jump · thrown off in ${clock(mode.dropTicksLeft(tick))}`
+        ? t('Walk off the edge to jump · thrown off in {time}', {
+            time: clock(mode.dropTicksLeft(tick)),
+          })
         : stage === Stage.drop
-          ? `Gliding · ${Math.max(0, Math.round(me.pos.y))} m · steer with the keys · crouch to dive`
+          ? t('Gliding · {m} m · steer with the keys · crouch to dive', {
+              m: Math.max(0, Math.round(me.pos.y)),
+            })
           : outside
-            ? `Outside the zone · ${toZone} m back · −${zone.damage()} HP/s`
+            ? t('Outside the zone · {m} m back · −{hp} HP/s', { m: toZone, hp: zone.damage() })
             : '';
     if (hint !== this.shownHint) {
       this.shownHint = hint;
@@ -206,12 +218,12 @@ export class RoyaleHud {
     for (let s = 0; s < GUN_SLOTS; s++) {
       const w = me.slotWeapons[s] ?? -1;
       if (w < 0) {
-        guns += `<span class="rg-gun empty"><i>${s + 1}</i>empty</span>`;
+        guns += `<span class="rg-gun empty"><i>${s + 1}</i>${t('empty')}</span>`;
         continue;
       }
       const tier = me.slotTiers[s] ?? 0;
       const loaded = s === me.slot ? (me.ammo[w] ?? 0) : (me.slotAmmo[s] ?? 0);
-      guns += `<span class="rg-gun${me.slot === s ? ' held' : ''}" style="--tier:${TIER_COLORS[tier]}"><i>${s + 1}</i>${GUN_NAMES[w] ?? ''}<small>${loaded} / ${me.reserve[w] ?? 0}</small></span>`;
+      guns += `<span class="rg-gun${me.slot === s ? ' held' : ''}" style="--tier:${TIER_COLORS[tier]}"><i>${s + 1}</i>${t(GUN_NAMES[w] ?? '')}<small>${loaded} / ${me.reserve[w] ?? 0}</small></span>`;
     }
     this.guns.innerHTML = guns;
   }
@@ -233,16 +245,16 @@ export class RoyaleHud {
     if (gun?.kind === 'chest') {
       prompt =
         gun.look === 'egg'
-          ? `<kbd>${this.useKey}</kbd> Crack the golden egg`
-          : `<kbd>${this.useKey}</kbd> Open ${TIER_NAMES[gun.tier]} chest`;
+          ? `<kbd>${this.useKey}</kbd> ${t('Crack the golden egg')}`
+          : `<kbd>${this.useKey}</kbd> ${t('Open {tier} chest', { tier: t(TIER_NAMES[gun.tier] ?? '') })}`;
     } else if (gun) {
-      const name = `<b style="color:${TIER_COLORS[gun.tier]}">${TIER_NAMES[gun.tier]} ${GUN_NAMES[gun.weapon] ?? ''}</b>`;
+      const name = `<b style="color:${TIER_COLORS[gun.tier]}">${t(TIER_NAMES[gun.tier] ?? '')} ${t(GUN_NAMES[gun.weapon] ?? '')}</b>`;
       const full = freeSlot(me) < 0;
       const held = me.slot < GUN_SLOTS ? (me.slotWeapons[me.slot] ?? -1) : -1;
       prompt =
         full && held >= 0
-          ? `<kbd>${this.useKey}</kbd> Swap ${GUN_NAMES[held] ?? ''} for ${name}`
-          : `<kbd>${this.useKey}</kbd> Pick up ${name}`;
+          ? `<kbd>${this.useKey}</kbd> ${t('Swap {a} for {b}', { a: t(GUN_NAMES[held] ?? ''), b: name })}`
+          : `<kbd>${this.useKey}</kbd> ${t('Pick up {name}', { name })}`;
     }
     if (prompt !== this.shownPrompt) {
       this.shownPrompt = prompt;
@@ -254,7 +266,7 @@ export class RoyaleHud {
     if (zone.shrinking && !this.wasShrinking) {
       const drop = mode.loot.items.some((i) => i.drop && (i.landTick ?? 0) > tick);
       this.announce(
-        drop ? 'Zone closing · supply drop' : 'The zone is closing',
+        drop ? t('Zone closing · supply drop') : t('The zone is closing'),
         drop ? 'gold' : 'zone',
         now,
       );

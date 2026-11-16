@@ -1,10 +1,11 @@
+import { t } from '../i18n/i18n';
 import { TICK_RATE } from '../sim/config';
 import type { AimMode, AimResult } from '../game/modes/aimTraining';
 
-const TITLES: Record<AimMode, string> = { flick: 'Flick', tracking: 'Tracking' };
+const TITLES: Record<AimMode, string> = { flick: t('Flick'), tracking: t('Tracking') };
 const HINTS: Record<AimMode, string> = {
-  flick: 'Shoot the target to start',
-  tracking: 'Put your crosshair on the target to start',
+  flick: t('Shoot the target to start'),
+  tracking: t('Put your crosshair on the target to start'),
 };
 
 /** Aim training HUD (M13): mode, time, score; a short result panel at the end. */
@@ -45,19 +46,19 @@ export class AimHud {
     const lines =
       r.mode === 'flick'
         ? [
-            ['Targets', `${r.hits}`],
-            ['Accuracy', r.shots > 0 ? pct(Math.round((r.hits / r.shots) * 100)) : '–'],
-            ['Center hits', `${r.precise}`],
-            ['Reaction', r.reactionMs !== null ? `${r.reactionMs} ms` : '–'],
+            [t('Targets'), `${r.hits}`],
+            [t('Accuracy'), r.shots > 0 ? pct(Math.round((r.hits / r.shots) * 100)) : '–'],
+            [t('Center hits'), `${r.precise}`],
+            [t('Reaction'), r.reactionMs !== null ? `${r.reactionMs} ms` : '–'],
           ]
-        : [['On target', pct(r.score)]];
+        : [[t('On target'), pct(r.score)]];
     const bestText = best === null ? '' : r.mode === 'tracking' ? pct(best) : `${best}`;
     this.end.innerHTML = `
-      <div class="aim-end-title">${newBest ? 'New best!' : 'Round over'}</div>
+      <div class="aim-end-title">${newBest ? t('New best!') : t('Round over')}</div>
       <div class="aim-end-score">${r.mode === 'tracking' ? pct(r.score) : r.score}</div>
       <dl>${lines.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       ${bestText ? `<div class="aim-end-best">Best ${bestText}</div>` : ''}
-      <div class="aim-end-hint">R: again · Esc: menu</div>`;
+      <div class="aim-end-hint">${t('R: again · Esc: menu')}</div>`;
     this.end.hidden = false;
   }
 

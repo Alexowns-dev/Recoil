@@ -33,6 +33,7 @@ import type { OnlineSnapshot } from './testHook';
 import type { ViewSession } from './viewSession';
 import { TimeTrialController } from './timeTrialController';
 import { applyArenaRoundTimes } from './arenaRules';
+import { t } from '../i18n/i18n';
 
 export function parseBotLevel(value: string | null): BotLevel {
   return value === 'easy' || value === 'hard' || value === 'insane' ? value : 'medium';
@@ -203,7 +204,10 @@ export function createModeSetup(
 
   let duelHud: DuelHud | null = null;
   if (duel) {
-    const dh = new DuelHud(root, `BOT · ${botLevel}`);
+    const dh = new DuelHud(
+      root,
+      `${t('BOT')} · ${t(botLevel.charAt(0).toUpperCase() + botLevel.slice(1))}`,
+    );
     duelHud = dh;
     const bar = new EnemyBar(root);
     const bot = session.world.entities[duel.botEntity] as EntityState;
