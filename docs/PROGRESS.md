@@ -206,6 +206,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   The robot draws in its own small scene over the arena (same depth, own key and rim light,
   compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
   `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
+- **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** in Firefox
+  the menu stood still 4.4-4.8 s right after the loading screen (Firefox has no
+  `KHR_parallel_shader_compile`, so `compileAsync` queued the lobby robot's, the locker gun's and
+  31 skin programs at once and the robot's first draw waited for all). `src/render/pacedCompile.ts`:
+  without that extension one object's new programs per step, waited for, a frame between; Chrome
+  keeps `compileAsync` unchanged. Firefox skips the locker's skin prewarm (a skin compiles on its
+  first show). Firefox worst menu frame after loading 4.4-4.8 s -> 150-170 ms. `npx tsx
+  tools/menufreeze.ts` measures the menu start in Chrome (clicks every 150 ms, kept profile).
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
@@ -214,6 +222,16 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+- **Load freeze (2026-11-16):** not reproducible in Chrome (built and dev, headless and
+  headed, 1x and 4x CPU, stored skins and Ultra: worst menu frame after loading 60-290 ms, before
+  and after alike). In Firefox (measured with a page probe and timed WebGL calls, no Playwright
+  Firefox here) one `bufferData` in `LobbyStage.draw` waited 4.3 s for the GPU process: 5 robot,
+  2 locker-gun and 31 skin programs queued within 70 ms. Paced compiling instead of one batch
+  keeps the cost (about 0.03-0.16 s per program in Firefox) but spreads it; programs are waited
+  for in the step (`getProgramParameter` LINK_STATUS), so no later draw pays for a queue. Each
+  step runs inside a wrapper that sets the grade, tone mapping or robot theme again, since the
+  steps run frames apart and the grade lives in a global shader chunk.
+
 
 - **Magazine change (2026-11-16):** the first-person reload is a real magazine change
   (`reloadMotion.ts`, stateless from the sim's reload progress, same shares for every gun). To
@@ -476,6 +494,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+- Load freeze: in Firefox the menu still hitches 130-170 ms once per arena program while it
+  prepares the other arenas in calm moments (2-10 s after loading), and 350 ms of environment
+  shader before the first frame (behind the loading screen). Edge, Safari and Firefox on other
+  GPUs untested; Firefox CPU throttling was not measured.
+
 
 - Crew robots: dark finishes (Graphite, Midnight Gold, Molten, Nebula, Spectrum) barely change
   the already dark Patch hoodie; there the finish shows in the glow (eyes, sole edges, piping).

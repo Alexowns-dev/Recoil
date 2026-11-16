@@ -2830,3 +2830,20 @@ Merged reload-mag, locker-polish, royale-bot-spread, perf-office and lobby-chara
 to the royale-bot-spread branch and to main before (island 37106ab0, sum of means 0.386 ms). e2e:
 chromium 98 passed; fx slide and onlineMenu create-room failed once under full load and passed
 when re-run alone; solo 10 passed.
+
+## Load freeze (branch claude/load-freeze, 2026-11-16)
+
+User report: right after loading or reloading, the menu map does not turn and nothing reacts for a
+few seconds, then the picture jumps. Chrome (`tools/menufreeze.ts`, 3 repeat visits each, kept
+profile, clicks every 150 ms) never showed it: worst frame gap after the first frame 1x 59-116 ms,
+4x 137-290 ms, main and branch alike. Firefox 160 on this PC (injected probe: rAF gaps, a 20 ms
+timer for main-thread lag, every WebGL call over 30 ms with its stack) did, in every run: worst gap
+4401-4806 ms right after the first frame. Firefox has no `KHR_parallel_shader_compile`, so three's
+`compileAsync` creates the programs and resolves at once; 38 programs (lobby robot 5, locker gun 2,
+`GunStage.prewarm` 31) were queued within 70 ms and the robot's first draw (a `bufferData`) waited
+4.3 s for the GPU process. Fix: `compilePaced` (per object `renderer.compile(item, camera, scene)`,
+wait for the new programs, next frame; `compileAsync` where the extension exists), used by the menu
+arenas, the lobby robot and `MenuStage` (locker); no skin prewarm without the extension. After:
+worst gap 152-169 ms (3 runs), the robot still appears; the steps of the arena warm-up show as
+single 130-160 ms frames 2-10 s in. Chrome unchanged (same calls). `startperf` royale and duel-1:
+worst frame after Fight 54-79 ms as before. perf fingerprints equal.

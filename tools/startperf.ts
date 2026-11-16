@@ -25,7 +25,7 @@ const SCENARIOS = [
   'level=foundry&mode=brawl&bot=hard',
   'level=duel-1&bot=hard',
   '',
-].filter((s) => !process.env.ONLY || s.includes(process.env.ONLY));
+].filter((s) => !process.env.ONLY || (s || 'menu').includes(process.env.ONLY));
 
 // Strings, not functions: tsx would wrap a function in helpers the page lacks.
 const OBSERVE = `
