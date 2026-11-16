@@ -22,7 +22,8 @@ import {
 import type { Session } from '../session';
 import { BrawlMode, type BrawlScore } from './brawl';
 import { RoyaleLoot, type LootItem } from './royaleLoot';
-import { dealSkySpots } from './royaleStart';
+import { dealSkySpots, skySpots } from './royaleStart';
+import { SkyWait } from './royaleSkyWait';
 import { RoyaleZone } from './royaleZone';
 import { RoyaleSecrets, type SecretsHost } from './royaleSecrets';
 import { RoyaleBots, STYLE_CAUTION, STYLE_SIGHT } from './royaleBots';
@@ -96,6 +97,7 @@ export class RoyaleMode extends BrawlMode {
   /** Fighters left at which the HUD calls it out (once each). */
   onMilestone: ((alive: number) => void) | null = null;
   private bots: RoyaleBots | null = null;
+  private skyWait: SkyWait | null = null;
   /**
    * Each bot's skill at a talent floor (bots-tougher, src/bot/talent.ts): as fighters go out,
    * the floor rises and the bots left play better. Null: their skill stays.
@@ -223,6 +225,7 @@ export class RoyaleMode extends BrawlMode {
       world.config,
       houses,
     );
+    this.skyWait = new SkyWait(skySpots(level), this.seed, sky);
     this.zone.reset(
       world.tick,
       { x: sky.x, z: sky.z, r: ZONE_RADIUS },
@@ -512,6 +515,20 @@ export class RoyaleMode extends BrawlMode {
       bot.alertWhenHit = true;
       bot.caution = STYLE_CAUTION[this.bots.styleOf(s.entity)];
       this.wantHeal[s.entity] = bot.wantsHeal;
+      if (this.stage[s.entity] === Stage.sky && this.skyWait) {
+        // Waiting for its jump: strolls over the sky island (nobody fights up there).
+        const leave = this.leaveAt[s.entity] as number;
+        this.skyWait.steer(
+          bot,
+          s.entity,
+          me,
+          world.tick,
+          leave >= 0 ? leave - world.tick : -1,
+          this.targetX[s.entity] as number,
+          this.targetZ[s.entity] as number,
+        );
+        continue;
+      }
       this.bots.steer(bot, s.entity, me, this.stage[s.entity] === Stage.ground, world.tick);
     }
   }

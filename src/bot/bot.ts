@@ -40,6 +40,8 @@ function armedMask(me: EntityState): number {
 }
 /** m from an errand's spot inside which a bot walks straight at it. */
 const ERRAND_STRAIGHT = 3;
+/** m from a direct errand's spot inside which a bot stands still (see `errandDirect`). */
+const ERRAND_THERE = 0.6;
 /** Ticks an errand walk may be set aside before its way is planned again. */
 const ERRAND_STALE = 30;
 /** Ticks of target positions kept for the tracking lag and the read of its velocity. */
@@ -122,6 +124,11 @@ export class Bot {
    * fighting (it shoots on the way), or it dies to the zone in long fights.
    */
   errandUrgent = false;
+  /**
+   * Walk straight at the errand, without the waypoint graph, and stand still within
+   * ERRAND_THERE m of it (Battle Royale: strolling on the sky island, which has no waypoints).
+   */
+  errandDirect = false;
   /** m beyond which it does not notice an opponent (Battle Royale: no duels across fields). */
   sightRange = Infinity;
   /** An aggressive bot closing in from far holds its fire (Battle Royale: it shoots). */
@@ -360,6 +367,10 @@ export class Bot {
     errand: { x: number; y: number; z: number },
     world: World,
   ): { x: number; y: number; z: number } {
+    if (this.errandDirect) {
+      this.errandDown = false;
+      return Math.hypot(errand.x - me.pos.x, errand.z - me.pos.z) < ERRAND_THERE ? me.pos : errand;
+    }
     if (Math.hypot(errand.x - me.pos.x, errand.z - me.pos.z) < ERRAND_STRAIGHT) {
       this.errandNav?.replan();
       this.errandIdle = 0;

@@ -2728,4 +2728,37 @@ Playtest feedback: the reload only dipped and tilted the whole gun. Now it is a 
   knife 18 -> 14. `npm run perf`: all 12 fingerprints equal. No allocations per frame.
 - Tests: check 829 green, build, e2e `reload` (new: 8 phases per gun to `artifacts/reload-*`,
   draw calls < 100), `weapons`, `aim`, `locker` green.
+## Battle Royale: bots spread out on the sky island (2026-11-16, branch `claude/royale-bot-spread-3763aa`)
+
+User: right after the start the bots on the upper platform mostly run to the same spot; they
+should go to different places and act randomly.
+
+- Cause: on the sky island a bot had no errand (`RoyaleBots.steer` only runs on the ground), so
+  its tactics drove it. All bots see each other up there (protected, but still picked as
+  targets), went into fight, retreat and hold modes, and their goals were nodes of the island's
+  waypoint graph, which has none on the sky island: the nearest ground node under it (about
+  20, 34). Everyone walked to the rim above it (about 13, 29) and stood there; a few walked off.
+- Fix (Battle Royale only): `src/game/modes/royaleSkyWait.ts`. While on the sky island a bot
+  gets `sightRange` 0 (no fights; reset to its style's range each tick on the ground), and an
+  errand to one of the free sky spots (`skySpots`): 8 seeded draws, the one fewest other bots
+  chose within 4 m wins; first walk after 0-3 s, stays 2-8 s plus the walk at each spot; 4 s
+  before its rolled jump it walks to one of the 5 rim spots facing its landing spot (the throw
+  goes out from where it stands, so it also leaves on the right side). `Bot.errandDirect`
+  walks straight at the errand without the waypoint graph and stands still within 0.6 m; the
+  edge check stays on. No tuning value changed; the ground errands are untouched.
+- `npm run royalespread` (new): positions of the fighters on the sky island at 5/10/20/28 s
+  and on the ground at 45/60 s (cells, largest group, mean distance). 8 matches, old -> new:
+  10 s on the sky: cells 5.4 -> 22.6, largest group within 3 m 22.6 (83 %) -> 3.4 (12 %), mean
+  distance 3.0 -> 13.2 m; 20 s: largest group 12.0 (99 %) -> 1.9, mean distance 1.7 -> 14.1 m.
+  Ground at 45 s about equal (largest group within 25 m 2.4 -> 2.1, mean distance 253 m both).
+- `npm run royales` (new `ROYALE_SEED`), 48 hard matches each (seeds 101-148), old -> new:
+  mean length 5.3 -> 5.4 min, longest 7:36 -> 7:34; zone deaths per match 0.85 -> 0.9; last 3
+  out to the zone 11 of 96 -> 12 of 97; finals decided by the zone 5 of 48 -> 7 of 48 (first
+  24: 2 -> 5, next 24: 3 -> 2: noise of different matches; the cases are the known one of a
+  bot upstairs at 6.8 m). Gunfights counted drop by about a third: the sky island's pretend
+  fights are gone.
+- `npm run perf`: every fingerprint equal (its island entry is a Brawl, no sky island).
+  `royalestart` fingerprints change (seed 7: dd0c6b5a k15 -> 32585705 k18; seed 8: d4d795f4
+  k20 -> 3506af7c k16); sky island ticks 0.63 -> 0.63 ms mean (seed 7), the machine was busy.
+- Tests: `royaleSkyWait.test.ts` (spread, no fights, rim before the jump, same seed same).
 
