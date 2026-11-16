@@ -56,7 +56,7 @@ export function ledgerText(reason: string): string {
 function picture(o: Offer, stage: GunStage): string {
   if (o.kind === 'gun') {
     const skin = gunSkin(o.skin);
-    return skin ? thumbHtml(stage, skin, o.gun) : '';
+    return skin ? thumbHtml(stage, skin, o.gun, 'lg') : '';
   }
   const f = robotFinish(o.finish);
   const style = activeStyle();

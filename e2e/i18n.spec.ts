@@ -1,6 +1,18 @@
 import { expect, test } from '@playwright/test';
 
-/** German (2026-11-15): follows the browser, switches in Settings, every screen translated. */
+/** German (2026-11-15): chosen in Settings, every screen translated; English by default. */
+
+test.describe('a German browser', () => {
+  test.use({ locale: 'de-DE' });
+  test('starts in English until German is chosen (2026-11-16)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    await expect(page.locator('.mm-tab[data-click="locker"]')).toHaveText('Locker', {
+      timeout: 15_000,
+    });
+    await expect(page.locator('.mm-version').first()).toHaveText(/^v\d+\.\d+\.\d+$/);
+  });
+});
 
 test('the game speaks German: menu, locker, settings, guide, and back to English', async ({
   page,

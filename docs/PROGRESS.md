@@ -195,6 +195,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   keep draw calls, each view arm is now one mesh (vertex colors plus a per-vertex roughness,
   metalness and glow attribute) instead of four per both arms; the left arm is its own group.
   The sniper got a short box magazine under the receiver. Visual only, sim fingerprints equal.
+- **Locker polish, language, version (2026-11-16):** previews share one canvas: every draw now
+  gives its own camera the canvas shape (`MenuStage.fitAspect`; the shop robot was stretched
+  because only the camera drawing at a resize got the new aspect; a ResizeObserver was not
+  needed, the draw reads the size every frame). Shop cards use a wide picture (360 x 150) shown
+  whole (`contain`). Scroll fades only at edges with more content (`scrollMemory.ts`), lists keep
+  their scroll on redraw. Start language is English unless one is saved ('auto' is now saved
+  too). Version lives in package.json only (`__APP_VERSION__` via Vite `define`): 0.37.0 =
+  still in development (0.x), minor = last milestone M37, patch = fixes after it.
 - **Crew robots (2026-11-16):** the Codex patch's weapon changes (reload animation, gun texture)
   were left out (not part of the robot task; the user may ask for them). Its robot code was
   rewritten as plain block lists (a test compared every block with the patch's output: equal)

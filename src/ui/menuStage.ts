@@ -98,6 +98,22 @@ export class MenuStage {
     return true;
   }
 
+  /**
+   * Gives a camera the shape of the canvas as shown. Several previews (gun, robot) share this
+   * canvas, each with its own camera: one that did not draw when the size last changed kept
+   * the old shape (the shop's robot came out stretched on its first show), so every draw
+   * checks its own camera. Callers that place their camera by its aspect call it first.
+   */
+  fitAspect(camera: PerspectiveCamera): void {
+    if (!this.mounted) return;
+    const canvas = this.renderer.domElement;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h || Math.abs(camera.aspect - w / h) < 1e-4) return;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+
   draw(scene: Scene, camera: PerspectiveCamera): void {
     if (!this.mounted) return;
     const canvas = this.renderer.domElement;
@@ -108,9 +124,8 @@ export class MenuStage {
     if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
     }
+    this.fitAspect(camera);
     scene.environment = this.environment();
     const tone = this.renderer.toneMapping;
     const alpha = this.renderer.getClearAlpha();

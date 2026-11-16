@@ -32,7 +32,7 @@ import {
   type SectionItem,
   type Tab,
 } from './settingsSections';
-import { lang, langChoice, setLangChoice, t } from '../i18n/i18n';
+import { browserLanguage, langChoice, setLangChoice, t } from '../i18n/i18n';
 
 /** Shown at the bottom of the settings (M18). */
 const CREDITS = `RECOIL ${VERSION} · ${t('Game by')} Alexandros Gaitanidis`;
@@ -184,10 +184,12 @@ export class SettingsMenu {
       <div class="set-row"><span class="set-label">${t('Color')}</span><span class="chip-row">${colors}</span></div>`;
   }
 
-  /** Language (2026-11-15): follow the browser, or one language; the page reloads. */
+  /** Language (2026-11-15): English unless chosen (2026-11-16), browser or one language. */
   private languagePicker(): string {
     const choice = langChoice();
-    const auto = t('Automatic ({lang})', { lang: lang() === 'de' ? 'Deutsch' : 'English' });
+    const auto = t('Automatic ({lang})', {
+      lang: browserLanguage() === 'de' ? 'Deutsch' : 'English',
+    });
     const chips = (
       [
         ['auto', auto],
@@ -200,7 +202,7 @@ export class SettingsMenu {
           `<button class="chip${id === choice ? ' active' : ''}" data-click="lang" data-value="${id}">${label}</button>`,
       )
       .join('');
-    return `<div class="set-row"><span class="set-label">${t('Game language')}<small>${t('Automatic follows your browser. Changing it reloads the page.')}</small></span><span class="chip-row">${chips}</span></div>`;
+    return `<div class="set-row"><span class="set-label">${t('Game language')}<small>${t('The game starts in English. Automatic follows your browser. Changing it reloads the page.')}</small></span><span class="chip-row">${chips}</span></div>`;
   }
 
   /** Video tab: the graphics preset, each with the kind of PC it suits (next map load). */

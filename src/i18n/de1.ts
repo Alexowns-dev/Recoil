@@ -38,8 +38,6 @@ export const DE1: Readonly<Record<string, string>> = {
   Auto: 'Auto',
   'Auto-hop': 'Auto-Hop',
   'Automatic ({lang})': 'Automatisch ({lang})',
-  'Automatic follows your browser. Changing it reloads the page.':
-    'Automatisch folgt deinem Browser. Beim Ändern lädt die Seite neu.',
   BOT: 'BOT',
   Back: 'Zurück',
   Background: 'Hintergrund',

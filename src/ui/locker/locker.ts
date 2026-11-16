@@ -33,10 +33,12 @@ import { t } from '../../i18n/i18n';
 import { GunStage } from './gunStage';
 import { bolts } from './parts';
 import { robotHtml, wornFrame, type RobotView } from './robotTab';
+import { ScrollMemory } from './scrollMemory';
 import { allOffers, countdown, offerName, shopHtml, type ShopView } from './shopTab';
 import { weaponsHtml, type LockerData, type SkinFilter, type WeaponsView } from './weaponsTab';
 
 type Tab = 'weapons' | 'robot' | 'contracts' | 'shop';
+
 const TABS: [Tab, string][] = [
   ['weapons', 'Weapons'],
   ['robot', 'Robot'],
@@ -73,6 +75,7 @@ export class Locker {
   private preparation: Promise<void> | null = null;
   private lastCountdown = '';
   private dragBound = false;
+  private readonly scroll = new ScrollMemory();
 
   constructor(
     parent: HTMLElement,
@@ -107,6 +110,11 @@ export class Locker {
     };
     this.robot = new RobotPreview(this.stage, () => this.visible && this.showsRobot());
     this.root.addEventListener('click', (e) => this.click(e));
+    // Scroll events do not bubble: listen in the capture phase for every list.
+    this.root.addEventListener('scroll', (e) => ScrollMemory.edge(e.target), true);
+    window.addEventListener('resize', () => {
+      if (this.visible) ScrollMemory.edges(this.body);
+    });
   }
 
   get visible(): boolean {
@@ -330,13 +338,24 @@ export class Locker {
       if (!this.line) this.line = defaultLine(d);
       html = contractsHtml(d, this.guns, this.line);
     } else html = shopHtml(this.shopView, d, w, this.guns, countdown(msToNextDay(new Date())));
+    this.scroll.save(this.body);
     this.body.innerHTML = html;
     this.body.dataset.tab = this.tab;
+    this.scroll.restore(this.body, (sel) => this.scrollKey(sel));
     const slot = this.body.querySelector('.lk-canvas-slot');
     const canvas = this.renderCanvas();
     if (slot) slot.appendChild(canvas);
     canvas.hidden = !slot;
     this.showPreview();
+    ScrollMemory.edges(this.body);
+  }
+
+  /** The content a scrolling list shows: a redraw of the same content keeps its place. */
+  private scrollKey(sel: string): string {
+    if (this.tab === 'weapons' && sel === '.lk-grid')
+      return `weapons:${this.weapons.gun}:${this.weapons.filter}`;
+    if (this.tab === 'contracts' && sel === '.lk-cdetail') return `contracts:${this.line}`;
+    return this.tab;
   }
 
   /** The canvas in the DOM: the renderer's while mounted, else the stand-in. */
