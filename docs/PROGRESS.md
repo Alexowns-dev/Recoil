@@ -190,6 +190,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Decisions
 
+- **Magazine change (2026-11-16):** the first-person reload is a real magazine change
+  (`reloadMotion.ts`, stateless from the sim's reload progress, same shares for every gun). To
+  keep draw calls, each view arm is now one mesh (vertex colors plus a per-vertex roughness,
+  metalness and glow attribute) instead of four per both arms; the left arm is its own group.
+  The sniper got a short box magazine under the receiver. Visual only, sim fingerprints equal.
 - **Crew robots (2026-11-16):** the Codex patch's weapon changes (reload animation, gun texture)
   were left out (not part of the robot task; the user may ask for them). Its robot code was
   rewritten as plain block lists (a test compared every block with the patch's output: equal)
