@@ -153,7 +153,7 @@ export class IslandLife {
       this.storm.update(now, dt, amount, this.cam, yaw);
     }
     const outdoors = this.storm?.outdoors ?? 1;
-    this.ambience.update(dt, amount * (0.35 + 0.65 * outdoors), outdoors < 0.5, inMesa);
+    this.ambience.update(dt, amount, outdoors, inMesa);
     this.light.update(dt, camera);
     this.dust.update(dt, camera);
   }

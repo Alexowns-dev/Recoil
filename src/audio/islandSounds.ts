@@ -18,6 +18,11 @@ export type IslandSound =
   | 'saucerHum'
   | 'saucerLift';
 
+/** Loudness of the storm's thunder (1 = as first made). */
+// storm-quieter: 1 -> 0.36 (-9 dB in, about -5 dB heard: the limiter had squashed it;
+// near thunder peaked at -1.9 dBFS).
+export const THUNDER_LEVEL = 0.36;
+
 /** An oscillator with its own swell (`attack` s) and fade (`decay` s), gliding `from` -> `to`. */
 function swell(
   o: Out,
@@ -141,12 +146,13 @@ export function playIslandSound(o: Out, t: number, name: IslandSound, intensity:
     case 'thunder': {
       // Close: a crack and a heavy slam before the roll; far (low intensity): the roll only.
       const near = k > 0.55;
+      const q = k * THUNDER_LEVEL;
       if (near) {
-        crunch(o, t, 3000, 0.35 * k, 0.12, 0.4);
-        boom(o, t, 70, 30, 0.5 * k, 0.6, 0.4);
+        crunch(o, t, 3000, 0.35 * q, 0.12, 0.4);
+        boom(o, t, 70, 30, 0.5 * q, 0.6, 0.4);
       }
-      hiss(o, t + 0.02, 'lowpass', near ? 900 : 380, 70, 0.4 * k, 3.6, 0.5, 0.12);
-      boom(o, t + 0.25, 50, 28, 0.3 * k, 2.2, 0.5);
+      hiss(o, t + 0.02, 'lowpass', near ? 900 : 380, 70, 0.4 * q, 3.6, 0.5, 0.12);
+      boom(o, t + 0.25, 50, 28, 0.3 * q, 2.2, 0.5);
       break;
     }
     case 'foxYip': {

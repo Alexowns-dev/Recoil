@@ -152,7 +152,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   beam + gold chest, the duck lays a golden egg after 10 hits, a fox leads along glowing paw
   prints to a buried gold chest, the saucer's beam lifts anyone on the dome into a glide. Gulls
   scatter, whales surface, Echo Mesa echoes shots, a storm in about 1 in 6 matches
-  (`?storm=1` / `?storm=0`). Code: `src/game/modes/royaleEndSpots.ts`, `royaleSecrets.ts`,
+  (`?storm=1` / `?storm=0`; since storm-quieter rain -8 dB, thunder about -5 dB heard, indoors
+  still about 10 dB under outdoors; `npm run soundcheck` has a storm table). Code: `src/game/modes/royaleEndSpots.ts`, `royaleSecrets.ts`,
   `royaleFox.ts`, `src/levels/royale/secrets.ts`, `src/render/island/`, `src/game/islandLife.ts`,
   `islandStorm.ts`, `src/audio/islandSounds.ts`, `islandAmbience.ts`. Details in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:

@@ -6,6 +6,35 @@ const UPDATE_EVERY = 0.1;
 /** s between an echo and the next; share of each echo the next keeps. */
 const ECHO_DELAY = 0.42;
 const ECHO_KEEP = 0.38;
+/** Gain of the rain at the storm's height under the open sky. */
+// storm-quieter (user: quieter outdoors too): 0.16 -> 0.064, -8 dB; indoors keeps its share.
+export const RAIN_LEVEL = 0.064;
+/** Share of it under a roof (it drums on the roof: also duller, see `RAIN_DULL`). */
+export const RAIN_INDOORS = 0.35;
+/** Hz of the rain's low-pass outdoors and under a roof. */
+export const RAIN_BRIGHT = 2400;
+export const RAIN_DULL = 700;
+
+/** Three seconds of pink-ish noise, looped as the rain (soft, not hiss). */
+export function rainNoise(ctx: BaseAudioContext): AudioBuffer {
+  const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  // A running average of white noise.
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < data.length; i++) {
+    const w = Math.random() * 2 - 1;
+    a = 0.97 * a + 0.03 * w;
+    b = 0.6 * b + 0.4 * w;
+    data[i] = a * 3 + b * 0.35;
+  }
+  return buffer;
+}
+
+/** Gain of the rain for `storm` 0..1 and `outdoors` 0..1 (under the open sky). */
+export function rainGain(storm: number, outdoors: number): number {
+  return RAIN_LEVEL * storm * (RAIN_INDOORS + (1 - RAIN_INDOORS) * outdoors);
+}
 
 /**
  * Island life's lasting sounds: the storm's rain (a looped noise, darker indoors) and the
@@ -30,23 +59,12 @@ export class IslandAmbience {
     if (this.ctx === out.ctx) return true;
     const { ctx } = out;
     this.ctx = ctx;
-    const buffer = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    // Pink-ish noise (rain is soft, not hiss): a running average of white noise.
-    let a = 0;
-    let b = 0;
-    for (let i = 0; i < data.length; i++) {
-      const w = Math.random() * 2 - 1;
-      a = 0.97 * a + 0.03 * w;
-      b = 0.6 * b + 0.4 * w;
-      data[i] = a * 3 + b * 0.35;
-    }
     const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = rainNoise(ctx);
     src.loop = true;
     this.rainFilter = ctx.createBiquadFilter();
     this.rainFilter.type = 'lowpass';
-    this.rainFilter.frequency.value = 2400;
+    this.rainFilter.frequency.value = RAIN_BRIGHT;
     this.rainGain = ctx.createGain();
     this.rainGain.gain.value = 0;
     src.connect(this.rainFilter);
@@ -73,17 +91,17 @@ export class IslandAmbience {
     return true;
   }
 
-  /** `rain` 0..1 (storm times outdoors, smoothed by the caller); `mesa` 0..1. */
-  update(dt: number, rain: number, indoors: boolean, mesa: number): void {
+  /** `storm` 0..1; `outdoors` 0..1 under the open sky (smoothed by the caller); `mesa` 0..1. */
+  update(dt: number, storm: number, outdoors: number, mesa: number): void {
     this.mesa = mesa;
     if (!this.build() || !this.rainGain || !this.rainFilter || !this.echoOut) return;
     this.clock -= dt;
     if (this.clock > 0) return;
     this.clock = UPDATE_EVERY;
     const t = this.rainGain.context.currentTime;
-    this.rainGain.gain.setTargetAtTime(0.16 * rain, t, 0.4);
+    this.rainGain.gain.setTargetAtTime(rainGain(storm, outdoors), t, 0.4);
     // Under a roof the rain drums on it: duller, a little quieter.
-    this.rainFilter.frequency.setTargetAtTime(indoors ? 700 : 2400, t, 0.3);
+    this.rainFilter.frequency.setTargetAtTime(outdoors < 0.5 ? RAIN_DULL : RAIN_BRIGHT, t, 0.3);
     this.echoOut.gain.setTargetAtTime(0.55 * mesa, t, 0.2);
   }
 
