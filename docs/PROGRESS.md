@@ -77,6 +77,12 @@ Current state, decisions, known issues, next step. The full story milestone by m
   field thins out (talent at least +0.6 by the last three); low bots break off at once, sprint
   for cover, heal and shield up, and come back full (`src/bot/mend.ts`). `npm run royales`
   now also reports quick heals, the talent of the last 3 and hit rates early and late.
+- **Bots in the endgame (branch `claude/bots-endgame`, 2026-11-15), awaiting the user's test:**
+  the last bot no longer dies to the zone so often (finals the zone decided: Hard 4 -> 1 of 12,
+  Medium 5 of 6 -> 2 of 12, Insane 3 -> 0 of 6). Bots get unstuck on errands (`src/bot/unstuck.ts`:
+  plan the way again after a break, hop, avoid the waypoint, run straight), leave for a far zone
+  by its distance, look for cover inside the zone, sprint in when the zone hurts them. Battle
+  Royale only. `npm run royales` reports zone deaths of the last 3 and stuck bots.
 - **Battle Royale supplies (branch `claude/br-supplies-17059b`, 2026-11-14), awaiting the
   user's test:** one key per supply: 5 bandage (+20 up to 75), 6 medkit (+100), 7 shield cell
   (+25), 8 battery (+50); X quick heal and V quick shield pick for you (big one when 50+ is
@@ -164,6 +170,16 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Open with the user:** test side mouse buttons, locker/shop and island life (merged 2026-11-15); privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **Bots in the endgame (2026-11-15):** two thirds of the zone deaths were bots stuck on one
+  spot, mostly upstairs in houses: a fight or retreat had taken them there, and the errand's
+  old way still led to a ground waypoint outside the wall (`setGoal` keeps a way while the goal
+  is the same). The waypoint graph itself is whole (one piece, every node can get back to the
+  ground), so the fix is in the bot: plan again after the errand walk was set aside 0.5 s, and
+  a progress check by position (pacing counts as stuck) instead of "standing still on the
+  ground" (each hop reset that). Leaving for the zone by distance assumes 5 m/s (sprint 7.4,
+  minus detours). In the last five a rat plays the zone like the others. Arena and island
+  `perf` fingerprints unchanged (only Battle Royale errands and `me.inventory` paths changed).
 
 - **Sound: slide and 3D (2026-11-14):** the HRTF alone gave bass-heavy shots only 2-3 dB
   between the ears at 20 m to the side, so a stereo pan after it (0.4 x how far to the side)
@@ -536,6 +552,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   round start would be cleaner.
 
 ## Next step
+
+- Bots in the endgame (`claude/bots-endgame`): the user plays a few Battle Royales to the end
+  (does the last bot come and fight?). Merge into `main` on the user's word. Left: a bot
+  upstairs when the last circles pass over it can still be too slow to get down (2 of 12 Medium
+  finals).
 
 - Merged into `main` (2026-11-15): bots tougher, sharp island loop and map pictures, subtler
   slide and 3D audio, one key per Battle Royale supply, no stutter at the start of a Battle

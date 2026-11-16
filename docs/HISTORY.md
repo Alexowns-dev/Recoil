@@ -2600,3 +2600,37 @@ twelve proposed experiences.
   appears in a 60 s match, and 2 of 10 visits keep one 85-110 ms frame (known issue).
   `gpuperf`: island with 30 bots 95 -> 119 draw calls (locker +9, island life +15), frame times
   unchanged.
+
+## Bots in the endgame (2026-11-15, branch `claude/bots-endgame`)
+
+User: "now and then at the end you wait for the last bot in Royale and it never comes and the
+round is over - do they die to the zone? Fix it. Generally the bots still seem a bit dumb at
+times; adjust a little, minimally." Since the island-life merge the end zone may close
+anywhere on the island (200-400 m from the middle).
+
+- Diagnosis (temporary per-death trace): 65-71 % of zone deaths were bots that moved under
+  5 m in their last 10 s, mostly upstairs (3rd floor of the town houses) walking at a ground
+  waypoint 2.5 m away behind the wall. The graph is whole; the errand navigator kept an old way
+  (planned outside, before a fight or retreat took the bot up the stairs). The old stuck rule
+  (0.7 s still on the ground -> hop, 2 s -> new costs) never fired: each hop left the ground
+  and reset it. Bots also left for the next circle a fixed 25 s before a shrink (a rat only
+  once it shrank), too late for far end zones, and retreats picked cover outside the zone.
+- Fixes (Battle Royale only): `src/bot/unstuck.ts` (progress every 0.5 s against the position
+  a second before, under 1.5 m = stuck; hop after 1 s, `Navigator.avoid` the next waypoint
+  (cost x25) after 2 s, straight at the goal for 2 s with edges allowed after 4 s); the errand
+  way is planned again after 30 ticks set aside (`Navigator.replan`); leave when the time left
+  < distance into the next circle / 5 m/s + 15 s (rat + 5 s, at least 25 s as before; in the
+  last five a rat plays like a looter); retreat cover only inside the zone (the next circle
+  when near; `Bot.keepIn`, `Navigator.coverFrom(..., keep)`), none: toward the zone's middle;
+  outside the zone and further than 10 m from its opponent a bot turns and sprints in
+  (`Bot.zoneHurts`, as the heal retreat).
+- Tools: `tools/zoneStats.ts` in `npm run royales`: zone deaths of the last 3, finals decided
+  by the zone (with where the loser stood), bots stuck outside the zone per match.
+- Measured, old main -> new (Hard 12, Medium 6 then 12, Insane 6 matches): zone deaths per
+  match 3.3 / 7.7 / 5.0 -> 0.9 / 1.5 / 0.2; last 3 out to the zone 6 of 24 / 9 of 12 / 5 of 12
+  -> 2 of 24 / 2 of 24 / 0 of 12; finals decided by the zone 4 of 12 / 5 of 6 / 3 of 6 -> 1 of
+  12 / 2 of 12 / 0 of 6; stuck outside the zone 2.6 / 5.3 / 2.5 -> 0.4 / 0.7 / 0.0 per match;
+  longest Hard match 8:42 -> 7:09. Heal stats and fight times about equal. `perf`: every
+  fingerprint equal (arenas and island), sum of means 0.40 ms, island 0.58 ms.
+- Tests: `botUnstuck.test.ts` (hop, avoid, straight run; pacing is stuck, walking never).
+  check 809, build green, e2e royale + brawl green.

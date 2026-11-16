@@ -4,7 +4,7 @@ import type { EntityState, Vec3 } from '../sim/types';
 import { choosePlan, Plan, type FightStart } from './engage';
 import { LAST_CALL, mendChance, mended, wantsMend } from './mend';
 import type { BotMemory } from './memory';
-import type { Navigator } from './navigation';
+import { inside, type KeepCircle, type Navigator } from './navigation';
 import type { Personality } from './personality';
 
 const REPLAN_TICKS = 30;
@@ -81,6 +81,9 @@ export class Tactics {
   engageId = 0;
   /** 0..1, set by the match: how careful its Battle Royale style is. */
   caution = 0;
+  /** The circle it must stay in (Battle Royale zone), set by the bot; null: anywhere. */
+  keep: Readonly<KeepCircle> | null = null;
+  private readonly keepAt = { x: 0, y: 0, z: 0 };
   /** Why it is in retreat now. */
   back: Back = Back.hurt;
   private lastFight = -1e9;
@@ -383,8 +386,17 @@ export class Tactics {
         const threat = nav.nearest(mem.known ? guess : foe.pos);
         const reach =
           this.back === Back.duck || this.back === Back.flank ? DUCK_COVER : RETREAT_COVER;
-        const cover = nav.coverFrom(threat, me.pos, reach);
-        nav.setGoal(me.pos, cover >= 0 ? cover : nav.atRange(guess, 24, me.pos), threat);
+        // Battle Royale: cover inside the zone only (bots-endgame: they backed out of the last
+        // circles to heal and died there); none, then toward the zone's middle.
+        const keep = this.keep;
+        const cover = nav.coverFrom(threat, me.pos, reach, keep);
+        let goal = cover >= 0 ? cover : nav.atRange(guess, 24, me.pos);
+        if (cover < 0 && keep && !inside(nav.pos(goal), keep)) {
+          this.keepAt.x = keep.x;
+          this.keepAt.z = keep.z;
+          goal = nav.nearest(this.keepAt);
+        }
+        nav.setGoal(me.pos, goal, threat);
         break;
       }
       case Mode.hunt: {
