@@ -2705,3 +2705,40 @@ tests, logs and a picture. Plan approved with glowing eyes (variant A).
   a slow weight shift (roll 0.022 rad at 0.55 rad/s) and head drift (0.035 rad at 0.31 rad/s)
   that fade out with speed. Same draw calls; 30 robots before the camera: island 0.81 ms GPU,
   Foundry 0.52 ms (unchanged); perf fingerprints equal; check 829, e2e subsets green.
+
+## Lobby robot (2026-11-16, branch `claude/lobby-character-31bc56`)
+
+- Asked first: three variants as a throwaway prototype with clips (A robot on a lit platform in
+  front of the orbiting map, B on the map with the camera flying to it, C a big close-up, D = A
+  with a push-in on hover). The user chose B and asked for a fly-in that never goes through or
+  hugs walls on any map; the gun is the one last picked in the locker.
+- `render/lobbyFigure.ts`: the crew robot (worn frame, finish dye and glow), the gun model in its
+  skin scaled to its length in the hands and laid across the body from the right hand (same arm
+  chain as the shader), breathing, head drift, a slow twist; a blob shadow. The figure's own
+  block guns are hidden.
+- `render/lobbyShot.ts`: solids are the boxes (not the invisible rim), scenery shapes, gates and
+  movers' swept boxes. A shot (feet spot, camera direction) is clean when the camera keeps 0.6 m
+  from any solid at the angle and both swing ends (0.18 rad), six points of the robot are in
+  sight, rays across the frame (7 x 3) meet nothing within 1.8 m, and the fly-in (26 m back,
+  rising 0.55 m per m) keeps 0.45 m room every 0.5 m and nothing within 2.5 m of the lens every
+  1.5 m. Spots tried: spawn, duel spawns, all bot waypoints, 48 directions each. Among clean shots
+  with robot and camera under open sky, the best by vista (frame rays reaching past 12 m; sky 0.6),
+  room around the camera and looking toward the arena's middle. Decor props (thin, on walls,
+  only the duel arenas) are not counted. `npm run lobbyshots` writes `lobbyShots.ts`.
+- Playtest pictures along the way: first shots stood inside the Skyline Hotel and the Hollow Farm
+  barn (open sky became a condition), the robot stood dark against sunset light (own light pass),
+  and on Hollow Farm and Skyline a wall and a bush swept past the lens mid-flight (lens check along
+  the fly-in).
+- `render/lobbyStage.ts`: the robot's own scene drawn after the arena with the same camera and
+  depth; key light from the camera side, rim in the glow color; program keys carry the arena
+  theme (the grade is in the shader chunk), compiled next to each arena and after a look change.
+- Start: dressing the robot at menu creation cost a 369 ms task before the first frame; now the
+  look is set in an idle moment after the menu is ready and the robot grows in over 0.4 s.
+  `startperf` (SECONDS=15, busy machine), menu first visit: first frame 3402 -> 2117 ms, worst
+  frame 395 -> 50 ms; repeat visit: 636 -> 535 ms, worst 95 -> 35 ms; heap 200 -> 205 MB. Match
+  scenarios unchanged within noise.
+- Draw calls in the menu on Foundry with the SMG: 13 per frame in all; the robot is 7 meshes with
+  the SMG, 9 with pistol or sniper, 13 with the knife (body, glow, blob, gun parts).
+- Locker untouched: the menu notes clicks on the locker's gun buttons in the capture phase (the
+  locker redraws its list on the click). Back in the menu the look is read again; a finish or
+  skin repaints, a new frame or gun rebuilds.
