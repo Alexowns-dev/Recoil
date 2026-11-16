@@ -2705,3 +2705,28 @@ tests, logs and a picture. Plan approved with glowing eyes (variant A).
   a slow weight shift (roll 0.022 rad at 0.55 rad/s) and head drift (0.035 rad at 0.31 rad/s)
   that fade out with speed. Same draw calls; 30 robots before the camera: island 0.81 ms GPU,
   Foundry 0.52 ms (unchanged); perf fingerprints equal; check 829, e2e subsets green.
+
+## Office PC performance pass (2026-11-16, branch `claude/perf-office-8c44e6`)
+
+- Goal: faster on a weak office PC without any visible change (graphics, textures, gameplay).
+- Tool `tools/officeperf.ts` (built game, headless Chrome on the real GPU, 1280x720, Medium,
+  `gfx=next`): per frame callback CPU ms (median/p95/p99/max), GPU ms (timer query), frame
+  intervals, frames over 20/33 ms, draw calls; `--rate=1,4` CPU throttling (CDP), `--runs`,
+  `--views` (fixed island views, sim stopped; `--big` at 4K, `--viewurl`), `--profile`
+  (self and inclusive time), `--alloc` (sampled allocations), `--trace` (main-thread events,
+  long tasks). Baseline from a detached worktree of 25c0e3b, same tool.
+- Findings: the main thread spends about 1 ms per frame unthrottled (Battle Royale, 30 bots),
+  about 0.1 ms of it in style, layout and paint (the HUD already writes only changes). Three.js
+  `render` is 40-45 % of the JS time (setProgram/uniform uploads 17 %), enemy health bars 3.4 %
+  (two rays per bot per frame), figure shadow update 3.5 %. JS garbage is mostly numbers boxed
+  inside Three.js uniform setters; our own allocations are small (typed rings, cached arrays).
+- Changes: `figureShadows.ts` skips the clear of a map that stayed empty and sets
+  `uFigShadowOn` 0 while no stand-in was drawn (the shaders return "lit" at once; an empty map
+  gave exactly that). `enemyBar.ts` tests behind/off screen before the sight rays.
+  `chunks.ts` compares squared distances (`Math.hypot` per chunk per frame).
+- GPU per frame, 4K fixed views, median of 3 runs: island alone Town 1.43 -> 1.30 ms, Port
+  1.27 -> 1.10, Castle 1.30 -> 1.12, Meadow 1.25 -> 1.11; with 30 bots Town 2.50 -> 1.78, Castle
+  2.46 -> 1.90, Meadow 2.88 -> 2.18, Port 1.55 -> 1.52 (a bot near: the pass runs). Live matches
+  at 4x CPU throttling, frame callback p95 (3 runs): Battle Royale 7.3-10.4 -> 3.5-4.8 ms, duel
+  3.2-5.3 -> 1.7-2.7 ms, Foundry 4.2-10.0 -> 3.6-5.7 ms. A/B of one frozen frame (clock
+  stopped, old logic patched back in): 0 pixels differ. `npm run perf`: fingerprints equal.

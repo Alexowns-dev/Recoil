@@ -181,6 +181,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   team and role colors dye it fully; hits flash through emissive. Same body, joints, hit box
   and head plate; sim untouched (perf fingerprints equal). Code: `src/render/crew.ts`,
   `figureParts.ts`, `figureShapes.ts`, `figureShader.ts`, `crewSurfaces.ts`. Details in HISTORY.
+- **Office PC pass (branch `claude/perf-office-8c44e6`, 2026-11-16), awaiting the user's test:**
+  nothing visible changed (A/B of the same frozen frame: 0 pixels differ). The figure shadow
+  pass skips its clear and the shaders their four shadow taps while no figure is near (most
+  of a Battle Royale): GPU per frame -10 to -29 % in fixed island views. Enemy health bars test
+  the screen before their two sight rays (off-screen bots cost no rays). `npx tsx
+  tools/officeperf.ts`: built game in Chrome at 1280x720, 1x and 4x CPU throttling, frame CPU and
+  GPU ms, long frames, draw calls; `--views` fixed island views, `--profile`, `--alloc`, `--trace`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 829 tests). Full e2e: about 13 min, run it in the foreground
@@ -189,6 +196,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+
+- **Office PC pass (2026-11-16):** only work that leaves every pixel and the sim alone. An
+  empty figure shadow map answers "lit" in every lookup, so switching the lookup off then gives
+  the same image (checked bit for bit). Not done (would change the look or needs the user):
+  instancing the figures (each is two draw calls, 125+ with 30 bots in view; same look but a
+  shader rework), dynamic resolution or an auto step down on slow frames, MSAA off on Low.
+  The rare 100+ ms frames mid-match were not caught in about 3 min of traces; `npm run perf`'s
+  island worst (116 ms) is the cold first tick (11 ms on a second pass).
 
 - **Crew robots (2026-11-16):** the Codex patch's weapon changes (reload animation, gun texture)
   were left out (not part of the robot task; the user may ask for them). Its robot code was
