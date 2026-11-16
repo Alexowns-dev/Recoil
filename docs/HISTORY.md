@@ -2822,3 +2822,11 @@ should go to different places and act randomly.
 - Locker untouched: the menu notes clicks on the locker's gun buttons in the capture phase (the
   locker redraws its list on the click). Back in the menu the look is read again; a finish or
   skin repaints, a new frame or gun rebuilds.
+
+## Merge round 2026-11-16 (coordinator)
+
+Merged reload-mag, locker-polish, royale-bot-spread, perf-office and lobby-character into main
+(doc conflicts kept both sides). check 836 tests green, build green. perf: every fingerprint equal
+to the royale-bot-spread branch and to main before (island 37106ab0, sum of means 0.386 ms). e2e:
+chromium 98 passed; fx slide and onlineMenu create-room failed once under full load and passed
+when re-run alone; solo 10 passed.
