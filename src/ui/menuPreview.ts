@@ -292,19 +292,21 @@ export class MenuPreview {
     if (c) {
       // A new skin or frame compiles in the shown arena's grade.
       if (activeStyle().world) useGrading(this.renderer, c.theme);
-      void this.lobby.compile(this.renderer, this.camera, c.theme, c.world.scene.environment);
+      void this.lobby
+        .compile(this.renderer, this.camera, c.theme, c.world.scene.environment)
+        .then(() => this.lobby.reveal(performance.now()));
     }
     this.placeRobot();
   }
 
-  /** The lobby shot of the shown arena, if it has one and the robot is dressed. */
+  /** The lobby shot of the shown arena (the camera flies to it even before the robot shows). */
   private get shot(): LobbyShot | null {
-    return (this.lobby.dressed && this.current && LOBBY_SHOTS[this.current.id]) || null;
+    return (this.current && LOBBY_SHOTS[this.current.id]) || null;
   }
 
   private placeRobot(): void {
     const shot = this.shot;
-    if (shot && this.current) this.lobby.place(shot, this.current.theme);
+    if (shot && this.current && this.lobby.dressed) this.lobby.place(shot, this.current.theme);
   }
 
   /** Per frame: a slow cinematic orbit; a new arena flies in from further out and higher. */

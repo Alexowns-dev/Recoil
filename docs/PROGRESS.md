@@ -181,6 +181,16 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   team and role colors dye it fully; hits flash through emissive. Same body, joints, hit box
   and head plate; sim untouched (perf fingerprints equal). Code: `src/render/crew.ts`,
   `figureParts.ts`, `figureShapes.ts`, `figureShader.ts`, `crewSurfaces.ts`. Details in HISTORY.
+- **Lobby robot (branch `claude/lobby-character-31bc56`, 2026-11-16), awaiting the user's test:**
+  the user chose variant B (of A stage / B on the map / C close-up, clips shown): in the main
+  menu the camera flies down to the player's robot standing on the shown arena (worn frame and
+  finish, holding the gun last picked in the locker in its skin, across the body, breathing),
+  then swings slowly. Per arena a spot and camera direction from `npm run lobbyshots`
+  (`src/render/lobbyShots.ts`), checked: camera 0.6 m from any solid, robot fully in sight, nothing
+  within 1.8 m in front of the lens (2.5 m along the fly-in), robot and camera under open sky.
+  The robot draws in its own small scene over the arena (same depth, own key and rim light,
+  compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
+  `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 829 tests). Full e2e: about 13 min, run it in the foreground
@@ -190,6 +200,13 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Decisions
 
+- **Lobby robot (2026-11-16):** spots are found offline, not hand-placed and not at runtime
+  (the search takes 10-160 ms per arena): `lobbyShot.test.ts` fails when an arena change makes a
+  stored shot unclean, then `npm run lobbyshots` finds a new one. The locker stays untouched: the
+  menu listens for clicks on the locker's gun buttons (`kickflip.lobby.gun`, default SMG). The
+  robot gets its own lights in a second pass, not the arena's: in the arena's light it stood
+  dark against the sun on sunset maps, and adding a light to the arena scene would recompile
+  every arena material.
 - **Crew robots (2026-11-16):** the Codex patch's weapon changes (reload animation, gun texture)
   were left out (not part of the robot task; the user may ask for them). Its robot code was
   rewritten as plain block lists (a test compared every block with the patch's output: equal)

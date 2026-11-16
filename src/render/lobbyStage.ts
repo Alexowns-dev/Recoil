@@ -27,6 +27,8 @@ type Keyed = Material & { userData: { lobbyKey?: () => string } };
 export class LobbyStage {
   readonly figure = new LobbyFigure();
   dressed = false;
+  /** ms when the robot first showed (it grows in); -1 until its shaders are compiled. */
+  private shownAt = -1;
   private readonly scene = new Scene();
   private readonly key = new DirectionalLight(0xfff1dc, 2.1);
   private readonly rim = new DirectionalLight(0xffffff, 2.2);
@@ -122,8 +124,18 @@ export class LobbyStage {
     camera.lookAt(this.aim[0] as number, this.aim[1] as number, this.aim[2] as number);
   }
 
+  /** Lets the robot show from now on (its shaders are compiled): it grows in over 0.4 s. */
+  reveal(now: number): void {
+    if (this.shownAt < 0) this.shownAt = now;
+  }
+
   /** Draws the robot over the arena just drawn (same depth: walls in front still cover it). */
   draw(renderer: WebGLRenderer, camera: PerspectiveCamera, env: Texture | null, now: number): void {
+    if (this.shownAt < 0) return;
+    const t = Math.min(1, (now - this.shownAt) / 400);
+    // Ease out with a small overshoot, like it lands on its spot.
+    const u = t - 1;
+    this.figure.group.scale.setScalar(1 + 2.2 * u * u * u + 1.2 * u * u);
     this.figure.update(now);
     this.scene.environment = env;
     const auto = renderer.autoClear;

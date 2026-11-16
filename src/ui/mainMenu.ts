@@ -33,6 +33,7 @@ import {
 } from './menuParts';
 import { MenuPreview } from './menuPreview';
 import { lobbyLook, watchLockerGun } from './lobbyLook';
+import { previewWork } from './previewWork';
 import { MenuIsland } from './menuIsland';
 import type { IslandView, LoopShape } from './menuCapture';
 import { MenuScreens, type MenuPage } from './menuScreens';
@@ -227,9 +228,7 @@ export function startMainMenu(root: HTMLElement): void {
 
   const quality = QUALITY[pickQuality(loadSettings().quality, false)];
   const preview = new MenuPreview(canvas, q('.mm-fade'), quality);
-  // The player's robot stands on the shown arena; the locker's last gun goes in its hands.
   watchLockerGun();
-  preview.setLobbyLook(lobbyLook());
   const island = new MenuIsland((covered) => {
     preview.paused = covered;
   });
@@ -480,7 +479,7 @@ export function startMainMenu(root: HTMLElement): void {
   let wasHidden = menu.hidden;
   const frame = (now: number): void => {
     // Back from the locker or the profile: the robot wears what was just chosen.
-    if (wasHidden && !menu.hidden) preview.setLobbyLook(lobbyLook());
+    if (wasHidden && !menu.hidden && previewsWarmed) preview.setLobbyLook(lobbyLook());
     wasHidden = menu.hidden;
     // Behind the guide, the locker or the settings the backdrop rests (they have their own).
     preview.active = !menu.hidden;
@@ -492,6 +491,9 @@ export function startMainMenu(root: HTMLElement): void {
     }
     if (!previewsWarmed && preview.ready) {
       previewsWarmed = true;
+      // The player's robot (the locker's last gun in its hands) is dressed and compiled after
+      // the first frames, in an idle moment, so the start is not held up; it grows in on its spot.
+      void previewWork().then(() => preview.setLobbyLook(lobbyLook()));
       screens.warm();
       // The island's picture comes along in an idle moment: a later switch shows it at once.
       window.setTimeout(() => island.preload(), 2500);

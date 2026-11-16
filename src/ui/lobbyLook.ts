@@ -19,11 +19,16 @@ export function lobbyGun(): WeaponId {
  * the locker stays untouched).
  */
 export function watchLockerGun(): void {
-  document.addEventListener('click', (e) => {
-    const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('.locker-menu [data-gun]');
-    const g = Number(el?.dataset.gun);
-    if (el && GUNS.includes(g as WeaponId)) writeStore(GUN_KEY, g);
-  });
+  document.addEventListener(
+    'click',
+    (e) => {
+      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>('.locker-menu [data-gun]');
+      const g = Number(el?.dataset.gun);
+      if (el && GUNS.includes(g as WeaponId)) writeStore(GUN_KEY, g);
+      // Capture: the locker redraws its list on the click, the button is gone after it.
+    },
+    true,
+  );
 }
 
 /** What the lobby robot wears and holds now: worn frame, finish, the gun in its skin. */
