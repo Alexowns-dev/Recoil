@@ -8,6 +8,7 @@ import {
   Vector3,
 } from 'three';
 import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { BlockDetail } from './figureParts';
 
 /**
@@ -18,6 +19,12 @@ import type { BlockDetail } from './figureParts';
 
 /** Height, width, depth, lateral shift, front/back shift; all relative to the part. */
 export type GarmentRing = readonly [number, number, number, number?, number?];
+
+/**
+ * Radians between faces up to which a garment's shading runs smooth: the octagon's 45 degree
+ * corners and the folds between rings blend, the caps (about 90 degrees) stay sharp.
+ */
+const GARMENT_CREASE = (50 * Math.PI) / 180;
 
 /** The octagon every garment ring follows (x, z on the unit square). */
 const OUTLINE: readonly [number, number][] = [
@@ -74,9 +81,11 @@ export function garmentGeometry(
       else tri(center, a, b);
     }
   }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new Float32BufferAttribute(out, 3));
-  geometry.computeVertexNormals();
+  const faceted = new BufferGeometry();
+  faceted.setAttribute('position', new Float32BufferAttribute(out, 3));
+  // Soft shading around the tube and along its folds; the caps keep a crisp edge.
+  const geometry = toCreasedNormals(faceted, GARMENT_CREASE);
+  faceted.dispose();
   return geometry;
 }
 

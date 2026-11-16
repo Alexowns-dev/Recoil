@@ -71,8 +71,8 @@ export const DE3: Readonly<Record<string, string>> = {
   'The browser did not let the game store it.': 'Der Browser hat das Speichern nicht erlaubt.',
   'The camera bobs while walking': 'Die Kamera wippt beim Gehen',
   'The camera dips on hard landings': 'Die Kamera sackt bei harten Landungen ab',
-  'Violet jacket with an ice-blue diagonal stripe.':
-    'Violette Jacke mit eisblauem Diagonalstreifen.',
+  'Violet jacket, an ice-blue stripe and a backpack.':
+    'Violette Jacke, ein eisblauer Streifen und ein Rucksack.',
   'The connection was interrupted. Try again to reconnect.':
     'Die Verbindung wurde unterbrochen. Versuch es erneut, um dich wieder zu verbinden.',
   'The duel request ended.': 'Die Duell-Anfrage ist beendet.',
@@ -153,7 +153,8 @@ export const DE3: Readonly<Record<string, string>> = {
     'Lauf über Waffen, um sie zu nehmen. Tausch deine Waffe oder öffne eine Truhe.',
   Walnut: 'Walnuss',
   'Wants to be friends': 'Möchte befreundet sein',
-  'Warm gold cargo colors with a yellow hood.': 'Warme goldene Cargo-Farben mit gelber Kapuze.',
+  'Gold cargo trousers with side pockets, a neck warmer and a hip bag.':
+    'Goldene Cargohose mit Seitentaschen, ein Halswärmer und eine Hüfttasche.',
   Watch: 'Ansehen',
   'Waves of plasma rolling over it.': 'Plasmawellen, die darüber rollen.',
   Weapons: 'Waffen',

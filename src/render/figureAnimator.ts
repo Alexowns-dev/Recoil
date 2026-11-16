@@ -39,6 +39,14 @@ const ELBOW_SLIDE = 0.45;
 /** rad per (m/s / sprint speed) the body leans forward in fast flight (recoil jumps). */
 const FLIGHT_LEAN = 0.035;
 const MAX_FLIGHT_LEAN = 0.16;
+/**
+ * Standing still, the weight shifts slowly from foot to foot (rad of roll) and the head drifts
+ * a little (rad of pitch); both fade out as the figure starts to move. Rates in rad/s.
+ */
+const IDLE_SWAY = 0.022;
+const IDLE_SWAY_RATE = 0.55;
+const IDLE_HEAD = 0.035;
+const IDLE_HEAD_RATE = 0.31;
 /** s: frames longer than this count as this long (a tab switch must not fling the pose). */
 const MAX_DT = 0.05;
 /** rad: the upper body twists at most this far from where the legs point. */
@@ -152,6 +160,7 @@ export class FigureAnimator {
     const amount = Math.min(1, speed / s.walkSpeed);
     const t = this.target;
     const breathe = Math.sin(s.time * 1.8) * 0.02;
+    const idle = s.onGround && !s.sliding ? 1 - amount : 0;
     const aimArm = Math.PI / 2 + s.pitch * 0.85;
     const holdsAim = s.aims && (!s.onGround || sprint < 0.5);
 
@@ -210,7 +219,8 @@ export class FigureAnimator {
         lean +
         breathe +
         s.pitch * 0.25;
-      t[Part.head] = s.pitch * 0.6 - sprint * 0.1;
+      t[Part.head] =
+        s.pitch * 0.6 - sprint * 0.1 + idle * IDLE_HEAD * Math.sin(s.time * IDLE_HEAD_RATE + 1);
       t[Part.legL] = crouchBase + swing * (s.crouched ? 0.4 : 1);
       t[Part.legR] = crouchBase - swing * (s.crouched ? 0.4 : 1);
       // The knee bends most while a leg swings back up behind the body; harder in a sprint.
@@ -261,7 +271,10 @@ export class FigureAnimator {
     this.dropVelocity = (this.dropVelocity - DROP_SPRING * impulse * dt) * decay;
     this.bounce += (bounce - this.bounce) * k;
     const rollTarget =
-      s.onGround && !s.sliding ? Math.max(-0.12, Math.min(0.12, -side * 0.015)) : 0;
+      s.onGround && !s.sliding
+        ? Math.max(-0.12, Math.min(0.12, -side * 0.015)) +
+          idle * IDLE_SWAY * Math.sin(s.time * IDLE_SWAY_RATE)
+        : 0;
     this.roll += (rollTarget - this.roll) * kHip;
   }
 

@@ -8,6 +8,11 @@ import type { GarmentRing } from './figureShapes';
  * the hit box and the head zone stay where they were (the head plate keeps its size).
  */
 export type OutfitKind = 'jersey' | 'jacket' | 'hoodie';
+/**
+ * What makes the second robot of an outfit its own silhouette: a long-sleeved jersey with a
+ * headset, a jacket with a backpack, a hoodie with a neck warmer, side pockets and a hip bag.
+ */
+export type OutfitExtra = 'headset' | 'backpack' | 'cargo';
 
 export interface Outfit {
   kind: OutfitKind;
@@ -15,6 +20,7 @@ export interface Outfit {
   jacket: number;
   /** Head, forearm shells and trim. */
   cream: number;
+  extra?: OutfitExtra;
 }
 
 const FRAME_PAINT = 0x303039;
@@ -75,10 +81,21 @@ const RINGS = {
     [0.28, 1, 1],
     [0.5, 0.94, 0.96],
   ],
+  // Just outside the sole where the shoe sits on it (the sole is 0.965 x 0.977 there).
+  soleEdge: [
+    [-0.5, 0.98, 0.99],
+    [0.5, 0.975, 0.985],
+  ],
   ankle: [
     [-0.5, 1, 1],
     [0.2, 0.92, 0.9],
     [0.5, 0.85, 0.85],
+  ],
+  pack: [
+    [-0.5, 0.9, 0.8],
+    [-0.35, 1, 1],
+    [0.35, 1, 1],
+    [0.5, 0.85, 0.7, 0, -0.05],
   ],
   cap: [
     [-0.5, 1, 1],
@@ -134,9 +151,11 @@ const DYED: BlockDetail = { dye: 1 };
 
 /** The body and glow blocks of a crew robot in `outfit`. */
 export function crewBlocks(outfit: Outfit): { body: Block[]; glow: Block[] } {
-  const { kind, jacket, cream } = outfit;
+  const { kind, jacket, cream, extra } = outfit;
   const jersey = kind === 'jersey';
   const hoodie = kind === 'hoodie';
+  /** The headset jersey has sleeves like the jacket. */
+  const sleeved = !jersey || extra === 'headset';
   const { fabric, paint, metal, rubber, glass } = Surface;
   const body: Block[] = [
     // Head: neck, the head plate (the head zone's size), ear modules.
@@ -173,13 +192,13 @@ export function crewBlocks(outfit: Outfit): { body: Block[]; glow: Block[] } {
       }),
       // Upper arm: bare in the jersey, a sleeve otherwise (0.23 wide: its outward lean stays
       // inside the body).
-      jersey
-        ? part(arm, [0.23, 0.32, 0.29], [x, 1.29, 0], FRAME_PAINT, paint, garment(RINGS.bareArm))
-        : part(arm, [0.23, 0.32, 0.29], [x, 1.29, 0], jacket, fabric, garment(sleeve(side), DYED)),
+      sleeved
+        ? part(arm, [0.23, 0.32, 0.29], [x, 1.29, 0], jacket, fabric, garment(sleeve(side), DYED))
+        : part(arm, [0.23, 0.32, 0.29], [x, 1.29, 0], FRAME_PAINT, paint, garment(RINGS.bareArm)),
       // Forearm: cuff, elbow joint, shell and glove.
-      jersey
-        ? part(forearm, [0.17, 0.08, 0.23], [x, 1.105, 0], FRAME_PAINT, paint)
-        : part(forearm, [0.17, 0.08, 0.23], [x, 1.105, 0], jacket, paint, DYED),
+      sleeved
+        ? part(forearm, [0.17, 0.08, 0.23], [x, 1.105, 0], jacket, paint, DYED)
+        : part(forearm, [0.17, 0.08, 0.23], [x, 1.105, 0], FRAME_PAINT, paint),
       part(forearm, [0.12, 0.16, 0.14], [x, 0.99, 0], FRAME_PAINT, paint),
       part(forearm, [0.16, 0.1, 0.12], [x, 1.1, 0], FRAME_PAINT, metal, { shape: 'cylinderX' }),
       part(forearm, [0.165, 0.16, 0.17], [x, 0.99, -0.015], cream, paint, garment(RINGS.forearm)),
@@ -286,29 +305,142 @@ export function crewBlocks(outfit: Outfit): { body: Block[]; glow: Block[] } {
     body.push(
       part(Part.torso, [0.19, 0.4, 0.025], [0, 1.28, -0.235], cream, fabric),
       part(Part.torso, [0.4, 0.13, 0.18], [0, 1.49, 0.2], YELLOW, fabric),
-      // The cap ends at the top of the body (1.8 m): nothing looks taller than the hit box.
-      part(Part.head, [0.4, 0.06, 0.38], [0, 1.77, 0.01], CAP, paint, garment(RINGS.cap)),
-      part(Part.head, [0.19, 0.035, 0.22], [-0.18, 1.76, 0.015], CAP, paint),
       part(Part.armL, [0.13, 0.09, 0.025], [-0.36, 1.32, -0.16], BADGE, fabric),
     );
+    if (extra !== 'cargo') {
+      body.push(
+        // The cap ends at the top of the body (1.8 m): nothing looks taller than the hit box.
+        part(Part.head, [0.4, 0.06, 0.38], [0, 1.77, 0.01], CAP, paint, garment(RINGS.cap)),
+        part(Part.head, [0.19, 0.035, 0.22], [-0.18, 1.76, 0.015], CAP, paint),
+      );
+    }
   }
+  if (extra) body.push(...extraBlocks(extra, cream));
   for (const [p, w, h, d, x, y, z, shade] of GUN_BLOCKS)
     body.push([p, w, h, d, x, y, z, shade, FRAME_PAINT]);
   // Lit eyes (inside the dark slits) and the guns' strips: the robot's or finish's glow.
   const glow: Block[] = [...GUN_GLOW];
   for (const side of [-1, 1]) {
-    glow.push([
-      Part.head,
-      0.058,
-      0.026,
-      0.004,
-      side * 0.075,
-      1.7,
-      -0.1945,
-      1,
-      undefined,
-      { shape: 'panel', edge: 0.005 },
-    ]);
+    glow.push(
+      lit(Part.head, [0.058, 0.026, 0.004], [side * 0.075, 1.7, -0.1945], {
+        shape: 'panel',
+        edge: 0.005,
+      }),
+      // A glowing line around the sole's top edge (it shows the finish's glow at any distance):
+      // the sole's own outline, a few mm larger.
+      lit(
+        side < 0 ? Part.shinL : Part.shinR,
+        [0.26, 0.008, 0.36],
+        [side * 0.15, 0.0705, -0.05],
+        garment(RINGS.soleEdge),
+      ),
+    );
   }
+  glow.push(...pipingGlow(kind, extra));
   return { body, glow };
+}
+
+/** A glowing block (the glow mesh: the robot's or finish's glow color). */
+function lit(
+  p: number,
+  size: readonly [number, number, number],
+  at: readonly [number, number, number],
+  detail?: BlockDetail,
+): Block {
+  const [w, h, d] = size;
+  const [x, y, z] = at;
+  return detail ? [p, w, h, d, x, y, z, 1, undefined, detail] : [p, w, h, d, x, y, z, 1];
+}
+
+/** The jacket stripe's roll and half width: its two edges sit this far across the roll. */
+const STRIPE_ROLL = 0.36;
+const STRIPE_EDGE = 0.0435;
+
+/** Thin glowing piping on each outfit (finishes show in more than the eyes). */
+function pipingGlow(kind: OutfitKind, extra: OutfitExtra | undefined): Block[] {
+  const glow: Block[] = [];
+  if (kind === 'jersey') {
+    // A rim around the chest emblem.
+    glow.push(lit(Part.torso, [0.2, 0.2, 0.006], [0, 1.31, -0.2245], { shape: 'cylinderZ' }));
+  } else if (kind === 'jacket') {
+    // Both edges of the diagonal stripe and the zipper pull.
+    for (const side of [-1, 1]) {
+      const dx = -Math.sin(STRIPE_ROLL) * STRIPE_EDGE * side;
+      const dy = Math.cos(STRIPE_ROLL) * STRIPE_EDGE * side;
+      glow.push(
+        lit(Part.torso, [0.55, 0.01, 0.006], [dx, 1.28 + dy, -0.252], { roll: STRIPE_ROLL }),
+      );
+    }
+    glow.push(lit(Part.torso, [0.03, 0.045, 0.008], [0, 1.43, -0.25]));
+  } else {
+    // The hoodie's drawstrings.
+    for (const side of [-1, 1]) {
+      glow.push(lit(Part.torso, [0.012, 0.11, 0.006], [side * 0.05, 1.42, -0.251]));
+    }
+  }
+  if (extra === 'backpack') glow.push(lit(Part.torso, [0.22, 0.012, 0.006], [0, 1.4, 0.343]));
+  if (extra === 'cargo') glow.push(lit(Part.torso, [0.03, 0.03, 0.006], [0.2, 1.08, -0.263]));
+  return glow;
+}
+
+/** The blocks of an outfit's extra (its own silhouette; all inside the body). */
+function extraBlocks(extra: OutfitExtra, cream: number): Block[] {
+  const { fabric, paint, rubber } = Surface;
+  const out: Block[] = [];
+  if (extra === 'headset') {
+    // A band over the head between the ear modules (its top at 1.8 m) and wristbands.
+    out.push(part(Part.head, [0.44, 0.025, 0.06], [0, 1.7875, 0], FRAME_PAINT, rubber));
+    for (const side of [-1, 1]) {
+      const forearm = side < 0 ? Part.forearmL : Part.forearmR;
+      out.push(
+        part(
+          forearm,
+          [0.175, 0.04, 0.18],
+          [side * 0.36, 0.92, -0.015],
+          cream,
+          fabric,
+          garment(RINGS.straight),
+        ),
+      );
+    }
+  } else if (extra === 'backpack') {
+    // A pack on the back, two shoulder straps in front.
+    out.push(
+      part(
+        Part.torso,
+        [0.38, 0.34, 0.12],
+        [0, 1.29, 0.28],
+        FRAME_PAINT,
+        fabric,
+        garment(RINGS.pack),
+      ),
+      part(Part.torso, [0.26, 0.09, 0.03], [0, 1.2, 0.35], STRIPE, fabric),
+    );
+    for (const side of [-1, 1]) {
+      out.push(
+        part(Part.torso, [0.045, 0.36, 0.02], [side * 0.13, 1.3, -0.236], FRAME_PAINT, fabric),
+      );
+    }
+  } else {
+    // A neck warmer, side pockets on the thighs and a bag on the right hip with its strap.
+    out.push(
+      part(Part.torso, [0.3, 0.09, 0.3], [0, 1.53, 0.01], YELLOW, fabric, garment(RINGS.straight)),
+    );
+    for (const side of [-1, 1]) {
+      const leg = side < 0 ? Part.legL : Part.legR;
+      out.push(part(leg, [0.05, 0.13, 0.15], [side * 0.29, 0.65, 0], KNEE_PATCH, fabric));
+    }
+    out.push(
+      part(Part.torso, [0.6, 0.04, 0.012], [0, 1.28, -0.246], FRAME_PAINT, fabric, { roll: -0.7 }),
+      part(
+        Part.torso,
+        [0.17, 0.13, 0.08],
+        [0.2, 1.08, -0.22],
+        FRAME_PAINT,
+        paint,
+        garment(RINGS.pack),
+      ),
+    );
+  }
+  return out;
 }

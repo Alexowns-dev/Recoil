@@ -38,18 +38,18 @@ export const ROBOTS: readonly RobotInfo[] = [
   {
     id: 'brute',
     name: 'Block • Deep Teal',
-    blurb: 'Deep teal jersey with warm cream trim.',
+    blurb: 'Deep teal long-sleeved jersey, a headset and wristbands.',
     level: 1,
     glow: 0xffb35c,
-    outfit: { kind: 'jersey', jacket: 0x285b61, cream: CREAM },
+    outfit: { kind: 'jersey', jacket: 0x285b61, cream: CREAM, extra: 'headset' },
   },
   {
     id: 'sentinel',
     name: 'Flip • Violet',
-    blurb: 'Violet jacket with an ice-blue diagonal stripe.',
+    blurb: 'Violet jacket, an ice-blue stripe and a backpack.',
     level: 5,
     glow: 0x8fb8ff,
-    outfit: { kind: 'jacket', jacket: 0x703d80, cream: CREAM },
+    outfit: { kind: 'jacket', jacket: 0x703d80, cream: CREAM, extra: 'backpack' },
   },
   {
     id: 'ronin',
@@ -62,10 +62,10 @@ export const ROBOTS: readonly RobotInfo[] = [
   {
     id: 'warden',
     name: 'Patch • Gold',
-    blurb: 'Warm gold cargo colors with a yellow hood.',
+    blurb: 'Gold cargo trousers with side pockets, a neck warmer and a hip bag.',
     level: 20,
     glow: 0xb6ff7a,
-    outfit: { kind: 'hoodie', jacket: 0x383640, cream: 0xbca77c },
+    outfit: { kind: 'hoodie', jacket: 0x383640, cream: 0xbca77c, extra: 'cargo' },
   },
 ];
 

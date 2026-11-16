@@ -170,18 +170,20 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   still about 10 dB under outdoors; `npm run soundcheck` has a storm table). Code: `src/game/modes/royaleEndSpots.ts`, `royaleSecrets.ts`,
   `royaleFox.ts`, `src/levels/royale/secrets.ts`, `src/render/island/`, `src/game/islandLife.ts`,
   `islandStorm.ts`, `src/audio/islandSounds.ts`, `islandAmbience.ts`. Details in HISTORY.
-- **Crew robots (branch `claude/robots-v9`, 2026-11-16), awaiting the user's test:** the
+- **Crew robots (branch `claude/robots-v9`, merged 2026-11-16), awaiting the user's test:** the
   user's "Recoil Sculpt V9" robots (made with Codex, a render patch) replace the stone plate
-  automatons everywhere (player, bots, dummies, kill cam, locker). Three outfits on the six
-  robot ids: Block (jersey), Flip (track jacket), Patch (hoodie and cap), each in two colors;
-  elbows (parts 13/14), tailored garment meshes, one shared 1024 detail texture for fabric,
-  paint and metal. Eyes glow in the robot's or finish's color; finishes dye the garment (78 %),
+  automatons everywhere (player, bots, dummies, kill cam, locker). Six silhouettes: Block
+  (jersey) and its long-sleeved headset version, Flip (track jacket) and its backpack version,
+  Patch (hoodie and cap) and its cargo version (neck warmer, side pockets, hip bag); elbows
+  (parts 13/14), tailored garment meshes with soft shading, one shared 1024 detail texture for
+  fabric, paint and metal, a slow weight shift while standing. Eyes, sole edges and piping glow
+  in the robot's or finish's color; finishes dye the garment (78 %),
   team and role colors dye it fully; hits flash through emissive. Same body, joints, hit box
   and head plate; sim untouched (perf fingerprints equal). Code: `src/render/crew.ts`,
   `figureParts.ts`, `figureShapes.ts`, `figureShader.ts`, `crewSurfaces.ts`. Details in HISTORY.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
-- **Tests:** `npm run check` (about 827 tests). Full e2e: about 13 min, run it in the foreground
+- **Tests:** `npm run check` (about 829 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
@@ -423,9 +425,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 ## Known issues
 
 - Crew robots: dark finishes (Graphite, Midnight Gold, Molten, Nebula, Spectrum) barely change
-  the already dark Patch hoodie; their look is mostly the eye glow, which is small now (eyes and
-  gun strips instead of visor, chest core and backpack). The cap's brim sits on the left side
-  (as in the concept).
+  the already dark Patch hoodie; there the finish shows in the glow (eyes, sole edges, piping).
+  The cap's brim sits on the left side (as in the concept).
 - German: texts built while a module loads (mode cards, settings tables) take the language of
   the page load, which is why switching reloads. A text added later without `t()` stays English
   silently; the scan in `keys.ts` only sees literal `t('...')` calls. In this worktree Vite's
@@ -600,10 +601,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
 ## Next step
 
-- Crew robots (`claude/robots-v9`): the user plays a duel, a Brawl, a TDM and a Battle Royale
-  and looks at the locker. Merge into `main` on the user's word. Proposals (only on OK): six
-  own silhouettes instead of three outfits in two colors, glowing piping so finishes show more,
-  smoother garment shading, an idle weight shift.
+- Crew robots (merged into `main` 2026-11-16, not deployed): the user plays a duel, a Brawl, a
+  TDM and a Battle Royale and looks at the locker (all six robots, a few finishes).
 
 - Bots in the endgame (`claude/bots-endgame`): the user plays a few Battle Royales to the end
   (does the last bot come and fight?). Merge into `main` on the user's word. Left: a bot

@@ -2696,3 +2696,12 @@ tests, logs and a picture. Plan approved with glowing eyes (variant A).
 - Tests: check 827 (new `crew.test.ts`: hit box per robot, head plate and eyes, closed garments,
   paint on pieces, finish dye, texture, elbows, landing, frame spikes), build, e2e in parts green
   (119 chromium, solo 10); `locker.spec.ts` clicks "Be the Flip".
+- Improvements on the user's word before the merge: six own silhouettes (`OutfitExtra`: the
+  Deep Teal jersey gets sleeves, a headset band at 1.8 m and wristbands; the violet jacket a
+  backpack and straps; Patch Gold drops the cap for a neck warmer, side pockets and a hip bag
+  on a diagonal strap); glowing piping (sole edge on every robot, jersey emblem rim, jacket
+  stripe edges and zipper pull, hoodie drawstrings, pack and bag lights); garments shaded
+  smooth up to 50 degrees between faces (`toCreasedNormals`, caps stay crisp); standing still,
+  a slow weight shift (roll 0.022 rad at 0.55 rad/s) and head drift (0.035 rad at 0.31 rad/s)
+  that fade out with speed. Same draw calls; 30 robots before the camera: island 0.81 ms GPU,
+  Foundry 0.52 ms (unchanged); perf fingerprints equal; check 829, e2e subsets green.

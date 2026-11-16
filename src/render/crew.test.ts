@@ -34,6 +34,15 @@ describe('crew robots (2026-11-16)', () => {
     }
   });
 
+  it('gives all six robots their own shape and glowing piping', () => {
+    const shapes = ROBOTS.map((r) => {
+      const { body, glow } = robotBlocks(r.id);
+      expect(glow.length).toBeGreaterThan(9); // eyes, sole lines, piping, gun strips
+      return JSON.stringify(body.map((b) => b.slice(0, 7)).sort());
+    });
+    expect(new Set(shapes).size).toBe(6);
+  });
+
   it('builds closed garments with their faces pointing outward', () => {
     const g = garmentGeometry(0.3, 0.4, 0.3, [
       [-0.5, 0.8, 0.9],
@@ -147,6 +156,22 @@ describe('crew robot animation', () => {
       return a.drop;
     };
     expect(land(8)).toBeGreaterThan(land(1) + 0.02);
+  });
+
+  it('shifts its weight slowly while standing, not while running', () => {
+    const rolls = (over: Partial<AnimInput>): number[] => {
+      const a = new FigureAnimator();
+      const p = createPose();
+      const out: number[] = [];
+      for (let t = 0; t < 600; t++) {
+        a.update(1 / 60, input({ ...over, time: t / 60 }), p);
+        out.push(a.roll);
+      }
+      return out.slice(120);
+    };
+    const span = (v: number[]): number => Math.max(...v) - Math.min(...v);
+    expect(span(rolls({}))).toBeGreaterThan(0.02);
+    expect(span(rolls({ velZ: -8.5 }))).toBeLessThan(0.005);
   });
 
   it('stays finite through frame spikes and recoil flights', () => {

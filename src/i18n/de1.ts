@@ -79,7 +79,8 @@ export const DE1: Readonly<Record<string, string>> = {
     'Kurze rote Jacke, diagonaler Streifen und lockere Hose.',
   'Dark jacket, yellow hood, blue cap and cargo trousers.':
     'Dunkle Jacke, gelbe Kapuze, blaue Cap und Cargohose.',
-  'Deep teal jersey with warm cream trim.': 'Tiefpetrolfarbenes Trikot mit warmen cremefarbenen Kanten.',
+  'Deep teal long-sleeved jersey, a headset and wristbands.':
+    'Tiefpetrolfarbenes Langarmtrikot, ein Headset und Schweißbänder.',
   'Busy with another request.': 'Gerade mit einer anderen Anfrage beschäftigt.',
   Buy: 'Kaufen',
   'Camera & effects': 'Kamera & Effekte',
