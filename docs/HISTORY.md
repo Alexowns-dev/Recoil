@@ -2867,3 +2867,18 @@ menu start work spread over frames, browser storage in a worker). check 839 test
 error for `/favicon.ico` (404, the page never named an icon; the new menu start timing let the
 request land inside the test): `index.html` now names an empty icon (`data:,`). onlineMenu
 "opponent leaves" failed once under full load and passed alone; solo 10 passed.
+
+Third round (2026-11-17, branch claude/load-freeze-ff): the user found Chrome very good, Firefox
+still with small stutters at the start. Firefox 160 with the page probe (5 visits in one kept
+profile, the 2nd-5th are reloads like a return from a round): every frame gap over 33 ms after the
+first frame was a single shader program (`getProgramParameter` in `compilePaced`): the lobby robot
+(3 programs, 75-155 ms) right after the loading screen, then each other arena in calm moments
+(6 programs: about 70, 77, 30, 21, 140, 50 ms) for 2-9 s. Main: 10-30 gaps over 33 ms, worst
+228-293 ms before a mode switch at 9 s; branch: 0 (one run 1-2 gaps of 45-60 ms). Mode switch dim:
+main 0.09-1.4 s, branch 0.84-1.1 s (first visit 5.6 vs 5.9 s, both mostly the worker's light bake).
+First frame about 0.5 s later. Chrome side by side with main (menufreeze, 2 rounds, 3 runs each):
+4x repeat worst gap 71/71 vs 72/80 ms, 1x 38-45 vs 34-45 ms. Measuring notes: Firefox throttles a
+window it thinks hidden (gaps of exactly 1000/2000/4000 ms); `user.js` with
+`widget.windows.window_occlusion_tracking.enabled=false` stops it. Another session's leftover
+Firefox probes (modeprobe, port 4199) kept the PC busy during these runs; only side-by-side numbers
+are compared.
