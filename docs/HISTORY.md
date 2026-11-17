@@ -2994,3 +2994,11 @@ menus 20, locker 2, then the whole suite with one worker 122/122. Not done: ship
 moods), the pixel ratio (1, 1.25, 1.5, 2) and size (grid, shop): 0.73 MB per mood at ratio 1
 for the 156 grid pictures, 100+ MB for all; rendering them without the arena's sky would change
 how they look.
+
+### Merge: colour grade as a uniform (2026-11-17)
+
+Second round of `claude/stutter-all` merged into main without conflicts (585902c colour grade
+as a uniform, 728a0ad stutter scenarios, c931f4a docs). On the merged main: `npm run check`
+green (843 tests), build ok, `npm run perf` fingerprints unchanged. e2e: chromium 116 passed,
+5 failed under load (fullscreen, menus Royale page, onlineMenu x2, profile); all 27 tests of
+those four specs passed when run alone with one worker. Solo 10 passed.
