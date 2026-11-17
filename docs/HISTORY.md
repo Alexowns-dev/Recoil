@@ -2978,3 +2978,19 @@ so compare >50 ms and worst there. Firefox sometimes runs whole stretches at 48 
 green (841 tests), build ok, `npm run perf` fingerprints unchanged.
 e2e: chromium 119 passed, 2 failed (both `onlineMenu`, a known timing flake under load; 4 of 4
 passed when run alone), solo 10 passed.
+
+Second round (same day, user: "ja setzet das gerne um aber ohne das spiel zu beeinflussen"):
+the per-arena grade moved from shader literals into a uniform `recoilGrade` that a small wrapper
+around the context's `useProgram` sends to each program when it is bound and the grade changed
+(three uploads only a material's own uniforms; `toneMappingExposure` was not free: the island's
+storm uses it). Theme program keys in the menu and the lobby robot are gone. Firefox `--scen=maps`
+(8 switches, reloads): 25 stalls over 33 ms, 1.99 s -> 2, 0.13 s; worst 135-138 -> 87-90 ms
+(two arenas still need one program of their own). `--scen=lockeropen` reloads: 2-3 stalls,
+0.20 s -> 2-3, 0.16-0.19 s; first visit unchanged (32 stalls, 5.3 s: every skin picture).
+`tools/lookdiff.ts` (page clock frozen, dev server, real GPU): 20 pictures before/after, all
+identical except the run-to-run noise seen between two "before" runs (at most 1 px of 1-4/255;
+one view 1135 px, the same in before/before). perf fingerprints equal, check 843 tests, e2e
+menus 20, locker 2, then the whole suite with one worker 122/122. Not done: shipping the locker's pictures. They depend on the shown sky (8
+moods), the pixel ratio (1, 1.25, 1.5, 2) and size (grid, shop): 0.73 MB per mood at ratio 1
+for the 156 grid pictures, 100+ MB for all; rendering them without the arena's sky would change
+how they look.

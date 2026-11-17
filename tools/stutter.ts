@@ -63,7 +63,12 @@ interface Visit {
 }
 
 function visits(scen: string): Visit[] {
-  const secs = Number(arg('secs', scen === 'royale' ? '180' : scen === 'locker' ? '40' : '60'));
+  const secs = Number(
+    arg(
+      'secs',
+      scen === 'royale' ? '180' : scen === 'locker' ? '40' : scen === 'maps' ? '16' : '60',
+    ),
+  );
   const match = (q: string): Visit => ({ query: `${q}&sp=match`, ms: secs * 1000, counts: true });
   switch (scen) {
     case 'royale':
@@ -72,6 +77,10 @@ function visits(scen: string): Visit[] {
       return [match('level=duel-1&bot=hard')];
     case 'brawl':
       return [match('level=foundry&mode=brawl&bot=hard')];
+    case 'maps':
+      return [{ query: 'sp=maps', ms: secs * 1000, counts: true }];
+    case 'lockeropen':
+      return [{ query: 'sp=lockeropen', ms: 14000, counts: true }];
     case 'locker':
       return [{ query: 'sp=locker', ms: secs * 1000, counts: true }];
     case 'back':

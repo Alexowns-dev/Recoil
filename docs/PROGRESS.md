@@ -230,6 +230,12 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   115-128 ms at 4x CPU). The menu builds a warmed arena in one calm moment, compiles it in the
   next. Battle Royale, duel, Brawl and back-to-menu: unchanged code, Firefox reloads 0-2 frames
   over 33 ms on this PC. Nothing visible changed; sim untouched.
+  Second round: the colour grade is a uniform (`render/grading.ts`), so all arenas and the
+  lobby robot share programs; Firefox, 8 quick map switches after a reload: 25 stalls (1.99 s)
+  -> 2 (0.13 s). Screenshots before/after (10 game views, 8 menu arenas, locker) match within
+  run-to-run noise (`npx tsx tools/lookdiff.ts`). Shipping the locker pictures was not done:
+  they carry the shown arena's sky reflections and the screen's pixel ratio, about 0.73 MB per
+  sky at ratio 1 (156 pictures), 100+ MB for every sky, ratio and size.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground

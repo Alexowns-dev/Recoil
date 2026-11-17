@@ -1,8 +1,6 @@
 import {
   DirectionalLight,
   HemisphereLight,
-  type Material,
-  type Mesh,
   type PerspectiveCamera,
   Scene,
   type Texture,
@@ -16,8 +14,6 @@ import { compilePaced } from './pacedCompile';
 /** ms of the fly-in down to the robot, and of one slow swing of the settled camera. */
 const FLY_MS = 2800;
 const SWING_MS = 26000;
-
-type Keyed = Material & { userData: { lobbyKey?: () => string } };
 
 /**
  * The lobby robot's own little scene (lobby, 2026-11-16), drawn after the arena with the same
@@ -33,7 +29,6 @@ export class LobbyStage {
   private readonly scene = new Scene();
   private readonly key = new DirectionalLight(0xfff1dc, 2.1);
   private readonly rim = new DirectionalLight(0xffffff, 2.2);
-  private theme = '';
   private readonly at = [0, 0, 0];
   private readonly aim = [0, 0, 0];
 
@@ -46,34 +41,6 @@ export class LobbyStage {
     this.figure.setLook(look);
     this.rim.color.setHex(look.finish.glow ?? robotInfo(look.robot).glow);
     this.dressed = true;
-    this.keyMaterials();
-  }
-
-  /**
-   * Every material's program key carries the theme (the grade is part of the shader); a
-   * material's own key (skin pattern, posable figure) stays in front.
-   */
-  private keyMaterials(): void {
-    this.figure.group.traverse((o) => {
-      const m = (o as Mesh).material as Keyed | Keyed[] | undefined;
-      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
-        if (mat.customProgramCacheKey === mat.userData.lobbyKey) continue;
-        const own = mat.customProgramCacheKey.bind(mat);
-        const keyed = (): string => `${own()}|lobby-${this.theme}`;
-        mat.customProgramCacheKey = keyed;
-        mat.userData.lobbyKey = keyed;
-        mat.needsUpdate = true;
-      }
-    });
-  }
-
-  private useTheme(theme: string): void {
-    if (theme === this.theme) return;
-    this.theme = theme;
-    this.figure.group.traverse((o) => {
-      const m = (o as Mesh).material as Material | Material[] | undefined;
-      for (const mat of Array.isArray(m) ? m : m ? [m] : []) mat.needsUpdate = true;
-    });
   }
 
   /** Compiles the robot in `theme`'s grade (call while that grade is the active one). */
@@ -85,23 +52,18 @@ export class LobbyStage {
     /** Sets the arena's grade again before each step (steps may run frames apart). */
     grade: () => void = () => undefined,
   ): Promise<unknown> {
+    // The grade is a uniform (stutter pass 2026-11-17): one set of programs for every arena.
+    void theme;
     return compilePaced(renderer, this.scene, camera, (compile) => {
       grade();
-      const shown = this.theme;
-      this.keyMaterials();
-      this.useTheme(theme);
       this.scene.environment = env;
-      try {
-        compile();
-      } finally {
-        this.useTheme(shown);
-      }
+      compile();
     }).finally(() => this.figure.releaseRetired());
   }
 
   /** Stands the robot on `shot`, turned three-quarters to the camera; lights follow. */
   place(shot: LobbyShot, theme: string): void {
-    this.useTheme(theme);
+    void theme;
     const g = this.figure.group;
     g.position.set(shot.x, shot.y, shot.z);
     g.rotation.y = shot.angle + Math.PI - ROBOT_TURN;

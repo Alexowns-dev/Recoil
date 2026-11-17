@@ -161,12 +161,7 @@ export class MenuPreview {
     // The island (v4 M36 playtest: "the map is not shown") is seen from much further out.
     if (u.uFogNear) u.uFogNear.value = level.chunk ? 260 : 90;
     if (u.uFogFar) u.uFogFar.value = level.chunk ? 480 : 320;
-    world.scene.traverse((o) => {
-      const m = (o as Mesh).material as Material | Material[] | undefined;
-      for (const mat of Array.isArray(m) ? m : m ? [m] : []) {
-        mat.customProgramCacheKey = (): string => theme;
-      }
-    });
+    // The grade is a uniform (stutter pass 2026-11-17): every arena's materials share programs.
     performance.measure(`menu-build ${level.id}`, { start: started });
     const [w, d] = footprint(level);
     const prepared: Prepared = {
@@ -371,6 +366,8 @@ export class MenuPreview {
     if (shot) this.lobby.moveCamera(this.camera, shot, now - this.shownAt);
     c.world.scenery?.update(this.camera, now / 1000);
     updateLevelMaterial(c.world.levelMaterial, this.camera.position);
+    // The grade is a uniform now: the shown arena's mood before its draw.
+    if (activeStyle().world) useGrading(this.renderer, c.theme);
     this.renderer.render(c.world.scene, this.camera);
     if (shot) this.lobby.draw(this.renderer, this.camera, c.world.scene.environment, now);
   }
@@ -422,6 +419,7 @@ export class MenuPreview {
   private snap(p: Prepared, cam: PerspectiveCamera, w: number, h: number, q: number): string {
     p.world.scenery?.update(cam, 0);
     updateLevelMaterial(p.world.levelMaterial, cam.position);
+    if (activeStyle().world) useGrading(this.renderer, p.theme);
     this.renderer.render(p.world.scene, cam);
     // Read in the task that drew it: the canvas is still there.
     const src = this.renderer.domElement;
