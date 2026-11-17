@@ -47,7 +47,12 @@ export class MenuScreens {
       menu.hidden = false;
     };
     const makeStage = (canvas: HTMLCanvasElement): MenuStage =>
-      new MenuStage(canvas, preview.renderer, () => preview.environment);
+      new MenuStage(
+        canvas,
+        preview.renderer,
+        () => preview.environment,
+        () => preview.lookId,
+      );
     this.settings = new SettingsMenu(root, loadSettings(), saveSettings, () =>
       back(this.settings)(),
     );

@@ -36,6 +36,14 @@ export class RobotPreview {
   private shownFinish: FinishLook | null = null;
   private glow: MeshBasicMaterial | null = null;
   private preparation: Promise<void> | null = null;
+  /**
+   * The model shown before, freed only after the new one has drawn: freeing it first let
+   * three drop the shared shader programs, and every frame or finish click built them again
+   * (stutter fix 2026-11-17: 120-130 ms per click in Firefox, which compiles on the main thread).
+   */
+  private retired: Group | null = null;
+  /** A new robot whose programs are being built (it shows when they are ready). */
+  private incoming: Group | null = null;
 
   constructor(
     private readonly stage: MenuStage,
@@ -85,10 +93,6 @@ export class RobotPreview {
     if (id !== this.shown || this.finish !== this.shownFinish) {
       this.shown = id;
       this.shownFinish = this.finish;
-      if (this.model) {
-        this.scene.remove(this.model);
-        disposePreview(this.model);
-      }
       const geometry = createFigure('robot', WIDTH, HEIGHT, robotBlocks(id));
       const pose = createPose();
       // A relaxed stance with the pistol at the side, elbows a little bent.
@@ -107,15 +111,46 @@ export class RobotPreview {
           HEIGHT,
         ),
       );
-      this.glow = null;
+      let glow: MeshBasicMaterial | null = null;
       if (geometry.glow) {
-        this.glow = posable(new MeshBasicMaterial({ color: robotInfo(id).glow }), pose, HEIGHT);
-        body.add(new Mesh(geometry.glow, this.glow));
+        glow = posable(new MeshBasicMaterial({ color: robotInfo(id).glow }), pose, HEIGHT);
+        body.add(new Mesh(geometry.glow, glow));
       }
-      if (this.finish) paintFigure(color, body.material, this.glow, this.finish, true);
-      this.model = new Group();
-      this.model.add(body);
-      this.scene.add(this.model);
+      if (this.finish) paintFigure(color, body.material, glow, this.finish, true);
+      const model = new Group();
+      model.add(body);
+      // Shown once its programs are built (stutter fix 2026-11-17: drawn at once, the first
+      // draw waited for them, 115-128 ms on a 4x slower CPU in Chrome); until then the robot
+      // shown before stays.
+      model.visible = false;
+      this.scene.add(model);
+      if (this.incoming) {
+        this.scene.remove(this.incoming);
+        disposePreview(this.incoming);
+      }
+      this.incoming = model;
+      void this.stage
+        .compile(this.scene, this.camera, (compile) => {
+          model.visible = true;
+          try {
+            compile();
+          } finally {
+            model.visible = false;
+          }
+        })
+        .catch(() => undefined)
+        .then(() => {
+          if (this.incoming !== model) return;
+          this.incoming = null;
+          if (this.model) {
+            this.scene.remove(this.model);
+            this.retire();
+            this.retired = this.model;
+          }
+          model.visible = true;
+          this.model = model;
+          this.glow = glow;
+        });
     }
   }
 
@@ -128,6 +163,12 @@ export class RobotPreview {
     if (this.glow && this.finish?.animated)
       animateGlow(this.glow, this.finish.animated, now / 1000, 0);
     this.stage.draw(this.scene, this.camera);
+    this.retire();
     requestAnimationFrame(this.frame);
   };
+
+  private retire(): void {
+    if (this.retired) disposePreview(this.retired);
+    this.retired = null;
+  }
 }

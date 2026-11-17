@@ -20,6 +20,7 @@ import type { LobbyLook } from '../render/lobbyFigure';
 import type { LobbyShot } from '../render/lobbyShot';
 import { LOBBY_SHOTS } from '../render/lobbyShots';
 import { LobbyStage } from '../render/lobbyStage';
+import { gfxMode } from '../render/gfxMode';
 import { compilePaced, compilesInParallel } from '../render/pacedCompile';
 
 interface Prepared {
@@ -144,8 +145,11 @@ export class MenuPreview {
     }
   }
 
-  /** Builds `level`'s scene once (light bake in the worker first) and compiles it. */
-  prepare(level: LevelDef): Prepared {
+  /**
+   * Builds `level`'s scene once (light bake in the worker first) and compiles it; the compile
+   * starts once `later` resolves (the warm-up builds in one calm frame, compiles in the next).
+   */
+  prepare(level: LevelDef, later: Promise<void> = Promise.resolve()): Prepared {
     const known = this.scenes.get(level.id);
     if (known) return known;
     const started = performance.now();
@@ -177,15 +181,19 @@ export class MenuPreview {
     // The robot's shaders compile in this arena's grade, next to the arena's: no stall later.
     const robot =
       this.lobby.dressed && LOBBY_SHOTS[level.id]
-        ? this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment, () => {
-            if (activeStyle().world) useGrading(this.renderer, theme);
-          })
+        ? later.then(() =>
+            this.lobby.compile(this.renderer, this.camera, theme, world.scene.environment, () => {
+              if (activeStyle().world) useGrading(this.renderer, theme);
+            }),
+          )
         : null;
     // Each compile step in this arena's grade (in Firefox the steps run over several frames).
-    const arena = compilePaced(this.renderer, world.scene, this.camera, (compile) => {
-      if (activeStyle().world) useGrading(this.renderer, theme);
-      compile();
-    });
+    const arena = later.then(() =>
+      compilePaced(this.renderer, world.scene, this.camera, (compile) => {
+        if (activeStyle().world) useGrading(this.renderer, theme);
+        compile();
+      }),
+    );
     prepared.ready = Promise.all([arena, robot])
       .then(
         () =>
@@ -221,7 +229,9 @@ export class MenuPreview {
         // baked ahead, the scene is built and compiled when the arena is chosen.
         if (!this.parallel) continue;
         await this.calm();
-        if (!this.scenes.has(level.id)) await this.prepare(level).ready;
+        // Building and compiling an arena in one frame held a 4x slower CPU's menu 60-116 ms
+        // (stutter fix 2026-11-17): the compile goes to the next calm moment.
+        if (!this.scenes.has(level.id)) await this.prepare(level, this.calm()).ready;
         await wait(WARM_GAP);
       }
     })();
@@ -253,7 +263,9 @@ export class MenuPreview {
         await prebakeLevel(level, this.quality.lightTexel);
         if (!this.parallel) continue;
         await idle();
-        if (!this.scenes.has(level.id)) await this.prepare(level).ready;
+        // Building and compiling an arena in one frame held a 4x slower CPU's menu 60-116 ms
+        // (stutter fix 2026-11-17): the compile goes to the next calm moment.
+        if (!this.scenes.has(level.id)) await this.prepare(level, this.calm()).ready;
       }
     })();
   }
@@ -365,6 +377,11 @@ export class MenuPreview {
 
   get environment(): Texture | null {
     return this.current?.world.scene.environment ?? null;
+  }
+
+  /** What the locker's skin pictures depend on: the arena's light and the quality preset. */
+  get lookId(): string {
+    return `${this.current?.id ?? ''}|${this.quality.id}|${gfxMode()}`;
   }
 
   /** The browser compiles shaders in the background (not Firefox). */

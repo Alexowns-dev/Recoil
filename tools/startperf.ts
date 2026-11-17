@@ -15,7 +15,8 @@
  */
 import { writeFileSync } from 'node:fs';
 import { build, preview } from 'vite';
-import { chromium, type CDPSession, type Page } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
+import { printProfile, startProfile } from './profileBursts';
 
 const PORT = Number(process.env.PORT ?? 4175);
 const base = `http://localhost:${PORT}/`;
@@ -152,79 +153,4 @@ function report(name: string, first: number, r: Result, heap: number): void {
     .filter(([t]) => t >= first - 3000)
     .map(([t, d]) => `${rel(t)}:${d.toFixed(0)}`);
   console.log(`  long tasks (from 3 s before the first frame): ${long.join(' ') || 'none'}`);
-}
-
-async function startProfile(page: Page): Promise<CDPSession> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Profiler.enable');
-  await cdp.send('Profiler.setSamplingInterval', { interval: 250 });
-  await cdp.send('Profiler.start');
-  return cdp;
-}
-
-interface ProfileNode {
-  id: number;
-  callFrame: { functionName: string; url: string; lineNumber: number };
-  children?: number[];
-}
-interface Burst {
-  start: number;
-  end: number;
-  samples: number[];
-}
-
-/** Bursts of work (no idle sample for 4 ms, over 40 ms long) and what took their time. */
-async function printProfile(cdp: CDPSession): Promise<void> {
-  const { profile } = (await cdp.send('Profiler.stop')) as unknown as {
-    profile: { nodes: ProfileNode[]; samples: number[]; timeDeltas: number[] };
-  };
-  await cdp.detach();
-  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
-  const parent = new Map<number, number>();
-  for (const n of profile.nodes) for (const c of n.children ?? []) parent.set(c, n.id);
-  const label = (n: ProfileNode): string => {
-    const f = n.callFrame;
-    const file = f.url.split('/').pop()?.split('?')[0] ?? '';
-    return `${f.functionName || '(anon)'} ${file}:${f.lineNumber + 1}`;
-  };
-  let t = 0;
-  let burst: Burst | null = null;
-  const bursts: Burst[] = [];
-  profile.samples.forEach((id, i) => {
-    t += profile.timeDeltas[i] ?? 0;
-    if (byId.get(id)?.callFrame.functionName === '(idle)') return;
-    if (!burst || t - burst.end > 4000) {
-      if (burst) bursts.push(burst);
-      burst = { start: t, end: t, samples: [] };
-    }
-    burst.end = t;
-    burst.samples.push(id);
-  });
-  if (burst) bursts.push(burst);
-  for (const b of bursts.filter((x) => x.end - x.start > 40000)) {
-    const self = new Map<string, number>();
-    const incl = new Map<string, number>();
-    for (const id of b.samples) {
-      const l0 = label(byId.get(id) as ProfileNode);
-      self.set(l0, (self.get(l0) ?? 0) + 1);
-      const seen = new Set<string>();
-      for (let k: number | undefined = id; k !== undefined; k = parent.get(k)) {
-        const l = label(byId.get(k) as ProfileNode);
-        if (seen.has(l)) continue;
-        seen.add(l);
-        incl.set(l, (incl.get(l) ?? 0) + 1);
-      }
-    }
-    const span = b.end - b.start;
-    const ms = (c: number): string => ((c * span) / b.samples.length / 1000).toFixed(0);
-    const top = (m: Map<string, number>, k: number): string =>
-      [...m]
-        .sort((x, y) => y[1] - x[1])
-        .slice(0, k)
-        .map(([l, c]) => `${ms(c)} ${l}`)
-        .join(' | ');
-    console.log(`  burst at ${(b.start / 1e6).toFixed(2)}s, ${(span / 1000).toFixed(0)} ms`);
-    console.log(`    self: ${top(self, 8)}`);
-    console.log(`    incl: ${top(incl, 16)}`);
-  }
 }
