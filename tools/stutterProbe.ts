@@ -96,6 +96,24 @@ const PLANS = {
     at(2400, () => { if (document.querySelector('[data-flow="go"]')) { key('keydown', 'Enter'); key('keyup', 'Enter'); ev('enter'); } });
     playFrom(3000, END - 1000);
   },
+  maps() {
+    // Several map switches in a row, 1.2 s apart (picker opened, a different map clicked).
+    for (let i = 0; i < 8; i++) {
+      at(3000 + i * 1200, () => click('[data-click="pick-map"]', 'picker'));
+      at(3250 + i * 1200, () => {
+        const cards = [...document.querySelectorAll('[data-picker="map"] [data-arena]')].filter(
+          (el) => !el.hidden && el.offsetParent && !el.classList.contains('random') && !el.classList.contains('active'),
+        );
+        const el = cards[i % Math.max(1, cards.length)];
+        ev('map ' + (el ? el.dataset.arena : '(missing)'));
+        if (el) el.click();
+      });
+    }
+  },
+  lockeropen() {
+    at(3000, () => click('[data-click="locker"]', 'open locker'));
+    at(9000, () => click('.locker-menu [data-click="back"]', 'back'));
+  },
   locker() {
     let t = 3000;
     const step = (dt, fn) => { t += dt; at(t, fn); };
