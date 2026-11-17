@@ -20,7 +20,7 @@ import type { LobbyLook } from '../render/lobbyFigure';
 import type { LobbyShot } from '../render/lobbyShot';
 import { LOBBY_SHOTS } from '../render/lobbyShots';
 import { LobbyStage } from '../render/lobbyStage';
-import { compilePaced } from '../render/pacedCompile';
+import { compilePaced, compilesInParallel } from '../render/pacedCompile';
 
 interface Prepared {
   id: string;
@@ -216,6 +216,10 @@ export class MenuPreview {
         if (this.scenes.has(level.id)) continue;
         await this.calm();
         await prebakeLevel(level, texel);
+        // Without background compiling (Firefox) each arena's programs stall the turning
+        // menu (load freeze, 2026-11-17: six frames of 20-150 ms per arena): only the light is
+        // baked ahead, the scene is built and compiled when the arena is chosen.
+        if (!this.parallel) continue;
         await this.calm();
         if (!this.scenes.has(level.id)) await this.prepare(level).ready;
         await wait(WARM_GAP);
@@ -247,6 +251,7 @@ export class MenuPreview {
       for (const level of levels) {
         if (this.scenes.has(level.id)) continue;
         await prebakeLevel(level, this.quality.lightTexel);
+        if (!this.parallel) continue;
         await idle();
         if (!this.scenes.has(level.id)) await this.prepare(level).ready;
       }
@@ -360,6 +365,11 @@ export class MenuPreview {
 
   get environment(): Texture | null {
     return this.current?.world.scene.environment ?? null;
+  }
+
+  /** The browser compiles shaders in the background (not Firefox). */
+  get parallel(): boolean {
+    return compilesInParallel(this.renderer);
   }
 
   get ready(): boolean {
