@@ -190,23 +190,23 @@ test('an action on a side mouse button works in the game (v3 M29)', async ({ pag
   expect(await page.evaluate(() => window.__kickflip!.frame)).toBeGreaterThan(0);
 });
 
-test('play page: arrow keys switch modes, Enter plays, the island is a picture and a loop', async ({
+test('play page: arrow keys switch modes, Enter plays, Royale shows Skyhaven, not the island', async ({
   page,
 }) => {
   await page.goto('/');
   await page.locator('.mode-tab[data-mode="duel"]').click();
-  // The Battle Royale backdrop is a picture, then a video loop loaded only now: the menu
-  // never builds the island.
-  await expect(page.locator('.mm-island video')).not.toHaveAttribute('src', /./);
+  // The Battle Royale backdrop is Skyhaven alone (the sky island, with the lobby robot): the
+  // menu never builds the island itself.
   await page.locator('.mode-tab[data-mode="royale"]').click();
-  await expect(page.locator('.mm-island')).toHaveClass(/\bon\b/);
-  await expect(page.locator('.mm-island video')).toHaveAttribute('src', /royale-loop/);
   await expect(page.locator('.play-main')).toHaveText('Drop in');
+  await expect
+    .poll(() => page.evaluate(() => performance.getEntriesByName('menu-build royale-lobby').length))
+    .toBe(1);
   expect(await page.evaluate(() => performance.getEntriesByName('menu-build royale').length)).toBe(
     0,
   );
+  await expect(page.locator('.mm-island')).toHaveCount(0);
   await page.locator('.mode-tab[data-mode="duel"]').click();
-  await expect(page.locator('.mm-island')).not.toHaveClass(/\bon\b/);
   // Keyboard: right from Duel picks Brawl, Enter on the chosen mode starts it.
   await page.locator('.mode-tab[data-mode="duel"]').focus();
   await page.keyboard.press('ArrowRight');

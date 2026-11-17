@@ -72,20 +72,14 @@ await page.screenshot({ path: 'artifacts/menu-duel.png' });
 await measure('live arena (Duel)');
 const t0 = Date.now();
 await page.locator('.mode-tab[data-mode="royale"]').click();
-await page.waitForSelector('.mm-island.on');
-console.log(`island picture shown after ${Date.now() - t0} ms`);
-await page.waitForSelector('.mm-island.moving', { timeout: 15000 });
-console.log(`island video moving after ${Date.now() - t0} ms`);
-await page.waitForTimeout(1500);
+// Battle Royale: Skyhaven (the sky island) builds like an arena, the camera flies to the robot.
+await page.waitForFunction(
+  () => performance.getEntriesByName('menu-build royale-lobby').length > 0,
+);
+console.log(`Skyhaven built after ${Date.now() - t0} ms`);
+await page.waitForTimeout(3500);
 await page.screenshot({ path: 'artifacts/menu-royale.png' });
-await measure('island video (Battle Royale)');
-await page.waitForTimeout(6000);
-await page.screenshot({ path: 'artifacts/menu-royale-later.png' });
-const videoTime = "document.querySelector('.mm-island video').currentTime";
-const before = await page.evaluate<number>(videoTime);
-await measure('island video across the loop seam', 14);
-const after = await page.evaluate<number>(videoTime);
-console.log(`video time ${before.toFixed(1)} s -> ${after.toFixed(1)} s`);
+await measure('Skyhaven with the robot (Battle Royale)');
 await page.locator('.mode-tab[data-mode="practice"]').click();
 await page.waitForTimeout(800);
 await page.screenshot({ path: 'artifacts/menu-practice.png' });
