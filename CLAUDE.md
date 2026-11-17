@@ -31,7 +31,9 @@ Server from M8 only: Node.js LTS + `ws`, same sim code. Desktop browsers only.
 - Brawl: `?level=foundry&mode=brawl&bot=hard` (v2 M24; any duel arena works)
 - Online URLs: `?online=create|<code>|bot-easy|bot-medium|bot-hard`, `&lag=80&jitter=20` simulates latency
 - `npm run perf`: sim + bot cost per tick on every arena, with match fingerprints that must stay equal
-- `npm run startperf`: built game in Chrome from the load on (first and repeat visit): frames, long
+- `npx tsx tools/menufreeze.ts`: main menu start in Chrome (kept profile, clicks every 150 ms): boot,
+  when frames and clicks run smoothly, worst gap; `--url=`, `--set=k=v;...`, `--rate=1,4`
+- `npm run startperf`: built game in Chrome from the load on (first and repeat visit; `RATE=4` slower CPU): frames, long
   tasks, heap; `ONLY=royale`, `PROFILE=1` names what ran in each stall. `npm run royalestart`: sim
   ms per tick in a Battle Royale's first 50 s, with fingerprints
 - `npx tsx tools/officeperf.ts`: built game as on a weak office PC (1x/4x CPU throttling, 1280x720):

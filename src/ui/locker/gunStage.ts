@@ -1,3 +1,4 @@
+import { previewWork } from '../previewWork';
 import {
   Box3,
   Group,
@@ -174,6 +175,9 @@ export class GunStage {
 
   /** Compiles every pattern's program in the background, so clicking through never stalls. */
   async prewarm(): Promise<void> {
+    // Without background compiling (Firefox) 31 programs would cost seconds of stutter in
+    // the menu (load freeze, 2026-11-16): each skin compiles on its first show instead.
+    if (!this.stage.parallel) return;
     const box = new BoxGeometry(0.01, 0.01, 0.01);
     const meshes: Mesh[] = [];
     for (const skin of GUN_SKINS) {
@@ -185,11 +189,15 @@ export class GunStage {
       mesh.userData.pattern = skin.pattern;
       meshes.push(mesh);
     }
-    for (const m of meshes) this.scene.add(m);
-    try {
-      await this.stage.compile(this.scene, this.camera);
-    } finally {
-      for (const m of meshes) this.scene.remove(m);
+    // One pattern per idle moment: all 31 in one task held a slow PC's menu (load freeze).
+    for (const m of meshes) {
+      await previewWork();
+      this.scene.add(m);
+      try {
+        await this.stage.compile(this.scene, this.camera);
+      } finally {
+        this.scene.remove(m);
+      }
     }
   }
 

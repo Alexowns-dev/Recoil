@@ -1,45 +1,54 @@
+import { dbHas, dbLoad, dbSave, type StoredBake } from './bakeDb';
 import type { LightBake } from './lightmap';
+import type { StoreRequest } from './storeWorker';
 
-/** The plain data of a light bake, as IndexedDB keeps it. */
-export interface StoredBake {
-  data: Uint8Array;
-  rects: Int32Array;
-  texelSize: Float32Array;
-  width: number;
-  height: number;
-  /** ms since 1970, for dropping the oldest. */
-  saved: number;
+export type { StoredBake } from './bakeDb';
+
+let worker: Worker | null | undefined;
+let nextId = 1;
+const waiting = new Map<number, (value: unknown) => void>();
+
+/** The storage worker, started on first use; null where workers are missing (tests). */
+function storeWorker(): Worker | null {
+  if (worker !== undefined) return worker;
+  try {
+    worker =
+      typeof Worker === 'undefined'
+        ? null
+        : new Worker(new URL('./storeWorker.ts', import.meta.url), { type: 'module' });
+  } catch {
+    worker = null;
+  }
+  if (worker) {
+    worker.onmessage = (e: MessageEvent<{ id: number; value: unknown }>) => {
+      waiting.get(e.data.id)?.(e.data.value);
+      waiting.delete(e.data.id);
+    };
+    // A broken worker: answer everything still waiting with nothing, go direct from now on.
+    worker.onerror = () => {
+      for (const done of waiting.values()) done(null);
+      waiting.clear();
+      worker = null;
+    };
+  }
+  return worker;
 }
 
-const DB = 'recoil-cache';
-const STORE = 'bakes';
-/** Entries kept (bakes, surfaces, map pictures); the oldest go. */
-const KEEP = 40;
-
-let opening: Promise<IDBDatabase | null> | null = null;
-
-function open(): Promise<IDBDatabase | null> {
-  if (!opening) {
-    opening = new Promise((resolve) => {
-      try {
-        const req = indexedDB.open(DB, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(STORE);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => resolve(null);
-        req.onblocked = () => resolve(null);
-      } catch {
-        // No IndexedDB (private mode, blocked storage): bake every time, as before.
-        resolve(null);
-      }
-    });
-  }
-  return opening;
+function call<T>(request: Omit<StoreRequest, 'id'>, direct: () => Promise<T>): Promise<T> {
+  const w = storeWorker();
+  if (!w) return direct();
+  const id = nextId++;
+  return new Promise<T>((resolve) => {
+    waiting.set(id, (value) => resolve(value as T));
+    w.postMessage({ ...request, id });
+  });
 }
 
 /**
  * Light bakes kept across page loads (v3 M29 playtest: "Play takes a while"): a bake is
  * the slowest part of building a map (2-4 s), and Play loads a new page, so the menu's
- * bakes were lost. Every call fails soft: no storage only means baking again.
+ * bakes were lost. Every call fails soft: no storage only means baking again. Reads and
+ * writes run in a worker (`storeWorker.ts`).
  */
 export function loadBake(key: string): Promise<StoredBake | null> {
   return loadEntry<StoredBake>(key);
@@ -57,39 +66,16 @@ export function saveBake(key: string, bake: LightBake): Promise<void> {
 }
 
 /** Any kept entry (bakes, painted surfaces); null when missing or storage is off. */
-export async function loadEntry<T extends { saved: number }>(key: string): Promise<T | null> {
-  const db = await open();
-  if (!db) return null;
-  return new Promise((resolve) => {
-    try {
-      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(key);
-      req.onsuccess = () => resolve((req.result as T | undefined) ?? null);
-      req.onerror = () => resolve(null);
-    } catch {
-      resolve(null);
-    }
-  });
+export function loadEntry<T extends { saved: number }>(key: string): Promise<T | null> {
+  return call<T | null>({ op: 'load', key }, () => dbLoad<T>(key));
 }
 
-export async function saveEntry<T extends { saved: number }>(key: string, entry: T): Promise<void> {
-  const db = await open();
-  if (!db) return;
-  try {
-    const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
-    store.put(entry, key);
-    const all = store.getAllKeys();
-    all.onsuccess = () => {
-      if (all.result.length <= KEEP) return;
-      // Drop the oldest beyond KEEP (rarely: a new preset or changed maps).
-      const ages = store.getAll();
-      ages.onsuccess = () => {
-        const order = all.result
-          .map((k, i) => ({ k, saved: (ages.result[i] as { saved: number }).saved }))
-          .sort((a, b) => a.saved - b.saved);
-        for (const old of order.slice(0, order.length - KEEP)) store.delete(old.k);
-      };
-    };
-  } catch {
-    // Quota or a closed database: the bake stays in memory only.
-  }
+/** Whether an entry is kept, without reading it. */
+export function hasEntry(key: string): Promise<boolean> {
+  return call<boolean>({ op: 'has', key }, () => dbHas(key));
+}
+
+/** Keeps an entry (copied to the worker: the caller's arrays stay usable). */
+export function saveEntry<T extends { saved: number }>(key: string, entry: T): Promise<void> {
+  return call<unknown>({ op: 'save', key, entry }, () => dbSave(key, entry)).then(() => undefined);
 }
