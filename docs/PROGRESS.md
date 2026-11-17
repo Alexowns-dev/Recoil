@@ -218,6 +218,18 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   in a worker (`storeWorker.ts`), island bake only looked up; repeat visit longest task 154-163
   -> 92-95 ms, blocked 834-904 -> 356-439 ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`,
   `RATE=4 npm run startperf`.
+- **Stutter pass (branch `claude/stutter-all`, 2026-11-17), awaiting the user's test:** measured
+  in Firefox (user's focus) and Chrome with `npx tsx tools/stutter.ts` (one page probe plays the
+  same scenario in both browsers: Battle Royale 3 min, duel, Brawl, locker after a reload, back to
+  the menu; per slow frame the WebGL work, `--profile` Chrome samples, `--ffprof` Firefox's own
+  profiler). Locker after a reload, Firefox: 41 stalls over 33 ms (6.0 s) -> 14-18 (1.7-2.3 s):
+  skin pictures kept across page loads (`ui/locker/thumbKeep.ts`, IndexedDB, per build and
+  menu look), a never-freed material per skin pattern keeps its program, the robot preview and
+  lobby robot free old parts only after the new ones are compiled (each frame or finish click
+  built its programs again), the robot preview shows a new robot once compiled (Chrome waited
+  115-128 ms at 4x CPU). The menu builds a warmed arena in one calm moment, compiles it in the
+  next. Battle Royale, duel, Brawl and back-to-menu: unchanged code, Firefox reloads 0-2 frames
+  over 33 ms on this PC. Nothing visible changed; sim untouched.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
@@ -226,6 +238,16 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round), menu load freeze fix for Firefox and Chrome, Royale menu on Skyhaven (merged 2026-11-17); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
+- **Stutter pass (2026-11-17):** skin pictures are kept files, not rendered again: in Firefox every
+  picture of a pattern not compiled yet costs a program (80-350 ms of still screen). Kept per
+  build (the bundle's hashed file name; any code change starts afresh, dev keeps nothing) and per
+  menu look (arena, quality, graphics mode: the pictures carry the arena's reflections), at the
+  pixel size they were drawn at; one storage entry (the store keeps 40 entries, bakes first).
+  Same pictures: `toBlob` gives the WebP `toDataURL` gave, off the main thread. Not done: one
+  shader for all 31 patterns (a uniform picks the pattern): one program instead of 31, but one
+  long compile and a shader rework of every skin. Drawing everything once behind the loading
+  screen (so the GL layer finishes its shaders early) was tried and measured: no change in
+  Firefox (A/B, 4 visits each), so not kept.
 - **Load freeze (2026-11-16):** the user sees it more in Firefox but also in Chrome, live and
   local, after loading and after a round (a page load). Firefox (page probe and timed WebGL calls,
   no Playwright Firefox here): one `bufferData` in `LobbyStage.draw` waited 4.3 s for 38 queued
@@ -506,6 +528,15 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
+- Stutter pass (2026-11-17): Firefox builds every new shader program on the GPU process's one
+  thread, and the screen stands still for it (80-270 ms) whenever it happens (tested: asking for
+  the result later does not help). Left: the first click on each skin not shown in 3D yet in this
+  page (once per skin), the shop's 3D offer, the robot tab's first open (~130 ms), the locker's
+  gun on first open (~80 ms); a first visit ever still renders every picture (36 stalls, as
+  before). Chrome at 4x CPU, Battle Royale: bot sight rays bunch in single ticks (50-75 ms
+  frames on the sky island; changing when they run would change matches), 44 bots' first steps
+  at once 2.2 s after Fight (audio nodes plus planning, 137-188 ms), the Fight click's
+  AudioContext (51 ms). Locker clicks redraw the whole tab (layout 35-50 ms at 4x).
 - Load freeze: in Firefox the first frame comes 0.1-0.3 s later (the robot compiles behind the
   loading screen), a switch to an arena not shown yet takes 0.54-0.55 s of dim (its programs compile
   there; Chrome stays instant), the locker's first open stalls ~0.1-0.2 s once. Chrome at 4x CPU:

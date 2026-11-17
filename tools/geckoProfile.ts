@@ -55,7 +55,6 @@ export function printGecko(
     }
   }
   if (!best) return;
-  console.log(`  threads: ${all.map((x) => `${x.t.name}/${x.t.processType ?? ''}`).join(', ')}`);
   const others = all.filter((x) => x !== best && /Canvas|Renderer|Compositor/.test(x.t.name));
   for (const [a, d, name] of windows) {
     console.log(`  frame ${name}`);

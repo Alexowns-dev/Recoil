@@ -2927,3 +2927,47 @@ the boot waits for `preview.ready && robotIn` (Firefox branch) without the remov
 lobby and the load freeze merged into one each. check 839 tests, build green, every `perf`
 fingerprint equal (island 37106ab0). e2e full run: 108 passed, 13 timeouts while the PC was busy
 (run took 15.5 instead of 9 min); the failed specs re-run: 45/45 and friends 2/2 passed.
+
+## Stutter pass (2026-11-17, branch `claude/stutter-all`)
+
+User: mini lags after landing in a Battle Royale and now and then in the match, the locker
+stutters when opened after a reload, fix stutters everywhere; test mainly in Firefox. New tool
+`tools/stutter.ts` (`stutterProbe.ts`): a small server puts a probe into the built page that plays
+the scenario like a player (Fight, run, turn, jump, fire; locker: every tab, skins, frames,
+finishes, offers; pointer lock faked) in Chrome (Playwright) and Firefox 160 (started on a kept
+profile, `user.js` against hidden-window throttling and coarse timers), records every frame over
+20/33/50 ms with the WebGL work in it (program, texture, buffer calls), `--profile` the Chrome
+samples per slow frame, `--ffprof` Firefox's own profiler (MOZ_PROFILER_STARTUP, written on a
+polite close). Builds unminified (same code, names readable), first visit + 3 reloads per row.
+
+Causes found:
+- Locker, Firefox: opening it compiled about 30 skin programs for the pictures (one per frame,
+  80-350 ms each); each robot frame or finish click built the robot's two programs again (the old
+  model was freed first, so three dropped the shared programs); each skin clicked compiles once.
+- Locker, Chrome 4x: the robot tab drew before its programs were ready (115-128 ms wait); each
+  click redraws the tab (layout 35-50 ms); the menu warmed another arena in one task (60-116 ms).
+- Battle Royale, Firefox on this PC (RTX 3060): reloads 0-2 frames over 33 ms in 3 min; the rare
+  50-74 ms frames had the page's main thread idle (the GPU process was busy). Chrome 4x: bot sight
+  rays bunched in single ticks (50-75 ms frames on the sky island), 44 bots' first steps at once
+  2.2 s after Fight (audio nodes + planning, 137-188 ms), Fight's AudioContext (51 ms).
+- Firefox compile test (own page): linking a program stills the screen ~200 ms whether its
+  result is asked for at once or 0.3/1 s later, so it can only be avoided, not hidden.
+
+Changes: kept skin pictures (`ThumbKeep`, one IndexedDB entry, per build and menu look, `toBlob`),
+a keeper material per pattern, robot preview and lobby figure free old parts after the new ones
+compiled, robot preview shows a new robot once compiled, menu warm-up builds and compiles an
+arena in two calm moments. Tried and dropped: drawing everything once into one pixel behind the
+loading screen (A/B in Firefox, 4 visits each: no difference).
+
+Numbers (reloads; frames over 33 ms / over 50 ms / worst ms / sum of frames over 33 ms):
+- Firefox locker: 41-42 / 40-41 / 356-363 / 6001-6040 -> 14-18 / 11-14 / 255-276 / 1668-2264
+  (first visit unchanged: 42 -> 36 stalls, every picture renders once).
+- Firefox back to menu, duel, Brawl, Battle Royale: unchanged code, 0-2 / 0-1 / up to 38-67.
+- Chrome 4x (headless) locker: >20 ms 58-63 -> 26, 13-16 -> 13-14 / 6-8 / 88-127 -> 72-93.
+  Back to menu: 7-10 -> 6-7 / 6-7 -> 3 / 97-100 -> 70-82 / 505-622 -> 320-396.
+- Chrome 1x locker: 0-1 / 0 / 0-45 -> 0 / 0 / 0.
+- perf fingerprints equal (island 37106ab0 k13). check 841 tests, build green, e2e 122/122 with
+  one worker (with four: pause-menu small window and three onlineMenu tests failed under load).
+Measuring notes: a headed Chrome window that gets covered or minimized runs 1 frame per second
+(the user was working at the PC); headless Chrome sometimes paces at 24 FPS (41.7 ms frames),
+so compare >50 ms and worst there. Firefox sometimes runs whole stretches at 48 FPS (21 ms).
