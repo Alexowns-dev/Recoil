@@ -9,4 +9,5 @@ export const LOBBY_SHOTS: Readonly<Record<string, LobbyShot>> = {
   freighter: { x: 24, y: 0, z: -26, angle: 2.88 },
   'hollow-farm': { x: -3.5, y: 0, z: -19, angle: -3.142 },
   'skyline-hotel': { x: 24, y: 0, z: 28.5, angle: 0.262 },
+  'royale-lobby': { x: -14, y: 0, z: 2, angle: -1.702 },
 };

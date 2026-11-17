@@ -112,10 +112,9 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   slim lobby column of before; its first card holds the five modes as one row of small buttons
   (`menuParts.ts` `modeSwitch`, `menuModes.css`; big picture tiles were too much for the user),
   then map card, difficulty, Play; Enter plays (Practice: the Playground), left/right walk the
-  modes; pages fade in. Battle Royale shows a picture of the island, then a
-  seamless 25 s video loop of a slow camera swing over the town (`menuIsland.ts`,
-  `src/assets/menu/royale-backdrop.jpg` and `royale-loop.webm`, both made by `npm run thumbs`,
-  encoded frame by frame in `menuCapture.ts`, VP9 2.6 Mbit/s, 8.3 MB) instead of building the island in the menu. Settings: sections in each
+  modes; pages fade in. Battle Royale showed a picture and a video loop of the island
+  (`menuIsland.ts`, no longer used since the Royale lobby, 2026-11-17; `royale-backdrop.jpg` is
+  still the island's map card) instead of building the island in the menu. Settings: sections in each
   tab, the graphics presets as cards with the kind of PC each suits (`settingsSections.ts`).
   Pages moved to `menuScreens.ts`, navigation to `menuNav.ts`; `tools/menushots.ts` takes
   1920×1080 menu pictures. Nothing in the game changed.
@@ -205,7 +204,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 1.8 m in front of the lens (2.5 m along the fly-in), robot and camera under open sky.
   The robot draws in its own small scene over the arena (same depth, own key and rim light,
   compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
-  `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
+  `ui/lobbyLook.ts`. Battle Royale (branch `claude/royale-lobby`, 2026-11-17): the menu builds
+  Skyhaven alone (`levels/royale/skyLobby.ts`, the sky island every match starts on, a few hundred
+  boxes, noon look with floating islands round it) and the robot stands on its meadow edge with
+  the same checked fly-in; the island picture and video are gone from the menu.
 - **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** the menu
   hung after loading, reloading and coming back from a round (each is a page load). Firefox: 4.4-4.8 s
   (no `KHR_parallel_shader_compile`: 38 programs queued at once, the lobby robot's first draw

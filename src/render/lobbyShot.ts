@@ -306,15 +306,41 @@ function outdoors(s: readonly Aabb[], shot: LobbyShot): boolean {
 }
 
 /** Feet spots worth trying: spawns and the bots' waypoints. */
-function spots(level: LevelDef): Vec3[] {
-  const out: Vec3[] = [level.spawn];
+function spots(level: LevelDef, extra: readonly Vec3[]): Vec3[] {
+  const out: Vec3[] = [level.spawn, ...extra];
   for (const sp of level.duel?.spawns ?? []) out.push(sp.pos);
   for (const w of level.duel?.waypoints ?? []) out.push(w.pos);
   return out;
 }
 
+/**
+ * Standing spots on a map without bots' waypoints (the sky lobby): every `step` m where a box
+ * top lies at height `y` under the whole body (half a metre of floor around the feet).
+ */
+export function floorSpots(level: LevelDef, y: number, reachM: number, step = 2): Vec3[] {
+  const out: Vec3[] = [];
+  for (let x = -reachM; x <= reachM; x += step) {
+    for (let z = -reachM; z <= reachM; z += step) {
+      const floor = level.boxes.some(
+        (b) =>
+          Math.abs(b.max.y - y) < 0.05 &&
+          b.min.x <= x - 0.5 &&
+          b.max.x >= x + 0.5 &&
+          b.min.z <= z - 0.5 &&
+          b.max.z >= z + 0.5,
+      );
+      if (floor) out.push({ x, y, z });
+    }
+  }
+  return out;
+}
+
 /** The best clean shot on a map (null if none is clean). Slow: offline only. */
-export function findLobbyShot(level: LevelDef, angles = 48): LobbyShot | null {
+export function findLobbyShot(
+  level: LevelDef,
+  angles = 48,
+  extra: readonly Vec3[] = [],
+): LobbyShot | null {
   const s = solids(level);
   const center = level.spawn;
   let mid = { x: 0, y: center.y, z: 0 };
@@ -330,7 +356,7 @@ export function findLobbyShot(level: LevelDef, angles = 48): LobbyShot | null {
   for (const open of [true, false]) {
     let best: LobbyShot | null = null;
     let bestScore = -Infinity;
-    for (const p of spots(level)) {
+    for (const p of spots(level, extra)) {
       for (let i = 0; i < angles; i++) {
         const shot = { x: p.x, y: p.y, z: p.z, angle: (i / angles) * Math.PI * 2 - Math.PI };
         if (open && !outdoors(s, shot)) continue;

@@ -5,12 +5,21 @@
  */
 import { writeFileSync } from 'node:fs';
 import { ARENAS } from '../src/levels/arenas';
-import { findLobbyShot } from '../src/render/lobbyShot';
+import { skyLobby } from '../src/levels/royale/skyLobby';
+import { findLobbyShot, floorSpots } from '../src/render/lobbyShot';
+import type { LevelDef, Vec3 } from '../src/sim/types';
+
+// The arenas, and Skyhaven for the Battle Royale backdrop (spots on its plaza and meadow).
+const sky = skyLobby();
+const maps: { level: LevelDef; extra: Vec3[] }[] = [
+  ...ARENAS.map((a) => ({ level: a.level, extra: [] })),
+  { level: sky, extra: floorSpots(sky, 0, 18) },
+];
 
 const rows: string[] = [];
-for (const a of ARENAS) {
+for (const a of maps) {
   const t = performance.now();
-  const shot = findLobbyShot(a.level);
+  const shot = findLobbyShot(a.level, 48, a.extra);
   const ms = (performance.now() - t).toFixed(0);
   if (!shot) {
     console.log(`${a.level.id.padEnd(16)} NO CLEAN SHOT (${ms} ms)`);
