@@ -2918,3 +2918,12 @@ Measured, main (ea2aaab) and branch from the same `dist-perf` builds, own ports:
 - e2e: `menus.spec.ts` checks Skyhaven is built and the island never (was: picture and loop);
   `tools/menushots.ts` waits for Skyhaven instead of the video. Menu specs 31 + 1 passed; the online
   room test failed once under load and passed alone (as in earlier merge rounds).
+
+## Merge of the Firefox menu start and the Royale lobby (2026-11-17, coordinator)
+
+Merged `claude/load-freeze-ff` and `claude/royale-lobby`. One code conflict in `src/ui/mainMenu.ts`:
+the boot waits for `preview.ready && robotIn` (Firefox branch) without the removed menu island
+(Royale branch), and the locker warm stays Firefox-conditional. PROGRESS state entries for the
+lobby and the load freeze merged into one each. check 839 tests, build green, every `perf`
+fingerprint equal (island 37106ab0). e2e full run: 108 passed, 13 timeouts while the PC was busy
+(run took 15.5 instead of 9 min); the failed specs re-run: 45/45 and friends 2/2 passed.

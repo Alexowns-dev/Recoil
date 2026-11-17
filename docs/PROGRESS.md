@@ -195,7 +195,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   the screen before their two sight rays (off-screen bots cost no rays). `npx tsx
   tools/officeperf.ts`: built game in Chrome at 1280x720, 1x and 4x CPU throttling, frame CPU and
   GPU ms, long frames, draw calls; `--views` fixed island views, `--profile`, `--alloc`, `--trace`.
-- **Lobby robot (branch `claude/lobby-character-31bc56`, 2026-11-16), awaiting the user's test:**
+- **Lobby robot (merged 2026-11-16, Battle Royale 2026-11-17), awaiting the user's test:**
   the user chose variant B (of A stage / B on the map / C close-up, clips shown): in the main
   menu the camera flies down to the player's robot standing on the shown arena (worn frame and
   finish, holding the gun last picked in the locker in its skin, across the body, breathing),
@@ -204,34 +204,26 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   within 1.8 m in front of the lens (2.5 m along the fly-in), robot and camera under open sky.
   The robot draws in its own small scene over the arena (same depth, own key and rim light,
   compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
-  `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
-- **Load freeze (branches `claude/load-freeze`, merged, and `claude/load-freeze-ff`, 2026-11-17),
-  awaiting the user's test:** the menu hung after loading, reloading and coming back from a round
-  (each is a page load). Firefox has no `KHR_parallel_shader_compile`: `src/render/pacedCompile.ts`
-  builds one object's programs per step there; since the third round the robot compiles behind the
-  loading screen, other arenas only bake their light ahead and build when chosen (in the dim), the
-  locker's gun compiles when the locker opens. Firefox, 9 s after loading: 17-38 stalls up to
-  139-225 ms -> 0 (first visit 1 of 67-72 ms). Chrome (unchanged since round 2): robot texture in idle slices, skins one by one,
-  storage in a worker, island bake only looked up. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
-  `ui/lobbyLook.ts`. Battle Royale (branch `claude/royale-lobby`, 2026-11-17): the menu builds
-  Skyhaven alone (`levels/royale/skyLobby.ts`, the sky island every match starts on, a few hundred
-  boxes, noon look with floating islands round it) and the robot stands on its meadow edge with
-  the same checked fly-in; the island picture and video are gone from the menu.
-- **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** the menu
-  hung after loading, reloading and coming back from a round (each is a page load). Firefox: 4.4-4.8 s
-  (no `KHR_parallel_shader_compile`: 38 programs queued at once, the lobby robot's first draw
-  waited); now `src/render/pacedCompile.ts` builds one object's programs per step there, worst
-  frame 140-175 ms. Chrome on a 4x slower CPU: the robot's detail texture is made in idle slices,
-  the locker's previews and skins come after the robot one by one, browser storage is read and
-  written in a worker (`storeWorker.ts`), and the menu only looks up the island's kept bake
-  instead of reading it; repeat visit longest task 154-163 -> 92-95 ms, blocked 834-904 -> 356-439
-  ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
+  `ui/lobbyLook.ts`. Battle Royale builds Skyhaven alone (`levels/royale/skyLobby.ts`, the sky
+  island every match starts on, a few hundred boxes, noon look with floating islands round it),
+  robot on its meadow edge with the same checked fly-in; the island picture and video are no
+  longer used (`menuIsland.ts`, its CSS and the 8.5 MB video still in the repo: cleanup later).
+- **Load freeze (merged 2026-11-17), awaiting the user's test:** the menu hung after loading,
+  reloading and coming back from a round (each is a page load). Firefox has no
+  `KHR_parallel_shader_compile`: `src/render/pacedCompile.ts` builds one object's programs per
+  step there; the robot compiles behind the loading screen, other arenas only bake their light
+  ahead and build when chosen (in the dim), the locker's gun compiles when the locker opens.
+  Firefox, 9 s after loading: 4.4-4.8 s block, then 17-38 stalls up to 139-225 ms -> 0 (first
+  visit 1 of 67-72 ms). Chrome at 4x CPU: robot texture in idle slices, skins one by one, storage
+  in a worker (`storeWorker.ts`), island bake only looked up; repeat visit longest task 154-163
+  -> 92-95 ms, blocked 834-904 -> 356-439 ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`,
+  `RATE=4 npm run startperf`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
-- **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round), menu load freeze fix for Firefox and Chrome (merged 2026-11-17); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
+- **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round), menu load freeze fix for Firefox and Chrome, Royale menu on Skyhaven (merged 2026-11-17); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
 - **Load freeze (2026-11-16):** the user sees it more in Firefox but also in Chrome, live and
