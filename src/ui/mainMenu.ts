@@ -477,6 +477,13 @@ export function startMainMenu(root: HTMLElement): void {
 
   let booted = false;
   let previewsWarmed = false;
+  // Without background shader compiling (Firefox) the robot's programs stall the frames they
+  // build in: there it is dressed behind the loading screen (load freeze, 2026-11-17), at most
+  // 3 s, elsewhere after the first frames.
+  let robotIn = preview.parallel;
+  const robotDone = (): void => {
+    robotIn = true;
+  };
   let wasHidden = menu.hidden;
   const frame = (now: number): void => {
     // Back from the locker or the profile: the robot wears what was just chosen.
@@ -486,7 +493,7 @@ export function startMainMenu(root: HTMLElement): void {
     preview.active = !menu.hidden;
     island.rest(menu.hidden !== false);
     if (!menu.hidden) preview.render(now);
-    if (!booted && ((preview.ready && island.ready) || menu.hidden)) {
+    if (!booted && ((preview.ready && island.ready && robotIn) || menu.hidden)) {
       booted = true;
       bootDone();
     }
@@ -497,10 +504,17 @@ export function startMainMenu(root: HTMLElement): void {
       // Its detail texture is made a slice per idle moment first; the locker's previews get
       // ready only after the robot shows (load freeze, 2026-11-16: all of it in the first
       // frames held a slow PC's menu 0.3 s, Firefox's 4.4 s).
-      void prepareCrewDetail(previewWork)
+      if (!robotIn) window.setTimeout(robotDone, 3000);
+      // Behind the loading screen (Firefox) no waiting for idle moments: one go is quicker.
+      const slice = preview.parallel ? previewWork : (): Promise<void> => Promise.resolve();
+      void prepareCrewDetail(slice)
         .then(() => preview.setLobbyLook(lobbyLook()))
+        .catch(() => undefined)
+        .then(robotDone)
         .then(previewWork)
-        .then(() => screens.warm());
+        // Firefox: the locker's gun compiles when the locker first opens (one short stall
+        // there instead of one in the turning menu).
+        .then(() => (preview.parallel ? screens.warm() : undefined));
       // The island's picture comes along in an idle moment: a later switch shows it at once.
       window.setTimeout(() => island.preload(), 2500);
     }

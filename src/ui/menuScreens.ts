@@ -114,7 +114,8 @@ export class MenuScreens {
   }
 
   /** The 3D pages get their models ready once the lobby's scene is up. */
-  warm(): void {
-    this.locker.warm();
+  /** Gets the locker's preview ready; resolves once its gun is compiled. */
+  warm(): Promise<void> {
+    return this.locker.warm();
   }
 }

@@ -150,8 +150,8 @@ export class Locker {
   }
 
   /** Prepare the preview before a click, in separate idle steps. */
-  warm(): void {
-    void this.prepare();
+  warm(): Promise<void> {
+    return this.prepare();
   }
 
   private prepare(): Promise<void> {

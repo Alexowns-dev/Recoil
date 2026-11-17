@@ -206,15 +206,14 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   The robot draws in its own small scene over the arena (same depth, own key and rim light,
   compiled per arena grade). Code: `render/lobbyFigure.ts`, `lobbyShot.ts`, `lobbyStage.ts`,
   `ui/lobbyLook.ts`. Battle Royale keeps the island picture (no robot there).
-- **Load freeze (branch `claude/load-freeze`, 2026-11-16), awaiting the user's test:** the menu
-  hung after loading, reloading and coming back from a round (each is a page load). Firefox: 4.4-4.8 s
-  (no `KHR_parallel_shader_compile`: 38 programs queued at once, the lobby robot's first draw
-  waited); now `src/render/pacedCompile.ts` builds one object's programs per step there, worst
-  frame 140-175 ms. Chrome on a 4x slower CPU: the robot's detail texture is made in idle slices,
-  the locker's previews and skins come after the robot one by one, browser storage is read and
-  written in a worker (`storeWorker.ts`), and the menu only looks up the island's kept bake
-  instead of reading it; repeat visit longest task 154-163 -> 92-95 ms, blocked 834-904 -> 356-439
-  ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
+- **Load freeze (branches `claude/load-freeze`, merged, and `claude/load-freeze-ff`, 2026-11-17),
+  awaiting the user's test:** the menu hung after loading, reloading and coming back from a round
+  (each is a page load). Firefox has no `KHR_parallel_shader_compile`: `src/render/pacedCompile.ts`
+  builds one object's programs per step there; since the third round the robot compiles behind the
+  loading screen, other arenas only bake their light ahead and build when chosen (in the dim), the
+  locker's gun compiles when the locker opens. Firefox, 9 s after loading: 17-38 stalls up to
+  139-225 ms -> 0 (first visit 1 of 67-72 ms). Chrome (unchanged since round 2): robot texture in idle slices, skins one by one,
+  storage in a worker, island bake only looked up. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
@@ -237,6 +236,11 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   copied), island bake only looked up (`count`), its parts worked out one chunk per calm moment.
 
 
+  Third round (2026-11-17, Firefox still stuttered slightly): every remaining stall over 33 ms
+  after the first frame was one shader program (robot 3, each other arena 6). Firefox now compiles
+  nothing while the menu turns: the robot before the loading screen fades (boot 0.1-0.3 s later),
+  arenas on choice inside the dim (0.54 s instead of 0.09-0.45 s), locker gun on first open. Chosen
+  over a uniform-based grade (one program set for all arenas), which would touch every material.
 - **Magazine change (2026-11-16):** the first-person reload is a real magazine change
   (`reloadMotion.ts`, stateless from the sim's reload progress, same shares for every gun). To
   keep draw calls, each view arm is now one mesh (vertex colors plus a per-vertex roughness,
@@ -498,13 +502,10 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
-- Load freeze: in Firefox the menu still hitches 80-150 ms three or four times per arena while it
-  prepares the other arenas in calm moments (2-8 s after loading, only without input); in Chrome
-  at 4x CPU that preparation is a 60-110 ms task per arena. 350 ms of environment shader before the
-  first frame (behind the loading screen). Edge, Safari and Firefox on other GPUs untested;
-  Firefox CPU throttling not measured.
-
-
+- Load freeze: in Firefox the first frame comes 0.1-0.3 s later (the robot compiles behind the
+  loading screen), a switch to an arena not shown yet takes 0.54-0.55 s of dim (its programs compile
+  there; Chrome stays instant), the locker's first open stalls ~0.1-0.2 s once. Chrome at 4x CPU:
+  60-110 ms per arena prepared in calm moments. Edge, Safari untested; Firefox not CPU-throttled.
 - Crew robots: dark finishes (Graphite, Midnight Gold, Molten, Nebula, Spectrum) barely change
   the already dark Patch hoodie; there the finish shows in the glow (eyes, sole edges, piping).
   The cap's brim sits on the left side (as in the concept).
