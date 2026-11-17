@@ -2887,3 +2887,34 @@ Re-measured on a clean process list (no foreign Firefox probes), main and branch
 branch 0 on reloads, 1 gap of 67-72 ms on the first visit. First frame on reloads main 1.66-2.05 s,
 branch 2.00-2.08 s. Switch dim on reloads main 0.09-0.45 s, branch 0.54-0.55 s; first visit (light
 bake in the worker) main 3.6-6.3 s, branch 5.2-5.9 s.
+## Battle Royale lobby (2026-11-17, branch `claude/royale-lobby`)
+
+User: the arenas' fly-in to the robot looks good, but Battle Royale still showed the old slow,
+soft picture and video loop of the island; it should get the same, without lag. Building the
+island in the menu stays out (its build held the main thread 0.3-1.3 s, `menuIsland.ts` history).
+Instead `levels/royale/skyLobby.ts` builds Skyhaven alone from `skyIsland(kit)` (the floating
+island every match starts on: plaza, beacon, meadow, diving boards, waterfalls), moved so its plaza
+is at the origin, and the menu shows it like an arena (light bake in the worker, paced compile,
+warm-up with the other modes' first maps). The robot stands on the meadow edge (-14, 0, 2), found
+by `npm run lobbyshots` among `floorSpots` (every 2 m where a box top carries the whole body); the
+arenas' shots are unchanged. First try in the island's meadow theme: the arena look ringed the map
+with hills at ground height, which hung as dark blocks in the air; the noon theme puts floating
+islands round it, clouds below. `MenuIsland` is no longer imported (its 8.5 MB video no longer
+ships; `royale-backdrop.jpg` stays as the island's map card; `npm run thumbs` still makes both).
+
+Measured, main (ea2aaab) and branch from the same `dist-perf` builds, own ports:
+- `menufreeze` Chrome, 3 repeat visits, median: start in Royale 4x repeat boot 2651 -> 1902 ms, worst
+  gap 155 -> 125 ms, longest task 151 -> 120 ms; 1x equal (33-46 ms). Duel start equal; the first
+  visit at 1x 4349-4595 vs 4292-4979 ms over 3 alternating runs.
+- `startperf` menu: 1x equal; 4x first visit worst frame 304 -> 187 ms, repeat 218 -> 109 ms, first
+  frame 2294 -> 1673 ms. Royale match start unchanged (no match code touched).
+- Mode switch probe (built game in real Chrome and Firefox 160, injected rAF probe that clicks the
+  mode tabs, 3 visits per row, kept profile): Chrome worst gap on the switch to Royale main 40-55 ms,
+  branch 5-35 ms. Firefox (measured without `claude/load-freeze-ff`, worst gap / sum of gaps over
+  50 ms): switch to Royale main 145-170 / 740-780 ms, branch 135-165 / 480-775 ms; first 5 s after
+  boot equal (140-175 ms worst). Worse: starting in Royale, then Duel on a repeat visit, 140-150 /
+  700-725 -> 140-145 / 1025-1060 ms (main had the last arena built behind the Royale picture; now
+  Skyhaven is built first and the duel arena after it).
+- e2e: `menus.spec.ts` checks Skyhaven is built and the island never (was: picture and loop);
+  `tools/menushots.ts` waits for Skyhaven instead of the video. Menu specs 31 + 1 passed; the online
+  room test failed once under load and passed alone (as in earlier merge rounds).

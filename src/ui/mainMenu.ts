@@ -35,7 +35,7 @@ import { MenuPreview } from './menuPreview';
 import { lobbyLook, watchLockerGun } from './lobbyLook';
 import { previewWork } from './previewWork';
 import { prepareCrewDetail } from '../render/crewSurfaces';
-import { MenuIsland } from './menuIsland';
+import { skyLobby } from '../levels/royale/skyLobby';
 import type { IslandView, LoopShape } from './menuCapture';
 import { MenuScreens, type MenuPage } from './menuScreens';
 import { goTo } from './menuNav';
@@ -128,8 +128,8 @@ function ownsEnter(el: Element | null): boolean {
 
 /**
  * Main menu (SPEC M6; v2 M27 rebuilt like the lobbies of Valorant, CoD and Apex; 2026-11-14
- * glow-up): the selected arena turns slowly behind everything, in Battle Royale a picture of
- * the island drifts instead. A slim top bar (brand, Play / Locker / Clips / Friends / How to
+ * glow-up): the selected arena turns slowly behind everything (the robot on it), in Battle Royale
+ * Skyhaven, the sky island. A slim top bar (brand, Play / Locker / Clips / Friends / How to
  * play / Settings, the player's level). Below it one slim column: a row with the five modes
  * (user, 2026-11-14: big tiles were too much), the map card, the difficulty and one big Play
  * button (Enter plays). The map card
@@ -153,13 +153,9 @@ export function startMainMenu(root: HTMLElement): void {
     const fallback = mode === 'tdm' ? maps[maps.length - 1] : maps[0];
     return maps.find((a) => a.level.id === arena) ?? (fallback as ArenaInfo);
   };
-  // The live backdrop never builds the island (menuIsland.ts): in Battle Royale the last
-  // arena stays behind the island's picture.
-  let behind = (ARENAS.find((a) => a.level.id === arena) ?? (ARENAS[0] as ArenaInfo)).level;
-  const backdrop = (): LevelDef => {
-    if (mode !== 'royale') behind = info().level;
-    return behind;
-  };
+  // The live backdrop never builds the island (its start freeze): Battle Royale shows
+  // Skyhaven alone, the sky island every match starts on, with the robot on it (lobby, 2026-11-17).
+  const backdrop = (): LevelDef => (mode === 'royale' ? skyLobby() : info().level);
   const thumbs = MAP_THUMBS;
 
   const canvas = document.createElement('canvas');
@@ -230,10 +226,6 @@ export function startMainMenu(root: HTMLElement): void {
   const quality = QUALITY[pickQuality(loadSettings().quality, false)];
   const preview = new MenuPreview(canvas, q('.mm-fade'), quality);
   watchLockerGun();
-  const island = new MenuIsland((covered) => {
-    preview.paused = covered;
-  });
-  menu.insertBefore(island.el, menu.firstChild);
   // `npm run thumbs` asks the backdrop for the map pictures and the island loop (dev only).
   if (import.meta.env.DEV) {
     const hook = window as unknown as {
@@ -338,7 +330,6 @@ export function startMainMenu(root: HTMLElement): void {
   const showArena = (): void => {
     const a = info();
     preview.show(backdrop());
-    island.set(mode === 'royale');
     infoEl.innerHTML = `
       <div class="arena-name">${a.name}</div>
       <p>${t(a.blurb)}</p>`;
@@ -370,7 +361,7 @@ export function startMainMenu(root: HTMLElement): void {
   // island is never built here (only its light is baked, for a faster first game).
   const firstOfModes = (): LevelDef[] =>
     MODE_CARDS.flatMap((m) =>
-      m.mode !== 'royale' ? [arenasFor(fightOf(m.mode))[0]?.level] : [],
+      m.mode !== 'royale' ? [arenasFor(fightOf(m.mode))[0]?.level] : [skyLobby()],
     ).filter((l): l is LevelDef => l !== undefined);
   const order = [backdrop(), ...pool().map((a) => a.level), ...firstOfModes()];
   preview.warm([...new Set([...order, ...ARENAS.map((a) => a.level)])].filter((l) => !l.chunk));
@@ -491,9 +482,8 @@ export function startMainMenu(root: HTMLElement): void {
     wasHidden = menu.hidden;
     // Behind the guide, the locker or the settings the backdrop rests (they have their own).
     preview.active = !menu.hidden;
-    island.rest(menu.hidden !== false);
     if (!menu.hidden) preview.render(now);
-    if (!booted && ((preview.ready && island.ready && robotIn) || menu.hidden)) {
+    if (!booted && ((preview.ready && robotIn) || menu.hidden)) {
       booted = true;
       bootDone();
     }
@@ -515,8 +505,6 @@ export function startMainMenu(root: HTMLElement): void {
         // Firefox: the locker's gun compiles when the locker first opens (one short stall
         // there instead of one in the turning menu).
         .then(() => (preview.parallel ? screens.warm() : undefined));
-      // The island's picture comes along in an idle moment: a later switch shows it at once.
-      window.setTimeout(() => island.preload(), 2500);
     }
     requestAnimationFrame(frame);
   };

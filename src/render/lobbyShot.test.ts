@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ARENAS } from '../levels/arenas';
+import { skyLobby } from '../levels/royale/skyLobby';
 import { checkLobbyShot, findLobbyShot } from './lobbyShot';
 import { LOBBY_SHOTS } from './lobbyShots';
 
 describe('lobby shots', () => {
   it('every arena has a stored shot that is clean on the arena as it is now', () => {
-    for (const a of ARENAS) {
+    for (const a of [...ARENAS, { level: skyLobby() }]) {
       const shot = LOBBY_SHOTS[a.level.id];
       expect(shot, `${a.level.id}: run npm run lobbyshots`).toBeDefined();
       expect(checkLobbyShot(a.level, shot as NonNullable<typeof shot>), a.level.id).toBeNull();
