@@ -2971,3 +2971,10 @@ Numbers (reloads; frames over 33 ms / over 50 ms / worst ms / sum of frames over
 Measuring notes: a headed Chrome window that gets covered or minimized runs 1 frame per second
 (the user was working at the PC); headless Chrome sometimes paces at 24 FPS (41.7 ms frames),
 so compare >50 ms and worst there. Firefox sometimes runs whole stretches at 48 FPS (21 ms).
+
+### Merge: stutter pass (2026-11-17)
+
+`claude/stutter-all` merged into main without conflicts. On the merged main: `npm run check`
+green (841 tests), build ok, `npm run perf` fingerprints unchanged.
+e2e: chromium 119 passed, 2 failed (both `onlineMenu`, a known timing flake under load; 4 of 4
+passed when run alone), solo 10 passed.

@@ -218,7 +218,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   in a worker (`storeWorker.ts`), island bake only looked up; repeat visit longest task 154-163
   -> 92-95 ms, blocked 834-904 -> 356-439 ms, heap 206 -> 144 MB. `npx tsx tools/menufreeze.ts`,
   `RATE=4 npm run startperf`.
-- **Stutter pass (branch `claude/stutter-all`, 2026-11-17), awaiting the user's test:** measured
+- **Stutter pass (merged 2026-11-17), awaiting the user's test:** measured
   in Firefox (user's focus) and Chrome with `npx tsx tools/stutter.ts` (one page probe plays the
   same scenario in both browsers: Battle Royale 3 min, duel, Brawl, locker after a reload, back to
   the menu; per slow frame the WebGL work, `--profile` Chrome samples, `--ffprof` Firefox's own
@@ -235,7 +235,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - **Tests:** `npm run check` (about 833 tests). Full e2e: about 13 min, run it in the foreground
   (`PLAYWRIGHT_CHANNEL=chrome npx playwright test --workers=1`, no bundled browser here); a
   background run loses its server when the assistant's turn ends.
-- **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round), menu load freeze fix for Firefox and Chrome, Royale menu on Skyhaven (merged 2026-11-17); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
+- **Open with the user:** test side mouse buttons, locker/shop, island life (merged 2026-11-15), German, locker polish, quieter storm and the bots endgame (merged 2026-11-16), crew robots, magazine reload, locker fixes with English default and v0.37.0, Royale sky-island spread, office perf pass, lobby robot (merged 2026-11-16, second round), menu load freeze fix for Firefox and Chrome, Royale menu on Skyhaven, stutter pass (merged 2026-11-17); the loading screen still says "Loading" in German mode; privacy page must mention the friends list before deploying it.
 
 ## Decisions
 - **Stutter pass (2026-11-17):** skin pictures are kept files, not rendered again: in Firefox every
