@@ -211,8 +211,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   (each is a page load). Firefox has no `KHR_parallel_shader_compile`: `src/render/pacedCompile.ts`
   builds one object's programs per step there; since the third round the robot compiles behind the
   loading screen, other arenas only bake their light ahead and build when chosen (in the dim), the
-  locker's gun compiles when the locker opens. Firefox, 9 s after loading: 10-30 stalls up to
-  228-293 ms -> 0. Chrome (unchanged since round 2): robot texture in idle slices, skins one by one,
+  locker's gun compiles when the locker opens. Firefox, 9 s after loading: 17-38 stalls up to
+  139-225 ms -> 0 (first visit 1 of 67-72 ms). Chrome (unchanged since round 2): robot texture in idle slices, skins one by one,
   storage in a worker, island bake only looked up. `npx tsx tools/menufreeze.ts`, `RATE=4 npm run startperf`.
 - **Measuring:** `npm run perf` (sim), `npm run gpuperf` (built game in Chrome on the real GPU:
   first frame, heap, frame times, draw calls; `-- --island` tours the island with screenshots).
@@ -238,8 +238,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 
   Third round (2026-11-17, Firefox still stuttered slightly): every remaining stall over 33 ms
   after the first frame was one shader program (robot 3, each other arena 6). Firefox now compiles
-  nothing while the menu turns: the robot before the loading screen fades (boot about 0.5 s later),
-  arenas on choice inside the dim (0.8-1.1 s instead of 0.1-1.4 s), locker gun on first open. Chosen
+  nothing while the menu turns: the robot before the loading screen fades (boot 0.1-0.3 s later),
+  arenas on choice inside the dim (0.54 s instead of 0.09-0.45 s), locker gun on first open. Chosen
   over a uniform-based grade (one program set for all arenas), which would touch every material.
 - **Magazine change (2026-11-16):** the first-person reload is a real magazine change
   (`reloadMotion.ts`, stateless from the sim's reload progress, same shares for every gun). To
@@ -502,8 +502,8 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
   speed above sprint and some height), only in fights; practice keeps endless hops.
 
 ## Known issues
-- Load freeze: in Firefox the first frame comes about 0.5 s later (the robot compiles behind the
-  loading screen), a switch to an arena not shown yet takes 0.8-1.1 s of dim (its programs compile
+- Load freeze: in Firefox the first frame comes 0.1-0.3 s later (the robot compiles behind the
+  loading screen), a switch to an arena not shown yet takes 0.54-0.55 s of dim (its programs compile
   there; Chrome stays instant), the locker's first open stalls ~0.1-0.2 s once. Chrome at 4x CPU:
   60-110 ms per arena prepared in calm moments. Edge, Safari untested; Firefox not CPU-throttled.
 - Crew robots: dark finishes (Graphite, Midnight Gold, Molten, Nebula, Spectrum) barely change

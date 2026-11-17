@@ -2882,3 +2882,8 @@ window it thinks hidden (gaps of exactly 1000/2000/4000 ms); `user.js` with
 `widget.windows.window_occlusion_tracking.enabled=false` stops it. Another session's leftover
 Firefox probes (modeprobe, port 4199) kept the PC busy during these runs; only side-by-side numbers
 are compared.
+Re-measured on a clean process list (no foreign Firefox probes), main and branch taking turns,
+2 rounds x 5 visits: before the mode switch at 9 s main 17-38 gaps over 33 ms, worst 139-225 ms;
+branch 0 on reloads, 1 gap of 67-72 ms on the first visit. First frame on reloads main 1.66-2.05 s,
+branch 2.00-2.08 s. Switch dim on reloads main 0.09-0.45 s, branch 0.54-0.55 s; first visit (light
+bake in the worker) main 3.6-6.3 s, branch 5.2-5.9 s.
