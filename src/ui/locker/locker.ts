@@ -156,7 +156,8 @@ export class Locker {
 
   private prepare(): Promise<void> {
     return (this.preparation ??= (async () => {
-      await previewWork();
+      // Kept skin pictures first: each one not kept compiles a program (Firefox: on the main thread).
+      await Promise.all([previewWork(), this.guns.whenKept()]);
       try {
         this.guns.show(this.weapons.gun, equippedSkin(loadLoadout(), this.weapons.gun));
         await this.stage.compile(this.guns.scene, this.guns.camera);

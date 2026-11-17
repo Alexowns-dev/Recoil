@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   Vector3,
+  type Object3D,
 } from 'three';
 import { WeaponId } from '../sim/config';
 import { createFigure, createPose, FIRST_GUN, Part, posable, type Pose } from './figures';
@@ -84,6 +85,11 @@ export class LobbyFigure {
   private readonly box = new Box3();
   private readonly size = new Vector3();
   private readonly center = new Vector3();
+  /**
+   * Parts replaced by a new look, freed only once the new ones are compiled: freed first, three
+   * dropped their shared programs and built them again (stutter fix 2026-11-17).
+   */
+  private readonly retired: Object3D[] = [];
 
   constructor() {
     for (let g = FIRST_GUN; g <= LAST_GUN; g++) this.pose[g] = 0;
@@ -113,7 +119,7 @@ export class LobbyFigure {
   private buildRobot(id: RobotId): void {
     if (this.body) {
       this.group.remove(this.body);
-      disposePreview(this.body);
+      this.retired.push(this.body);
     }
     this.builtRobot = id;
     const geometry = createFigure('robot', WIDTH, HEIGHT, robotBlocks(id));
@@ -139,7 +145,7 @@ export class LobbyFigure {
   private buildGun(id: WeaponId, skin: GunLook): void {
     if (this.gun) {
       this.gunPivot.remove(this.gun.group);
-      disposePreview(this.gun.group);
+      this.retired.push(this.gun.group);
     }
     this.builtGun = id;
     const gun = createGunModel(id, skin.colors, false, skin.pattern);
@@ -152,6 +158,12 @@ export class LobbyFigure {
     gun.group.position.copy(this.center).multiplyScalar(-s);
     this.gunPivot.add(gun.group);
     this.gun = gun;
+  }
+
+  /** Frees the parts of earlier looks (after the new look is compiled). */
+  releaseRetired(): void {
+    for (const o of this.retired) disposePreview(o);
+    this.retired.length = 0;
   }
 
   /** Per frame (no allocation): breathing, weight shift, the gun following the right hand. */

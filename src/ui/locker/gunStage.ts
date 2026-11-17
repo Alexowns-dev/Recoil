@@ -17,6 +17,7 @@ import { lookOf } from '../../game/economy/looks';
 import { animateSkin, createGunModel, setGunSkin, type GunModel } from '../../render/gunModels';
 import { applySkin, hasShader, skinClock } from '../../render/skinShader';
 import type { MenuStage } from '../menuStage';
+import { buildName, ThumbKeep } from './thumbKeep';
 
 /** Preview zoom per `WeaponId` (on top of each gun's own size). */
 const ZOOM = [1.75, 0.94, 1.55, 1.9];
@@ -55,6 +56,16 @@ export class GunStage {
   private drag = 0;
   private dragging = false;
   onThumb: ((key: string, url: string) => void) | null = null;
+  /** Pictures kept from earlier page loads. */
+  private readonly keep = new ThumbKeep(buildName());
+  /**
+   * Patterns whose shader program a never-freed material holds. Without it, a pattern shown
+   * only in a picture lost its program when the picture gun moved on, and clicking that skin
+   * built it again (stutter fix 2026-11-17).
+   */
+  private readonly held = new Set<string>();
+  /** Pictures rendered and being encoded. */
+  private readonly encoding = new Set<string>();
 
   constructor(private readonly stage: MenuStage) {
     this.scene.add(new HemisphereLight(0xfff4e0, 0x5b5248, 1.2));
@@ -158,14 +169,51 @@ export class GunStage {
   /** The picture of a skin on a gun if rendered, else null (and it is queued). */
   thumb(skin: GunSkin, gun: WeaponId, size: ThumbSize = 'sm'): string | null {
     const key = this.thumbKey(skin, gun, size);
-    const url = this.thumbs.get(key);
+    const url = this.thumbs.get(key) ?? this.kept(key, size);
     if (url) return url;
+    if (this.encoding.has(key)) return null;
     if (!this.queue.some((q) => this.thumbKey(q.skin, q.gun, q.size) === key)) {
       // The big picture first: it is the one the eye goes to.
       if (size === 'lg') this.queue.unshift({ skin, gun, size });
       else this.queue.push({ skin, gun, size });
     }
     return null;
+  }
+
+  /** Where a picture lives in the kept set: the menu's look and its pixel size count. */
+  private keepKey(key: string, w: number, h: number): string {
+    return `${this.stage.lookId()}|${key}|${w}x${h}`;
+  }
+
+  /** A picture kept from an earlier page load, as an image URL (null if none). */
+  private kept(key: string, size: ThumbSize): string | null {
+    const [cw, ch] = THUMB_CSS[size];
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    const blob = this.keep.get(
+      this.keepKey(key, Math.max(1, Math.floor(cw * ratio)), Math.max(1, Math.floor(ch * ratio))),
+    );
+    if (!blob) return null;
+    const url = URL.createObjectURL(blob);
+    this.thumbs.set(key, url);
+    return url;
+  }
+
+  /** Keeps `pattern`'s program alive for as long as the page lives (see `held`). */
+  private hold(m: GunModel): void {
+    const material = m.parts.stone;
+    const pattern = material.userData.skinPattern as string | undefined;
+    if (!pattern || this.held.has(pattern)) return;
+    let geometry: Mesh['geometry'] | null = null;
+    m.group.traverse((o) => {
+      if (!geometry && (o as Mesh).isMesh && (o as Mesh).material === material)
+        geometry = (o as Mesh).geometry;
+    });
+    if (!geometry) return;
+    this.held.add(pattern);
+    const keeper = material.clone();
+    keeper.onBeforeCompile = material.onBeforeCompile;
+    keeper.customProgramCacheKey = material.customProgramCacheKey;
+    this.stage.hold(new Mesh(geometry, keeper), this.scene, this.camera);
   }
 
   /** Forget queued pictures (another gun's grid is shown now). */
@@ -219,11 +267,21 @@ export class GunStage {
       this.stage.fitAspect(this.camera);
       this.fitMain();
       this.stage.draw(this.scene, this.camera);
+      const main = this.models.get(this.gun);
+      if (main) this.hold(main);
     }
   }
 
   private renderThumb(t: number): void {
-    const next = this.queue.shift();
+    // Pictures kept from an earlier page load cost nothing: take them all, render one.
+    let next = this.queue.shift();
+    while (next) {
+      const key = this.thumbKey(next.skin, next.gun, next.size);
+      const url = this.thumbs.get(key) ?? this.kept(key, next.size);
+      if (!url && !this.encoding.has(key)) break;
+      if (url) this.onThumb?.(key, url);
+      next = this.queue.shift();
+    }
     if (!next) return;
     const main = this.pivots.get(this.gun);
     if (main) main.visible = false;
@@ -242,6 +300,7 @@ export class GunStage {
     this.thumbCamera.updateProjectionMatrix();
     this.frameThumb(m);
     const ok = ratio > 0.2 && this.stage.snapshot(this.scene, this.thumbCamera, this.thumbCanvas);
+    if (ok) this.hold(m);
     this.scene.remove(m.group);
     if (main) main.visible = true;
     if (!ok) {
@@ -249,9 +308,26 @@ export class GunStage {
       return;
     }
     const key = this.thumbKey(next.skin, next.gun, next.size);
-    const url = this.thumbCanvas.toDataURL('image/webp', 0.95);
-    this.thumbs.set(key, url);
-    this.onThumb?.(key, url);
+    const kept = this.keepKey(key, this.thumbCanvas.width, this.thumbCanvas.height);
+    // Encoded off the main thread (the same WebP as `toDataURL`, which encoded on it).
+    this.encoding.add(key);
+    this.thumbCanvas.toBlob(
+      (blob) => {
+        this.encoding.delete(key);
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        this.thumbs.set(key, url);
+        this.keep.put(kept, blob);
+        this.onThumb?.(key, url);
+      },
+      'image/webp',
+      0.95,
+    );
+  }
+
+  /** Once the kept pictures are read, the queued ones that were kept show at once. */
+  whenKept(): Promise<void> {
+    return this.keep.loaded;
   }
 
   /** Points the thumb camera so the gun fills the picture with a small margin. */

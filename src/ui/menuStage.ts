@@ -1,5 +1,6 @@
 import {
   NeutralToneMapping,
+  type Object3D,
   type PerspectiveCamera,
   type Scene,
   type Texture,
@@ -18,6 +19,8 @@ export class MenuStage {
     private readonly target: HTMLCanvasElement,
     private readonly renderer: WebGLRenderer,
     private readonly environment: () => Texture | null,
+    /** Names what the previews' light depends on (the arena behind, quality). */
+    readonly lookId: () => string = () => '',
   ) {}
 
   mount(): void {
@@ -47,17 +50,37 @@ export class MenuStage {
     return compilesInParallel(this.renderer);
   }
 
-  compile(scene: Scene, camera: PerspectiveCamera): Promise<void> {
+  /** `wrap` runs around every compile step (to show objects that wait hidden). */
+  compile(
+    scene: Scene,
+    camera: PerspectiveCamera,
+    wrap: (compile: () => void) => void = (compile) => compile(),
+  ): Promise<void> {
     return compilePaced(this.renderer, scene, camera, (compile) => {
       scene.environment = this.environment();
       const tone = this.renderer.toneMapping;
       this.renderer.toneMapping = NeutralToneMapping;
       try {
-        compile();
+        wrap(compile);
       } finally {
         this.renderer.toneMapping = tone;
       }
     });
+  }
+
+  /**
+   * Gives `object` its programs in `scene`'s light without drawing it; a material that is
+   * never freed then keeps them (a program three finds in use is never built again).
+   */
+  hold(object: Object3D, scene: Scene, camera: PerspectiveCamera): void {
+    scene.environment = this.environment();
+    const tone = this.renderer.toneMapping;
+    this.renderer.toneMapping = NeutralToneMapping;
+    try {
+      this.renderer.compile(object, camera, scene);
+    } finally {
+      this.renderer.toneMapping = tone;
+    }
   }
 
   /** Device pixels of the shared canvas (0 while not mounted). */

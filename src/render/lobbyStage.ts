@@ -96,7 +96,7 @@ export class LobbyStage {
       } finally {
         this.useTheme(shown);
       }
-    });
+    }).finally(() => this.figure.releaseRetired());
   }
 
   /** Stands the robot on `shot`, turned three-quarters to the camera; lights follow. */
