@@ -2858,3 +2858,12 @@ ms (3 visits, the 2nd and 3rd reloads). Causes and changes: `crewDetailTexture` 
 `prepareCrewDetail` in 128-row slices; `GunStage.prewarm` one pattern per idle step; locker warm-up
 after the robot shows; `bakeStore` talks to `storeWorker.ts` (IndexedDB code in `bakeDb.ts`); menu
 island bake via `prebakeChunksQuietly` (parts one chunk per calm moment, then `hasEntry`).
+
+## Merge of the load freeze fix (2026-11-17, coordinator)
+
+Merged `claude/load-freeze` (paced shader compiles where the browser cannot compile in parallel,
+menu start work spread over frames, browser storage in a worker). check 839 tests, build green, every
+`perf` fingerprint equal (island 37106ab0). e2e: chromium 119 passed; smoke failed on a console
+error for `/favicon.ico` (404, the page never named an icon; the new menu start timing let the
+request land inside the test): `index.html` now names an empty icon (`data:,`). onlineMenu
+"opponent leaves" failed once under full load and passed alone; solo 10 passed.
