@@ -12,7 +12,10 @@ Current state, decisions, known issues, next step. The full story milestone by m
 - **Arenas:** Plaza (duel-1), Twin Spires (duel-2), Sky Crown (duel-3), Foundry, Freighter,
   Hollow Farm, Skyline Hotel. Guns: pistol, sniper, SMG, knife; hit zones head, shoulders, body,
   legs (`src/sim/hitZones.ts`).
-- **Live:** https://recoil.alexgaitanidis.de (netcup VPS, Docker + Caddy, `npm run deploy -- recoil`,
+- **Live (from 2026-12-07):** https://recoil.alexgaitanidis.de as static files on netcup webhosting, no online
+  server (VPS cancelled, user decision): `npm run webupload` packs `web-upload.zip` (build without
+  online entries, no source maps, `deploy/webspace.htaccess` with the Caddy caching), upload and
+  extract it in Plesk. Before: (netcup VPS, Docker + Caddy, `npm run deploy -- recoil`,
   guide `docs/VPS-ANLEITUNG.md`). Protocol version 17. Not deployed yet: friends list, hit zones,
   online fixes, M32, M33 (the user deploys; the SSH key has a passphrase).
 - **Roadmap v4 (user, 2026-11-11):** M32 performance (done), M33 BR tech and map (done),

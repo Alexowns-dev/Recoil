@@ -24,6 +24,7 @@
     "royalestart": "tsx tools/royalestart.ts",
     "startperf": "tsx tools/startperf.ts",
     "deploy": "tsx tools/deploy.ts",
+    "webupload": "tsx tools/webUpload.ts",
     "brawls": "tsx tools/brawlsweep.ts",
     "tdms": "tsx tools/tdmsweep.ts",
     "loadtime": "tsx tools/loadtime.ts",

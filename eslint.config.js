@@ -7,6 +7,7 @@ export default tseslint.config(
     ignores: [
       'dist/',
       'dist-perf/',
+      'web-upload/',
       'artifacts/',
       'test-results/',
       'playwright-report/',

@@ -1,0 +1,33 @@
+# RECOIL on plain web hosting (Apache, e.g. netcup webhosting): the same caching and
+# compression the VPS's Caddy gave. Copied into the upload as `.htaccess` by `npm run webupload`.
+
+# File types Apache may not know.
+AddType model/gltf-binary .glb
+AddType model/gltf+json .gltf
+AddType application/octet-stream .bin .hdr
+AddType image/webp .webp
+AddType text/javascript .js
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json model/gltf+json
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  # Vite puts a content hash in these names: they never change, so browsers may keep them.
+  <If "%{REQUEST_URI} =~ m#/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  # The page itself is always checked, so a new version reaches players at once.
+  <Else>
+    Header set Cache-Control "no-cache"
+  </Else>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Always HTTPS.
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>

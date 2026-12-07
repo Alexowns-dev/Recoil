@@ -1,4 +1,5 @@
 dist/
+web-upload/
 artifacts/
 test-results/
 playwright-report/

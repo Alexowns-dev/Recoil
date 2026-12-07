@@ -9,3 +9,5 @@ playwright-report/
 .env
 # Downloaded source assets (originals; only packed results are committed)
 assets-src/
+web-upload/
+web-upload.zip
