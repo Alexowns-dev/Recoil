@@ -610,7 +610,7 @@ cover.ts`, pieces in `coverKit.ts`) fills open ground with walls, hedges, boulde
 - Sound (2026-11-14): nobody has heard the new slide, steps or 3D yet; I measured only. The
   32 idle HRTF voices rely on the browser skipping silent nodes (Chrome does).
 - `src/render/entities.ts` is 353 lines (guideline 300) since the figure shadows.
-- e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 16cfd34): Chrome logs
+- e2e `sweep` (17 of 18) fails on `main` too (checked 2026-11-13 in a worktree of 24ba564): Chrome logs
   the missing `/favicon.ico` (404) as a console error. Fix idea: a favicon or `<link rel="icon" href="data:,">`.
 - Bot milestone: bots hit each other less while moving, so Battle Royale matches on easy and
   medium run longer (medium 4.6 -> 6.4 min) and more end in the zone (medium 5.8 -> 7.5 per

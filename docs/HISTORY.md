@@ -1670,7 +1670,7 @@ here when the reason behind old code matters.
   the click. Keyboard Lock on Escape (Chrome, Edge): Esc only pauses and stays in fullscreen,
   holding it leaves; the page releases the mouse itself, which also avoids Chrome's second of
   refused re-lock after Esc.
-- Bug found by the new test, live since 39d77f4 (2026-11-05): the rule lifting settings and
+- Bug found by the new test, live since d4a18d3 (2026-11-05): the rule lifting settings and
   guide over the pause overlay only applied to `.duel-mode`, so in playground, time trials and
   aim training their clicks reached the backdrop and resumed the game. Now in every mode.
 - Pause overlay scrolls in a low window (it was centered and cut off top and bottom), and
@@ -2770,7 +2770,7 @@ should go to different places and act randomly.
   intervals, frames over 20/33 ms, draw calls; `--rate=1,4` CPU throttling (CDP), `--runs`,
   `--views` (fixed island views, sim stopped; `--big` at 4K, `--viewurl`), `--profile`
   (self and inclusive time), `--alloc` (sampled allocations), `--trace` (main-thread events,
-  long tasks). Baseline from a detached worktree of 25c0e3b, same tool.
+  long tasks). Baseline from a detached worktree of b7823ff, same tool.
 - Findings: the main thread spends about 1 ms per frame unthrottled (Battle Royale, 30 bots),
   about 0.1 ms of it in style, layout and paint (the HUD already writes only changes). Three.js
   `render` is 40-45 % of the JS time (setProgram/uniform uploads 17 %), enemy health bars 3.4 %
@@ -2902,7 +2902,7 @@ with hills at ground height, which hung as dark blocks in the air; the noon them
 islands round it, clouds below. `MenuIsland` is no longer imported (its 8.5 MB video no longer
 ships; `royale-backdrop.jpg` stays as the island's map card; `npm run thumbs` still makes both).
 
-Measured, main (ea2aaab) and branch from the same `dist-perf` builds, own ports:
+Measured, main (8e8ab74) and branch from the same `dist-perf` builds, own ports:
 - `menufreeze` Chrome, 3 repeat visits, median: start in Royale 4x repeat boot 2651 -> 1902 ms, worst
   gap 155 -> 125 ms, longest task 151 -> 120 ms; 1x equal (33-46 ms). Duel start equal; the first
   visit at 1x 4349-4595 vs 4292-4979 ms over 3 alternating runs.
@@ -2997,8 +2997,8 @@ how they look.
 
 ### Merge: colour grade as a uniform (2026-11-17)
 
-Second round of `claude/stutter-all` merged into main without conflicts (585902c colour grade
-as a uniform, 728a0ad stutter scenarios, c931f4a docs). On the merged main: `npm run check`
+Second round of `claude/stutter-all` merged into main without conflicts (a8d6bda colour grade
+as a uniform, 305ff9c stutter scenarios, 25db20e docs). On the merged main: `npm run check`
 green (843 tests), build ok, `npm run perf` fingerprints unchanged. e2e: chromium 116 passed,
 5 failed under load (fullscreen, menus Royale page, onlineMenu x2, profile); all 27 tests of
 those four specs passed when run alone with one worker. Solo 10 passed.
